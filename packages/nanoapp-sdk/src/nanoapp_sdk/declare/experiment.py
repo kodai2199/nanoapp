@@ -28,6 +28,7 @@ from nanoapp_sdk.declare.params import (
     Settings,
     _check_folding,
     _check_when,
+    with_from_file,
 )
 from nanoapp_sdk.spec import ColumnSpec, ExperimentSpec, ParamSpec, RoleSpec
 
@@ -38,6 +39,7 @@ __all__ = [
     "LayoutError",
     "Map",
     "Plot",
+    "Ref",
     "Role",
     "Roles",
     "experiment",
@@ -56,6 +58,10 @@ def _freeze(value):
 
 
 _AT_ENDS = ("zero", "keep")
+_STYLES = ("line", "points", "both")
+_COLOURS = ("blue", "green", "red", "orange", "purple", "grey")
+_TEXTS = ("title", "x_title", "y_title", "y2_title")
+_RANGES = ("x_range", "y_range", "y2_range")
 
 
 class LayoutError(DeclarationError):
@@ -94,6 +100,15 @@ class Plot:
     that names the column draws the chosen leg's points only (a run whose points have no value
     in it shows no choice). It is another column than ``x``, ``y`` and ``by``.
 
+    Options, all keyword only and all optional. ``y2``: a column (or list) on a right axis.
+    ``last``: an int of 2 or more, the "Last points" switch and its number. ``title``,
+    ``x_title``, ``y_title``, ``y2_title``: a text or one text per language (``"en"`` required).
+    ``x_range``, ``y_range``, ``y2_range``: ``(low, high)``, the axis holds it, above 0 on a log
+    axis (``y2_range`` follows ``log_y``). ``style``: ``"line"``, ``"points"`` or ``"both"``. ``colors``: ``{column: name}``, a name
+    of ``blue``, ``green``, ``red``, ``orange``, ``purple``, ``grey``. ``lines``: ``Ref`` lines.
+    ``start``: ``{"log_x" | "log_y" | "last" | "fit": bool}``, the switches that start on, only
+    those the plot shows (``"last"`` needs ``last=``, ``"fit"`` a range).
+
     Example:
 
     >>> from nanoapp_sdk import Plot, experiment
@@ -117,10 +132,27 @@ class Plot:
     by: str | None = field(default=None, kw_only=True)
     directions: bool = field(default=False, kw_only=True)
     leg: str | None = field(default=None, kw_only=True)
+    y2: str | tuple | None = field(default=None, kw_only=True)
+    last: int | None = field(default=None, kw_only=True)
+    title: str | dict | None = field(default=None, kw_only=True)
+    x_title: str | dict | None = field(default=None, kw_only=True)
+    y_title: str | dict | None = field(default=None, kw_only=True)
+    y2_title: str | dict | None = field(default=None, kw_only=True)
+    x_range: tuple | None = field(default=None, kw_only=True)
+    y_range: tuple | None = field(default=None, kw_only=True)
+    y2_range: tuple | None = field(default=None, kw_only=True)
+    style: str = field(default="line", kw_only=True)
+    colors: dict | None = field(default=None, kw_only=True)
+    lines: tuple = field(default=(), kw_only=True)
+    start: dict | None = field(default=None, kw_only=True)
 
     def __post_init__(self):
-        if isinstance(self.y, list):
-            object.__setattr__(self, "y", tuple(self.y))
+        for name in ("y", "y2", "lines", *_RANGES):
+            if isinstance(getattr(self, name), list):
+                object.__setattr__(self, name, tuple(getattr(self, name)))
+
+    def __hash__(self):  # titles, colours and start are dicts
+        return hash(_freeze(tuple(vars(self).values())))
 
     def __repr__(self):
         text = (
@@ -134,6 +166,28 @@ class Plot:
         if self.leg is not None:
             text += f", leg={self.leg!r}"
         return text + ")"
+
+
+@dataclass(frozen=True)
+class Ref:
+    """A thin dashed reference line across a plot: ``Ref(y=0)`` or ``Ref(x=1.5, label="V_th")``.
+
+    Exactly one of ``x`` and ``y`` (a number); ``label`` is a text or one text per language.
+    Give them in ``Plot(lines=[...])``.
+
+    Example:
+
+    >>> from nanoapp_sdk import Plot, Ref
+    >>> Plot("vg", "ids", lines=[Ref(y=0)]).lines
+    (Ref(x=None, y=0, label=None),)
+    """
+
+    x: float | None = field(default=None, kw_only=True)
+    y: float | None = field(default=None, kw_only=True)
+    label: str | dict | None = field(default=None, kw_only=True)
+
+    def __hash__(self):
+        return hash(_freeze((self.x, self.y, self.label)))
 
 
 @dataclass(frozen=True)
@@ -306,6 +360,7 @@ class DeclaredExperiment:
     plan: object = None  # plan(form), if given: each pick's levels, in the order set
     drawing: object = None  # drawing(form), if given: beside the fields with no heading
     drawings: Mapping = field(default_factory=dict)  # heading text -> drawing(form)
+    from_files: Mapping = field(default_factory=dict)  # heading -> (file, fn)
     log_columns: frozenset = frozenset()
 
     def at_end_of(self, role: RoleSpec) -> tuple:
@@ -375,8 +430,29 @@ def _plot_block(plot) -> list | dict:
             block["directions"] = True
         if plot.leg is not None:
             block["leg"] = plot.leg
+        for key in ("y2", "last", *_TEXTS, *_RANGES, "colors", "start"):
+            if getattr(plot, key) is not None:
+                block[key] = _plain(getattr(plot, key))
+        if plot.style != "line":
+            block["style"] = plot.style
+        if plot.lines:
+            block["lines"] = [
+                {
+                    key: _plain(getattr(ref, key))
+                    for key in ("x", "y", "label")
+                    if getattr(ref, key) is not None
+                }
+                for ref in plot.lines
+            ]
         return block
     return [plot[0], plot[1]]
+
+
+def _plain(value):
+    """``value`` as manifest data: tuples as lists, dicts copied."""
+    if isinstance(value, (list, tuple)):
+        return [_plain(item) for item in value]
+    return copy.deepcopy(value)
 
 
 @dataclass(frozen=True)
@@ -460,7 +536,7 @@ def experiment(
     the start) are functions of the form too, and so is ``plan``: it returns what the
     run will set, ``{key: [level, ...]}`` with the levels of each pick (``"sine"``, ``"aux[1]"``)
     or parameter, in the order the run sets them (or ``{"levels": {...}, "seconds": 90.0, "points": 861}``, which adds the time the
-    run is expected to take and the points it measures). The window draws it as a preview from the form, before the run.
+    run is expected to take and the points it measures, and ``"rows"``, the points of one repeat). The window draws it as a preview from the form, before the run.
     ``drawing=fn`` (``fn(form)`` returns a list of ``Path``) draws a small picture beside the
     fields that have no heading; ``Heading("Sweep", drawing=fn)`` does so beside a heading.
 
@@ -619,6 +695,7 @@ def experiment(
                 f"write 'def overview(form): ...'; got {drawing!r}"
             )
         parameters = _with_drawings(parameters, drawings, refuse)
+        parameters, from_files = with_from_file(items, parameters, refuse)
         listed = _check_in_name(in_name, parameters, refuse)
         listed_analyses = _check_analyses(analyses, refuse)
         target.__nanoapp__ = DeclaredExperiment(
@@ -645,6 +722,7 @@ def experiment(
             plan=hooks["plan"],
             drawing=drawing,
             drawings=drawings,
+            from_files=from_files,
             log_columns=log_columns_of(plot_list),
         )
         return target
@@ -838,18 +916,107 @@ def _check_plots(plots, columns, refuse) -> list:
                 refuse(f"plot {pair!r}: by must be a column other than x and y")
         if isinstance(plot, Plot):
             _check_leg(plot.leg, (plot.x, *curves, plot.by), pair, columns, refuse)
+            _check_options(plot, curves, columns, refuse)
         keeps = isinstance(plot, Plot) and (
-            plot.log_x
-            or plot.log_y
-            or plot.by is not None
-            or plot.directions
-            or plot.leg is not None
-            or isinstance(plot.y, tuple)
+            isinstance(plot.y, tuple) or plot != Plot(plot.x, plot.y)
         )
         if (plot if keeps else pair) in plot_list:
             refuse(f"plot {pair!r} is listed twice; give each plot once")
         plot_list.append(plot if keeps else pair)
     return plot_list
+
+
+def _finite(value) -> bool:
+    """A number (not a bool) that is neither nan nor inf nor too large to be one."""
+    return type(value) in (int, float) and abs(value) < 1e300
+
+
+def _check_options(plot, curves, columns, refuse):
+    """The plot options set of ``plot``, or ``refuse(message)`` naming the keyword and value."""
+    pair = (plot.x, plot.y)
+
+    def bad(key, value, why):
+        refuse(f"plot {pair!r}: {key} {why}; got {value!r}")
+
+    for key, kind in (("lines", tuple), ("colors", dict), ("start", dict)):
+        value = getattr(plot, key)
+        if not isinstance(value, kind) and (value is not None or kind is tuple):
+            bad(key, value, f"must be a {kind.__name__}")
+    y2 = (
+        () if plot.y2 is None else plot.y2 if isinstance(plot.y2, tuple) else (plot.y2,)
+    )
+    taken = (plot.x, *curves, plot.by, plot.leg)
+    if plot.y2 is not None and (
+        any(not isinstance(n, str) or n not in columns or n in taken for n in y2)
+        or not y2
+        or len(set(y2)) < len(y2)
+    ):
+        bad("y2", plot.y2, "must be columns, each once, not x, y, by or leg")
+    if plot.last is not None and (type(plot.last) is not int or plot.last < 2):
+        bad("last", plot.last, "must be a whole number of 2 or more")
+    for key in _TEXTS:
+        if getattr(plot, key) is not None:
+            check_text(
+                getattr(plot, key), f"plot {pair!r}: {key}", '"Gate"', blank_ok=False
+            )
+    for key in _RANGES:
+        low_high, log = (
+            getattr(plot, key),
+            plot.log_x if key == "x_range" else plot.log_y,
+        )
+        if low_high is None:
+            continue
+        if not (
+            isinstance(low_high, tuple)
+            and len(low_high) == 2
+            and all(_finite(v) for v in low_high)
+            and low_high[0] < low_high[1]
+        ):
+            bad(
+                key,
+                low_high,
+                "must be (low, high), two finite numbers with low below high",
+            )
+        if log and low_high[0] <= 0:
+            bad(key, low_high, "must be above 0 on a log axis")
+    for key in ("y2_title", "y2_range"):
+        if plot.y2 is None and getattr(plot, key) is not None:
+            bad(key, getattr(plot, key), "needs y2")
+    if plot.style not in _STYLES:
+        bad("style", plot.style, f"must be one of {', '.join(_STYLES)}")
+    plotted = (*curves, *y2)
+    for column, name in (plot.colors or {}).items():
+        if column not in plotted:
+            bad(
+                "colors",
+                column,
+                f"names a column the plot does not draw ({', '.join(plotted)})",
+            )
+        if name not in _COLOURS:
+            bad("colors", name, f"must be one of {', '.join(_COLOURS)}")
+    for ref in plot.lines:
+        if not isinstance(ref, Ref) or (ref.x is None) == (ref.y is None):
+            bad("lines", ref, "must be Ref(x=...) or Ref(y=...), exactly one")
+        value = ref.x if ref.y is None else ref.y
+        if not _finite(value):
+            bad("lines", ref, "needs a finite number")
+        if ref.label is not None:
+            check_text(
+                ref.label, f"plot {pair!r}: lines label", '"V_th"', blank_ok=False
+            )
+    shown = {
+        "log_x": True,
+        "log_y": True,
+        "last": plot.last is not None,
+        "fit": any(getattr(plot, key) is not None for key in _RANGES),
+    }
+    for key, value in (plot.start or {}).items():
+        if not shown.get(key) or not isinstance(value, bool):
+            bad(
+                "start",
+                {key: value},
+                "names a switch the plot shows, set to True or False",
+            )
 
 
 def _check_leg(leg, used, pair, columns, refuse):

@@ -18,6 +18,7 @@ from nanoapp_core.live.views import (
     Choice,
     InstrumentView,
     LimitView,
+    SwitchView,
     ReadingView,
     RoleView,
     SearchView,
@@ -215,6 +216,7 @@ class Viewing(Part):
             ),
             channel_limits=self._channel_limits(item, offer),
             channel_settings=self._channel_settings(offer),
+            switches=self._switches(item, offer),
         )
 
     def _channel_settings(self, offer: Any) -> tuple[tuple[str, str], ...]:
@@ -227,6 +229,21 @@ class Viewing(Part):
             if setting:
                 found.append((channel.name, setting[1]))
         return tuple(found)
+
+    @staticmethod
+    def _switches(item: Instrument, offer: Any) -> tuple[SwitchView, ...]:
+        """The driver's switches on each channel, with the value the file gives."""
+        return tuple(
+            SwitchView(
+                channel.name,
+                name,
+                data["label"],
+                data.get("help"),
+                item.switches.get(channel.name, {}).get(name, data["default"]),
+            )
+            for channel in (offer.channels if offer else ())
+            for name, data in (offer.switches if offer else {}).items()
+        )
 
     def _channel_limits(
         self, item: Instrument, offer: Any
@@ -299,11 +316,12 @@ class Viewing(Part):
         )
         if not limits:
             return limits, "not-needed"
-        have = [limit.value is not None for limit in limits]
         if any(limit.error for limit in limits):
             return limits, "incomplete"  # until corrected
+        needed = [limit for limit in limits if limit.name not in kind.optional_limits]
+        have = [limit.value is not None for limit in needed]
         if all(
-            h or limit.name in kind.default_limits for h, limit in zip(have, limits)
+            h or limit.name in kind.default_limits for h, limit in zip(have, needed)
         ):
             return limits, "set"  # a limit the kind defaults needs no value
         return limits, "incomplete" if any(have) else "none"

@@ -390,6 +390,8 @@ def _run_views() -> dict[str, AppView]:
             if state
             in (
                 "lockin-real",
+                "pulses-form",
+                "pulses-live",
                 "done",
                 "done-kept",
                 "curves",
@@ -398,6 +400,7 @@ def _run_views() -> dict[str, AppView]:
             if state
             in (
                 "confirm-form",
+                "pulses-confirm",
                 "map",
                 "map-symmetric",
             )  # the dialog sits below the file field; the map's page is long
@@ -428,6 +431,14 @@ def _run_views() -> dict[str, AppView]:
             "queue-confirm",
         ):  # the list, which hangs on the chip
             views[name] = view(state, "click:queueChip")
+        elif (
+            state == "pulses-form"
+        ):  # the file chosen: its note under the field, then the form
+            views[name] = view(state, "file:file")
+        elif (
+            state == "pulses-confirm"
+        ):  # the file chosen, Start pressed: Before this run open
+            views[name] = view(state, "file:file", "leave", dialog="beforeRunDialog")
         elif state == "failed":  # Details open
             views[name] = view(state, "click:detailsButton")
         elif (
@@ -607,7 +618,7 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
     from PySide6.QtTest import QTest
 
     if step.startswith(
-        ("pick:", "none:", "add:", "value:")
+        ("pick:", "none:", "add:", "value:", "file:")
     ):  # done by `_after_run_step`: the form's picks
         return
     if step in ("page", "leave"):  # done by `_after_run_step`, not by a key
@@ -1204,7 +1215,7 @@ entries = ["{module}:{module}"]
 [[tool.nanoapp.declared]]
 entry = "{module}:{module}"
 kind = "experiment"
-format = 3
+format = 4
 name = {{ en = "{label}" }}
 roles = []
 columns = [{{ name = "x", unit = "V" }}]
@@ -1331,7 +1342,10 @@ def _arrived(plot: dict, points: int) -> bool:
     """Whether the run's points are in `plot`: a family's curves hold them between them, a map's cells one each."""
     series = plot["series"]
     if series and all(s["value"] is not None or s["others"] for s in series):
-        return sum(s["feed"].count for s in series) == points
+        # a right axis has its own curves for the same points
+        return sum(s["feed"].count for s in series) == points * (
+            2 if plot.get("y2Feed") is not None else 1
+        )
     if plot["kind"] == "map":  # one cell for each point (the fake's grid is declared)
         return plot["feed"].filled == points
     return plot["feed"].count == points
@@ -1423,6 +1437,20 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             lambda: run.picks[role][int(index)]["settings"].get(name) == value,
             f"the form did not take {step}",
         )
+    elif step.startswith(
+        "file:"
+    ):  # a file chosen for a field: "file:file" (the pulses' CSV)
+        from tools.fakes import run as run_fake
+
+        name = step[5:]
+        folder = Path(tempfile.mkdtemp(prefix="nanoapp-shots-"))
+        (folder / "pulses.csv").write_bytes(run_fake.PULSE_CSV)
+        run.chooseFile(name, str(folder / "pulses.csv"))
+        _wait(lambda: run.files.get(name) is not None, "the file was not read")
+        _wait(
+            lambda: run.values.get("column") == "Vg", "the file's fields did not come"
+        )
+        _wait(lambda: bool(run.plan), "the plan did not come")
     elif step.startswith("value:"):  # a field of the form: "value:frequency_use=inner"
         name, _, value = step[6:].partition("=")
         run.setValue(name, value)

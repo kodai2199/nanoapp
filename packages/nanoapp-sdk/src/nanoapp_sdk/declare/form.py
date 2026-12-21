@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import inspect
 import math
+from types import MappingProxyType
 
 from nanoapp_sdk._text import check_text
 from nanoapp_sdk.errors import DeclarationError, ParameterError
@@ -37,6 +38,7 @@ from nanoapp_sdk.declare.experiment import (
     _check_plots,
     log_columns_of,
 )
+from nanoapp_sdk.declare.params import FromFile, Noted
 from nanoapp_sdk.values import convert_values, sentences
 
 
@@ -55,16 +57,45 @@ class Pick:
     """One picked channel of a role: ``role``, ``index`` (None for a single role),
     ``channel`` and ``kind`` (text) and ``settings`` (a ``Settings`` object, or None)
     and ``at_end`` ("zero" or "keep": how the run leaves the channel; the pick's own, else
-    its role's first at_end value).
+    its role's first at_end value) and ``limits`` (a read-only mapping: the channel's limits, ``{}`` if none).
+
+    Three more facts are read-only and known without connecting: ``model`` (the driver's declared
+    name, ``None`` if unknown), ``label`` (the channel as the user's Connections card names it,
+    ``smu1 · a — back gate``, never an address; ``None`` if the core gave none) and ``switches`` (``{key: {"label": {"en", "it"}, "on": bool}}``:
+    the switches the channel's driver declares, and whether each is on in this run).
     """
 
-    def __init__(self, role, index, channel, kind, settings, fields=(), at_end="zero"):
+    def __init__(
+        self,
+        role,
+        index,
+        channel,
+        kind,
+        settings,
+        fields=(),
+        at_end="zero",
+        limits=None,
+        model=None,
+        switches=None,
+        label=None,
+    ):
         self.role = role
         self.index = index
         self.channel = channel
         self.kind = kind
         self.settings = settings
         self.at_end = at_end
+        self.limits = MappingProxyType(dict(limits or {}))
+        self.model = model
+        self.label = label
+        self.switches = MappingProxyType(
+            {
+                key: MappingProxyType(
+                    {"label": MappingProxyType(dict(item["label"])), "on": item["on"]}
+                )
+                for key, item in (switches or {}).items()
+            }
+        )
         self._fields = tuple(fields)
 
     def field(self, setting: str | None = None) -> str:
@@ -320,7 +351,17 @@ def _pick(decl, role, index, item, add) -> Pick | None:
         return None
     fields = tuple(s.name for s in role.settings)
     return Pick(
-        role.name, index, item["channel"], item["kind"], settings, fields, at_end
+        role.name,
+        index,
+        item["channel"],
+        item["kind"],
+        settings,
+        fields,
+        at_end,
+        item.get("limits"),
+        item.get("model"),
+        item.get("switches"),
+        item.get("label"),
     )
 
 
@@ -360,17 +401,26 @@ def _message(func, what: str, field: str, message):
 
 
 def run_check(decl, form: Form) -> list:
-    """The problems ``decl.check(form)`` finds: ``[{"field", "message"}]``, in order.
+    """The problems ``decl.check(form)`` finds: ``[{"field", "message"}]``, in order."""
+    return checked(decl, form)[0]
+
+
+def checked(decl, form: Form) -> tuple[list, dict]:
+    """``(problems, notes)`` of ``decl.check(form)``.
 
     ``check`` may return None, a dict ``{field: message}`` or a list of ``(field, message)``
-    pairs. A field must be a key ``Form.field`` or ``Pick.field`` gives; a message is text or
-    a dict with an ``"en"`` text.
+    pairs, alone or as ``Noted(that, notes)``. A field must be a key ``Form.field`` or
+    ``Pick.field`` gives; a message is text or a dict with an ``"en"`` text.
     """
     if decl.check is None:
-        return []
+        return [], {}
     returned = _call(decl.check, form)
+    notes: dict = {}
+    if isinstance(returned, Noted):
+        notes = _notes(decl.check, form, returned.notes)
+        returned = returned.result
     if returned is None:
-        return []
+        return [], notes
     if isinstance(returned, dict):
         pairs = list(returned.items())
     elif isinstance(returned, (list, tuple)) and all(
@@ -395,7 +445,24 @@ def run_check(decl, form: Form) -> list:
         problems.append(
             {"field": field, "message": _message(decl.check, "check", field, message)}
         )
-    return problems
+    return problems, notes
+
+
+def _notes(func, form: Form, given) -> dict:
+    """``{field: text}`` of the notes a hook gave: each on a field of the form, each a text."""
+    if not isinstance(given, dict):
+        raise _misuse(
+            func, "TypeError", f"notes must be {{field: text}}; got {given!r}"
+        )
+    notes = {}
+    for field, text in given.items():
+        if not isinstance(field, str) or field not in form._keys:
+            raise _misuse(func, "ValueError", f"notes names an unknown field {field!r}")
+        try:
+            notes[field] = check_text(text, f"the note for '{field}'", '"200 values"')
+        except DeclarationError as error:
+            raise _misuse(func, "TypeError", str(error)) from None
+    return notes
 
 
 def run_layout(decl, form: Form) -> Layout | None:
@@ -437,6 +504,63 @@ def run_confirm(decl, form: Form) -> list:
     return lines
 
 
+def file_hook(decl, file: str):
+    """The ``from_file`` function of the heading whose file field is ``file``, or None."""
+    return next((f for n, f in decl.from_files.values() if n == file), None)
+
+
+def run_file_fields(decl, form: Form, new: bool, file: str) -> dict:
+    """``{"fields": {name: {"choices", "value", "shown"}}, "notes": {field: text}}`` from the hook of ``file``'s heading.
+    A hook that raises is a problem on its file field; any other mistake is a
+    ``PluginError``. ``value`` is sent only when ``new``."""
+    func = file_hook(decl, file)
+    try:
+        if func is None:
+            raise ValueError("no from_file heading on this field")
+        returned = func(form, new)
+        notes = {}
+        if isinstance(returned, Noted):
+            notes, returned = returned.notes, returned.result
+    except Exception as exc:
+        problem = {"field": file, "message": str(exc) or type(exc).__name__}
+        return {"fields": {}, "problems": [problem]}
+    if not isinstance(returned, dict):
+        raise _misuse(
+            func,
+            "TypeError",
+            f"from_file returns {{field: FromFile(...)}}; got {returned!r}",
+        )
+    members = {p.name for p in decl.spec.parameters if p.from_file == file} - {file}
+    fields: dict = {}
+    for name, one in returned.items():
+        if name not in members:
+            raise _misuse(
+                func,
+                "ValueError",
+                f"from_file returned '{name}': not a field under {file}'s heading",
+            )
+        if not (
+            isinstance(one, FromFile)
+            and isinstance(one.shown, bool)
+            and (one.choices is None or isinstance(one.choices, (list, tuple)))
+        ):
+            raise _misuse(
+                func, "TypeError", f"'{name}': give FromFile(choices, value, shown)"
+            )
+        if one.choices is not None and one.value not in (None, *one.choices):
+            raise _misuse(
+                func,
+                "ValueError",
+                f"'{name}': value {one.value!r} is not among its choices",
+            )
+        fields[name] = {
+            "choices": None if one.choices is None else list(one.choices),
+            "value": one.value if new else None,
+            "shown": one.shown,
+        }
+    return {"fields": fields, "notes": _notes(func, form, notes)}
+
+
 # the most levels of a role a worker sends for a preview; the core keeps the full count
 PLAN_POINTS = 20_000
 
@@ -469,17 +593,18 @@ def _levels_of(decl, given) -> list:
 
 
 def run_plan(decl, form: Form) -> dict:
-    """What ``decl.plan(form)`` says the run sets: ``{"levels": {key: [float, ...]}, "seconds", "points"}``.
+    """What ``decl.plan(form)`` says the run sets: ``{"levels": {key: [float, ...]}, "seconds", "points", "rows"}``.
 
     ``plan`` returns either ``{key: [level, ...]}`` (the levels the run sets, in order) or
     ``{"levels": {key: [...]}, "seconds": 90.0}``, which adds the time the run is expected to take
     and ``"points": 861``, the number of points it measures (the longest list when not given);
-    ``seconds`` and ``points`` are None for the first shape. The second shape is the one whose
+    ``"rows": 200``, the points of one repeat (the page's "row 41 of 200"; a run of repeats
+    says it, else None); ``seconds``, ``points`` and ``rows`` are None for the first shape. The second shape is the one whose
     ``"levels"`` is itself a dict (a parameter may be called ``levels``). A key is a pick
     (``"sine"``, or ``"aux[1]"`` in a list of instruments) or a parameter's name; any other is
     refused, a whole list of instruments too. No ``plan`` (or None returned) has no levels.
     """
-    empty = {"levels": {}, "seconds": None, "points": None}
+    empty = {"levels": {}, "seconds": None, "points": None, "rows": None}
     if decl.plan is None:
         return empty
     returned = _call(decl.plan, form)
@@ -493,12 +618,12 @@ def run_plan(decl, form: Form) -> dict:
         raise refuse(
             f'a dict {{role: [levels]}} or {{"levels": ..., "seconds": ...}}; got {returned!r}'
         )
-    seconds = points = None
+    seconds = points = rows = None
     if isinstance(returned.get("levels"), dict):
-        extra = sorted(set(returned) - {"levels", "seconds", "points"}, key=str)
+        extra = sorted(set(returned) - {"levels", "seconds", "points", "rows"}, key=str)
         if extra:
             raise refuse(
-                f"only 'levels', 'seconds' and 'points'; got '{extra[0]}' as well"
+                f"only 'levels', 'seconds', 'points' and 'rows'; got '{extra[0]}' as well"
             )
         seconds = returned.get("seconds")
         if seconds is not None and (
@@ -516,6 +641,11 @@ def run_plan(decl, form: Form) -> dict:
             isinstance(points, bool) or not isinstance(points, int) or points < 0
         ):
             raise refuse(f"'points' as a whole number, 0 or more; got {points!r}")
+        rows = returned.get("rows")
+        if rows is not None and (
+            isinstance(rows, bool) or not isinstance(rows, int) or rows < 0
+        ):
+            raise refuse(f"'rows' as a whole number, 0 or more; got {rows!r}")
         returned = returned["levels"]
     names = [p.name for p in decl.spec.parameters]
     picks = [
@@ -535,7 +665,7 @@ def run_plan(decl, form: Form) -> dict:
         if not isinstance(given, (list, tuple)):
             raise refuse(f"a list of numbers for '{key}'; got {given!r}")
         levels[key] = _levels_of(decl, given)
-    return {"levels": levels, "seconds": seconds, "points": points}
+    return {"levels": levels, "seconds": seconds, "points": points, "rows": rows}
 
 
 def thin_levels(levels: dict, limit: int = PLAN_POINTS) -> tuple:

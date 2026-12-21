@@ -23,7 +23,7 @@ from nanoapp_core.problems import Problem
 from nanoapp_core.wiring import Candidate
 from PySide6.QtCore import QObject
 
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import Bridge, action, state
 from nanoapp.bridges.context import AppContext, log
 from nanoapp.bridges.experiments import _kind_label
@@ -233,7 +233,7 @@ class ExperimentConnections(Bridge):
                     "name": decl.name,
                     "kind": decl.kind,
                     "kindLabel": _kind_label(decl.kind, language, self._labels),
-                    "label": in_language(decl.label, language) or decl.name,
+                    "label": say(decl.label, language) or decl.name,
                     "shape": decl.shape,
                     "choice": choice,
                     "how": how if choice else "",

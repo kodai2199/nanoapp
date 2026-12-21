@@ -204,3 +204,50 @@ def test_every_placeholder_is_a_fact_the_constructions_give() -> None:
 def test_no_entry_is_unused() -> None:
     unused = CODES - _strings()
     assert not unused, f"entries no source names: {sorted(unused)}"
+
+
+@pytest.mark.parametrize(
+    ("size", "limit_kb", "en", "it"),
+    [
+        (14_100_000, 10_240, "pulses.csv is 14 MB, over the 10 MB limit", "pulses.csv pesa 14 MB, oltre il limite di 10 MB"),
+        (2048, 1, "pulses.csv is 2 kB, over the 1 kB limit", "pulses.csv pesa 2 kB, oltre il limite di 1 kB"),
+        (10_500_000, 10_240, "pulses.csv is 11 MB, over the 10 MB limit", "pulses.csv pesa 11 MB, oltre il limite di 10 MB"),
+    ],
+)  # fmt: skip
+def test_a_file_too_large_says_its_name_its_size_and_the_limit(
+    size, limit_kb, en, it
+) -> None:
+    said = words(
+        Problem("too-large", {"name": "pulses.csv", "size": size, "max_kb": limit_kb})
+    )
+    assert said == {"en": en, "it": it}
+
+
+def test_a_missing_file_names_the_field_in_each_language() -> None:
+    label = {"en": "Pulse file", "it": "File degli impulsi"}
+    assert words(Problem("missing-file", {"label": label})) == {
+        "en": "Choose a file for \u201cPulse file\u201d",
+        "it": "Scegliere un file per \u201cFile degli impulsi\u201d",
+    }
+
+
+def test_a_size_that_rounds_up_to_1024_kb_reads_1_mb() -> None:
+    said = words(
+        Problem("too-large", {"name": "a.csv", "size": 1023 * 1024 + 5, "max_kb": 512})
+    )
+    assert said["en"] == "a.csv is 1 MB, over the 512 kB limit"
+
+
+def test_the_sdk_and_the_catalog_say_a_file_refusal_alike() -> None:
+    from nanoapp_sdk.spec import ParamSpec
+    from nanoapp_sdk.values import sentence
+
+    spec = ParamSpec(
+        name="f", type="file", label={"en": "Pulse file", "it": "File"}, max_kb=512
+    )
+    missing = Problem("missing-file", {"label": spec.label})
+    assert sentence(spec, None, missing) == words(missing)["en"]
+    big = Problem(
+        "too-large", {"name": "p.csv", "size": 3 * 1024 * 1024, "max_kb": 512}
+    )
+    assert sentence(spec, None, big) == words(big)["en"]

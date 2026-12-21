@@ -12,7 +12,7 @@ from PySide6.QtCore import Qt
 from tools.fakes import run as run_fake
 from nanoapp.bridges import run as run_module
 from tests.runs_support import runs_module
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from tests.bridges_support import until
 from tests.harness.page import go, open_page, open_run
 from tests.harness.screen import ctrl_cap
@@ -50,7 +50,7 @@ def commands(screen: ExperimentsScreen) -> list[str]:
 def names(screen: ExperimentsScreen) -> tuple[str, str, str]:
     """The fake's three offers: one that can start, one blocked, one unreadable."""
     offers = screen.seams.scene.offers
-    first, second, third = (in_language(offer.name, "en") for offer in offers[:3])
+    first, second, third = (say(offer.name, "en") for offer in offers[:3])
     return first, second, third
 
 

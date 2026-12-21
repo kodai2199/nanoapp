@@ -414,3 +414,87 @@ def test_with_pyvisa_py_only_gpib_is_asked(monkeypatch):
 
     monkeypatch.setattr(PyVisaLibrary, "list_resources", every_interface)
     assert isinstance(link.list_resources(), list)
+
+
+@experiment(name="Edge", columns={"v": "V"})
+def edge(run, out: kinds.SourceMeter):
+    out.jump(20.0)
+    run.emit(v=out.measure_voltage())
+
+
+@experiment(name="Level check", columns={"v": "V"})
+def level_check(run, out: kinds.SourceMeter):
+    out.check_level(30.0)
+    run.emit(v=0.0)
+
+
+def test_jump_is_one_command(connect):
+    meter, fake = connect("2420")
+    run(
+        meter,
+        "out",
+        edge,
+        limits={"max_edge": 25.0, "max_step": 1.0, "max_voltage": 40.0},
+    )
+    sets = [line for line in fake.writes if line.startswith(":SOUR:VOLT:LEV")]
+    assert float(sets[0].split()[1]) == 20.0  # one command up, not 1 V steps
+    assert float(sets[1].split()[1]) == 19.0  # the walk back to 0 V keeps its steps
+
+
+def test_check_level_uses_envelope(connect):
+    meter, fake = connect("2420")
+    result = testing.start(
+        level_check,
+        roles={"out": (meter, "out")},
+        limits={"current_limit": 3.0, "max_voltage": 100.0},
+    ).wait()
+    assert result.state == "failed" and "envelope" in result.error.message
+    assert fake.level.get("out", 0.0) == 0.0  # nothing was driven
+    ok = testing.start(
+        level_check,
+        roles={"out": (meter, "out")},
+        limits={"current_limit": 1.0, "max_voltage": 100.0},
+    ).wait()
+    assert ok.state == "done", ok.error
+
+
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_output_check_on_stops(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    state = ":OUTP:STAT?" if model == "2420" else f"print(smu{channel}.source.output)"
+
+    @experiment(name="Switched", columns={"v": "V"})
+    def switched(run, out: kinds.SourceMeter):
+        out.set_voltage(2.0)
+        fake.output[channel] = False  # someone presses the front panel
+        run.emit(v=out.measure_voltage())
+
+    result = testing.start(
+        switched,
+        roles={"out": (meter, channel)},
+        switches={"out": {"output_check": True}},
+    ).wait()
+    assert result.state == "failed" and result.error.type == "OutputOff"
+    assert result.error.message == "The out's output was switched off during the run"
+    assert fake.level[channel] == 0.0
+    assert state in fake.all_lines()
+
+
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_output_check_off_goes_on(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+
+    @experiment(name="Switched", columns={"v": "V"})
+    def switched(run, out: kinds.SourceMeter):
+        out.set_voltage(2.0)
+        fake.output[channel] = False
+        run.emit(v=out.measure_voltage())
+
+    before = len(fake.lines)
+    result = testing.start(switched, roles={"out": (meter, channel)}).wait()
+    assert result.state == "done", result.error
+    asked = ":OUTP:STAT?" if model == "2420" else "source.output)"
+    # the output state is asked once, at first use, never again per reading
+    assert sum(asked in t for t in fake.all_lines()[before:]) == 1

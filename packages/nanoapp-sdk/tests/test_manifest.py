@@ -4,6 +4,7 @@ import sys
 import tomllib
 
 import pytest
+from nanoapp_sdk.spec import FORMAT
 
 from nanoapp_sdk import ParameterError
 
@@ -53,7 +54,7 @@ SOURCE_METER_METHODS = [
 DECLARED = {
     "entry": "transfer_curve:transfer_curve",
     "kind": "experiment",
-    "format": 3,
+    "format": FORMAT,
     "name": "Transfer curve",
     "roles": [
         {"name": "gate", "kind": "SourceMeter", "methods": SOURCE_METER_METHODS},

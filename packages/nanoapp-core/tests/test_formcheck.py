@@ -11,12 +11,13 @@ import pytest
 from nanoapp_core import environments, formcheck
 from nanoapp_core.formcheck import FormCheck
 from nanoapp_core.runcontrol import Pick, Request
+from nanoapp_sdk.spec import RoleSpec
 
 from core_support.roles import ENV, REAL_PLUGINS, TEST_PLUGINS, sweep
 from core_support.runner import alive
 
 FOLDERS = [TEST_PLUGINS, REAL_PLUGINS]
-PULSES = "pulses:pulses:pulses"
+PULSE_CHECK = "pulse-check:pulse_check:pulse_check"
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {"lockin": ["lockin1:ref"], "sources": SRC, "meter": []}
 INNER = {"use": "inner", "start": 0.0, "stop": 1.0, "points": 3}
@@ -213,7 +214,7 @@ def test_plan_of_an_unknown_experiment_is_a_problem_not_a_crash(make):
 
 def test_a_file_is_checked_by_the_core_then_by_the_author(make):
     check = make({"gate": ["m:a"], "bias": ["m:b"]})
-    request = lambda f, **v: Request(PULSES, {"voltages": f, **v})  # noqa: E731
+    request = lambda f, **v: Request(PULSE_CHECK, {"voltages": f, **v})  # noqa: E731
     form = check.form(request(csv()))
     assert form.ok, form
     lines = check.confirm(request(csv())).lines
@@ -227,7 +228,10 @@ def test_a_file_is_checked_by_the_core_then_by_the_author(make):
     ]
     changed = {**csv(), "sha256": hashlib.sha256(b"x").hexdigest()}
     assert [p["code"] for p in check.form(request(changed)).problems] == ["changed"]
-    assert check.form(Request(PULSES, {})).problems[0]["code"] == "missing-file"
+    none = check.form(Request(PULSE_CHECK, {})).problems[0]
+    assert none["code"] == "missing-file"
+    assert "\u201c?\u201d" not in none["message"]
+    assert none["message"].startswith("Choose a file for \u201c")
     assert check.pids() == pids  # all of it on the one worker
     # the author's own check reads the file's rows
     rows = check.form(request(csv(b"0.0\nabc\n")))
@@ -349,3 +353,77 @@ def test_a_form_worker_is_stamped_with_the_plugins_python_files(tmp_path):
     assert formcheck._stamp(folder) is not None
     (folder / "pyproject.toml").unlink()
     assert formcheck._stamp(folder) is None
+
+
+def test_limits_reach_the_form():
+    """Every pick the worker is asked about carries its channel's merged limits."""
+    decls = (
+        RoleSpec("gate", "SourceMeter"),
+        RoleSpec("sources", "SourceMeter", shape="list"),
+    )
+    chosen = [
+        formcheck.Chosen("gate", "gate", None, "smu1:a", {}, None),
+        formcheck.Chosen("sources[0]", "sources", 0, "smu1:b", {}, None),
+    ]
+    table = {
+        "smu1:a": {
+            "limits": {"max_voltage": 5.0, "max_edge": 1.0},
+            "model": "Meter",
+            "switches": {"s": {"label": {"en": "S", "it": "S"}, "on": True}},
+        }
+    }
+    sent = formcheck.roles_payload(
+        decls,
+        chosen,
+        facts=lambda text: table.get(
+            text, {"limits": {}, "model": None, "switches": {}}
+        ),
+    )
+    assert sent["gate"]["limits"] == {"max_voltage": 5.0, "max_edge": 1.0}
+    assert sent["gate"]["model"] == "Meter"
+    assert sent["gate"]["switches"]["s"]["on"] is True
+    assert sent["sources"][0]["limits"] == {} and sent["sources"][0]["model"] is None
+    bare = formcheck.roles_payload(decls, chosen)["gate"]
+    assert not {"limits", "model", "switches"} & set(bare)
+
+
+def test_file_fields_passed_through(make):
+    """The worker's answer comes as it was sent; `new` reaches the author's hook."""
+    request = Request("scenarios:scenarios:reads_file", {"table": csv(b"x y z")})
+    result = make().file_fields(request, "table", new=True)
+    assert result.error is None and result.problems == ()
+    assert result.fields == {
+        "mode": {"choices": ["x", "y", "z"], "value": "x", "shown": True}
+    }
+    assert (
+        make().file_fields(request, "table", new=False).fields["mode"]["value"] is None
+    )
+    missing = make().file_fields(
+        Request("scenarios:scenarios:reads_file", {}), "table", new=True
+    )
+    assert fields(missing.problems) == ["table"] and missing.fields == {}
+    unknown = make().file_fields(request, "mode", new=True)
+    assert fields(unknown.problems) == ["mode"] and unknown.fields == {}
+
+
+def test_notes_come_from_the_hook_and_from_the_check(make):
+    """A hook's or a check's notes reach the result; a failed check gives none (None)."""
+    request = Request("scenarios:scenarios:reads_file", {"table": csv(b"x y z")})
+    assert make().file_fields(request, "table", new=True).notes == {
+        "table": {"en": "3 rows", "it": "3 righe"}
+    }
+    form = make().form(request)
+    assert form.error is None and form.notes == {"mode": "mode is a"}
+    # a check that did not run (a field problem) gives none: no note on old values
+    assert make().form(Request("scenarios:scenarios:reads_file", {})).notes == {}
+    assert formcheck._notes_after({"type": "Busy"}) is None  # Busy keeps the last
+    assert formcheck._notes_after({"type": "Timeout"}) == {}
+
+
+def test_file_fields_overrun(make):
+    """The hook has the form hooks' limit: the SDK answers `Timeout`, the worker is dropped."""
+    check = make()
+    request = Request("keeps:keeps:file_hangs", {"table": csv()})
+    first = check.file_fields(request, "table", new=True)
+    assert first.error["type"] == "Timeout" and first.fields == {}
+    assert check.pids() == []

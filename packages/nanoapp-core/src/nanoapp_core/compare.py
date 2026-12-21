@@ -15,6 +15,7 @@ from pathlib import Path
 
 from nanoapp_core import palette, quantity
 from nanoapp_core.analyses import column_numbers, going, same_unit
+from nanoapp_core.languages import DEFAULT_LANGUAGE
 from nanoapp_core.errors import ProblemValueError, Refused
 from nanoapp_core.export import _no_numbers, write_table, free_path
 from nanoapp_core.names import folder_name, natural_key, plain_text
@@ -24,8 +25,11 @@ from nanoapp_core.plotmodel import (
     MAX_CURVES,
     LineSpec,
     Part,
-    lines_model,
+    PlotOptions,
     plot_spec,
+    say,
+    spoken,
+    start_log,
 )
 from nanoapp_core.table import StoredRun
 
@@ -77,6 +81,12 @@ class ComparedPlot:
     log_y: bool
     directions: bool
     series: list[Series]
+    # the author's, but for the colours: a run has its own
+    options: PlotOptions = field(default_factory=PlotOptions)
+    y2: list[list[Series]] = field(
+        default_factory=list
+    )  # a series per run for each right-axis column
+    y2_units: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -91,6 +101,8 @@ class Comparison:
     clashes: list[tuple[str, str, list[tuple[str, str, str]]]] = field(
         default_factory=list
     )
+    # plots not in every run, left out: (x, y, the declared title or None); one note for them all
+    left_out: list[tuple[str, str, object]] = field(default_factory=list)
 
 
 def _line_spec(plot: object) -> LineSpec | None:
@@ -125,6 +137,34 @@ def shared_plots(runs: Sequence[StoredRun]) -> list:
         seen.add(key)
         found.append(plot)
     return found
+
+
+def unshared_plots(runs: Sequence[StoredRun]) -> list[tuple[str, str, object]]:
+    """The line plots some run declares and not every run does: ``(x, y, title)``, in the order
+    the runs list them, each once."""
+    shared = {(s.x, s.ys[0]) for p in shared_plots(runs) if (s := _line_spec(p))}
+    found: dict[tuple[str, str], object] = {}
+    for run in runs:
+        for plot in run.record.get("plots") or []:
+            spec = _line_spec(plot)
+            key = (spec.x, spec.ys[0]) if spec else None
+            if key and key not in shared and key not in found:
+                found[key] = spec.options.title
+    return [(x, y, title) for (x, y), title in found.items()]
+
+
+def _left_out_note(left_out: Sequence[tuple[str, str, object]], runs) -> str:
+    """The sentence for the plots not in every run, named in English."""
+    names = {}
+    for run in runs:
+        for column in run.record.get("columns") or ():
+            if isinstance(column, Mapping) and column.get("label"):
+                names.setdefault(column["name"], say(column["label"], DEFAULT_LANGUAGE))
+    named = [
+        say(title, DEFAULT_LANGUAGE) or f"{names.get(y, y)} against {names.get(x, x)}"
+        for x, y, title in left_out
+    ]
+    return f"Not in every run, left out: {'; '.join(named)}."
 
 
 def _name(run: StoredRun) -> str:
@@ -334,12 +374,13 @@ def compare(
     for plot in shared_plots(runs):
         spec = _line_spec(plot)
         assert spec is not None
-        y = spec.ys[0]
+        y, y2 = spec.ys[0], spec.options.y2
         units = runs[0].units
         clash = [
             (name, units.get(name, ""), run.units.get(name, ""))
-            for name in (spec.x, y)
-            for run in runs[1:]
+            for name in (spec.x, y, *y2)
+            for run, table in zip(runs[1:], tables[1:])
+            if name in table.schema.names  # a missing column is said where it is read
             if not same_unit(units.get(name, ""), run.units.get(name, ""))
         ]
         if clash:
@@ -347,27 +388,30 @@ def compare(
             clashes.append((spec.x, y, clash))
             log.warning(notes[-1])
             continue
-        series = []
-        for n, (run, table) in enumerate(zip(runs, tables)):
-            try:
-                xs = _points(run, table, spec.x, units)
-                ys = _points(run, table, y, units)
-            except ProblemValueError as error:  # a column that is text, or missing
-                _no_numbers(y, spec.x, error.problem.facts["column"])
-                xs, ys = [], []
-            by_values = None
-            if spec.by is not None and spec.by in table.schema.names and xs:
-                by_values = table.column(spec.by).to_pylist()
-            series.append(
-                Series(
-                    _name(run),
-                    labels[n],
-                    palette.curve_colour(steps[1][n] if steps else n),
-                    xs,
-                    ys,
-                    _segments(spec, xs, by_values) if xs else [],
+        found = []
+        for column in (y, *y2):
+            series = []
+            for n, (run, table) in enumerate(zip(runs, tables)):
+                try:
+                    xs = _points(run, table, spec.x, units)
+                    ys = _points(run, table, column, units)
+                except ProblemValueError as error:  # a column that is text, or missing
+                    _no_numbers(column, spec.x, error.problem.facts["column"])
+                    xs, ys = [], []
+                by_values = None
+                if spec.by is not None and spec.by in table.schema.names and xs:
+                    by_values = table.column(spec.by).to_pylist()
+                series.append(
+                    Series(
+                        _name(run),
+                        labels[n],
+                        palette.curve_colour(steps[1][n] if steps else n),
+                        xs,
+                        ys,
+                        _segments(spec, xs, by_values) if xs else [],
+                    )
                 )
-            )
+            found.append(series)
         plots.append(
             ComparedPlot(
                 folder_name(f"{spec.x}-{y}", fallback="plot"),
@@ -378,51 +422,67 @@ def compare(
                 spec.log_x,
                 spec.log_y,
                 spec.directions,
-                series,
+                found[0],
+                spec.options._replace(colors={}),
+                found[1:],
+                [units.get(name, "") for name in y2],
             )
         )
+    left_out = unshared_plots(runs)
+    if left_out:
+        notes.append(_left_out_note(left_out, runs))  # last: notes[n] is clashes[n]
+        log.warning(notes[-1])
     shown_names = list(run_names) if run_names else [_name(run) for run in runs]
-    return Comparison(shown_names, labels, plots, notes, clashes)
+    return Comparison(shown_names, labels, plots, notes, clashes, left_out)
 
 
 def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
     """One PNG per shared plot, ``compare-x-y.png``: the run export's look, the legend
     inside, y linear or log as the plot says (|y| on a log axis). Returns the files
     written; never overwrites one."""
-    from nanoapp_core.export import _new_axes, _save_figure, paint_lines
+    from nanoapp_core.export import _new_axes, _save_figure, paint_curves
 
     out = Path(out_folder)
     out.mkdir(parents=True, exist_ok=True)
     written = []
     for plot in comparison.plots:
         figure, axes = _new_axes()
-        units = {plot.x: plot.x_unit, plot.y: plot.y_unit}
-        curves = [
-            (
-                # a legend of parameters names quantities (V_ds); a run's name is the user's own
-                s.label
-                if s.label == comparison.runs[n]
-                else quantity.mathtext(s.label),
-                s.x,
-                s.y,
-                s.colour,
-                [Part(g.direction, g.cycle, g.rows, g.curve) for g in s.segments],
-            )
-            for n, s in enumerate(plot.series)
-        ]
-        paint_lines(
+        options = spoken(plot.options, DEFAULT_LANGUAGE)
+        units = {
+            plot.x: plot.x_unit,
+            plot.y: plot.y_unit,
+            **dict(zip(options.y2, plot.y2_units)),
+        }
+
+        def curves(series: list[Series]) -> list[tuple]:
+            # a parameter legend names quantities (V_ds); a run's name is the user's own
+            return [
+                (
+                    s.label
+                    if s.label == comparison.runs[n]
+                    else quantity.mathtext(s.label),
+                    s.x,
+                    s.y,
+                    s.colour,
+                    [Part(g.direction, g.cycle, g.rows, g.curve) for g in s.segments],
+                )
+                for n, s in enumerate(series)
+            ]
+
+        right = [("", *c[1:]) for group in plot.y2 for c in curves(group)]
+        paint_curves(
             axes,
-            lines_model(
-                curves,
-                plot.x,
-                [plot.y],
-                units,
-                plot.log_x,
-                plot.log_y,
-                plot.directions,
-            ),
+            plot.x,
+            ([plot.y], curves(plot.series)),
+            (list(options.y2), right) if options.y2 else None,
+            options,
+            units,
+            (*start_log(plot), plot.directions),
         )
-        axes.set_title(f"Comparison of {len(plot.series)} runs")
+        title = f"Comparison of {len(plot.series)} runs"
+        axes.set_title(
+            f"{quantity.mathtext(options.title)} · {title}" if options.title else title
+        )
         path = free_path(out, f"compare-{plot.name}.png")
         _save_figure(figure, path)
         written.append(path)

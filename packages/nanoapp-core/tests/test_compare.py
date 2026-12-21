@@ -68,13 +68,13 @@ def param(name: str, value: object, unit: str = "") -> dict:
 
 def spy_axes(monkeypatch) -> list:
     seen: list = []
-    real = export_module.paint_lines
+    real = export_module.paint_curves
 
     def spy(axes, *args, **kwargs):
         real(axes, *args, **kwargs)
         seen.append(axes)
 
-    monkeypatch.setattr(export_module, "paint_lines", spy)
+    monkeypatch.setattr(export_module, "paint_curves", spy)
     return seen
 
 
@@ -280,6 +280,37 @@ def test_png_directions_draw_backward_dashed(tmp_path: Path, monkeypatch) -> Non
     assert colours[4] == palette.curve_colour(1)
 
 
+def test_png_draws_the_right_axis_and_follows_the_start_keys(
+    tmp_path: Path, monkeypatch
+) -> None:
+    plot = {
+        "x": "vg",
+        "y": "ids",
+        "y2": "ig",
+        "title": "Gate_g",
+        "y2_title": "Leak",
+        "start": {"log_y": True},
+        "lines": [{"y": 2e-9}],
+    }
+    runs = [
+        make(tmp_path / n, plots=[plot], vds=v) for n, v in (("a", 1.0), ("b", 2.0))
+    ]
+    seen = spy_axes(monkeypatch)
+    write_png(compare(runs), tmp_path / "out")
+    (left,) = seen
+    right = left.figure.axes[1]
+    assert left.get_yscale() == right.get_yscale() == "log"  # the start key, both sides
+    assert right.get_ylabel() == "Leak [A]" and left.get_title().startswith(
+        r"Gate$_\mathregular{g}$ · "
+    )
+    assert len(left.get_lines()) == 3 and len(right.get_lines()) == 2  # a curve a run
+    assert [ln.get_color() for ln in right.get_lines()] == [
+        palette.curve_colour(0),
+        palette.curve_colour(1),
+    ]
+    assert len(right.get_legend().get_texts()) == 2  # one entry a run, not a run a side
+
+
 def test_csv_columns_and_rows(tmp_path: Path) -> None:
     plots = [{"x": "vg", "y": "ids", "directions": True}, ["vg", "ig"]]
     runs = [
@@ -373,3 +404,29 @@ def test_a_plot_whose_units_are_not_the_same_quantity_is_left_out_and_said(
         result.clashes
     )  # the facts behind the sentence, for a window to say its own way
     assert (x, y) == ("vg", "ig") and found == [("ig", "A", "V")]
+
+
+def test_a_plot_with_right_axis_columns_is_shared_with_a_series_each(
+    tmp_path: Path,
+) -> None:
+    plots = [{"x": "vg", "y": "ids", "y2": ["ig", "vds"]}]
+    runs = [make(tmp_path / n, name=n, plots=plots) for n in "ab"]
+    (one,) = compare(runs).plots
+    assert [[s.run for s in group] for group in one.y2] == [["a", "b"], ["a", "b"]]
+    assert one.y2_units == ["A", "V"] and not one.options.colors
+
+
+def test_a_run_without_a_right_axis_column_is_left_out_of_it_not_called_a_unit_clash(
+    tmp_path: Path,
+) -> None:
+    plots = [{"x": "vg", "y": "ids", "y2": ["ig"]}]
+    plain = [c for c in COLUMNS if c["name"] != "ig"]
+    points = [{"vds": 0.1, "vg": v, "ids": 1e-9} for v in (0.0, 1.0)]
+    runs = [
+        make(tmp_path / "a", name="a", plots=plots),
+        make(tmp_path / "b", name="b", plots=plots, columns=plain, points=points),
+    ]
+    result = compare(runs)
+    assert not result.notes and not result.clashes
+    (one,) = result.plots
+    assert [len(s.x) for s in one.y2[0]] == [3, 0]  # b has no ig: nothing drawn for it

@@ -48,6 +48,7 @@ def start(
     stop_after=None,
     at_end=None,
     runs=None,
+    switches=None,
 ):
     """Start an experiment or an analysis on another thread and return a handle at once.
 
@@ -71,7 +72,8 @@ def start(
     meter, is refused with ``ParameterError`` asking for ``roles``. ``limits`` is passed
     with this run only. ``stop_after=N`` presses Stop after N points. ``at_end`` maps a role
     argument (or one item of a list, ``"sources[1]"``) to ``"zero"`` or ``"keep"``: how the run
-    leaves it (see ``result.kept``). A refused parameter, binding or limit raises
+    leaves it (see ``result.kept``). ``switches`` maps a role argument to
+    ``{switch name: bool}`` (``self.switches[channel]``). A refused parameter, binding or limit raises
     ``ParameterError`` here, on the calling thread, before the thread starts.
 
     An analysis (``@analysis``) is run on ``runs=[...]``: each item a dict ``{"name", "columns":
@@ -136,7 +138,7 @@ def start(
             decl, params, {}, limits, stop_after, None, inputs=_input_runs(decl, runs)
         )
     roles = _with_defaults(decl, roles)
-    return _launch(decl, params, roles, limits, stop_after, at_end)
+    return _launch(decl, params, roles, limits, stop_after, at_end, switches=switches)
 
 
 def _launch(
@@ -149,6 +151,7 @@ def _launch(
     inputs=None,
     on_event=None,
     before=None,
+    switches=None,
 ):
     """Check a run's request, then start it on a thread; the one way a run is started.
 
@@ -159,20 +162,22 @@ def _launch(
     """
     if inputs is None:
         fill_values(decl.spec.parameters, params)
-        bind(decl, roles, limits, at_end)
+        bind(decl, roles, limits, at_end, switches)
     else:
         for fields, _runs in inputs:
             fill_values(decl.spec.parameters, {**(params or {}), **fields})
     if before is not None:
         before()
-    return _Handle(decl, params, roles, limits, stop_after, at_end, inputs, on_event)
+    return _Handle(
+        decl, params, roles, limits, stop_after, at_end, inputs, on_event, switches
+    )
 
 
-def _form_of(experiment, params, roles):
+def _form_of(experiment, params, roles, switches=None):
     """The ``decl`` and ``Form`` of an experiment for these values and instruments."""
     decl = _spec_of(experiment)
     values = fill_values(decl.spec.parameters, params)
-    bindings = bind(decl, _with_defaults(decl, roles), None)
+    bindings = bind(decl, _with_defaults(decl, roles), None, None, switches)
     return decl, build_form(decl, values, _roles_data(decl, bindings))
 
 
@@ -217,7 +222,7 @@ def _as_raised(call, decl, form, what):
         ) from None
 
 
-def check(experiment, *, params=None, roles=None):
+def check(experiment, *, params=None, roles=None, switches=None):
     """The problems the experiment's ``check`` finds: ``[{"field", "message"}]``, in order.
 
     ``params`` and ``roles`` are as for ``start``: a driver, ``(driver, channel)``,
@@ -240,11 +245,11 @@ def check(experiment, *, params=None, roles=None):
         >>> testing.check(top)
         []
     """
-    decl, form = _form_of(experiment, params, roles)
+    decl, form = _form_of(experiment, params, roles, switches)
     return _as_raised(run_check, decl, form, "check")
 
 
-def layout(experiment, *, params=None, roles=None):
+def layout(experiment, *, params=None, roles=None, switches=None):
     """The ``Layout`` the experiment's ``layout`` gives for these values, or None without one.
 
     Arguments as for ``check``. A refused layout raises as it would fail a run.
@@ -260,14 +265,15 @@ def layout(experiment, *, params=None, roles=None):
         >>> list(testing.layout(many, params={"n": 3}).columns)
         ['v0', 'v1', 'v2']
     """
-    decl, form = _form_of(experiment, params, roles)
+    decl, form = _form_of(experiment, params, roles, switches)
     return _as_raised(run_layout, decl, form, "layout")
 
 
-def confirm(experiment, *, params=None, roles=None):
+def confirm(experiment, *, params=None, roles=None, switches=None):
     """The lines the experiment's ``confirm`` shows before a run: text or language dicts.
 
-    Arguments as for ``check``. An experiment without ``confirm`` has no lines.
+    Arguments as for ``check``. An experiment without ``confirm`` has no lines. Each pick carries
+    its driver's ``model`` and ``switches``; ``switches`` is as for ``start`` (``{role: {name: bool}}``).
 
     Example:
 
@@ -279,12 +285,12 @@ def confirm(experiment, *, params=None, roles=None):
         >>> testing.confirm(say, params={"top": 2})
         ['Sweep to 2.0 V']
     """
-    decl, form = _form_of(experiment, params, roles)
+    decl, form = _form_of(experiment, params, roles, switches)
     return _as_raised(run_confirm, decl, form, "confirm")
 
 
-def plan(experiment, *, params=None, roles=None):
-    """What the experiment's ``plan`` says the run sets: ``{"levels": {role: [...]}, "seconds", "points"}``.
+def plan(experiment, *, params=None, roles=None, switches=None):
+    """What the experiment's ``plan`` says the run sets: ``{"levels": {role: [...]}, "seconds", "points", "rows"}``.
 
     Arguments as for ``check``. The levels are the whole lists, in the order the run sets them
     (the app thins them to 20,000 points to draw); ``seconds`` and ``points`` are None unless
@@ -299,9 +305,9 @@ def plan(experiment, *, params=None, roles=None):
         ...     out.set_voltage(0)
         ...     out.set_voltage(top)
         >>> testing.plan(up, params={"top": 2})
-        {'levels': {'out': [0.0, 2.0]}, 'seconds': None, 'points': None}
+        {'levels': {'out': [0.0, 2.0]}, 'seconds': None, 'points': None, 'rows': None}
     """
-    decl, form = _form_of(experiment, params, roles)
+    decl, form = _form_of(experiment, params, roles, switches)
     return _as_raised(run_plan, decl, form, "plan")
 
 
@@ -309,7 +315,16 @@ class _Handle:
     """A run on another thread. See ``start``."""
 
     def __init__(
-        self, decl, params, roles, limits, stop_after, at_end, inputs, on_event
+        self,
+        decl,
+        params,
+        roles,
+        limits,
+        stop_after,
+        at_end,
+        inputs,
+        on_event,
+        switches=None,
     ):
         self._control = Control()
         self._points = []
@@ -329,6 +344,7 @@ class _Handle:
                     on_event=self._on_event,
                     at_end=at_end,
                     inputs=inputs,
+                    switches=switches,
                 )
             except BaseException as exc:  # a fault of the SDK itself, not of the author
                 self._result = Result(state="failed", error=_run_error(exc))

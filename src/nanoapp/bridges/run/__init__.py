@@ -31,7 +31,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication
 
 from nanoapp.bridges._hub import Feed
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import (
     Bridge,
     action,
@@ -48,6 +48,7 @@ from nanoapp.bridges.run.confirm import RunConfirm
 from nanoapp.bridges.run.fields import (
     _field,
     _Form,
+    notes_of,
 )
 from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
@@ -88,7 +89,7 @@ def _measure() -> layout.Measure:
 class Run(Bridge):
     """The form of the opened experiment and the run that goes or went last.
 
-    Form: `experiment`, `values`, `problems` (name -> problem), `name`, `sample`, `notes`,
+    Form: `experiment`, `values`, `problems` (name -> problem), `fieldNotes` (name -> the small text a plugin put under a field, in the app's language), `name`, `sample`, `notes`,
     `folderName`, `nextOpen` (the running form open for edits, for the next run), `plan` (`{levels, counts, points, seconds}` of the levels the run will set, keyed by
     pick or parameter, `{}` when the experiment declares none), `drawings` (heading name, "" for the
     fields with no heading, to the author's paths `[{levels, dashed}]`; `{}` for none), `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
@@ -137,7 +138,10 @@ class Run(Bridge):
     confirming = state(bool, False)
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
+    confirmAdds = state(bool, False)  # the sheet is for adding to the queue
+    reading = state(str, "")  # the file field whose hook is asked about a new file
     files = state("QVariantMap", {})
+    fieldNotes = state("QVariantMap", {})
     plan = state("QVariantMap", {})
     drawings = state("QVariantMap", {})
     nextOpen = state(bool, False)
@@ -161,6 +165,7 @@ class Run(Bridge):
         self._connections: Any = (
             None  # the connections bridge; `use_connections` sets it
         )
+        self.queue_add: Callable[[], None] = lambda: None  # the Queue adds
         self.queue_on: Callable[[], bool] = (
             _never  # the Queue bridge says when it feeds
         )
@@ -217,6 +222,7 @@ class Run(Bridge):
             unavailable=lambda: self.unavailable,
             busy=lambda: self.view["busy"],
             use_layout=lambda ref, layout: self.use_layout(ref, layout),
+            files=lambda: self._edit.files,
         )
         self._plan = RunPlan(
             self,
@@ -285,12 +291,15 @@ class Run(Bridge):
             refused=self._refuse,
             is_leaving=lambda: self.is_leaving(),
             queue_on=lambda: self.queue_on(),
+            added=lambda: self.queue_add(),
             sync_can_start=self._sync_can_start,
             on_changed=lambda: self._watch.on_changed(),
             own_run=self._own_run,
             ran=self._edit.ran,
             shown_started=lambda: self._watch.shown.started,
         )
+        self.ask_add = self._start.ask_add  # the queue's Add: the sheet first
+        self.owed = self._check.owed  # and its wait for a file's hook
         self._asks = RunAsk(
             hub=self._hub,
             get=lambda name: getattr(self, name),
@@ -350,7 +359,7 @@ class Run(Bridge):
     def _own_run(self, ref: str) -> None:
         """The run (going, or last) belongs to experiment `ref`."""
         offer = self._experiments.offer(ref) if ref else None
-        name = in_language(offer.name, self._context.language) if offer else ref
+        name = say(offer.name, self._context.language) if offer else ref
         self._set(runRef=ref, runExperiment=name)
         self._sync_shown()
 
@@ -596,6 +605,8 @@ class Run(Bridge):
         self._plots.relabel()
         if self._offer is not None:
             self._set(experiment=self._edit.experiment_map(self._offer))
+            if self._edit.form is not None:
+                self._set(fieldNotes=notes_of(self._edit.form, self._context.language))
         if self.runRef:
             self._own_run(self.runRef)
         if self.confirming:

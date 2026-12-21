@@ -62,6 +62,39 @@ stopped: 3 points; the instruments are at their safe state
 
 Il numero dopo `stopped:` è il punto in cui Ctrl+C ha fermato la misura e cambia da un’esecuzione all’altra.
 
+## Salti diretti: jump, max_edge e check_level {#edges}
+
+`set_voltage` su un source meter procede a gradini: una variazione più grande di `max_step` viene fatta in più passi, con un’attesa
+fra l’uno e l’altro. Un impulso è il contrario, un solo comando verso il nuovo livello. `jump(volts)` invia esattamente
+un `set_voltage` e non procede mai a gradini:
+
+```python
+--8<-- "plugins/pulses/pulses/measure.py:jump"
+```
+
+Ciò che lascia passare un salto è il `max_edge` del canale, il "Salto diretto massimo" che l’utente imposta sullo
+strumento, in V. È facoltativo e vuoto di default, e in quel caso il canale non ammette salti diretti:
+
+- `jump` solleva `LimitError` se non c’è un `max_edge`, se il livello supera `max_voltage` o se la variazione rispetto
+  all’ultimo livello è più grande di `max_edge`. In nessuno di questi casi viene impostato un livello.
+- Se la misura non ha ancora impostato un livello sul canale, `jump` rilegge prima la tensione per conoscere la variazione.
+- È un punto di controllo come ogni chiamata a uno strumento: Stop e Pausa agiscono anche qui.
+
+Una misura che salta dovrebbe dirlo prima di partire: si controlla la sequenza con `picks[...].limits.get("max_edge")`
+in `check`, come in [Che cosa dice una scelta al codice](roles.md#limits), così l’utente vede la riga troppo grande e
+non una misura fallita.
+
+`check_level(volts)` rifiuta un livello che il canale non può dare e non imposta alcun livello. Se il driver ha un metodo
+`check_level(channel, volts)`, decide lui, e il driver Keithley lo fa rispetto all’inviluppo dello strumento; altrimenti
+il limite è il minore fra `max_voltage` e 200 V. Si chiama all’inizio della misura, sul canale, per rifiutare un
+livello sbagliato prima del primo cambio:
+
+```python
+--8<-- "plugins/keithley/keithley/base.py:check_level"
+```
+
+Il `check_level` di un driver solleva `LimitError` con una frase su cui l’utente può agire.
+
 ## La colonna elapsed {#elapsed}
 
 NanoApp aggiunge a ogni punto una colonna, `elapsed`, con i secondi trascorsi dall’inizio della misura, pause

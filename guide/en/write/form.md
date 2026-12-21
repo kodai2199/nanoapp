@@ -151,10 +151,10 @@ Annotate the parameter `File` and give the suffixes it accepts and its largest s
 has no default.
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:declaration"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:declaration"
 ```
 
-`suffixes` are lower case and start with a dot. `max_kb` is 512 unless given, and at most 1024; a bigger
+`suffixes` are lower case and start with a dot. `max_kb` is 512 unless given, and at most 10240 (10 MB); a bigger
 file is refused.
 
 The form shows **Choose…**{.ui} and the file's name. The file is read when picked. If it changes on disk
@@ -170,8 +170,49 @@ The function gets a `File`:
 | `file.text` | The content as UTF-8 text, byte-order mark dropped. Anything not UTF-8 raises `ParameterError`. |
 | `file.data`, `file.size`, `file.sha256` | The bytes, their number and their hash. |
 
-The SDK does not parse CSV or anything else: reading the rows is plain code of the plugin. The pulses
+The SDK does not parse CSV or anything else: reading the rows is plain code of the plugin. The Pulse check
 experiment has a short function for it and uses it in its check.
+
+## Fill fields from the file {#from-file}
+
+When a file is picked, some fields depend on what is in it: a CSV has columns to choose from, a delimiter, a header. Give
+the heading that holds the file `from_file=("file", fn)`, where `"file"` names the `File` parameter under that heading:
+
+```python
+--8<-- "plugins/pulses/pulses/form.py:from_file_heading"
+```
+
+`fn(form, new)` returns `{field: FromFile(...)}` for the other fields of the heading. `new` is `True` when the file was
+just picked and `False` when the user changed a field and the file is read again. The pulses plugin reads the table and
+answers:
+
+```python
+--8<-- "plugins/pulses/pulses/form.py:from_file"
+```
+
+`FromFile` has three parts, all optional:
+
+- `choices`: the values the field offers (`None` leaves the field as it is).
+- `value`: the value the file suggests. It is applied only when `new` is `True`, so a change the user made is never
+  overwritten; give `None` otherwise.
+- `shown`: `False` hides the field, for a delimiter that means nothing to an Excel file.
+
+The hook runs in the worker like `check`, while the user types: be quick and do not touch the disk, the `File` has the
+bytes. A `value` must be one of the `choices` when both are given. If the hook raises, the error becomes a problem on the file field. An analysis refuses `from_file`: it has no form of its own. A heading has one `from_file`, and the file must be a `File` parameter under that heading; any other form is
+refused when the file loads. The fields it names keep their own `Param`: a `str` field that gets `choices` here still
+needs a default of its own.
+
+### A note under a field {#notes}
+
+Either hook can also put a small line of text under any field of the form, the file field included: return
+`Noted(result, notes)` instead of `result`. `notes` is `{field name: text}`, and a text is a string or
+`{"en": ..., "it": ...}`; the app shows the one in its language. The pulses plugin tells the person how it read the
+file, as in the example above. `check` does it the same way: `return Noted(problems, {"gate": "Limit 5 V"})`, with
+`None` for `problems` when it finds none.
+
+- A note is for what the person should know, not a mistake: a problem still goes in the check's problems.
+- Each answer replaces the last: a field with no note in the answer shows none, and takes no space.
+- A name that is not a field of the form is refused as a mistake of the plugin.
 
 ## Check fields against each other {#check}
 
@@ -180,7 +221,7 @@ give the experiment a `check` function. It gets the form (every parameter, the r
 settings) and returns the problems, each attached to a field:
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:check"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:check"
 ```
 
 - Return a dict of field to message, or `None` (or an empty dict) when all is well. A message is text, or
@@ -210,7 +251,7 @@ Give the experiment a `confirm` function that returns a list of lines (levels ap
 outputs that go on):
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:summary"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:summary"
 ```
 
 **Start**{.ui} then opens **Before this run**{.ui} with the summary, **Start**{.ui} and **Cancel**{.ui};
@@ -218,11 +259,17 @@ outputs that go on):
 function gets the same form as `check`, already passed, and the record of the run keeps the summary. An
 experiment without `confirm` starts at once.
 
+Each picked channel (`form.gate`) also carries facts about its instrument, read-only and known without connecting
+(`check`, `plan` and `confirm` all see them): `limits` (the channel's limits, `{}` for none), `model` (the driver's
+declared name) and `switches`, `{key: {"label": {"en": ..., "it": ...}, "on": True or False}}`: the switches the
+driver declares for the channel, as set on the Instruments page. A channel never shows its address. In a test, give
+the switches with `testing.confirm(experiment, roles=..., switches={"gate": {"output_check": True}})`.
+
 ??? note "Details: queue and series"
     A run added to the queue shows its summary when it is added. A series shows one summary for all its runs,
     and the queue never stops for it later.
 
-Wire both in the decorator, as the pulses declaration above does with `check=check` and `confirm=summary`.
+Wire both in the decorator, as the Pulse check declaration above does with `check=check` and `confirm=summary`.
 
 Next: [columns and plots from the parameters](layout.md).
 
@@ -243,7 +290,7 @@ def up(run, out: kinds.SourceMeter, top: float = Param(1.0)):
 ```
 
 To add the time the run is expected to take and the points it measures, return `{"levels": {...}, "seconds": 90.0, "points": 861}`
-instead (`points` defaults to the longest list). Roles must be the experiment's own, levels must be finite numbers, and a plan that
+instead (`points` defaults to the longest list). Add `"rows": 200`, the points of one repeat, and the page says "repeat 2 of 3 · row 41 of 200" under the plot while the run goes (with one repeat, only "row 41 of 200"). Roles must be the experiment's own, levels must be finite numbers, and a plan that
 returns anything else is refused with a `TypeError` that says so. The page draws at most 20,000 points of a level list, thinned evenly, and counts
 points and time from the whole list. An experiment without `plan` shows no preview box. Try it with `testing.plan(experiment, params=...)`;
 the fet-sweeps plugin declares one for each of its three experiments, and tests that the plan equals what a real run sets.

@@ -70,18 +70,15 @@ def test_open_gives_the_shared_plots_with_a_curve_per_run(compare) -> None:
     assert all(s["feed"].count > 0 for s in series)
 
 
-def test_the_log_axis_is_the_plots_own_and_follows_into_the_figure(
-    compare, tmp_path
-) -> None:
+def test_the_log_axis_is_the_plots_own(compare) -> None:
     bridge, one = compare
     opened(bridge, *two(one))
     feeds = [s["feed"] for s in bridge.plots[0]["series"]]
     assert not any(f.logY for f in feeds)
-    bridge.setLogY(0, True)
+    feeds[0].logY = True  # the switch of the view: every curve of the plot follows
     assert all(f.logY for f in feeds)
     assert not any(s["feed"].logY for s in bridge.plots[1]["series"])
-    assert bridge._comparison.plots[0].log_y is True
-    bridge.setLogY(0, False)
+    feeds[0].logY = False
     assert not any(f.logY for f in feeds)
 
 

@@ -4,7 +4,7 @@ version = "0.3.1"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.12,<0.13"]
+dependencies = ["nanoapp-sdk>=0.13,<0.14"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -28,7 +28,7 @@ entries = ["fet_sweeps:transfer_curve", "fet_sweeps:output_curve", "fet_sweeps:g
 [[tool.nanoapp.declared]]
 entry = "fet_sweeps:transfer_curve"
 kind = "experiment"
-format = 3
+format = 4
 name = { en = "Transfer curve", it = "Curva di trasferimento" }
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -41,9 +41,9 @@ columns = [
   { name = "ig", unit = "A", label = "i_g" },
 ]
 plots = [
-  { x = "vg", y = "ids", directions = true },
-  { x = "vg", y = "ids", log_y = true, directions = true },
-  { x = "vg", y = "ig", directions = true },
+  { x = "vg", y = "ids", directions = true, title = { en = "i_ds against V_g", it = "i_ds in funzione di V_g" } },
+  { x = "vg", y = "ids", log_y = true, directions = true, title = { en = "|i_ds| against V_g", it = "|i_ds| in funzione di V_g" } },
+  { x = "vg", y = "ig", directions = true, title = { en = "i_g against V_g", it = "i_g in funzione di V_g" } },
 ]
 plan = true
 in_name = ["vds"]
@@ -61,7 +61,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "fet_sweeps:output_curve"
 kind = "experiment"
-format = 3
+format = 4
 name = { en = "Output curve", it = "Curva di uscita" }
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -74,8 +74,8 @@ columns = [
   { name = "ig", unit = "A", label = "i_g" },
 ]
 plots = [
-  { x = "vds", y = "ids", by = "vg" },
-  { x = "vds", y = "ig", by = "vg" },
+  { x = "vds", y = "ids", by = "vg", title = { en = "i_ds against V_ds", it = "i_ds in funzione di V_ds" } },
+  { x = "vds", y = "ig", by = "vg", title = { en = "i_g against V_ds", it = "i_g in funzione di V_ds" } },
 ]
 check = true
 plan = true
@@ -94,7 +94,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "fet_sweeps:gate_drain_map"
 kind = "experiment"
-format = 3
+format = 4
 name = { en = "Gate–drain map", it = "Mappa gate–drain" }
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -111,8 +111,8 @@ columns = [
 plots = [
   { map = true, x = "vds", y = "vg", z = "ids", scale = "symmetric", leg = "leg" },
   { map = true, x = "vds", y = "vg", z = "ig", scale = "symmetric", leg = "leg" },
-  { x = "vds", y = "ids", by = "vg", leg = "leg" },
-  { x = "vg", y = "ids", by = "vds", leg = "leg" },
+  { x = "vds", y = "ids", by = "vg", leg = "leg", title = { en = "i_ds against V_ds", it = "i_ds in funzione di V_ds" } },
+  { x = "vg", y = "ids", by = "vds", leg = "leg", title = { en = "i_ds against V_g", it = "i_ds in funzione di V_g" } },
 ]
 check = true
 confirm = true

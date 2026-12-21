@@ -172,6 +172,34 @@ def test_a_failed_confirm_refuses_with_the_codes_the_queue_uses(
     run_set.base.context.language = "en"
 
 
+def test_a_missing_file_in_the_summary_names_its_field_once(run_set: RunSet) -> None:
+    control = ready(run_set)
+    seen = refusals(run_set)
+    told = collect_pairs(run_set.run.refusedProblem)
+    facts = {"label": {"en": "Pulse file", "it": "File degli impulsi"}}
+    control.confirm_hook = lambda request: ConfirmResult(
+        (),
+        problems=(
+            {
+                "field": "harmonic",
+                "code": "missing-file",
+                "facts": facts,
+                "message": "x",
+            },
+        ),
+        request=request,
+    )
+    until(lambda: run_set.run.canStart, what="the form")
+    run_set.run.start()
+    until(lambda: seen, what="the refusal")
+    said = told[0][1]["words"]
+    assert (
+        said["en"]
+        == "The summary was refused: Choose a file for \u201cPulse file\u201d"
+    )
+    assert said["it"].endswith(": Scegliere un file per \u201cFile degli impulsi\u201d")
+
+
 def test_a_control_that_cannot_confirm_starts_the_run(run_set: RunSet) -> None:
     control = ready(run_set)
     control.confirm = None  # type: ignore[assignment,method-assign]

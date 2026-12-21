@@ -294,7 +294,7 @@ def _experiment_data(*roles):
     return {
         "entry": "m:x",
         "kind": "experiment",
-        "format": 3,
+        "format": 4,
         "name": "x",
         "roles": [{"name": r, "kind": "SourceMeter", "methods": []} for r in roles],
     }

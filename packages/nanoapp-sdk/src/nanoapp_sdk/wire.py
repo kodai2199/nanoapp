@@ -30,7 +30,7 @@ from typing import Any, BinaryIO, ClassVar, Self
 
 from nanoapp_sdk.errors import ParameterError
 
-PROTOCOL = 8
+PROTOCOL = 9
 
 
 class ProtocolError(Exception):
@@ -375,7 +375,8 @@ class Form(Message):
     """Request, any number of times, with or without a run: the problems of the author's
     ``check`` and the ``layout`` for these ``params`` and ``roles`` (``{role: null | pick
     | [pick, ...]}``; a pick is ``{"channel", "kind", "settings"}``). Reply
-    ``{"problems": [{"field", "message"}], "layout": {"columns", "plots"} | null}``:
+    ``{"problems": [{"field", "message"}], "layout": {"columns", "plots"} | null, "notes":
+    {field: text}}`` (the notes ``check`` gave with ``Noted``, ``{}`` when none, ``null`` when ``check`` did not run):
     every parameter or pick that does not fit is a problem on its field (``"top"``,
     ``"gate"``, ``"sources[1].value"``), ``check`` runs only when there are none, and
     ``layout`` is still given when it can be computed. An error of the author's own code,
@@ -405,7 +406,8 @@ class Confirm(Message):
 class Plan(Message):
     """Request: what the run will set, for the preview the page draws from the form. Reply
     ``{"levels": {key: [...]}, "counts": {key: n}, "seconds": float | null, "points": int |
-    null, "drawings": {heading: [{"levels": [...], "dashed": bool}, ...]}}``: the levels in the
+    null, "rows": int | null,
+    "drawings": {heading: [{"levels": [...], "dashed": bool}, ...]}}``: the levels in the
     order the run sets them, by pick (``"sine"``, ``"aux[1]"``) or parameter, spread evenly down
     to 20,000 numbers, the full number of levels of each key, the time the run is expected to
     take and the points it measures when the plan says so, and the drawings the author's
@@ -416,6 +418,19 @@ class Plan(Message):
 
     params: dict | None = None
     roles: dict | None = None
+
+
+@message("file_fields")
+@dataclass(frozen=True)
+class FileFields(Message):
+    """Request: the file in field ``file``, of a ``from_file`` heading, was chosen; ``new``: not
+    seen before. Reply ``{"fields": {name: {"choices", "value" (null unless new), "shown"}}, "notes": {field: text}}``, or ``{"fields":
+    {}, "problems": [...]}`` on the file field, or ``"error"`` as ``form`` does. 5 s limit."""
+
+    params: dict | None = None
+    roles: dict | None = None
+    new: bool = False
+    file: str = ""
 
 
 @message("start")

@@ -7,13 +7,31 @@ voltmeter or an ammeter, and switched off only by ``end_meter``, and only if the
 it on. A subclass supplies the command language (its ``_`` methods).
 """
 
-from nanoapp_sdk import kinds
+from nanoapp_sdk import OutputOff, Switch, kinds
 
 from keithley import link
 from keithley.kinds import DCMeter
 from keithley.models import describe, model_of
 
 MODES = ("voltmeter", "ammeter", "as_is")
+
+
+# --8<-- [start:switch]
+OUTPUT_CHECK = {
+    "output_check": Switch(
+        {
+            "en": "Stop a run if this output switches off",
+            "it": "Ferma la misura se questa uscita si spegne",
+        },
+        help={
+            "en": "Asks the instrument on every reading whether the output is still on. "
+            "Adds a few milliseconds per reading.",
+            "it": "Chiede allo strumento a ogni lettura se l'uscita è ancora accesa. "
+            "Aggiunge qualche millisecondo per lettura.",
+        },
+    )
+}
+# --8<-- [end:switch]
 
 
 class LiveOutputError(RuntimeError):
@@ -103,14 +121,21 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._on[channel] = on
         self._held.add(channel)
 
+    # --8<-- [start:check_level]
+    def check_level(self, channel, volts):
+        """Refuse a level outside the model's envelope with the channel's current limit."""
+        self._model.check_level(
+            volts, self._limit.get(channel, self._model.limit_range[1])
+        )
+
+    # --8<-- [end:check_level]
+
     def set_voltage(self, channel, volts):
         if channel in self._meter:
             raise RuntimeError(
                 f"channel {channel} is a meter in this run: a channel is a source or a meter"
             )
-        self._model.check_level(
-            volts, self._limit.get(channel, self._model.limit_range[1])
-        )
+        self.check_level(channel, volts)
         self._set_level(channel, volts)
         if volts == 0.0:
             self._held.discard(channel)  # walked back: the source's run is over
@@ -119,14 +144,25 @@ class Keithley(kinds.SourceMeter, DCMeter):
             self._output_on(channel)
             self._on[channel] = True
 
+    # --8<-- [start:checked]
+    def _checked(self, channel):
+        """Raise ``OutputOff`` if the user asked for the check and the output is off."""
+        on = getattr(self, "switches", {}).get(channel, {}).get("output_check")
+        if on and not self._output_is_on(channel):
+            raise OutputOff(channel)
+
+    # --8<-- [end:checked]
+
     def measure_voltage(self, channel):
         if not self._on.get(channel):
             return self._programmed(channel)  # a reading would switch the output on
+        self._checked(channel)
         return self._read(channel)[0]
 
     def measure_current(self, channel):
         if not self._on.get(channel):
             return 0.0
+        self._checked(channel)
         return self._read(channel)[1]
 
     def start_meter(self, channel, mode, limit):

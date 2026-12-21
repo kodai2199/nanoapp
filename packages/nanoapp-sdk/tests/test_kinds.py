@@ -493,6 +493,7 @@ def test_the_source_meter_describes_its_form_and_its_panel():
         "max_step": "V",
         "step_delay": "s",
         "current_limit": "A",
+        "max_edge": "V",
     }
     assert kinds.SourceMeter.readings == (
         ("voltage", "V", "measure_voltage"),

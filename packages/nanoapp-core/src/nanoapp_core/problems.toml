@@ -432,6 +432,8 @@ negative = "Not below zero."
 zero-step = "Above zero."
 not-finite = "A finite number."
 too-large = "At most {max:short} s."
+above-voltage = "At most {max:short} V, the channel's largest voltage"
+below-edge = "At least {min:short} V, the largest direct edge"
 other = "A number, please."
 
 [invalid.it]
@@ -439,7 +441,13 @@ negative = "Zero o più."
 zero-step = "Maggiore di zero."
 not-finite = "Serve un numero finito."
 too-large = "Al massimo {max:short} s."
+above-voltage = "Al massimo {max:short} V, la tensione massima del canale"
+below-edge = "Almeno {min:short} V, il salto diretto massimo"
 other = "Serve un numero."
+
+[no-direct-edges]
+en = "No direct edges on this channel"
+it = "Nessun salto diretto su questo canale"
 
 [kept]
 by = "value"
@@ -531,8 +539,8 @@ en = "{role} needs {instrument}, which is not available"
 it = "{role} richiede {instrument}, che non è disponibile"
 
 [missing-file]
-en = "choose a file"
-it = "scegliere un file"
+en = "Choose a file for “{label}”"
+it = "Scegliere un file per “{label}”"
 
 [missing-methods]
 en = "The instrument lacks what the experiment needs: {lacking:commas}"
@@ -973,8 +981,8 @@ en = "Not yet: wait for the countdown."
 it = "Non ancora: attendere il conto alla rovescia."
 
 [too-large]
-en = "larger than {max_kb} kB"
-it = "più grande di {max_kb} kB"
+en = "{name} is {size:bytes}, over the {max_kb:kb} limit"
+it = "{name} pesa {size:bytes}, oltre il limite di {max_kb:kb}"
 
 [settle-below-min]
 en = "{name} must be at least {min:short} {unit}"

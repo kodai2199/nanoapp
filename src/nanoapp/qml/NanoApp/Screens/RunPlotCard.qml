@@ -54,7 +54,7 @@ AppCard {
     readonly property alias runResult: result
     readonly property alias runPlot: plot
     readonly property alias plotChooser: chooser
-    readonly property alias logSwitch: logSwitch
+    readonly property alias logSwitch: switches.logSwitch
     readonly property alias detailsButton: detailsButton
     readonly property alias copyDetailsButton: copyDetailsButton
     readonly property alias detailsBlock: detailsBlock
@@ -147,6 +147,7 @@ AppCard {
         columnSpacing: Theme.space3
         rowSpacing: Theme.space2
         Layout.fillWidth: true
+        Layout.maximumWidth: Number.POSITIVE_INFINITY  // not the widest child's: the switches may need the room
         Layout.margins: Theme.space3
 
         AppSegmented {
@@ -199,47 +200,14 @@ AppCard {
             text: root.idleText
             role: "muted"
         }
-        RowLayout {
+        AppPlotSwitches {
             id: switches
+            feed: plot.feed
+            entry: root.chosen
             visible: root.chosen !== null && !root.idle
-            spacing: 0
-            // wrapped under the chooser it takes the row, and the switches go to the card's right edge
-            Layout.fillWidth: header.wrapped
-            Layout.minimumWidth: 0
+            // at the card's right edge, on more lines when they do not fit the card
+            Layout.maximumWidth: root.width - Theme.space3 * 2
             Layout.alignment: Qt.AlignRight
-            Item {
-                Layout.fillWidth: true
-            }
-            // only a plot whose declaration has a log x axis can turn it off and on again
-            AppSwitch {
-                id: logXSwitch
-                objectName: "logXSwitch"
-                visible: root.chosen !== null && root.chosen.logX === true
-                label: qsTr("Logarithmic x axis")
-                labelBefore: true
-                keys: [KeyLabels.shiftL]
-                checked: plot.feed ? plot.feed.logX : false
-                onToggled: {
-                    if (plot.feed)
-                        plot.feed.logX = checked
-                    checked = Qt.binding(() => plot.feed ? plot.feed.logX : false)
-                }
-            }
-            AppSwitch {
-                id: logSwitch
-                objectName: "logSwitch"
-                visible: root.chosen !== null && !root.idle && !root.isMap
-                Layout.leftMargin: logXSwitch.visible ? Theme.space4 : 0
-                label: logXSwitch.visible ? qsTr("Logarithmic y axis") : qsTr("Logarithmic scale")
-                labelBefore: true
-                keys: [KeyLabels.l]
-                checked: plot.feed ? plot.feed.logY : false
-                onToggled: {
-                    if (plot.feed)
-                        plot.feed.logY = checked
-                    checked = Qt.binding(() => plot.feed ? plot.feed.logY : false)
-                }
-            }
         }
     }
     Rectangle {
@@ -405,8 +373,11 @@ AppCard {
         KeyNavigation.tab: root.tabTarget
         feed: root.chosen && !root.isMap ? root.chosen.feed : null
         curves: root.chosen?.series ?? []
+        y2Feed: root.chosen?.y2Feed ?? null
+        style: root.chosen?.style ?? "line" // lint-ok: a code, not shown
+        refs: root.chosen?.refs ?? []
         othersText: RunWords.othersText
-        logXAllowed: logXSwitch.visible
+        logXAllowed: switches.logXSwitch.visible
         accessibleTitle: root.chosen ? Format.plain(root.titleOf(root.chosen)) : ""
         emptyText: root.emptyText
         visible: root.chosen !== null && !root.isMap
@@ -416,6 +387,14 @@ AppCard {
         Layout.fillHeight: true
         Layout.margins: Theme.space3
         Layout.bottomMargin: root.belowPlot
+    }
+    AppLabel {
+        objectName: "outsideNote"
+        visible: plot.visible && plot.outsideText !== ""
+        text: plot.outsideText
+        role: "muted"
+        Layout.leftMargin: Theme.space3
+        Layout.bottomMargin: Theme.space2
     }
 
     AppMap {

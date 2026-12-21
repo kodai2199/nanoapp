@@ -30,6 +30,19 @@ def require_exposed(exposed: bool) -> None:
     pytest.skip(message)
 
 
+def require_pyarrow(found: bool) -> None:
+    """Pass when pyarrow can be installed offline; else skip, or fail when NANOAPP_REQUIRE_PYARROW is set.
+
+    The nightly job (`full.yml`) warms uv's cache and sets the variable: there the pulses gate must run.
+    """
+    if found:
+        return
+    message = "pyarrow is not in uv's offline cache"
+    if os.environ.get("NANOAPP_REQUIRE_PYARROW"):
+        pytest.fail(f"{message} (NANOAPP_REQUIRE_PYARROW is set, so it is required)")
+    pytest.skip(message)
+
+
 @pytest.fixture(autouse=True)
 def _collect_between_tests() -> Iterator[None]:
     """No automatic collection during a test, one on the main thread after it, as the app does

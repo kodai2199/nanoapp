@@ -190,7 +190,7 @@ def test_a_run_can_keep_an_at_end_the_pick_names(rig_for):
     assert result.kept["sources[0]"]["value"] == 0.5
 
 
-def test_pulses_follows_a_csv_file_on_two_source_meters(rig_for):
+def test_pulse_check_follows_a_csv_file_on_two_source_meters(rig_for):
     smu = instrument_files.Instrument(
         "sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0
     )
@@ -205,7 +205,7 @@ def test_pulses_follows_a_csv_file_on_two_source_meters(rig_for):
     rig = rig_for(built, FOLDERS, env={"offline": False})
     data = b"gate\n0.0\n1.0\n2.0\n"
     result = rig.run(
-        "pulses:pulses:pulses",
+        "pulse-check:pulse_check:pulse_check",
         {
             "voltages": {
                 "name": "v.csv",

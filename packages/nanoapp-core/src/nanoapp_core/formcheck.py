@@ -16,9 +16,10 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from nanoapp_sdk.values import convert_values, sentences, shown_values
-from nanoapp_sdk.wire import Confirm, Form, Plan, RemoteError
+from nanoapp_sdk.wire import Confirm, FileFields, Form, Plan, RemoteError
 from nanoapp_sdk.spec import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
@@ -341,6 +342,7 @@ def roles_payload(
     *,
     bindings: bool = False,
     at_ends: Mapping[str, str | None] | None = None,
+    facts: Callable[[str], Mapping[str, object]] | None = None,
 ) -> dict:
     """The `roles` the worker's `form`, `confirm` and `start` take, in plain data.
 
@@ -365,11 +367,18 @@ def roles_payload(
                 pick["at_end"] = at_end
             if bindings:
                 pick["binding"] = item.binding
+            if facts is not None:
+                pick.update(facts(item.channel))
             picks.append(pick)
         sent[role.name] = (
             picks if role.shape == "list" else (picks[0] if picks else None)
         )
     return sent
+
+
+def _notes_after(error: Mapping | None) -> dict | None:
+    """The notes of a check that failed: none, except while it is Busy (None: keep the last)."""
+    return None if error and error.get("type") == "Busy" else {}
 
 
 @dataclass(frozen=True)
@@ -380,12 +389,15 @@ class FormResult:
     or None, and `error` (the plugin's `{"type", "message", "file", "line"}`, or the worker's
     failure) when the check could not be made: Start stays off then as with a problem. While
     problems exist the `layout` is the last the worker gave for the experiment, else its fixed
-    one, else None. `request` is the one this answers (a bridge drops a stale answer)."""
+    one, else None. `notes` ({field: text or one text per language}) are what the check
+    said under fields; {} when it did not run or failed, None only while it is Busy (the last stay). `request` is
+    the one this answers (a bridge drops a stale answer)."""
 
     problems: tuple[Mapping, ...] = ()
     layout: Mapping | None = None
     error: Mapping | None = None
     request: object | None = None
+    notes: Mapping | None = None
 
     @property
     def ok(self) -> bool:
@@ -416,10 +428,24 @@ class PlanResult:
     counts: Mapping[str, int] = field(default_factory=dict)
     seconds: float | None = None
     points: int | None = None
+    rows: int | None = None
     drawings: Mapping[str, list] = field(default_factory=dict)
     problems: tuple[Mapping, ...] = ()
     error: Mapping | None = None
     request: object | None = None
+
+
+@dataclass(frozen=True)
+class FileFieldsResult:
+    """What a file fills in its heading's other fields: `fields` ({name: {"choices", "value",
+    "shown"}}, as the worker sent them) and `notes` ({field: text}, under any field), or
+    `problems` (on the file field) or an `error`."""
+
+    fields: Mapping[str, Mapping] = field(default_factory=dict)
+    problems: tuple[Mapping, ...] = ()
+    error: Mapping | None = None
+    request: object | None = None
+    notes: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -456,6 +482,7 @@ class FormCheck:
         *,
         offered: Callable[[], Mapping[str, Sequence[str]]] | None = None,
         at_ends: Callable[[RoleSpec, str], Sequence[str]] | None = None,
+        facts: Callable[[str], Mapping[str, object]] | None = None,
         env: Mapping[str, object] | None = None,
         timeout: float = _CALL_TIMEOUT,
         hello_timeout: float = HELLO_TIMEOUT,
@@ -463,6 +490,7 @@ class FormCheck:
         self._folders = list(folders)
         self._offered = offered
         self._at_ends = at_ends
+        self._facts = facts
         self._env = dict(env or {})
         self._timeout = timeout
         self._hello_timeout = hello_timeout
@@ -476,28 +504,29 @@ class FormCheck:
 
     # the calls
 
-    def form(self, request) -> FormResult:
+    def _enter(self, request) -> tuple:
+        """`(plugin, entry, chosen, problems)` for a request; the core's own problems, or an
+        unknown experiment's (plugin and entry None), come first and the worker is not asked."""
         found = plugins.find_experiment(self._folders, request.experiment)
         if found is None:
-            return FormResult(
-                (
-                    _flaw(
-                        "",
-                        f"unknown experiment {request.experiment}",
-                        "unknown-experiment",
-                        experiment=request.experiment,
-                    ),
-                ),
-                request=request,
+            name = request.experiment
+            problem = _flaw(
+                "", f"unknown experiment {name}", "unknown-experiment", experiment=name
             )
-        plugin, entry = found
-        key = f"{plugin.name}:{entry.ref}"
-        chosen, problems = self._core(entry, request)
+            return None, None, [], [problem]
+        return (*found, *self._core(found[1], request))
+
+    def form(self, request) -> FormResult:
+        plugin, entry, chosen, problems = self._enter(request)
+        key = f"{plugin.name}:{entry.ref}" if entry else ""
         if problems:
-            return FormResult(tuple(problems), self._kept(key, entry), request=request)
+            kept = self._kept(key, entry) if entry else None
+            return FormResult(tuple(problems), kept, request=request, notes={})
         answer, error = self._ask(plugin, entry, Form, request, chosen)
         if error is not None:
-            return FormResult((), self._kept(key, entry), error, request)
+            return FormResult(
+                (), self._kept(key, entry), error, request, _notes_after(error)
+            )
         layout = answer.get("layout")
         if layout is not None:
             self._keep(key, layout)
@@ -506,25 +535,18 @@ class FormCheck:
         )
         if layout is None and (found_problems or answer.get("error")):
             layout = self._kept(key, entry)
-        return FormResult(found_problems, layout, answer.get("error"), request)
+        return FormResult(
+            found_problems,
+            layout,
+            answer.get("error"),
+            request,
+            _notes_after(answer.get("error"))
+            if answer.get("error")
+            else dict(answer.get("notes") or {}),
+        )
 
     def confirm(self, request) -> ConfirmResult:
-        found = plugins.find_experiment(self._folders, request.experiment)
-        if found is None:
-            return ConfirmResult(
-                (),
-                (
-                    _flaw(
-                        "",
-                        f"unknown experiment {request.experiment}",
-                        "unknown-experiment",
-                        experiment=request.experiment,
-                    ),
-                ),
-                request=request,
-            )
-        plugin, entry = found
-        chosen, problems = self._core(entry, request)
+        plugin, entry, chosen, problems = self._enter(request)
         if problems:
             return ConfirmResult((), tuple(problems), request=request)
         answer, error = self._ask(plugin, entry, Confirm, request, chosen)
@@ -620,21 +642,7 @@ class FormCheck:
     def plan(self, request) -> PlanResult:
         """The levels the run would set for `request`, asked of the experiment's worker like
         `confirm`; the same problems and errors, and none for an experiment without a plan."""
-        found = plugins.find_experiment(self._folders, request.experiment)
-        if found is None:
-            return PlanResult(
-                problems=(
-                    _flaw(
-                        "",
-                        f"unknown experiment {request.experiment}",
-                        "unknown-experiment",
-                        experiment=request.experiment,
-                    ),
-                ),
-                request=request,
-            )
-        plugin, entry = found
-        chosen, problems = self._core(entry, request)
+        plugin, entry, chosen, problems = self._enter(request)
         if problems:
             return PlanResult(problems=tuple(problems), request=request)
         answer, error = self._ask(plugin, entry, Plan, request, chosen)
@@ -645,6 +653,7 @@ class FormCheck:
             dict(answer.get("counts") or {}),
             answer.get("seconds"),
             answer.get("points"),
+            answer.get("rows"),
             dict(answer.get("drawings") or {}),
             self._without_unbound(
                 request, entry, chosen, tuple(answer.get("problems") or ())
@@ -653,15 +662,41 @@ class FormCheck:
             request,
         )
 
+    def file_fields(self, request, file: str, new: bool = False) -> FileFieldsResult:
+        """The fields the `from_file` hook of the heading of file field `file` fills in for
+        `request` (`new`: the file was not seen before). Saved values are the run's: start
+        never asks."""
+        plugin, entry, chosen, problems = self._enter(request)
+        if problems:
+            return FileFieldsResult(problems=tuple(problems), request=request)
+        answer, error = self._ask(
+            plugin, entry, FileFields, request, chosen, new=new, file=file
+        )
+        if error is not None:
+            return FileFieldsResult(error=error, request=request)
+        return FileFieldsResult(
+            dict(answer.get("fields") or {}),
+            tuple(answer.get("problems") or ()),
+            answer.get("error"),
+            request,
+            dict(answer.get("notes") or {}),
+        )
+
     def _ask(
-        self, plugin, entry, message: type[Form | Confirm | Plan], request, chosen
+        self,
+        plugin,
+        entry,
+        message: type[Form | Confirm | Plan | FileFields],
+        request,
+        chosen,
+        **more,
     ) -> tuple[dict, dict | None]:
         """`(answer, error)`: the worker's reply, or the error that kept one from coming."""
         key = f"{plugin.name}:{entry.ref}"
         converted, _ = experiments.check_parameters(entry, request.values)
         decls = entry.spec.roles
         params = dict(converted)
-        roles = roles_payload(decls, chosen)
+        roles = roles_payload(decls, chosen, facts=self._facts)
         try:
             held = self._worker(key, plugin, entry)
         except (
@@ -674,7 +709,7 @@ class FormCheck:
         with held.lock:
             try:
                 answer = held.worker.ask(
-                    message(params=params, roles=roles), timeout=self._timeout
+                    message(params=params, roles=roles, **more), timeout=self._timeout
                 )
             except RemoteError as exc:
                 return {}, {"type": exc.type, "message": exc.message}

@@ -390,6 +390,13 @@ Module {
             Parameter { name: "label"; type: "QString" }
         }
         Method {
+            name: "setChannelSwitch"
+            Parameter { name: "instrument"; type: "QString" }
+            Parameter { name: "channel"; type: "QString" }
+            Parameter { name: "switch"; type: "QString" }
+            Parameter { name: "on"; type: "bool" }
+        }
+        Method {
             name: "setChannelLimit"
             Parameter { name: "instrument"; type: "QString" }
             Parameter { name: "channel"; type: "QString" }
@@ -670,11 +677,14 @@ Module {
         Property { name: "confirming"; type: "bool"; notify: "confirmingChanged"; index: 27; isReadonly: true }
         Property { name: "confirmation"; type: "QVariantList"; notify: "confirmationChanged"; index: 28; isReadonly: true }
         Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 29; isReadonly: true }
-        Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 30; isReadonly: true }
-        Property { name: "plan"; type: "QVariantMap"; notify: "planChanged"; index: 31; isReadonly: true }
-        Property { name: "drawings"; type: "QVariantMap"; notify: "drawingsChanged"; index: 32; isReadonly: true }
-        Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 33; isReadonly: true }
-        Property { name: "log"; type: "QObject"; isPointer: true; index: 34; isReadonly: true; isConstant: true }
+        Property { name: "confirmAdds"; type: "bool"; notify: "confirmAddsChanged"; index: 30; isReadonly: true }
+        Property { name: "reading"; type: "QString"; notify: "readingChanged"; index: 31; isReadonly: true }
+        Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 32; isReadonly: true }
+        Property { name: "fieldNotes"; type: "QVariantMap"; notify: "fieldNotesChanged"; index: 33; isReadonly: true }
+        Property { name: "plan"; type: "QVariantMap"; notify: "planChanged"; index: 34; isReadonly: true }
+        Property { name: "drawings"; type: "QVariantMap"; notify: "drawingsChanged"; index: 35; isReadonly: true }
+        Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 36; isReadonly: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 37; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -714,7 +724,10 @@ Module {
         Signal { name: "confirmingChanged" }
         Signal { name: "confirmationChanged" }
         Signal { name: "confirmReadyChanged" }
+        Signal { name: "confirmAddsChanged" }
+        Signal { name: "readingChanged" }
         Signal { name: "filesChanged" }
+        Signal { name: "fieldNotesChanged" }
         Signal { name: "planChanged" }
         Signal { name: "drawingsChanged" }
         Signal { name: "nextOpenChanged" }
@@ -1129,11 +1142,6 @@ Module {
         }
         Method { name: "close" }
         Method {
-            name: "setLogY"
-            Parameter { name: "index"; type: "int" }
-            Parameter { name: "on"; type: "bool" }
-        }
-        Method {
             name: "exportPng"
             Parameter { name: "folder"; type: "QString" }
         }
@@ -1355,31 +1363,37 @@ Module {
         Property { name: "paths"; type: "QVariantList"; notify: "pathsChanged"; index: 1; isReadonly: true }
         Property { name: "drawn"; type: "int"; notify: "axesChanged"; index: 2; isReadonly: true }
         Property { name: "pending"; type: "int"; notify: "axesChanged"; index: 3; isReadonly: true }
-        Property { name: "dropped"; type: "int"; notify: "droppedChanged"; index: 4; isReadonly: true }
-        Property { name: "xRange"; type: "QVariantList"; notify: "axesChanged"; index: 5; isReadonly: true }
-        Property { name: "yRange"; type: "QVariantList"; notify: "axesChanged"; index: 6; isReadonly: true }
-        Property { name: "xTitle"; type: "QString"; notify: "axesChanged"; index: 7; isReadonly: true }
-        Property { name: "yTitle"; type: "QString"; notify: "axesChanged"; index: 8; isReadonly: true }
-        Property { name: "xTicks"; type: "QVariantList"; notify: "axesChanged"; index: 9; isReadonly: true }
-        Property { name: "yTicks"; type: "QVariantList"; notify: "axesChanged"; index: 10; isReadonly: true }
-        Property { name: "marks"; type: "QVariantList"; notify: "axesChanged"; index: 11; isReadonly: true }
-        Property { name: "xName"; type: "QString"; notify: "namesChanged"; index: 12 }
-        Property { name: "xUnit"; type: "QString"; notify: "namesChanged"; index: 13 }
-        Property { name: "yName"; type: "QString"; notify: "namesChanged"; index: 14 }
-        Property { name: "yUnit"; type: "QString"; notify: "namesChanged"; index: 15 }
-        Property { name: "logY"; type: "bool"; notify: "logYChanged"; index: 16 }
-        Property { name: "logX"; type: "bool"; notify: "logXChanged"; index: 17 }
+        Property { name: "held"; type: "bool"; notify: "axesChanged"; index: 4; isReadonly: true }
+        Property { name: "outside"; type: "int"; notify: "axesChanged"; index: 5; isReadonly: true }
+        Property { name: "dropped"; type: "int"; notify: "droppedChanged"; index: 6; isReadonly: true }
+        Property { name: "xRange"; type: "QVariantList"; notify: "axesChanged"; index: 7; isReadonly: true }
+        Property { name: "yRange"; type: "QVariantList"; notify: "axesChanged"; index: 8; isReadonly: true }
+        Property { name: "xTitle"; type: "QString"; notify: "axesChanged"; index: 9; isReadonly: true }
+        Property { name: "yTitle"; type: "QString"; notify: "axesChanged"; index: 10; isReadonly: true }
+        Property { name: "xTicks"; type: "QVariantList"; notify: "axesChanged"; index: 11; isReadonly: true }
+        Property { name: "yTicks"; type: "QVariantList"; notify: "axesChanged"; index: 12; isReadonly: true }
+        Property { name: "marks"; type: "QVariantList"; notify: "axesChanged"; index: 13; isReadonly: true }
+        Property { name: "xName"; type: "QString"; notify: "namesChanged"; index: 14 }
+        Property { name: "xUnit"; type: "QString"; notify: "namesChanged"; index: 15 }
+        Property { name: "yName"; type: "QString"; notify: "namesChanged"; index: 16 }
+        Property { name: "yUnit"; type: "QString"; notify: "namesChanged"; index: 17 }
+        Property { name: "logY"; type: "bool"; notify: "logYChanged"; index: 18 }
+        Property { name: "logX"; type: "bool"; notify: "logXChanged"; index: 19 }
+        Property { name: "last"; type: "bool"; notify: "viewChanged"; index: 20 }
+        Property { name: "lastN"; type: "int"; notify: "viewChanged"; index: 21 }
+        Property { name: "fit"; type: "bool"; notify: "viewChanged"; index: 22 }
         Signal { name: "countChanged" }
         Signal { name: "namesChanged" }
         Signal { name: "axesChanged" }
         Signal { name: "logYChanged" }
         Signal { name: "logXChanged" }
+        Signal { name: "viewChanged" }
         Signal { name: "droppedChanged" }
         Signal { name: "pathsChanged" }
         Method {
             name: "append"
-            Parameter { name: "xs"; type: "QVariantList" }
-            Parameter { name: "ys"; type: "QVariantList" }
+            Parameter { name: "arg1"; type: "QVariantList" }
+            Parameter { name: "arg2"; type: "QVariantList" }
         }
         Method { name: "clear" }
         Method {

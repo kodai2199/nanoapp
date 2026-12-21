@@ -411,6 +411,7 @@ class RunControl:
             self._folders,
             offered=self._offered_channels,
             at_ends=self._at_ends_of,
+            facts=lambda text: self._live.channels.facts_of(text),
             env=self._settings.env,
         )
         # `_go` is written only by the start that holds the slot (the model says which:
@@ -489,6 +490,11 @@ class RunControl:
         preview: each role's levels thinned for drawing, their full counts, the time if given.
         May block like `form`."""
         return self._forms.plan(request)
+
+    def file_fields(self, request: Request, file: str, new: bool = False):
+        """What the `from_file` hook of file field `file` fills in for `request` (`new`: the
+        file was not seen before). May block like `form`."""
+        return self._forms.file_fields(request, file, new)
 
     def spec(self, ref: str) -> ExperimentSpec | None:
         """The manifest spec of an experiment (`Offer.ref`), None when unknown: the queue

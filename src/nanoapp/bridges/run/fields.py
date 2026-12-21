@@ -17,12 +17,13 @@ from nanoapp_core.formcheck import Pick
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
 from nanoapp_core.problems import Problem
 
-from nanoapp.bridges._text import column_label, heading_name, in_language
+from nanoapp_core.plotmodel import say
+from nanoapp.bridges._text import column_label, heading_name
 from nanoapp.bridges.experiments import _kind_label
 from nanoapp.bridges.run import layout
 from nanoapp.bridges.run.files import _is_file
 from nanoapp_core.plotmodel import MapSpec, plot_spec
-from nanoapp.plot import title_ids
+from nanoapp.plot import title_parts
 
 
 def _text(value: object) -> str:
@@ -72,17 +73,27 @@ def _choice_labels(spec: ParamSpec, language: str) -> list[str]:
     """The labels of a choice's values in the app's language, aligned with `choices`; a value
     with no label shows its text."""
     given = spec.choice_labels or {}
-    return [
-        in_language(given.get(_text(c)), language) or _text(c)
-        for c in spec.choices or ()
-    ]
+    return [say(given.get(_text(c)), language) or _text(c) for c in spec.choices or ()]
 
 
-def _parameter(spec: ParamSpec, language: str) -> dict[str, Any]:
+def _unshown(offer: Offer, form: _Form) -> list[str]:
+    """The fields a file fills in that show nothing yet: the file has not been read, or its hook says not."""
+    hidden = []
+    for s in offer.parameters:
+        if s.from_file and s.from_file != s.name:
+            answered = form.answers.get(s.from_file)
+            if answered is None or not answered.get(s.name, {}).get("shown", True):
+                hidden.append(s.name)
+    return hidden
+
+
+def _parameter(
+    spec: ParamSpec, language: str, answer: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
     found: dict[str, Any] = {
         "name": spec.name,
-        "label": in_language(spec.label, language) or spec.name,
-        "help": in_language(spec.help, language),
+        "label": say(spec.label, language) or spec.name,
+        "help": say(spec.help, language),
         "kind": _kind(spec),
         "unit": spec.unit or "",
         "min": spec.min,
@@ -96,6 +107,10 @@ def _parameter(spec: ParamSpec, language: str) -> dict[str, Any]:
         "when": _when(spec.when),
         "line": spec.line,
     }
+    found["fromFile"] = bool(spec.from_file)
+    if answer and answer.get("choices"):  # the file's own choices
+        found["kind"] = "choice"
+        found["choices"] = found["choiceLabels"] = [_text(c) for c in answer["choices"]]
     found["segmented"] = found["kind"] == "choice" and layout.segmented(found)
     if found["kind"] == "file":
         found["suffixes"] = list(spec.suffixes or ())
@@ -184,7 +199,7 @@ def _role_map(
     )
     return {
         "name": decl.name,
-        "label": in_language(decl.label, language) or decl.name,
+        "label": say(decl.label, language) or decl.name,
         "kind": decl.kind,
         "kindLabel": _kind_label(decl.kind, language, labels),
         "shape": decl.shape,
@@ -208,7 +223,7 @@ def _headings(
     for spec in (*parameters, *(s for decl in decls for s in decl.settings)):
         name = heading_name(spec.heading)
         if name and name not in found:
-            found[name] = in_language(spec.heading, language) or name
+            found[name] = say(spec.heading, language) or name
         if name and spec.folded:
             folded[name] = True
     return [
@@ -222,14 +237,15 @@ def _experiment_map(
     language: str,
     found: ExperimentSpec | None = None,
     instruments: Sequence[Mapping[str, Any]] = (),
+    answers: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
+    answers = answers or {}
     plots: list[dict[str, Any]] = []
     names: dict[str, None] = {}
     for plot in offer.plots:
         spec = plot_spec(plot)
         if spec is None:
             continue
-        ids = title_ids(spec)
         if isinstance(spec, MapSpec):
             ys, by, z, log_x, log_y = [spec.y], None, spec.z, False, False
         else:
@@ -244,20 +260,11 @@ def _experiment_map(
                 "z": z,
                 "logX": log_x,
                 "logY": log_y,
-                "titleIds": ids,
-                "titleLabels": {
-                    "x": column_label(offer.column_labels, ids["x"], language),
-                    "ys": [
-                        column_label(offer.column_labels, n, language)
-                        for n in ids["ys"]
-                    ],
-                    # a map's title names its other axis too
-                    **(
-                        {"y": column_label(offer.column_labels, spec.y, language)}
-                        if isinstance(spec, MapSpec)
-                        else {}
-                    ),
-                },
+                **title_parts(
+                    spec,
+                    lambda n: column_label(offer.column_labels, n, language),
+                    language,
+                ),
             }
         )
         names.update(
@@ -266,9 +273,14 @@ def _experiment_map(
     decls = _decls(offer, found)
     return {
         "ref": offer.ref,
-        "name": in_language(offer.name, language),
+        "name": say(offer.name, language),
         "plugin": offer.plugin,
-        "parameters": [_parameter(spec, language) for spec in offer.parameters],
+        "parameters": [
+            _parameter(
+                spec, language, answers.get(spec.from_file or "", {}).get(spec.name)
+            )
+            for spec in offer.parameters
+        ],
         "roles": [
             _role_map(decl, instruments, language, offer.kind_labels) for decl in decls
         ],
@@ -285,6 +297,15 @@ def _experiment_map(
 
 def _defaults(offer: Offer) -> dict[str, object]:
     return {s.name: _typed(s, s.default) for s in offer.parameters}
+
+
+def notes_of(form: _Form, language: str) -> dict[str, str]:
+    """The notes under the fields, `{field: text}` in the app's language: the hooks' of the files,
+    then the check's (which wins on the same field). An empty note shows nothing."""
+    given: dict[str, Any] = {}
+    for notes in (*form.file_notes.values(), form.check_notes):
+        given.update(notes)
+    return {n: t for n, t in ((n, say(v, language)) for n, v in given.items()) if t}
 
 
 @dataclass
@@ -312,8 +333,19 @@ class _Form:
     disk: dict[str, tuple[int, int]] = field(default_factory=dict)
     changed: set[str] = field(default_factory=set)
     file_problems: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # a file's hook (M9.2): what it answered per file, then per member ({choices, shown}), and per
+    # file the (sha read, request answered) of its last answer (see `RunFiles.owed`)
+    answers: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
+    keys: dict[str, tuple[str, str]] = field(default_factory=dict)
+    # the notes under fields (M9.2 G4), as the plugin gave them (text or one text per language):
+    # the last check's, and each file's hook's; an answer replaces its own, a busy check none
+    check_notes: dict[str, Any] = field(default_factory=dict)
+    file_notes: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def forget_files(self) -> None:
+        self.answers.clear()
+        self.file_notes.clear()
+        self.keys.clear()
         self.disk.clear()
         self.changed.clear()
         self.file_problems.clear()

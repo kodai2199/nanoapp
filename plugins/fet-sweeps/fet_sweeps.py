@@ -26,6 +26,16 @@ NAMES = {
     "ig": Column("A", label="i_g"),
 }
 
+
+def against(y, x, log=False):
+    """A plot's title as the card words it by default, ``y`` against ``x``, in both languages."""
+    y_name = f"|{NAMES[y].label}|" if log else NAMES[y].label
+    return {
+        "en": f"{y_name} against {NAMES[x].label}",
+        "it": f"{y_name} in funzione di {NAMES[x].label}",
+    }
+
+
 MAX_GATES = 50
 MAX_POINTS = 4_000_000
 
@@ -225,9 +235,15 @@ def lines_drawing(form):
     name="Transfer curve",
     columns=NAMES,
     plots=[
-        Plot("vg", "ids", directions=True),
-        Plot("vg", "ids", log_y=True, directions=True),
-        Plot("vg", "ig", directions=True),
+        Plot("vg", "ids", directions=True, title=against("ids", "vg")),
+        Plot(
+            "vg",
+            "ids",
+            log_y=True,
+            directions=True,
+            title=against("ids", "vg", log=True),
+        ),
+        Plot("vg", "ig", directions=True, title=against("ig", "vg")),
     ],
     in_name=("vds",),
     analyses=(
@@ -273,7 +289,10 @@ class transfer_curve(Experiment):
 @experiment(
     name="Output curve",
     columns={name: NAMES[name] for name in ("vds", "vg", "ids", "ig")},
-    plots=[Plot("vds", "ids", by="vg"), Plot("vds", "ig", by="vg")],
+    plots=[
+        Plot("vds", "ids", by="vg", title=against("ids", "vds")),
+        Plot("vds", "ig", by="vg", title=against("ig", "vds")),
+    ],
     in_name=("gate_voltages",),
     analyses=("fet-analyses:output_resistance",),
 )
@@ -334,8 +353,8 @@ class output_curve(Experiment):
         # each draws the leg the plot card chooses (an up and back run's `leg` column)
         Map("vds", "vg", "ids", scale="symmetric", leg="leg"),
         Map("vds", "vg", "ig", scale="symmetric", leg="leg"),
-        Plot("vds", "ids", by="vg", leg="leg"),
-        Plot("vg", "ids", by="vds", leg="leg"),
+        Plot("vds", "ids", by="vg", leg="leg", title=against("ids", "vds")),
+        Plot("vg", "ids", by="vds", leg="leg", title=against("ids", "vg")),
     ],
     in_name=("vg_start", "vg_stop"),
 )

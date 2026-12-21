@@ -16,6 +16,7 @@ nanoapp_sdk.Column
 nanoapp_sdk.DeclarationError
 nanoapp_sdk.Experiment
 nanoapp_sdk.File
+nanoapp_sdk.FromFile
 nanoapp_sdk.Heading
 nanoapp_sdk.Input
 nanoapp_sdk.InputRun
@@ -24,16 +25,21 @@ nanoapp_sdk.Layout
 nanoapp_sdk.LimitError
 nanoapp_sdk.Line
 nanoapp_sdk.Map
+nanoapp_sdk.Noted
+nanoapp_sdk.OutputOff
 nanoapp_sdk.Param
 nanoapp_sdk.ParameterError
 nanoapp_sdk.Params
 nanoapp_sdk.Path
 nanoapp_sdk.Plot
+nanoapp_sdk.Ref
 nanoapp_sdk.Role
 nanoapp_sdk.Roles
 nanoapp_sdk.Settings
+nanoapp_sdk.Switch
 nanoapp_sdk.analysis
 nanoapp_sdk.declare.params.File
+nanoapp_sdk.declare.params.FromFile
 nanoapp_sdk.declare.params.Heading
 nanoapp_sdk.declare.params.Line
 nanoapp_sdk.declare.params.Param
@@ -104,6 +110,7 @@ result.started
 result.state
 result.times
 run.check
+run.elapsed
 run.emit
 run.log
 run.progress

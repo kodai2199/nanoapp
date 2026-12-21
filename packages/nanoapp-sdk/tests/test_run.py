@@ -196,6 +196,19 @@ def test_each_point_has_its_time_in_seconds_since_the_run_began():
     assert all("elapsed" not in point for point in result.points)
 
 
+def test_elapsed_matches_point_clock():
+    seen = []
+
+    @experiment(name="Clock", columns={"n": ""})
+    def clock(run):
+        before = run.elapsed()
+        run.emit(n=1)
+        seen.append(before)
+
+    point = testing.start(clock).wait().times[0]
+    assert seen[0] >= 0 and 0 <= point - seen[0] < 0.05
+
+
 def test_the_time_of_a_point_includes_a_wait():
     @experiment(name="Slow", columns={"n": ""})
     def slow(run):

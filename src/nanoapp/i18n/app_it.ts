@@ -270,6 +270,13 @@
 </context>
 <context>
     <name>AppPlot</name>
+    <message numerus="yes">
+        <source>%n points outside the range</source>
+        <translation>
+            <numerusform>%n&#xa0;punto fuori dall&apos;intervallo</numerusform>
+            <numerusform>%n&#xa0;punti fuori dall&apos;intervallo</numerusform>
+        </translation>
+    </message>
     <message>
         <source>%1 against %2</source>
         <translation>%1 in funzione di %2</translation>
@@ -277,6 +284,33 @@
     <message>
         <source>%1 points</source>
         <translation>%1 punti</translation>
+    </message>
+</context>
+<context>
+    <name>AppPlotSwitches</name>
+    <message>
+        <source>Logarithmic x axis</source>
+        <translation>Asse x logaritmico</translation>
+    </message>
+    <message>
+        <source>Logarithmic y axis</source>
+        <translation>Asse y logaritmico</translation>
+    </message>
+    <message>
+        <source>Logarithmic scale</source>
+        <translation>Scala logaritmica</translation>
+    </message>
+    <message>
+        <source>Last points</source>
+        <translation>Ultimi punti</translation>
+    </message>
+    <message>
+        <source>Number of last points</source>
+        <translation>Numero degli ultimi punti</translation>
+    </message>
+    <message>
+        <source>Fit to data</source>
+        <translation>Adatta ai dati</translation>
     </message>
 </context>
 <context>
@@ -413,21 +447,13 @@
         <source>Start</source>
         <translation>Avvia</translation>
     </message>
+    <message>
+        <source>Add</source>
+        <translation>Aggiungi</translation>
+    </message>
 </context>
 <context>
     <name>ComparePlotCard</name>
-    <message>
-        <source>Y axis</source>
-        <translation>Asse y</translation>
-    </message>
-    <message>
-        <source>Linear</source>
-        <translation>Lineare</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>Log</translation>
-    </message>
     <message>
         <source>No points were saved</source>
         <translation>Non è stato salvato nessun punto</translation>
@@ -1271,6 +1297,14 @@
     <message>
         <source>Confirm the connections first</source>
         <translation>Conferma prima i collegamenti</translation>
+    </message>
+    <message>
+        <source>row %1 of %2</source>
+        <translation>riga %1 di %2</translation>
+    </message>
+    <message>
+        <source>repeat %1 of %2 · row %3 of %4</source>
+        <translation>ripetizione %1 di %2 · riga %3 di %4</translation>
     </message>
     <message>
         <source>line %1 of %2</source>
@@ -2907,6 +2941,14 @@
         <translation>Nessun file scelto</translation>
     </message>
     <message>
+        <source>Reading %1…</source>
+        <translation>Lettura di %1…</translation>
+    </message>
+    <message>
+        <source>Choose a file: its columns and how it is read show here</source>
+        <translation>Scegli un file: qui compaiono le sue colonne e come viene letto</translation>
+    </message>
+    <message>
         <source>%1 changed on disk</source>
         <translation>Il file %1 è cambiato sul disco</translation>
     </message>
@@ -3045,18 +3087,6 @@
     <message>
         <source>Back</source>
         <translation>Ritorno</translation>
-    </message>
-    <message>
-        <source>Logarithmic x axis</source>
-        <translation>Asse x logaritmico</translation>
-    </message>
-    <message>
-        <source>Logarithmic scale</source>
-        <translation>Scala logaritmica</translation>
-    </message>
-    <message>
-        <source>Logarithmic y axis</source>
-        <translation>Asse y logaritmico</translation>
     </message>
     <message>
         <source>Details</source>
@@ -3380,6 +3410,10 @@
     <message>
         <source>no</source>
         <translation>no</translation>
+    </message>
+    <message>
+        <source>Not in every run, left out: %1.</source>
+        <translation>Non in tutte le misure, escluse: %1.</translation>
     </message>
     <message>
         <source>%1 in %2 and in %3</source>

@@ -11,7 +11,14 @@ from typing import Any
 
 import pytest
 from nanoapp_core import table
-from nanoapp_core.plotmodel import MAX_CURVES, LineSpec, MapSpec, map_grid, plot_spec
+from nanoapp_core.plotmodel import (
+    MAX_CURVES,
+    LineSpec,
+    MapSpec,
+    PlotOptions,
+    map_grid,
+    plot_spec,
+)
 from nanoapp_core.record import RecordWriter
 from PySide6.QtCore import QCoreApplication
 
@@ -100,7 +107,7 @@ def test_log_axes_apply_to_every_curve(qapp: Any) -> None:
 def test_a_log_x_axis_ranges_in_decades_and_reads_back_the_nearest_point(
     qapp: Any,
 ) -> None:
-    feed = PlotFeed()
+    feed = CurvesFeed("x", ["y"]).feed
     feed.logX = True
     feed.xName, feed.xUnit = "f", "Hz"
     feed.append([1.0, 10.0, 100.0, 1000.0], [1.0, 2.0, 3.0, 4.0])
@@ -555,3 +562,42 @@ def test_painted_cells_agree_with_the_cell_read_whatever_order_points_arrive_in(
         ]
         fill(feed, [(x, y, x + y) for x, y, _ in batch])
         assert _painted_as_read(feed)
+
+
+def windowed(**start: Any) -> CurvesFeed:
+    options = PlotOptions(y_range=(0, 5), last=3, start=start)
+    curves = CurvesFeed("x", ["y"], options=options)
+    curves.append_rows([{"x": float(k), "y": float(k)} for k in range(20)])
+    curves.feed.flush()
+    return curves
+
+
+def test_the_outside_note_counts_only_the_points_the_window_shows() -> None:
+    curves = windowed(last=True)
+    assert curves.feed.drawn <= 3 and curves.outside() == 3  # rows 17..19, all above 5
+    curves.set_view(last=False)
+    curves.feed.flush()
+    assert curves.outside() == 14  # rows 6..19
+
+
+def test_fit_and_the_number_of_last_points_do_not_rescan_the_points(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    curves = windowed(last=True)
+    seen_scales: list[bool] = []
+    real = PlotFeed._refresh
+
+    def spy(self: PlotFeed, scales: bool = False) -> None:
+        seen_scales.append(scales)
+        real(self, scales)
+
+    monkeypatch.setattr(PlotFeed, "_refresh", spy)
+    seen: list[str] = []
+    curves.feed.logXChanged.connect(lambda: seen.append("x"))
+    curves.feed.logYChanged.connect(lambda: seen.append("y"))
+    curves.set_view(fit=True)
+    curves.set_view(n=5)
+    assert not any(seen_scales)
+    assert seen == []
+    curves.set_view(log_y=True)
+    assert any(seen_scales) and seen == ["y"]

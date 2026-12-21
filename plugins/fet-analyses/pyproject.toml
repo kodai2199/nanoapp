@@ -4,7 +4,7 @@ version = "0.3.1"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.12,<0.13", "numpy>=2"]
+dependencies = ["nanoapp-sdk>=0.13,<0.14", "numpy>=2"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -28,7 +28,7 @@ entries = ["fet_analyses:threshold_voltage", "fet_analyses:transconductance", "f
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:threshold_voltage"
 kind = "analysis"
-format = 3
+format = 4
 name = { en = "Threshold voltage", it = "Tensione di soglia" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
@@ -48,7 +48,10 @@ columns = [
   { name = "mu_sat", unit = "cm2/Vs", label = "μsat" },
   { name = "dvth", unit = "V", label = "ΔVth" },
 ]
-plots = [{ x = "vds", y = "vth", by = "direction" }, ["vds", "ss"]]
+plots = [
+  { x = "vds", y = "vth", by = "direction", title = { en = "Vth against V_ds", it = "Vth in funzione di V_ds" } },
+  { x = "vds", y = "ss", title = { en = "SS against V_ds", it = "SS in funzione di V_ds" } },
+]
 parameters = [
   { name = "window", type = "int", default = 5, min = 3, max = 51, label = { en = "Fit window (points)", it = "Finestra del fit (punti)" }, help = { en = "How many points each straight-line fit of the slope uses.", it = "Quanti punti usa ogni fit lineare della pendenza." } },
   { name = "regime", type = "str", default = "auto", choices = ["auto", "linear", "saturation"], choice_labels = { auto = { en = "Auto", it = "Automatico" }, linear = { en = "Linear", it = "Lineare" }, saturation = { en = "Saturation", it = "Saturazione" } }, label = { en = "Regime", it = "Regime" }, help = { en = "Auto picks linear when Vds is small against the gate overdrive.", it = "Auto sceglie lineare quando Vds è piccola rispetto al sovrapilotaggio del gate." } },
@@ -60,7 +63,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:transconductance"
 kind = "analysis"
-format = 3
+format = 4
 name = { en = "Transconductance and mobility", it = "Transconduttanza e mobilità" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
@@ -73,8 +76,8 @@ columns = [
   { name = "mu", unit = "cm2/Vs", label = "μ" },
 ]
 plots = [
-  { x = "vg", y = "gm", by = "run", directions = true },
-  { x = "vg", y = "mu", by = "run", directions = true },
+  { x = "vg", y = "gm", by = "run", directions = true, title = { en = "gm against V_g", it = "gm in funzione di V_g" } },
+  { x = "vg", y = "mu", by = "run", directions = true, title = { en = "μ against V_g", it = "μ in funzione di V_g" } },
 ]
 parameters = [
   { name = "window", type = "int", default = 5, min = 3, max = 51, label = { en = "Fit window (points)", it = "Finestra del fit (punti)" }, help = { en = "How many points each straight-line fit of the slope uses.", it = "Quanti punti usa ogni fit lineare della pendenza." } },
@@ -86,7 +89,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:output_resistance"
 kind = "analysis"
-format = 3
+format = 4
 name = { en = "Output resistance", it = "Resistenza di uscita" }
 runs = { argument = "runs", min = 1, columns = { vds = "V", ids = "A", vg = "V" } }
 columns = [
@@ -95,7 +98,7 @@ columns = [
   { name = "ron", unit = "ohm", label = "Ron" },
 ]
 plots = [
-  { x = "vg", y = "ron", log_y = true },
+  { x = "vg", y = "ron", log_y = true, title = { en = "Ron against V_g", it = "Ron in funzione di V_g" } },
 ]
 parameters = [
   { name = "range", type = "float", default = 0.1, min = 0.01, max = 0.5, label = { en = "Fraction of the VDS range", it = "Frazione dell'intervallo di VDS" }, help = { en = "The first part of the drain sweep the slope is read over.", it = "La prima parte dello sweep del drain su cui si legge la pendenza." } },
@@ -104,7 +107,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "fet_analyses:gate_leakage"
 kind = "analysis"
-format = 3
+format = 4
 name = { en = "Gate leakage", it = "Perdita di gate" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", ig = "A" } }
 columns = [
@@ -113,6 +116,8 @@ columns = [
   { name = "ig_max", unit = "A", label = "Ig max" },
   { name = "ratio", unit = "", label = "Ratio" },
 ]
-plots = [["vds", "ig_max"]]
+plots = [
+  { x = "vds", y = "ig_max", title = { en = "Ig max against V_ds", it = "Ig max in funzione di V_ds" } },
+]
 parameters = []
 # <<< nanoapp

@@ -8,8 +8,8 @@ from typing import Any
 from nanoapp_core.runcontrol import Request
 
 from nanoapp_core.errors import Refused
-from nanoapp_core.problems import LANGUAGES, Problem
-from nanoapp.bridges._text import in_language
+from nanoapp_core.problems import LANGUAGES, Problem, words
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import said
 from nanoapp.bridges.run.parts import drop_callbacks
 
@@ -50,10 +50,12 @@ class RunConfirm:
     def ready(self) -> bool:
         return self._ready
 
-    def ask(self, control: Any, request: Request) -> None:
-        """Ask the control for the sheet of `request`; the answer comes through `_answered`."""
+    def ask(self, control: Any, request: Request, adds: bool = False) -> None:
+        """Ask the control for the sheet of `request` (`adds`: to queue it); the answer comes through `_answered`."""
         self._asked, self._lines, self._ready = request, (), False
-        self._publish(confirming=True, confirmation=[], confirmReady=False)
+        self._publish(
+            confirming=True, confirmation=[], confirmReady=False, confirmAdds=adds
+        )
         self._launch(
             "confirm",
             lambda: control.confirm(request),
@@ -83,7 +85,7 @@ class RunConfirm:
 
     def _text(self) -> list[str]:
         language = self._language()
-        return [in_language(line, language) for line in self._lines]
+        return [say(line, language) for line in self._lines]
 
     def _answered(self, result: Any, error: BaseException | None) -> None:
         if self._asked is None or self._request() != self._asked:
@@ -113,17 +115,23 @@ class RunConfirm:
         """The summary's problems, one line per field, `label: message, message`: the fields (the
         facts) and the lines in each language (`shown`: the author's own words for the sentence)."""
         found: dict[str, list[Any]] = {}
+        names_itself: set[str] = (
+            set()
+        )  # "Choose a file for “X”" already names its field
         for item in problems:
-            found.setdefault(str(item.get("field") or ""), []).append(
-                item.get("message")
-            )
+            field = str(item.get("field") or "")
+            message = item.get("message")
+            if item.get("code") == "missing-file":
+                names_itself.add(field)
+                message = words(Problem("missing-file", item.get("facts") or {}))
+            found.setdefault(field, []).append(message)
         labels = self._labels()
 
         def line(name: str, messages: list[Any], language: str) -> str:
-            said = ", ".join(in_language(message, language) for message in messages)
+            said = ", ".join(say(message, language) for message in messages)
             return (
-                f"{in_language(labels.get(name), language) or name}: {said}"
-                if name
+                f"{say(labels.get(name), language) or name}: {said}"
+                if name and name not in names_itself
                 else said
             )
 

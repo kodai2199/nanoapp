@@ -141,8 +141,8 @@ Il messaggio compare sotto il campo del parametro, e finché un campo non è cor
 "questo canale è già usato", "sceglierne almeno %1". Si veda [Collegamenti](experiments.md#connections).
 
 ??? note "Dettagli: i campi file"
-    - "scegliere un file": un parametro di tipo file non ha un valore predefinito, quindi il file va scelto.
-    - "deve essere un file .csv" e "più grande di 512 kB": il tipo e la dimensione che il campo accetta (sono esempi: dipendono
+    - "Scegliere un file per “File degli impulsi”": un parametro di tipo file non ha un valore predefinito, quindi il file va scelto.
+    - "deve essere un file .csv" e "pulses.csv pesa 14 MB, oltre il limite di 10 MB": il tipo e la dimensione che il campo accetta (sono esempi: dipendono
       dall’esperimento).
     - "non si può leggere: %1": il sistema non ha permesso di aprire il file; %1 dice perché.
     - "cambiato sul disco: rileggerlo": il file è cambiato dopo la lettura, e la misura userebbe ancora il contenuto vecchio.

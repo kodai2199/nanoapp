@@ -26,6 +26,7 @@ from nanoapp.bridges.run.fields import (
     _kind,
     _picks_asked,
     _typed,
+    notes_of,
 )
 from nanoapp.bridges.run.filereads import RunFiles
 from nanoapp.bridges.run.files import _file_entry, _is_file, _not_read
@@ -120,6 +121,7 @@ class RunForm:
             schedule=schedule,
             fail=fail,
             hidden=self.picks.hidden,
+            remap=self.experiment_map,
             problems=problems,
             not_locked=not_locked,
             locked_for=locked_for,
@@ -130,6 +132,7 @@ class RunForm:
             launching=launching,
             drop_launches=drop_launches,
             is_shut=face.is_shut,
+            language=face.language,
         )
 
     @property
@@ -224,6 +227,7 @@ class RunForm:
             self._set(
                 experiment={},
                 files={},
+                fieldNotes={},
                 values={},
                 name="",
                 sample="",
@@ -240,6 +244,7 @@ class RunForm:
             experiment=self.experiment_map(offer),
             values=dict(form.values),
             files=self.files.entries(form),
+            fieldNotes=notes_of(form, self._context.language),
             name=form.name,
             sample=form.sample,
             notes=form.notes,
@@ -253,7 +258,11 @@ class RunForm:
 
     def experiment_map(self, offer: Offer) -> dict[str, Any]:
         return _experiment_map(
-            offer, self._context.language, self._spec(offer), self._instruments_roles()
+            offer,
+            self._context.language,
+            self._spec(offer),
+            self._instruments_roles(),
+            self.form.answers if self.form is not None else {},
         )
 
     def picks_changed(self, form: _Form, role: str | None = None) -> None:
@@ -342,6 +351,7 @@ class RunForm:
             values=dict(form.values),
             hidden=self.picks.hidden(offer, form),
             files={},
+            fieldNotes={},
             problems={},
         )
         self._schedule()
@@ -478,7 +488,9 @@ class RunForm:
         for name, value in request.values.items():
             if name in known and known[name].type == "file":
                 self.files.stale(offer.ref, name)  # a read in flight is not this value
-            if _is_file(value):  # taken back: read before, so not watched
+            # taken back: read before (so not watched), its values the request's
+            if _is_file(value):
+                form.keys[name] = (str(value.get("sha256")), "")
                 form.disk.pop(name, None)
                 form.changed.discard(name)
                 form.file_problems.pop(name, None)

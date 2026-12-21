@@ -7,6 +7,7 @@ from collections.abc import Iterator, Mapping, Sequence
 
 from nanoapp_sdk.spec import KindSpec
 
+from nanoapp_core import instrument_files
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
@@ -276,6 +277,18 @@ class Channels(Part):
         name = self._connections.names().get(written.casefold())
         item = self._connections.file.get(name) if name else None
         return item.limits_for(channel if colon else None) if item else {}
+
+    def facts_of(self, text: str | None) -> dict:
+        """The facts of channel ``text``: ``{"limits", "model", "label", "switches"}`` (see ``instrument_files.facts_of``)."""
+        written, colon, channel = (text or "").partition(":")
+        name = self._connections.names().get(written.casefold()) if text else None
+        item = self._connections.file.get(name) if name else None
+        spec = (
+            self._connections.declares(self._connections.lookup(item.driver)[0])
+            if item
+            else None
+        )
+        return instrument_files.facts_of(item, spec, channel if colon else None)
 
     def kind_for(self, role: str, name: str | None = None) -> KindSpec:
         """The kind as the driver the role is bound to declares it (two drivers may
@@ -564,7 +577,8 @@ class Channels(Part):
             item = self._connections.instrument(instrument)
             spec = self._connections.declares(self._connections.lookup(item.driver)[0])
             played = spec.channel_kinds(channel) if spec and channel else None
-            kinds = [spec.kind_named(k) for k in played or (spec.kinds if spec else ())]
+            names = played or [k.name for k in spec.kinds] if spec else ()
+            kinds = [spec.kind_named(k) for k in names]
             units = {n: u for kind in kinds if kind for n, u in kind.limit_pairs}
             if limit not in units:
                 raise Refused(Problem("not-found", {"name": limit}))

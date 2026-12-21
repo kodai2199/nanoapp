@@ -476,4 +476,4 @@ def test_a_failed_write_closes_the_channel(pair):
 def test_protocol_is_current():
     from nanoapp_sdk import wire
 
-    assert wire.PROTOCOL == 8
+    assert wire.PROTOCOL == 9

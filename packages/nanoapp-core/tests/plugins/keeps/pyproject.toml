@@ -2,7 +2,7 @@
 name = "keeps"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.12,<0.13"]
+dependencies = ["nanoapp-sdk>=0.13,<0.14"]
 
 # test plugin: experiments that leave a channel on, take it over, or never start.
 # No dev group, so its environment needs no network.
@@ -27,15 +27,18 @@ entries = [
   "keeps:refused",
   "keeps:flaky_layout",
   "keeps:laid_out",
+  "keeps:styled_layout",
   "keeps:check_raises",
   "keeps:check_hangs",
+  "keeps:file_hangs",
+  "keeps:facts",
 ]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
 [[tool.nanoapp.declared]]
 entry = "keeps:keeps_gate"
 kind = "experiment"
-format = 3
+format = 4
 name = "Keeps the gate on"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], at_end = ["keep", "zero"] },
@@ -52,7 +55,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "keeps:keeps_then_waits"
 kind = "experiment"
-format = 3
+format = 4
 name = "Keeps the gate, then waits"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], at_end = ["keep", "zero"] },
@@ -69,7 +72,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "keeps:keeps_then_calls"
 kind = "experiment"
-format = 3
+format = 4
 name = "Keeps the gate, then keeps calling"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], at_end = ["keep", "zero"] },
@@ -86,7 +89,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "keeps:keeps_both_then_waits"
 kind = "experiment"
-format = 3
+format = 4
 name = "Keeps both channels, waits"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], at_end = ["keep", "zero"] },
@@ -103,7 +106,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "keeps:keeps_both_then_ends"
 kind = "experiment"
-format = 3
+format = 4
 name = "Keeps both channels, ends by itself"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], at_end = ["keep", "zero"] },
@@ -120,7 +123,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "keeps:keeps_then_fails"
 kind = "experiment"
-format = 3
+format = 4
 name = "Keeps the gate, then fails"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], at_end = ["keep", "zero"] },
@@ -137,7 +140,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "keeps:keeps_then_instrument_error"
 kind = "experiment"
-format = 3
+format = 4
 name = "Keeps the gate, then the instrument refuses"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], at_end = ["keep", "zero"] },
@@ -154,7 +157,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "keeps:keeps_then_dies"
 kind = "experiment"
-format = 3
+format = 4
 name = "Keeps the gate, then the process dies"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], at_end = ["keep", "zero"] },
@@ -171,7 +174,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "keeps:uses_drain"
 kind = "experiment"
-format = 3
+format = 4
 name = "Uses the drain only"
 roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -185,7 +188,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "keeps:uses_gate"
 kind = "experiment"
-format = 3
+format = 4
 name = "Uses the gate"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -201,7 +204,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "keeps:refused"
 kind = "experiment"
-format = 3
+format = 4
 name = "Refused"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -219,7 +222,7 @@ parameters = [
 [[tool.nanoapp.declared]]
 entry = "keeps:flaky_layout"
 kind = "experiment"
-format = 3
+format = 4
 name = "Flaky layout"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -230,8 +233,19 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "keeps:laid_out"
 kind = "experiment"
-format = 3
+format = 4
 name = "Laid out"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+]
+layout = true
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "keeps:styled_layout"
+kind = "experiment"
+format = 4
+name = "Styled layout"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]
@@ -241,7 +255,7 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "keeps:check_raises"
 kind = "experiment"
-format = 3
+format = 4
 name = "Check raises"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
@@ -256,8 +270,38 @@ parameters = []
 [[tool.nanoapp.declared]]
 entry = "keeps:check_hangs"
 kind = "experiment"
-format = 3
+format = 4
 name = "Check hangs"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+]
+columns = [
+  { name = "vg", unit = "V", label = "Vg" },
+]
+plots = []
+check = true
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "keeps:file_hangs"
+kind = "experiment"
+format = 4
+name = "File hook hangs"
+roles = []
+columns = [
+  { name = "vg", unit = "V", label = "Vg" },
+]
+plots = []
+parameters = [
+  { name = "table", type = "file", suffixes = [".csv"], max_kb = 512, label = "Table", heading = "Table", from_file = "table" },
+  { name = "mode", type = "str", default = "a", label = "Mode", heading = "Table", from_file = "table" },
+]
+
+[[tool.nanoapp.declared]]
+entry = "keeps:facts"
+kind = "experiment"
+format = 4
+name = "Facts"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
 ]

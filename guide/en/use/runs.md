@@ -29,7 +29,8 @@ The page shows what was asked and what came out:
 - **Instruments**{.ui}: which instrument and channel played each role, with the limits that held.
 - The plot with its result line, and the **Log**{.ui}. The plot is the one the run drew (curves with a legend, a family, a map,
   a tab per plot; see [the run's page](run.md#plot)). The result line gives the number of points, the time and whether the
-  outputs ended safe.
+  outputs ended safe. The plot has the switches of a live run: **Logarithmic scale**{.ui}, and, on a plot that declares them,
+  **Last points**{.ui} with its number and **Fit to data**{.ui} ([Read the plot](run.md#plot)). They change only what you see.
 
 A run that ended **NOT safe**{.ui} also has a banner naming the channels that may still be live. A run that is still measuring
 can be opened, but **Analyse…**{.ui}, **Compare**{.ui}, **Edit details…**{.ui}, **Move to project…**{.ui} and

@@ -6,6 +6,7 @@ from nanoapp_sdk import Layout, Map, Plot
 
 from lock_in import conversions
 from lock_in.axes import QUANTITIES, SOURCES, named, picks, sequence, source_name
+from lock_in.texts import t
 
 
 class Scalar(NamedTuple):
@@ -82,6 +83,13 @@ def columns(form):
     return found
 
 
+def against(y, x):
+    """A plot as its card words it by default: ``y`` (a column or several) against ``x``."""
+    ys = [y] if isinstance(y, str) else list(y)
+    names = ", ".join(ys)
+    return Plot(x, y, title=t(f"{names} against {x}", f"{names} in funzione di {x}"))
+
+
 def plots(form):
     """A sweep draws each reading against the inner axis; a map fills a cell for each."""
     _every, inner, outer = sequence(form)
@@ -93,11 +101,13 @@ def plots(form):
         found = []
         xy = [named_q[q] for q in ("X", "Y") if q in named_q]
         if len(xy) == 2:
-            found.append(Plot(inner.name, xy))
+            found.append(against(xy, inner.name))
         else:
-            found += [(inner.name, column) for column in xy]
-        found += [(inner.name, named_q[q]) for q in ("R", "phase") if q in named_q]
-        return found + [(inner.name, name) for name in others]
+            found += [against(column, inner.name) for column in xy]
+        found += [
+            against(named_q[q], inner.name) for q in ("R", "phase") if q in named_q
+        ]
+        return found + [against(name, inner.name) for name in others]
     grid = {
         "xs": tuple(sorted(set(inner.levels))),
         "ys": tuple(sorted(set(outer.levels))),

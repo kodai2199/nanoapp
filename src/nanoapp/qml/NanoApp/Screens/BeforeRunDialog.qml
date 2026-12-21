@@ -122,7 +122,7 @@ AppDialog {
         AppButton {
             id: startButton
             objectName: "confirmStart"
-            text: qsTr("Start")
+            text: Run.confirmAdds ? qsTr("Add") : qsTr("Start")
             variant: "accent"
             busy: root.waiting
             enterClicks: false

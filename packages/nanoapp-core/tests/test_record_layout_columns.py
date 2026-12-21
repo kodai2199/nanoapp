@@ -7,12 +7,13 @@ import json
 
 import pytest
 from nanoapp_core import cli, table
+from nanoapp_core.export import export
 from nanoapp_core.record import RECORD_FORMAT
 from nanoapp_core.store import read_json
 from nanoapp_core.runner import _input_name
 
 from core_support.cli_rig import (
-    PULSES,
+    PULSE_CHECK,
     SWEEP,
     lock_in_instruments,
     save_args,
@@ -67,6 +68,17 @@ def test_a_fixed_run_has_no_layout_flag_and_records_that_it_ran(
     assert "problems" not in record
 
 
+def test_a_layouts_plot_options_reach_the_record_and_the_png(make_rig, tmp_path, run):
+    out = run(two_rig(make_rig, tmp_path), BOTH, exp("styled_layout"))
+    folder = folder_of(out)
+    (plot,) = read(folder)["plots"]
+    assert (plot["x"], plot["y"], plot["y2"], plot["by"]) == ("vg", "ids", "ig", "step")
+    assert plot["last"] == 300 and plot["style"] == "both"
+    assert plot["title"] == {"en": "Styled", "it": "Con stile"}
+    names = [p.name for p in export(table.open_run(folder), ["png"])]
+    assert len(names) == 1 and names[0].endswith(".png")
+
+
 def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, command):
     folder = command(
         lock_in_instruments(tmp_path),
@@ -109,13 +121,13 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
     assert {"points.csv", "aux3-X-Y.png", "aux3-R.png"} <= exported
 
 
-def test_a_pulses_run_keeps_its_file_in_inputs_with_the_hash(tmp_path, command):
+def test_a_pulse_check_run_keeps_its_file_in_inputs_with_the_hash(tmp_path, command):
     voltages = tmp_path / "volts.csv"
     data = b"gate\n0.0\n1.0\n"
     voltages.write_bytes(data)
     folder = command(
         source_meter_instruments(tmp_path),
-        PULSES,
+        PULSE_CHECK,
         "--set",
         f"voltages=@{voltages}",
         "--set",

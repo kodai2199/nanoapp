@@ -41,7 +41,7 @@ __all__ = [
     "spec_from_data",
 ]
 
-FORMAT = 3  # the format of the blocks written and the only one read
+FORMAT = 4  # the format of the blocks written and the only one read
 SHAPES = ("one", "optional", "list")
 _AT_ENDS = ("zero", "keep")
 _TYPES = ("float", "int", "bool", "str", "file", *values.LIST_OF)
@@ -161,6 +161,10 @@ def _labels(value: object, what: str) -> dict:
     if not all(isinstance(item, (str, dict)) for item in table.values()):
         raise ManifestError(f"{what} must hold text or tables")
     return table
+
+
+def _tables(value: object, what: str) -> dict:
+    return {key: _table(item, what) for key, item in _table(value, what).items()}
 
 
 def _any(value: object, what: str) -> Any:
@@ -322,6 +326,7 @@ class ParamSpec(_Data):
     heading: str | dict | None = None
     folded: bool = False
     drawing: bool = False  # the heading has a drawing beside its fields
+    from_file: str | None = None  # the file field that fills the heading's others
     line: int | None = None  # the number of the Line that holds the field
     when: When | None = None
     remember: str | None = None
@@ -346,6 +351,7 @@ class ParamSpec(_Data):
         "heading": _label,
         "folded": _flag,
         "drawing": _flag,
+        "from_file": _text,
         "line": _count,
         "when": _one(When),
         "remember": _text,
@@ -378,6 +384,7 @@ class KindSpec(_Data):
     limits: tuple[str, ...] = ()
     limit_units: Mapping[str, str] = field(default_factory=dict)
     default_limits: Mapping[str, float] = field(default_factory=dict)
+    optional_limits: tuple[str, ...] = ()
     readings: tuple[tuple[str, str, str], ...] = ()
     setting: tuple[str, str, str] | None = None
     level: str | None = None
@@ -411,6 +418,7 @@ class KindSpec(_Data):
         "limits": _strings,
         "limit_units": _table,
         "default_limits": _numbers,
+        "optional_limits": _strings,
         "readings": _triples,
         "setting": _triple,
         "level": _text,
@@ -456,11 +464,35 @@ class DriverSpec(_Block):
     channels: tuple[ChannelSpec, ...] = ()
     simulated: bool = False  # the driver only pretends to be an instrument
     discover: bool = False  # the driver lists the instruments it finds
+    # switch name -> {"label", "help"?, "default"}: what a channel's card can turn on
+    switches: Mapping[str, Any] = field(default_factory=dict)
 
     kind = "driver"
 
     def kind_named(self, name: str) -> KindSpec | None:
         return next((k for k in self.kinds if k.name == name), None)
+
+    def switch_values(
+        self, chosen: Mapping[str, bool] | None = None
+    ) -> dict[str, bool]:
+        """Each declared switch's value: the driver's default, then what the file chose.
+
+        The one merge the worker (``driver.switches``) and the core (the facts a form reads) share.
+        """
+        return {k: v["default"] for k, v in self.switches.items()} | dict(chosen or {})
+
+    def switch_facts(self, chosen: Mapping[str, bool] | None = None) -> dict[str, dict]:
+        """``{key: {"label": {"en", "it"}, "on": bool}}`` of the declared switches."""
+        on = self.switch_values(chosen)
+        facts = {}
+        for key, item in self.switches.items():
+            label = item["label"]
+            label = label if isinstance(label, dict) else {"en": label}
+            facts[key] = {
+                "label": {"en": label["en"], "it": label.get("it", label["en"])},
+                "on": on[key],
+            }
+        return facts
 
     def channel_kinds(self, channel: str) -> tuple[str, ...] | None:
         found = next((c for c in self.channels if c.name == channel), None)
@@ -504,6 +536,7 @@ class DriverSpec(_Block):
         "channels": _each(ChannelSpec),
         "simulated": _flag,
         "discover": _flag,
+        "switches": _tables,
     }
 
     def _check(self) -> None:

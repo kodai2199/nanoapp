@@ -24,7 +24,7 @@ import json
 import os
 import time
 
-from nanoapp_sdk import driver, kinds
+from nanoapp_sdk import OutputOff, Switch, driver, kinds
 
 
 def flags():
@@ -83,6 +83,14 @@ class FileMeter(kinds.SourceMeter):
         return self.volts[channel]
 
     def measure_current(self, channel):
+        return 0.0
+
+
+@driver(name="Checked", channels=("a",), switches={"check": Switch("Check")})
+class Checked(FileMeter):
+    def measure_voltage(self, channel):
+        if self.switches[channel]["check"]:
+            raise OutputOff(channel)
         return 0.0
 
 
@@ -326,6 +334,23 @@ def test_connect_identifies_and_calls_work_within_limits(start, folder):
     assert reply == {"value": 1.0}
 
 
+def test_jump_and_check_level_reach_the_driver(start, folder):
+    core = start("file_meter:FileMeter")
+    core.hello()
+    path = folder / "volts.jsonl"
+    core.request("connect", address=str(path))
+    begin(core, binding("out", max_voltage=5.0, max_step=0.25, max_edge=2.0))
+    call = {"run": 1, "name": "out"}
+    assert core.request("call", **call, method="check_level", args=[3.0]) == {
+        "value": None
+    }
+    assert core.request("call", **call, method="jump", args=[1.5]) == {"value": None}
+    assert volts(path)[-1] == 1.5
+    with pytest.raises(RemoteError) as caught:
+        core.request("call", **call, method="jump", args=[4.5])
+    assert caught.value.type == "LimitError"
+
+
 def test_a_failing_connect_leaves_the_worker_up_and_not_connected(start, folder):
     core = start("file_meter:FileMeter")
     core.hello()
@@ -348,6 +373,23 @@ def test_a_voltage_beyond_the_limit_is_refused_and_nothing_is_sent(meter):
         core.request("call", run=1, name="out", method="set_voltage", args=[6.0])
     assert caught.value.type == "LimitError" and "max_voltage" in caught.value.message
     assert not path.exists() or volts(path) == []
+
+
+def test_a_switch_reaches_the_driver_and_an_output_off_comes_back_by_role(
+    start, folder
+):
+    core = start("file_meter:Checked")
+    core.hello()
+    core.request("connect", address=str(folder / "volts.jsonl"))
+    call = {"run": 1, "name": "out", "method": "measure_voltage", "args": []}
+    begin(core, {**binding("out"), "switches": {"check": False}})
+    assert core.request("call", **call) == {"value": 0.0}
+    core.request("run.end", run=1)
+    begin(core, {**binding("out"), "switches": {"check": True}})
+    with pytest.raises(RemoteError) as caught:
+        core.request("call", **call)
+    assert caught.value.type == "OutputOff"
+    assert caught.value.message == "The out's output was switched off during the run"
 
 
 def test_things_that_do_not_exist_are_refused_by_name(meter):

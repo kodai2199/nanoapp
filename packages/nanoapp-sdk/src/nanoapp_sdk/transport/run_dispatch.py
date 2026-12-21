@@ -20,10 +20,13 @@ from nanoapp_sdk.declare.form import (
     PluginError,
     _misuse,
     build_form,
+    checked,
     collect_form,
     layout_parts,
     run_check,
     run_confirm,
+    file_hook,
+    run_file_fields,
     run_layout,
     run_plan,
     thin_levels,
@@ -34,6 +37,7 @@ from nanoapp_sdk.declare.analysis import input_sets
 from nanoapp_sdk.wire import (
     Confirm,
     Deferred,
+    FileFields,
     Form,
     KindCall,
     Plan,
@@ -49,7 +53,7 @@ from nanoapp_sdk.wire import (
     RunStop,
     Start,
 )
-from nanoapp_sdk.errors import Aborted, LimitError, ParameterError
+from nanoapp_sdk.errors import Aborted, LimitError, OutputOff, ParameterError
 from nanoapp_sdk.declare.experiment import _plot_block
 from nanoapp_sdk.values import fill_values
 from nanoapp_sdk.transport.supervision import Busy, _remote, _Watcher, _Worker
@@ -71,7 +75,14 @@ class _StreamSink(_Sink):
         self._event("point", sent)
 
 
-_NO_PLAN = {"levels": {}, "counts": {}, "seconds": None, "points": None, "drawings": {}}
+_NO_PLAN = {
+    "levels": {},
+    "counts": {},
+    "seconds": None,
+    "points": None,
+    "rows": None,
+    "drawings": {},
+}
 
 
 class _Checks:
@@ -180,7 +191,7 @@ def _raise_again(error: RemoteError, control):
     if name == "Aborted":
         control.request_stop()  # the run ends as "stopped"
         raise Aborted() from None
-    known = {"LimitError": LimitError, "ParameterError": ParameterError}
+    known = {c.__name__: c for c in (LimitError, OutputOff, ParameterError)}
     kind = known.get(name) or getattr(builtins, name, None)
     if isinstance(kind, type) and issubclass(kind, Exception):
         try:
@@ -251,6 +262,7 @@ class _ExperimentWorker(_Worker):
         self._handlers[Form] = self._form
         self._handlers[Confirm] = self._confirm
         self._handlers[Plan] = self._plan
+        self._handlers[FileFields] = self._file_fields
         self._notices.update(
             {
                 RunStop: lambda m: self._control_of(m, "request_stop"),
@@ -379,16 +391,18 @@ class _ExperimentWorker(_Worker):
         parameters are at fault it cannot: ``null``). The author's own code failing, or
         overrunning the time limit, comes back as ``error`` (and nothing else is known).
         """
-        return self._later(self._form_job, message, {"problems": [], "layout": None})
+        return self._later(
+            self._form_job, message, {"problems": [], "layout": None, "notes": None}
+        )
 
     def _form_job(self, message):
         decl = self._obj.__nanoapp__
         form, problems = collect_form(decl, message.params, message.roles)
-        layout = None
+        layout, notes = None, None  # notes: None when check did not run
         try:
             if not problems:
                 self._checks.doing("check", decl.check)
-                problems = run_check(decl, form)
+                problems, notes = checked(decl, form)
                 self._checks.doing("layout", decl.layout)
                 layout = run_layout(decl, form)
             elif form is not None:
@@ -398,9 +412,14 @@ class _ExperimentWorker(_Worker):
                 except PluginError:
                     pass  # it failed for the very problems listed
         except PluginError as error:
-            return {"problems": [], "layout": None, "error": self._plugin_error(error)}
+            return {
+                "problems": [],
+                "layout": None,
+                "notes": None,
+                "error": self._plugin_error(error),
+            }
         shown = None if layout is None else _layout_payload(layout)
-        return {"problems": problems, "layout": shown}
+        return {"problems": problems, "layout": shown, "notes": notes}
 
     def _confirm(self, message):
         """The lines to show before a run starts; problems on fields, or the author's error."""
@@ -438,8 +457,23 @@ class _ExperimentWorker(_Worker):
             "counts": counts,
             "seconds": found["seconds"],
             "points": found["points"],
+            "rows": found["rows"],
             "drawings": run_drawings(decl, form, self._entry),
         }
+
+    def _file_fields(self, message):
+        return self._later(self._file_fields_job, message, {"fields": {}})
+
+    def _file_fields_job(self, message):
+        decl = self._obj.__nanoapp__
+        form, problems = collect_form(decl, message.params, message.roles)
+        if problems:
+            return {"fields": {}, "problems": problems}
+        self._checks.doing("file_fields", file_hook(decl, message.file))
+        try:
+            return run_file_fields(decl, form, message.new, message.file)
+        except PluginError as error:
+            return {"fields": {}, "error": self._plugin_error(error)}
 
     def _work(self, run, decl, values, form, layout, plan, control) -> None:
         points = _Points(lambda batch: self.send(RunPoints(run=run, points=batch)))

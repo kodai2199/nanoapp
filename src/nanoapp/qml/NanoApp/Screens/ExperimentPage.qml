@@ -476,6 +476,7 @@ FocusScope {
 
         ExperimentHeader {
             id: header
+            prevItem: root.prevItem
             info: pageInfo
             experiment: root.experiment
             showGoing: root.showGoing

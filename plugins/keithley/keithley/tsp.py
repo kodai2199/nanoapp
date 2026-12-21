@@ -2,11 +2,11 @@
 
 from nanoapp_sdk import driver
 
-from keithley.base import Keithley
+from keithley.base import OUTPUT_CHECK, Keithley
 from keithley.models import TSP_MODELS
 
 
-@driver(name="Keithley 2612", channels=("a", "b"))
+@driver(name="Keithley 2612", channels=("a", "b"), switches=OUTPUT_CHECK)
 class Keithley2612(Keithley):
     """A 2612, 2612A or 2612B; each channel is configured and limited on its own."""
 
@@ -49,6 +49,9 @@ class Keithley2612(Keithley):
 
     def _set_level(self, channel, volts):
         self._link.write(f"smu{channel}.source.levelv = {volts:.9g}")
+
+    def _output_is_on(self, channel):
+        return self._get(channel, "source.output") == 1
 
     def _output_on(self, channel):
         self._link.write(f"smu{channel}.source.output = smu{channel}.OUTPUT_ON")

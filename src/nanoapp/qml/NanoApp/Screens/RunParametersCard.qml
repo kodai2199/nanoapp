@@ -30,6 +30,8 @@ AppCard {
     // an editable copy: what each field held when it opened (`was` is said beside a field that changed)
     property var was: ({})
     property var problems: ({})
+    // the notes under fields by name (`Run.fieldNotes`): text, in the app's language
+    property var notes: ({})
 // editable: the declared headings (`Run.experiment.headings`: `{name, label, folded}`), the names a `when`
 // hides (`Run.hidden`), a file parameter's chosen file by name (`Run.files`), and the experiment's ref
 // (a heading's fold is remembered for it).
@@ -60,11 +62,30 @@ property string ref
     // The names a `when` hides: their fields stay made (focus and caret are not lost when another
     // field swaps them) but are not visible, so the layout leaves no gap.
     readonly property var hiddenNames: Array.from(root.hidden ?? [])
-    readonly property var loose: root.parameters.filter(p => (p.heading ?? "") === "")
-    readonly property var sections: root.headings
-        .map(g => ({ heading: g, members: root.parameters.filter(p => p.heading === g.name) }))
-        .filter(s => s.members.length > 0)
-
+    function looseOf(parameters): var {
+        return parameters.filter(p => (p.heading ?? "") === "")
+    }
+    function sectionsOf(parameters, headings): var {
+        return headings.map(g => ({ heading: g, members: parameters.filter(p => p.heading === g.name) })).filter(s => s.members.length > 0)
+    }
+    // The parameters by name, and the names each heading holds. The delegates are keyed by name: `layout`
+    // is a new array only when a name or a heading changes, so an answer that only changes a field's choices
+    // or value (a file read) reaches the field it already has, with its focus.
+    readonly property var byName: root.parameters.reduce((found, p) => Object.assign(found, { [p.name]: p }), {})
+    property var layout: ({ loose: [], sections: [] })
+    property string layoutKey
+    function relayout(): void {
+        const key = JSON.stringify([root.parameters.map(p => [p.name, p.heading ?? ""]), root.headings])
+        if (key === root.layoutKey)
+            return
+        root.layoutKey = key
+        root.layout = {
+            loose: [{ heading: { name: "", label: "" }, members: root.looseOf(root.parameters) }],
+            sections: root.sectionsOf(root.parameters, root.headings)
+        }
+    }
+    readonly property var loose: root.looseOf(root.parameters)
+    readonly property var sections: root.sectionsOf(root.parameters, root.headings)
     function foldKey(heading): string {
         return root.ref + "\n" + heading.name
     }
@@ -134,8 +155,9 @@ property string ref
         }
     }
     onProblemsChanged: root.openWrong(false)
-    onParametersChanged: root.openWrong(true)
-    onHeadingsChanged: root.openWrong(true)
+    onParametersChanged: { root.relayout(); root.openWrong(true) }
+    onHeadingsChanged: { root.relayout(); root.openWrong(true) }
+    Component.onCompleted: root.relayout()
     onRefChanged: root.openWrong(true)
 
 
@@ -184,13 +206,13 @@ property string ref
         Layout.minimumWidth: 0
 
         Repeater {
-            model: [{ heading: { name: "", label: "" }, members: root.loose }]
+            model: root.layout.loose
             delegate: sectionDelegate
             onItemAdded: (index, item) => root.looseView = item
         }
         Repeater {
             id: headingViews
-            model: root.sections
+            model: root.layout.sections
             delegate: sectionDelegate
         }
         Repeater {
@@ -232,6 +254,8 @@ property string ref
 
             required property var modelData
             readonly property string name: section.modelData.heading.name
+        // the heading's parameters as they are now (the model's own are as they were when it was made)
+        readonly property var current: section.modelData.members.map(p => root.byName[p.name]).filter(p => p !== undefined)
             readonly property bool open: section.name === "" || root.isOpen(section.modelData.heading)
             readonly property var place: root.places[section.name]
             readonly property Repeater fields: root.compact ? lines.fields : memberFields
@@ -241,7 +265,7 @@ property string ref
             readonly property Item drawing: lines.drawn
 
             // a heading whose fields a `when` all hides is not drawn
-            visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))
+            visible: section.current.some(p => !root.hiddenNames.includes(p.name))
             spacing: Theme.space3
             Layout.row: section.place?.row ?? 0
             Layout.column: section.place?.column ?? 0
@@ -268,6 +292,7 @@ property string ref
                     RunPlanDrawing {
                         objectName: section.name === "" ? "looseDrawing" : "headingDrawing"
                         paths: root.pathsOf(section.name)
+                        thin: true
                         implicitWidth: Theme.cellWidth
                         implicitHeight: Theme.controlHeight
                     }
@@ -290,7 +315,7 @@ property string ref
             AppLabel {
                 objectName: section.name === "" ? "looseHelp" : "headingHelp"
                 visible: section.open && text !== ""
-                text: root.helpOf(section.modelData.members)
+                text: root.helpOf(section.current)
                 role: "small"
                 wrap: true
                 Layout.fillWidth: true
@@ -304,12 +329,13 @@ property string ref
         RunParameter {
             required property var modelData
 
-            param: modelData
+            param: root.byName[modelData.name] ?? modelData
             visible: !root.hiddenNames.includes(modelData.name)
-            nameless: root.isHeading(modelData)
-            compact: root.compact && ["number", "integer", "switch"].includes(modelData.kind) // lint-ok: field kinds, not shown
+            nameless: root.isHeading(param)
+            compact: root.compact && ["number", "integer", "switch"].includes(param.kind) // lint-ok: field kinds, not shown
             held: root.values[modelData.name]
             problem: root.problems[modelData.name] ?? ""
+            note: root.notes[modelData.name] ?? ""
             was: modelData.name in root.was && String(root.was[modelData.name]) !== String(root.values[modelData.name]) ? String(root.was[modelData.name]) : ""
             entry: root.files[modelData.name] ?? ({})
             editable: root.editable

@@ -224,6 +224,16 @@ def _popup_of(item: QQuickItem) -> QQuickItem | None:
     return None
 
 
+def _in_file_field(item: QQuickItem) -> bool:
+    """A file field's Choose button opens the system's file dialog."""
+    found = item.parentItem()
+    while found is not None:
+        if found.objectName() == "fileField":
+            return True
+        found = found.parentItem()
+    return False
+
+
 def _spot(window: Any, item: QQuickItem) -> QPoint | str:
     """A point of `item` where a click reaches it; else "popup" (a dialog, menu or sheet is over it)
     or "covered" (behind something else, or out of sight)."""
@@ -434,7 +444,7 @@ class Visit:
                 ):  # the view's own popup (a click's is closed before the next)
                     self.outcome[key] = "behind a popup"
                 continue  # else out of reach now: tried again in a fresh run
-            if key[0] in NOT_CLICKED:
+            if key[0] in NOT_CLICKED or _in_file_field(item):
                 self.outcome[key] = "not clicked"
                 continue
             if item.property("selected") is True:

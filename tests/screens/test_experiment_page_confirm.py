@@ -7,6 +7,7 @@ lines."""
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -270,3 +271,36 @@ def test_an_experiment_without_a_summary_starts_with_no_dialog(
     assert confirms(page) == 0 and not is_open(page)
     assert page.run.confirming is False
     assert isinstance(screen, ExperimentsScreen)
+
+
+# The lines the pulses plugin's own `confirm` gives (plugins/pulses, R8): each channel's model and
+# the output-check switch, one text per language.
+PULSES_CHANNELS = (
+    {
+        "en": "Gate: k:a (Keithley 2612), current limit 1 µA",
+        "it": "Gate: k:a (Keithley 2612), limite di corrente 1 µA",
+    },
+    {
+        "en": "Stop a run if this output switches off: on for the gate, off for the drain (set on the Instruments page)",
+        "it": "Ferma la misura: attivo per il gate, non attivo per il drain (si imposta nella pagina Strumenti)",
+    },
+)
+
+
+@pytest.mark.parametrize("language", ["en", "it"])
+def test_the_dialog_shows_each_channels_model_and_the_output_check(
+    experiments_screen: Make, language: str
+) -> None:
+    page = pulses(experiments_screen)
+    control = page.screen.seams.controls[-1]
+    control.scene = replace(control.scene, confirm=PULSES_CHANNELS)
+    if language != "en":
+        page.screen.handle("shell.nav.languageSwitch").activated.emit(language)
+        page.screen.wait(
+            lambda: page.screen.shown.bridges.language.language == language, language
+        )
+    page.screen.click(page.visible("form.startButton"))
+    shown = page.screen.shown
+    shown.wait_until(lambda: is_open(page), "the dialog open")
+    shown.wait_until(lambda: len(line_texts(page)) == 2, "the lines")
+    assert line_texts(page) == [line[language] for line in PULSES_CHANNELS]

@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M9.2 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}</style>
+</head>
+<body>
+<main class="max-w-6xl mx-auto p-6 space-y-10">
+
+<header class="space-y-3">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M9.2 plan</span><span class="badge badge-success">Version 0.1</span><span class="badge badge-outline">Ready to build</span><span class="badge badge-outline">17 Dec 2026</span></div>
+  <h1 class="text-4xl font-bold">M9.2 · Plan</h1>
+  <p class="max-w-4xl">How the approved spec (<a class="link" href="m9_2_pulses.html">m9_2_pulses</a>, version 1.0) is built. There are fourteen parts, each sized for one implementer, and each has a contract, failing tests and a size line. The plan fills the gaps the spec left to it (G3, G5, the names marked "a sketch") and changes nothing the spec settled. No question is open.</p>
+</header>
+
+<section class="space-y-4" id="today"><h2 class="text-2xl font-bold">What the code says today</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li><b>Versions.</b> SDK <code class="p">0.12.0</code> (<code class="p">nanoapp_sdk/__init__.py:20</code>), spec block <code class="p">FORMAT = 3</code> (<code class="p">spec.py:44</code>), <code class="p">PROTOCOL = 8</code> (<code class="p">wire.py:33</code>), app 0.3.0. The spec's "SDK 0.9.0" was written against an old number; the next minor is <b>0.13.0</b> (P1).</li>
+    <li><b>Plot</b> (<code class="p">declare/experiment.py:78</code>): <code class="p">x, y, log_x, log_y, by, directions, leg</code>; checked in <code class="p">_check_plots</code> (<code class="p">:758</code>); written at <code class="p">:365–375</code>. A plot's x must be a declared column, so <code class="p">elapsed</code> cannot be one (<code class="p">:750</code>).</li>
+    <li><b>Drawn in four places.</b> Live and Runs use <code class="p">RunPlotCard.qml</code> → <code class="p">AppPlot.qml</code> (about 430 lines), fed by <code class="p">src/nanoapp/plot.py</code> (<code class="p">CurvesFeed :535</code>). Compare uses <code class="p">ComparePlotCard.qml</code> → <code class="p">AppPlot</code>, with one colour per run (<code class="p">bridges/compare.py:135</code>). The PNG export is <code class="p">nanoapp_core/export.py</code> (<code class="p">paint_lines :201</code>, <code class="p">_draw_lines :280</code>), on the model in <code class="p">plotmodel.py</code>. Colours are palette slots (<code class="p">Theme.qml:63 curveColor</code>, mirrored by <code class="p">palette.py:76</code>), not names. There is no second y axis, last N, range, style, reference line or title option anywhere.</li>
+    <li><b>Source meter</b> (<code class="p">kinds.py:614</code>): methods <code class="p">set_voltage, measure_voltage, measure_current, set_current_limit</code>; limits <code class="p">max_voltage, max_step, step_delay, current_limit</code>; every change is walked (<code class="p">MAX_STEPS = 1_000_000</code>). Limits come from the instruments file (<code class="p">instrument_files.py:51</code>) and reach the driver as <code class="p">link.limits</code>. The Instruments page draws a kind's limits from its <code class="p">limits</code> and <code class="p">units</code>, so a new limit shows there with no new QML.</li>
+    <li><b>Envelope.</b> <code class="p">plugins/keithley/keithley/models.py:36 check_level(volts, limit)</code> refuses a level outside a model's envelope, inside the driver.</li>
+    <li><b>G3, checked:</b> the form's <code class="p">Pick</code> (<code class="p">declare/form.py:54</code>) carries role, index, channel, kind, settings and at_end, but <b>no limits and no model</b>. The core's <code class="p">roles_payload</code> (<code class="p">formcheck.py:338</code>) sends no limits.</li>
+    <li><b>Drivers</b> (<code class="p">declare/driver.py:29</code>) declare channels and kinds only. No per-channel option exists (G9).</li>
+    <li><b>Keithley output state</b> is asked once per run at first use (<code class="p">scpi.py:24</code>, <code class="p">tsp.py:21 _state</code>).</li>
+    <li><b>File parameter.</b> <code class="p">values.py:37–38</code>: default 512 KB, ceiling <code class="p">MAX_KB = 1024</code>. The app reads the file (<code class="p">bridges/run/files.py:55</code>, refusals <code class="p">wrong-suffix, too-large, …</code>) and sends <code class="p">{name, data, sha256, path}</code>; the core copies it to <code class="p">inputs/</code> with its SHA-256.</li>
+    <li><b>Run clock.</b> <code class="p">runtime/run.py:23 _began</code>; <code class="p">elapsed</code> stamped at <code class="p">:74</code>; <code class="p">sleep :111</code>, <code class="p">progress :127</code>; checkpoints in <code class="p">runtime/control.py</code>.</li>
+    <li><b>Form hooks</b> run in one long-lived worker per experiment (<code class="p">formcheck.py:443 FormCheck</code>: <code class="p">form :479</code>, <code class="p">plan :620</code>, <code class="p">confirm :511</code>). The app side is <code class="p">bridges/run/check.py</code>, <code class="p">plan.py</code> and <code class="p">filereads.py</code>. Nothing lets a hook fill or show a field.</li>
+    <li><b>The test-only pulses plugin</b> (<code class="p">packages/nanoapp-core/tests/plugins/pulses</code>) is used by <code class="p">cli_rig.py</code>, <code class="p">test_formcheck.py</code>, <code class="p">test_request_picks.py</code>, <code class="p">test_runner_start.py</code>, <code class="p">test_plugin_folders_sources.py</code>, <code class="p">test_record_layout_columns.py</code>, <code class="p">test_sources.py</code>, <code class="p">tests/plugins_support.py</code>, four screen tests and the SDK's <code class="p">test_file_param.py</code>.</li>
+    <li><b>Ship lists</b> for a first-party plugin: <code class="p">plugins-index.toml</code>, <code class="p">scripts/ci_plugins.sh</code>, <code class="p">scripts/ci_wheel_check.sh</code>, <code class="p">tests/packaging/test_packaging.py</code>, <code class="p">test_zip.py</code>, <code class="p">test_install_scripts.py</code>, and <code class="p">specs/tech_stack.html</code>.</li>
+    <li><b>Size budgets</b> (<code class="p">tests/rules/test_size.py:24</code>): tests 143 501, app 24 500, qml 32 126, core 30 380, sdk 14 188. Plugins are outside them.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions this plan takes</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li><b>P1. One version step.</b> SDK <code class="p">0.13.0</code> (the spec's "0.9.0"), <code class="p">FORMAT = 4</code>, <code class="p">PROTOCOL = 9</code>. Every plugin, first-party and test, pins <code class="p">nanoapp-sdk&gt;=0.13,&lt;0.14</code> and is re-locked and re-synced, in part A1. Nothing reads format 3 (no compatibility code before 1.0.0).</li>
+    <li><b>P2. G5: the test plugin is renamed <code class="p">pulse-check</code></b> (module <code class="p">pulse_check</code>, experiment "Pulse check"), keeping only what the core's tests use: a file parameter, check, confirm and plan. Its "step back to 0 V" and blank-row skipping go. The core's tests stay off the real plugin, which needs pyarrow and is not built offline.</li>
+    <li><b>P3. Direct edges (G1, Q1).</b> A new Source meter limit, <code class="p">max_edge</code> ("Largest direct edge", V), optional: absent means no direct edges. A new kind method, <code class="p">jump(volts)</code>, set in one <code class="p">set_voltage</code> command when <code class="p">|volts − last| ≤ max_edge</code>. Otherwise it raises <code class="p">LimitError</code>; it never walks quietly. It is implemented once in the SDK's kind wrapper, so the drivers (Keithley, simulators) need no new code beyond declaring the limit. A8 holds because the limit is the driver side's.</li>
+    <li><b>P4. G3: the form sees each pick's limits.</b> <code class="p">Pick.limits</code> (a read-only mapping, the channel's merged limits) is sent by <code class="p">roles_payload</code> for <code class="p">form</code>, <code class="p">plan</code>, <code class="p">confirm</code> and <code class="p">start</code>. This covers <code class="p">max_voltage</code>, <code class="p">current_limit</code> and <code class="p">max_edge</code>. A model's <b>envelope</b> stays in its driver, so the form cannot see it: a new optional Source meter method <code class="p">check_level(volts)</code> (Keithley: <code class="p">models.check_level</code> with the channel's current limit; the default checks <code class="p">max_voltage</code>) is called by the pulses run on every level <b>before any output is switched on</b>. That is the spec's G3 fallback.</li>
+    <li><b>P5. Driver switches (G9, Q5).</b> <code class="p">@driver(..., switches={"output_check": Switch(label, help, default=False)})</code> uses a dict whose labels are text or <code class="p">{"en","it"}</code>. The manifest carries them per driver, the instruments file stores them per channel next to the limits (<code class="p">switches = {output_check = true}</code>), and the driver reads <code class="p">link.switches</code>. The Instruments page draws one <code class="p">AppSwitch</code> per declared switch on the channel card. A switched-off output raises the SDK's new <code class="p">OutputOff(channel)</code>; the engine words it with the role: "The gate's output was switched off during the run".</li>
+    <li><b>P6. The form hook (G6, Q14): names fixed.</b> <code class="p">FromFile(choices=None, value=None, shown=True)</code>; <code class="p">Heading(..., from_file=(file_param, function))</code>; <code class="p">function(form, new) -&gt; dict[str, FromFile]</code>. The fields it fills are the heading's members other than the file. They are hidden until the first answer. The worker job is named <code class="p">"file_fields"</code>; its reply is <code class="p">{"fields": {name: {"choices", "value", "shown"}}}</code> or a problem on the file field. <code class="p">value</code> is applied only when <code class="p">new</code>. The job has the form hooks' time limit (it reads at most 10 MB), and the app shows "Reading &lt;name&gt;…" while it runs.</li>
+    <li><b>P7. <code class="p">run.elapsed()</code></b> returns <code class="p">time.monotonic() − _began</code>, read-only; it is the same clock as the point's <code class="p">elapsed</code> (G8).</li>
+    <li><b>P8. File ceiling</b> <code class="p">MAX_KB = 10_240</code>; the default stays 512 KB, and a parameter asks for more with <code class="p">max_kb=</code> (G4).</li>
+    <li><b>P9. The plot options set: names fixed</b> (Q15–Q19, rules P1–P5 of the spec):
+<pre class="code">Plot(x, y, *, y2=None,                       # column (or list) on a right axis
+     last=None,                              # int ≥ 2: the "Last points" switch and its N
+     title=None, x_title=None, y_title=None, y2_title=None,   # text or {"en": …, "it": …}
+     x_range=None, y_range=None, y2_range=None,                # (low, high), low &lt; high, &gt; 0 on log
+     style="line",                           # "line" · "points" · "both"
+     colors=None,                            # {column: "blue"|"green"|"red"|"orange"|"purple"|"grey"}
+     lines=(),                               # Ref(x=… or y=…, label=None)
+     start=None,                             # {"log_x"|"log_y"|"last"|"fit": bool}
+     log_x=False, log_y=False, by=None, directions=False, leg=None)   # as today
+Ref(*, x=None, y=None, label=None)           # exactly one of x, y</pre>
+      Each is checked at load with a <code class="p">DeclarationError</code> naming it, and written to the manifest only when set. The default title is today's ("ids against Vg"). <code class="p">start</code> may name only switches the plot shows. The six colour names map to fixed palette slots (<code class="p">Theme.qml</code> and <code class="p">palette.py</code> each gain one <code class="p">named</code> table; light and dark shades as today). With <code class="p">by=</code>, a named colour is the family's base, and the families are its shades. In Compare, author colours are ignored.</li>
+    <li><b>P10. One plot model for the four places.</b> The core's <code class="p">plotmodel.plot_spec</code> reads every option once. The app (<code class="p">plot.py</code>) and the PNG (<code class="p">export.py</code>) both draw from that model, so "drawn the same" (spec P2) is one table test per option, <code class="p">tests/core/test_plot_options_table.py</code>, run against the model, the app's feeds and the PNG's axes.</li>
+    <li><b>P11. Releases.</b> <code class="p">sdk-v0.13.0</code> is tagged when the pull request merges. The app is tagged <code class="p">v1.0.0</code> after the lab check (M9.2 completes 1.0), with your go-ahead at that moment.</li>
+    <li><b>P12. Status files outside the tree</b>, as in M9.1: <code class="p">$(git rev-parse --git-common-dir)/m9-2/&lt;part&gt;.md</code>. An implementer works one bounded stretch of at most about 50 turns, appending done / next / learned to it; past about 150k tokens the rest goes to a fresh agent through it.</li>
+    <li><b>P13. pyarrow only in plugins/pulses</b> (<code class="p">pyarrow==26.0.1</code> in its <code class="p">pyproject.toml</code>), imported lazily inside <code class="p">pulses/table.py</code> for Feather and Parquet only. A CSV never imports it.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="parts"><h2 class="text-2xl font-bold">Parts, in order</h2>
+  <p class="max-w-4xl">Each part lists what it builds, the files it owns, its contract, its failing tests (written first and committed failing on its sub-branch), what done is, and what it waits for. The parts run one at a time in the order listed. "Can run beside" says which could overlap, having no file in common, if more agents are allowed.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Part</th><th>Waits for</th><th>Can run beside</th><th>Owns</th></tr></thead>
+    <tbody>
+      <tr><th>A1 · Versions, renames, small SDK pieces</th><td>—</td><td>—</td><td>SDK version, FORMAT, PROTOCOL; every plugin's pin, lock, manifest; <code class="p">values.py</code> MAX_KB; <code class="p">runtime/run.py</code>; the test plugin <code class="p">pulse-check</code> and its users</td></tr>
+      <tr><th>A2 · Source meter: direct edges and limits on the form</th><td>A1</td><td>A3, C1</td><td><code class="p">kinds.py</code>, <code class="p">declare/form.py</code> (Pick), <code class="p">formcheck.py roles_payload</code>, <code class="p">testing.SimSourceMeter</code>, <code class="p">plugins/sim-source-meter</code>, <code class="p">plugins/keithley</code> (check_level)</td></tr>
+      <tr><th>A3 · Driver switches and the output check</th><td>A1</td><td>A2, C1</td><td><code class="p">declare/driver.py</code>, <code class="p">instrument_files.py</code>, instruments bridges and <code class="p">InstrumentsSetRow.qml</code>, <code class="p">InstrumentsWords.qml</code>, <code class="p">plugins/keithley</code> (scpi, tsp, base)</td></tr>
+      <tr><th>B1 · Form hook, SDK and core</th><td>A2</td><td>C1</td><td><code class="p">declare/form.py</code>, <code class="p">declare/classes.py</code>, <code class="p">declare/params.py</code> (Heading), <code class="p">spec.py</code>, <code class="p">transport/run_dispatch.py</code>, <code class="p">wire.py</code>, <code class="p">formcheck.py</code></td></tr>
+      <tr><th>B2 · Form hook, app</th><td>B1</td><td>C2, C3</td><td><code class="p">bridges/run/filereads.py</code>, <code class="p">fields.py</code>, <code class="p">check.py</code>, <code class="p">RunFileField.qml</code>, <code class="p">RunParametersCard.qml</code></td></tr>
+      <tr><th>C1 · Plot options, SDK and model</th><td>A1</td><td>A2, A3, B1</td><td><code class="p">declare/experiment.py</code> (Plot, Ref), <code class="p">plotmodel.py</code>, <code class="p">palette.py</code></td></tr>
+      <tr><th>C2 · Plot options, app: axes and curves</th><td>C1</td><td>B2</td><td><code class="p">AppPlot.qml</code>, <code class="p">plot.py</code>, <code class="p">Theme.qml</code> (named table), <code class="p">bridges/run/plots.py</code></td></tr>
+      <tr><th>C3 · Plot options, app: the view's switches and Compare</th><td>C2</td><td>B2</td><td><code class="p">RunPlotCard.qml</code>, <code class="p">ComparePlotCard.qml</code>, <code class="p">bridges/compare.py</code></td></tr>
+      <tr><th>C4 · Plot options, PNG and the table test</th><td>C1 (C2 for the app rows)</td><td>B2, C3</td><td><code class="p">export.py</code>, <code class="p">tests/core/test_plot_options_table.py</code></td></tr>
+      <tr><th>D1 · Pulses: the file and the form</th><td>A2, B1</td><td>C2–C4</td><td><code class="p">plugins/pulses</code> (new): <code class="p">table.py</code>, <code class="p">form.py</code>, <code class="p">checks.py</code>, <code class="p">summary.py</code>; ship lists</td></tr>
+      <tr><th>D2 · Pulses: the run and its plots</th><td>D1, A3, C1</td><td>C2–C4</td><td><code class="p">plugins/pulses</code>: <code class="p">measure.py</code>, <code class="p">plots.py</code>, its tests</td></tr>
+      <tr><th>E · The first-party plugins use the set</th><td>C4</td><td>D2</td><td><code class="p">plugins/fet-sweeps</code>, <code class="p">plugins/lock-in</code>, <code class="p">plugins/fet-analyses</code>: plots only</td></tr>
+      <tr><th>F1 · Author guide</th><td>B1, C1, A3</td><td>D2, E</td><td><code class="p">guide/en/write</code>, <code class="p">guide/it/write</code></td></tr>
+      <tr><th>F2 · User guide and pictures</th><td>everything</td><td>—</td><td><code class="p">guide/en/use</code>, <code class="p">guide/it/use</code>, <code class="p">tools/shots.py</code> VIEWS, pictures</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 class="text-xl font-bold pt-2">A1 · Versions, renames, small SDK pieces <span class="badge badge-outline">SDK, core tests</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> P1, P2, P7, P8; spec G4, G5, G8.</li>
+    <li><b>Contract:</b> <code class="p">__version__ = "0.13.0"</code>; <code class="p">FORMAT = 4</code>; <code class="p">PROTOCOL = 9</code>; <code class="p">MAX_KB = 10_240</code>; <code class="p">Run.elapsed() -&gt; float</code>. The test plugin moves to <code class="p">packages/nanoapp-core/tests/plugins/pulse-check</code>, every user is updated, and no name "pulses" is left in the core's tests except where a test means the new plugin. Every plugin is re-pinned, re-locked (<code class="p">uv lock</code>) and re-synced.</li>
+    <li><b>Failing tests first:</b> <code class="p">test_file_param.py</code> <code class="p">test_ceiling_is_10_mb</code>, <code class="p">test_larger_refused_with_size</code>; <code class="p">test_run.py</code> <code class="p">test_elapsed_matches_point_clock</code> (a point emitted right after <code class="p">run.elapsed()</code> has an elapsed within 50 ms, and never smaller); <code class="p">test_manifest_format.py</code> <code class="p">test_older_format_refused</code> (3 now refused); <code class="p">test_protocol.py</code> <code class="p">test_protocol_is_current</code>.</li>
+    <li><b>Deletes:</b> the test plugin's step-back-to-0 V and blank-row skipping, and its files under the old name.</li>
+    <li><b>Done:</b> the core and SDK tests, the SDK on 3.11, every plugin in its own environment; <code class="p">git grep -n "plugins/pulses\b" packages/nanoapp-core/tests</code> is empty; sdk ≤ +20, tests ±0 (the test plugin shrinks).</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">A2 · Source meter: direct edges and limits on the form <span class="badge badge-outline">SDK, core, drivers</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> P3, P4; spec G1, G3; the Instruments page's "Largest direct edge" row and its states.</li>
+    <li><b>Contract:</b>
+<pre class="code">SourceMeter.limits += ("max_edge",); units["max_edge"] = "V"   # optional: absent = no direct edges
+source.jump(volts)            # one set_voltage when |volts - last| &lt;= max_edge; LimitError otherwise:
+                              #   "the gate has no direct edges" / "a 10 V jump; the gate allows 1 V"
+source.check_level(volts)     # optional driver method; default: |volts| &lt;= max_voltage and &lt;= 200 V
+Pick.limits                   # read-only mapping: the channel's merged limits, {} if none</pre>
+      On the Instruments page, <code class="p">max_edge</code> above <code class="p">max_voltage</code> is refused: "At most 60 V, the channel's largest voltage". When it is empty, the row's hint reads "No direct edges on this channel". The Keithley driver's <code class="p">check_level</code> calls <code class="p">models.check_level(volts, current_limit)</code>. The simulators use the default.</li>
+    <li><b>Failing tests first:</b> <code class="p">test_kinds_safety.py</code> <code class="p">test_jump_within_edge_is_one_command</code>, <code class="p">test_jump_beyond_edge_refused</code>, <code class="p">test_jump_without_edge_refused</code>, <code class="p">test_check_level_default</code>; <code class="p">test_form.py</code> <code class="p">test_pick_carries_limits</code>; core <code class="p">test_formcheck.py</code> <code class="p">test_limits_reach_the_form</code>; <code class="p">tests/bridges/test_bridges_instruments_limits.py</code> <code class="p">test_max_edge_row_and_hint</code>, <code class="p">test_max_edge_above_max_voltage_refused</code>; <code class="p">plugins/keithley</code> <code class="p">test_jump_is_one_command</code>, <code class="p">test_check_level_uses_envelope</code> (a 2420 at 30 V with 3 A refused).</li>
+    <li><b>Done:</b> SDK on 3.11 and 3.14; Keithley and sim-source-meter in their environments; sdk ≤ +80, core ≤ +20, app ≤ +20, qml ≤ +10.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">A3 · Driver switches and the output check <span class="badge badge-outline">SDK, core, app, Keithley</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> P5; spec G2, G9, Q5; the Instruments page's switch state.</li>
+    <li><b>Contract:</b> <code class="p">Switch(label, help=None, default=False)</code>; <code class="p">@driver(..., switches={name: Switch})</code>, where names are Python names, at most 4. Manifest: <code class="p">"switches": {name: {"label", "help", "default"}}</code>. Instruments file: <code class="p">switches = {name = bool}</code> per channel, where a missing name means its default. The driver gets <code class="p">link.switches</code> (a read-only mapping with defaults filled). Keithley: <code class="p">output_check</code>, label "Stop a run if this output switches off", with the help "Asks the instrument on every reading whether the output is still on. Adds a few milliseconds per reading." When it is on, each <code class="p">measure_*</code> asks <code class="p">:OUTP:STAT?</code> / <code class="p">smuX.source.output</code> and raises <code class="p">OutputOff(channel)</code> on a 0. The engine turns that into a failed run, "The gate's output was switched off during the run", and walks both channels to 0 V as on any error.</li>
+    <li><b>Failing tests first:</b> SDK <code class="p">test_driver.py</code> <code class="p">test_switches_in_manifest</code>, <code class="p">test_switch_name_and_count_refused</code>; <code class="p">test_engine_roles.py</code> <code class="p">test_output_off_fails_run_with_role_name</code>; core <code class="p">test_instrument_files.py</code> <code class="p">test_switches_round_trip_and_default</code>; <code class="p">tests/bridges/test_bridges_instruments_switches.py</code> <code class="p">test_switch_on_channel_card</code>, <code class="p">test_switch_saved</code>; <code class="p">tests/screens/test_instruments_switches.py</code> <code class="p">test_switch_drawn_with_help</code>; Keithley <code class="p">test_output_check_on_stops</code>, <code class="p">test_output_check_off_goes_on</code> (2400 and 2612 scripted).</li>
+    <li><b>Done:</b> as A2, plus qmllint and translations; sdk ≤ +90, core ≤ +30, app ≤ +40, qml ≤ +40.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">B1 · Form hook, SDK and core <span class="badge badge-outline">SDK, core</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> P6; spec G6, Q14 (worker and core side).</li>
+    <li><b>Contract:</b> <code class="p">FromFile</code> and <code class="p">from_file=</code> as in P6, in both the function and the class form. The manifest's heading spec gains <code class="p">"from_file": "&lt;file param&gt;"</code>. The worker's <code class="p">file_fields</code> job reads <code class="p">{params, roles, new}</code> and answers per P6. It refuses a returned name that is not a filled field, a value outside the returned choices, and any other shape, each naming the plugin. <code class="p">FormCheck.file_fields(...)</code> in the core passes the answer through. The run's <code class="p">start</code> does not call the hook: the saved values are the run's.</li>
+    <li><b>Failing tests first:</b> SDK <code class="p">test_from_file.py</code> (new): <code class="p">test_heading_from_file_in_manifest</code>, <code class="p">test_class_and_function_same</code>, <code class="p">test_file_must_be_member_and_a_file</code>, <code class="p">test_reply_shape</code>, <code class="p">test_unknown_field_refused</code>, <code class="p">test_value_outside_choices_refused</code>, <code class="p">test_raising_hook_is_a_file_problem</code>, <code class="p">test_new_false_keeps_value</code>; core <code class="p">test_formcheck.py</code> <code class="p">test_file_fields_passed_through</code>, <code class="p">test_file_fields_overrun</code>.</li>
+    <li><b>Done:</b> SDK on 3.11 and 3.14; core green; sdk ≤ +160, core ≤ +50.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">B2 · Form hook, app <span class="badge badge-outline">bridge, QML</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec rule 1, "a queued run shows the confirmation when it is added". Its test comes first: if adding to the queue already shows the experiment's summary to accept, the test is all this part adds for it; if not, Add to runs queue opens <code class="p">BeforeRunDialog</code> with Add and Cancel. Then spec R2's form states on screen: only the file field before a file is chosen; "Reading &lt;name&gt;…"; the fields once read; the fields kept after a refusal; Start off until it is read.</li>
+    <li><b>Contract:</b> a file change asks <code class="p">file_fields(new=True)</code>, and a change of a filled field asks <code class="p">new=False</code>. Both use the form's existing debounce, and only the latest answer is applied. A field map gains <code class="p">fromFile: true</code> and <code class="p">shown</code>. A choice field's choices may come from the answer. Words "Reading %1…" and "Choose a file: its columns and how it is read show here", with their Italian.</li>
+    <li><b>Failing tests first:</b> <code class="p">tests/bridges/test_bridges_run_from_file.py</code>: <code class="p">test_fields_hidden_before_a_file</code>, <code class="p">test_reading_state_blocks_start</code>, <code class="p">test_detected_values_applied_on_new</code>, <code class="p">test_own_choice_kept</code>, <code class="p">test_choices_follow_the_answer</code>, <code class="p">test_refusal_keeps_fields</code>, <code class="p">test_stale_answer_dropped</code>; <code class="p">tests/screens/test_form_from_file.py</code> (drawing on): <code class="p">test_csv_fields_appear_after_reading</code>, <code class="p">test_parquet_shows_column_only</code>, <code class="p">test_queue_add_shows_summary</code>. They use a test plugin with a CSV-only hook, <code class="p">pulse-check</code>'s <code class="p">from_file</code>, added here.</li>
+    <li><b>Done:</b> qmllint, translations, screen tests offscreen with drawing on; app ≤ +90, qml ≤ +40.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">C1 · Plot options, SDK and model <span class="badge badge-outline">SDK, core</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> P9, P10 (model); spec R10, rule P1.</li>
+    <li><b>Contract:</b> <code class="p">Plot</code> and <code class="p">Ref</code> as P9, exported from <code class="p">nanoapp_sdk</code>. Refusals, each naming the keyword and value: <code class="p">y2</code> not a column, or also in <code class="p">y</code>; <code class="p">last</code> not an int ≥ 2; a range not two finite numbers with low &lt; high, or ≤ 0 on a log axis; <code class="p">style</code> not one of three; a colour name not in the six (listing them) or a column not plotted; a <code class="p">Ref</code> with both or neither of x and y; a <code class="p">start</code> key the plot does not show (<code class="p">"last"</code> without <code class="p">last=</code>, <code class="p">"fit"</code> without a range); a title without <code class="p">"en"</code>. <code class="p">plotmodel.plot_spec</code> reads all of them into one <code class="p">PlotOptions</code> value used by every drawer. <code class="p">palette.named(name, dark)</code> gives a named colour's shade.</li>
+    <li><b>Failing tests first:</b> SDK <code class="p">test_plot_options.py</code> (new): one test per refusal above, plus <code class="p">test_options_round_trip_in_manifest</code>, <code class="p">test_unset_options_not_written</code>; core <code class="p">test_plotmodel_options.py</code> <code class="p">test_every_option_read</code>, <code class="p">test_defaults_as_today</code>, <code class="p">test_named_colours_both_themes</code>.</li>
+    <li><b>Done:</b> SDK on 3.11 and 3.14; sdk ≤ +200, core ≤ +120.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">C2 · Plot options, app: axes and curves <span class="badge badge-outline">app, QML</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> drawing <code class="p">y2</code> (a right axis in its own colour, one shade per family with <code class="p">by=</code>), titles, axis titles (with quantity subscripts), ranges that hold, <code class="p">style</code>, named colours and reference lines, in <code class="p">AppPlot</code> for Live and Runs.</li>
+    <li><b>Contract:</b> <code class="p">CurvesFeed</code> and <code class="p">BuiltPlot</code> carry the model's <code class="p">PlotOptions</code>. <code class="p">AppPlot</code> gains <code class="p">y2Feed</code>, <code class="p">xRange/yRange/y2Range</code>, <code class="p">fit</code> (bool), <code class="p">style</code>, <code class="p">refs</code>, and <code class="p">outside</code> (an int the bridge counts). A range holds while <code class="p">fit</code> is false.</li>
+    <li><b>Failing tests first:</b> <code class="p">tests/bridges/test_bridges_plot_options.py</code>: <code class="p">test_y2_feed_and_families</code>, <code class="p">test_range_holds_and_counts_outside</code>, <code class="p">test_named_colour_shade_per_theme</code>; <code class="p">tests/screens/test_plot_options.py</code> (drawing on): <code class="p">test_right_axis_drawn</code>, <code class="p">test_points_and_both_styles</code>, <code class="p">test_reference_line_and_label</code>, <code class="p">test_title_with_subscripts</code>.</li>
+    <li><b>Deletes:</b> the per-feed log flags in <code class="p">plot.py</code> that the shared <code class="p">PlotOptions</code> replaces.</li>
+    <li><b>Done:</b> qmllint, screen tests with drawing on; app ≤ +120, qml ≤ +160.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">C3 · Plot options, app: the view's switches and Compare <span class="badge badge-outline">QML, bridge</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> "Last points" with its number (only on plots with <code class="p">last</code>, off at the start unless <code class="p">start</code> says so); "Fit to data" (only on plots with a range); the note "%n points outside the range" under the plot; <code class="p">start</code>; Compare drawing every option except the author's colours.</li>
+    <li><b>Contract:</b> <code class="p">RunPlotCard.qml</code> shows the switches beside "Logarithmic scale". Last N slides along with new points; turning it off gives the whole run back. Turning "Fit to data" off gives the range back. The switches change only the view (spec P3). Words with their Italian; the note uses <code class="p">qsTr</code> plurals.</li>
+    <li><b>Failing tests first:</b> <code class="p">tests/screens/test_plot_switches.py</code>: <code class="p">test_last_points_only_where_declared</code>, <code class="p">test_last_points_slides</code>, <code class="p">test_fit_to_data_and_back</code>, <code class="p">test_outside_note_counts</code>, <code class="p">test_start_switches</code>; <code class="p">tests/bridges/test_bridges_compare_options.py</code> <code class="p">test_compare_keeps_run_colours</code>, <code class="p">test_compare_draws_y2_and_refs</code>.</li>
+    <li><b>Deletes:</b> Compare's own Linear/Log segmented control (<code class="p">ComparePlotCard.qml:35–44</code>), replaced by the shared switches, and its separate <code class="p">log_y</code> path in <code class="p">compare.py</code>.</li>
+    <li><b>Done:</b> as C2; app ≤ +40, qml ≤ +80.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">C4 · Plot options, PNG and the table test <span class="badge badge-outline">core, tests</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> every option in <code class="p">export.py</code> (right axis with <code class="p">twinx</code>, titles, ranges, style, named colours in the light shade, reference lines; <code class="p">last</code> and the switches do not apply to a PNG, which draws the whole run with the <code class="p">start</code> log switches); spec rule P2.</li>
+    <li><b>Contract:</b> <code class="p">tests/core/test_plot_options_table.py</code> holds one row per option: the declaration, and what the model, the app's feed (Live/Runs and Compare) and the PNG's matplotlib axes must show. One parametrised test per place. A new option without a row fails the build (the row list is checked against <code class="p">PlotOptions</code>'s fields).</li>
+    <li><b>Failing tests first:</b> the table test; <code class="p">test_export_plots.py</code> <code class="p">test_png_right_axis</code>, <code class="p">test_png_range_and_refs</code>.</li>
+    <li><b>Deletes:</b> the export's own reading of log and family keys, now taken from <code class="p">PlotOptions</code>.</li>
+    <li><b>Done:</b> core green; core ≤ +100, tests within the table below.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">D1 · Pulses: the file and the form <span class="badge badge-outline">new plugin</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec R1–R4 and R8, U7, U9, U10; P13; shipped and indexed (every list in "What the code says today").</li>
+    <li><b>Contract:</b>
+<pre class="code">plugins/pulses/pulses/table.py
+  read_table(file, *, header=None, delimiter=None, decimal=None) -&gt; Table   # None = detect
+  Table.format ("csv" | "feather" | "parquet"), .number_columns, .header, .delimiter, .decimal,
+       .pick(pulsed) -&gt; str, .values(column) -&gt; list[float]   # strict: TableError naming row and value
+  describe(table, column) -&gt; str                               # the preview line of R2
+plugins/pulses/pulses/form.py     the class `pulses` (Experiment), Headings Pulses, Pulse file
+                                  (from_file=), Other channel, About this run; the drawing of the levels
+plugins/pulses/pulses/checks.py   check(): R4 with Pick.limits, ±200 V, direct edges vs max_edge
+plugins/pulses/pulses/summary.py  plan() and confirm(): R8</pre>
+      The detection follows R2 exactly. The preview line and the refusals match the spec's words, en and it, in <code class="p">strings.toml</code>. The same channel for both roles is refused on the second pick.</li>
+    <li><b>Failing tests first</b>, in <code class="p">plugins/pulses/tests</code>: <code class="p">test_table.py</code> covers each detection (header or none; comma, semicolon, tab; decimal comma; each column pick rule), each format giving the same values, each refusal (missing, non-numeric, infinite, empty Parquet cell, no number column, over 10 MB) and repeats kept in order. <code class="p">test_form.py</code>: <code class="p">test_fields_by_format</code>, <code class="p">test_levels_beyond_limit_name_the_row</code>, <code class="p">test_direct_edge_beyond</code>, <code class="p">test_no_direct_edges</code>, <code class="p">test_sweep_needs_two_ends</code>, <code class="p">test_waits_bounds</code>, <code class="p">test_same_channel_refused</code>, <code class="p">test_plan_points_and_time</code>, <code class="p">test_confirm_lists_r8</code>.</li>
+    <li><b>Done:</b> the plugin's tests on 3.11 and 3.14 in its own environment; <code class="p">python -m nanoapp_sdk sync</code> and <code class="p">check</code>; packaging tests green with the new plugin.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">D2 · Pulses: the run and its plots <span class="badge badge-outline">new plugin</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec R5–R7, U1–U6, U8, U11–U14.</li>
+    <li><b>Contract:</b> <code class="p">measure(run)</code> follows R5 in order. Before any output, it calls <code class="p">check_level</code> on every level of both channels and on 0 V (P4). It walks the first row of each repeat, then uses <code class="p">jump</code> on Direct. Waits use <code class="p">run.sleep</code>, so Stop acts there and between a walk's steps. Points have the columns <code class="p">point, repeat, row, vg, vds, vg_read, vds_read, ids, ig, t_set</code> (labels per <code class="p">quantity_names</code>; <code class="p">t_set</code> "Level set at", s, from <code class="p">run.elapsed()</code>). Progress reads "repeat 2 of 3 · row 41 of 200". The four plots are as in the spec's sketch with the names of P9. The record gains the column and the reading settings.</li>
+    <li><b>Failing tests first</b>, in <code class="p">plugins/pulses/tests/test_run.py</code> on the simulator: one test per U1–U6 and U8; <code class="p">test_order_of_r5</code> (from the simulator's command log); <code class="p">test_direct_within_edge_one_command</code>; <code class="p">test_refused_at_start_before_any_output</code>; <code class="p">test_stop_mid_walk</code>; <code class="p">test_stop_mid_wait</code>; <code class="p">test_overrange_stops</code>; <code class="p">test_times_t_set_before_elapsed</code>; <code class="p">test_csv_feather_parquet_same_points</code>; <code class="p">test_four_plots_and_pngs</code>; <code class="p">test_at_end_per_pick</code>.</li>
+    <li><b>Done:</b> as D1; a run of U1–U4 driven through the app on the simulator shows no raw "vg", "ids" or "_" (a screen test, <code class="p">tests/screens/test_pulses_words.py</code>).</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">E · The first-party plugins use the set <span class="badge badge-outline">plugins</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Builds:</b> spec R10 "the first-party plugins use the set where it helps", read narrowly so that no plot you already use changes its curves or axes. It adds titles only: each plot of fet-sweeps, lock-in and fet-analyses gets <code class="p">title=</code> with the words its Plot entry shows today, en and it, so the PNG and the card carry the same name. No <code class="p">y2</code>, range, colour, style or reference line is added to an existing plot; any of those is your call at review, from the pictures.</li>
+    <li><b>Deletes:</b> nothing.</li>
+    <li><b>Done:</b> each plugin re-synced, checked and tested; the guide pictures compared by eye in F2.</li>
+  </ul>
+
+  <h3 class="text-xl font-bold pt-2">F1 · Author guide · F2 · User guide and pictures <span class="badge badge-outline">guide en/it</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>F1:</b> <code class="p">write/plots.md</code> (new) covers every option with an example and a picture; <code class="p">write/form.md</code> the form hook (<code class="p">from_file</code>, <code class="p">FromFile</code>); <code class="p">write/driver.md</code> switches; <code class="p">write/roles.md</code> and <code class="p">write/pacing.md</code> <code class="p">jump</code>, <code class="p">max_edge</code>, <code class="p">check_level</code>, <code class="p">Pick.limits</code>; <code class="p">reference.md</code>, <code class="p">api.md</code>. In English and Italian, with snippets tested by <code class="p">test_examples.py</code>.</li>
+    <li><b>F2:</b> new <code class="p">use/pulses.md</code>; "Largest direct edge" and the output check on <code class="p">use/instruments.md</code> and <code class="p">use/keithley.md</code>; the view's new switches on <code class="p">use/run.md</code> and <code class="p">use/runs.md</code>. New VIEWS entries in <code class="p">tools/shots.py</code>, then <code class="p">guide.py pictures</code> once, at the end.</li>
+    <li><b>Done:</b> <code class="p">scripts/guide.py check</code>; the guide walk with drawing on; the pictures looked at, en and it.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="parts-g"><h2 class="text-2xl font-bold">Parts G1 to G4: Giulio's answers on #151</h2>
+  <p>Added 2026-12-20, after the council (architect, reviewer). They run after D1 and D2 are merged, before F1 and F2.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Part</th><th>Answer</th><th>Builds</th><th>Owns</th></tr></thead>
+    <tbody>
+      <tr><th>G1 · Words</th><td>Q4, Q9, Q10</td><td>One wording for every plugin's file refusals: "Choose a file for “Pulse file”" and "pulses.csv is 14 MB, over the 10 MB limit"; Italian "Scegliere un file per “…”" and "pulses.csv pesa 14 MB, oltre il limite di 10 MB". MB or kB in whole units. With one repeat the progress reads only "row N of M". R5's start line records what the run sets (Q10 a, spec reworded).</td><td><code class="p">problems.toml</code>, <code class="p">filereads.py</code>, <code class="p">ExperimentWords.qml</code>, the spec</td></tr>
+      <tr><th>G2 · Instrument facts</th><td>Q2 a</td><td><code class="p">Pick</code> gains read-only <code class="p">model</code> (the driver's declared name) and <code class="p">switches</code>, <code class="p">{key: {"label": {en, it}, "on": bool}}</code>, beside <code class="p">limits</code>. The core computes them (<code class="p">channels.facts_of</code> beside <code class="p">limits_of</code>) and <code class="p">roles_payload</code> takes one <code class="p">facts(channel)</code> callable, in check, plan and confirm. "on" comes from the same merge of defaults the worker uses: one shared function, tested from both sides. Never addresses, VISA strings, IPs or paths. Not in the check cache key. Pulses' confirm lists each channel's model and "Stop a run if this output switches off" (R8).</td><td><code class="p">declare/form.py</code> (Pick), <code class="p">formcheck.py</code>, <code class="p">runcontrol.py</code>, <code class="p">runner.py</code>, <code class="p">channels</code>, pulses <code class="p">summary.py</code></td></tr>
+      <tr><th>G3 · Plots follow the pulsed channel</th><td>Q7 b</td><td>No new SDK API: the existing <code class="p">layout(form)</code> hook (lock-in uses it) returns the plots. Pulses keeps its columns fixed and, from the Pulsed channel answer, draws V_g or V_ds with matching titles and labels. The record keeps the resolved plots, so old runs reopen unchanged; Compare leaves a plot out with its note when runs answered differently. One SDK test that a <code class="p">Plot</code> with options survives <code class="p">layout</code> into the record and the PNG.</td><td>pulses <code class="p">plots.py</code>, <code class="p">form.py</code>; one SDK test</td></tr>
+      <tr><th>G4 · A note under any field</th><td>Q1 a</td><td>A form hook may return <code class="p">notes</code>, <code class="p">{field name: text or {"en", "it"}}</code>, for any field of the form, the file field included (the from_file hook and the check). The app shows a small text under the field, inside the delegate keyed by name (no rebuild, focus kept), and keeps the last note while a check is busy. Words pass the translation check. Pulses puts its preview line (R2) under the file field.</td><td><code class="p">declare/form.py</code>, <code class="p">wire.py</code>, <code class="p">formcheck.py</code>, <code class="p">filereads.py</code>, <code class="p">fields.py</code>, <code class="p">RunParametersCard.qml</code>, pulses</td></tr>
+    </tbody></table></div>
+  <p>Order: G1 and G3 can run beside each other; G2 then G4, since both change <code class="p">declare/form.py</code>. Each part: a builder, then a separate reviewer, then a local merge.</p>
+</section>
+
+<section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">Rules every part keeps</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li><b>Boundaries:</b> the SDK imports the standard library only and parses on Python 3.11. The core imports no Qt, no plugin code and no pyarrow. pyarrow lives only in <code class="p">plugins/pulses</code>.</li>
+    <li><b>The spec is the contract.</b> A gap found while building is filled the plan's way and noted in the status file. A change of behaviour is Giulio's question, never an agent's choice.</li>
+    <li><b>Manifests:</b> after any declaration change, run <code class="p">python -m nanoapp_sdk sync</code> in the plugin, then <code class="p">check</code> in its environment.</li>
+    <li><b>No real instrument</b> in any test or agent run: scripted links and simulators only.</li>
+    <li><b>Tests</b> wait on events, never fixed sleeps, and leave no worker behind. Locally: <code class="p">-n 8 --dist loadgroup</code>, one run at a time, offscreen with <code class="p">NANOAPP_REQUIRE_DRAW=1</code>.</li>
+    <li><b>Words:</b> every new string has its Italian; <code class="p">scripts/translations.py --check</code> and the retired-words rule stay green.</li>
+    <li><b>Local runs stay under 5 minutes:</b> each part runs its own tests and the areas it touches. The full local suite runs once, at the end of the milestone. Windows, macOS and layout failures are caught by the hand-dispatched <code class="p">full.yml</code> on the branch (Branches), not locally: M9.1's failures passed locally even with <code class="p">--cov</code>.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="size"><h2 class="text-2xl font-bold">Size</h2>
+  <p class="max-w-4xl">Each contract lists what it deletes. Each part may grow its areas by at most its numbers, with the raise in <code class="p">test_size.py</code> in the part's own commit, checked against the numstat at merge. Plugins are outside the budgets.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10 max-w-3xl"><table class="table table-sm">
+    <thead><tr><th>Area</th><th>Today</th><th>Most added</th><th>From</th><th>Deleted to offset</th></tr></thead>
+    <tbody>
+      <tr><td>sdk</td><td>14 188</td><td>+550</td><td>A1 20, A2 80, A3 90, B1 160, C1 200</td><td>—</td></tr>
+      <tr><td>core</td><td>30 380</td><td>+320</td><td>A2 20, A3 30, B1 50, C1 120, C4 100</td><td>the export's own option reading (C4)</td></tr>
+      <tr><td>app</td><td>24 500</td><td>+310</td><td>A2 20, A3 40, B2 90, C2 120, C3 40</td><td>per-feed log flags (C2), Compare's log path (C3)</td></tr>
+      <tr><td>qml</td><td>32 126</td><td>+330</td><td>A2 10, A3 40, B2 40, C2 160, C3 80</td><td>Compare's Linear/Log control (C3)</td></tr>
+      <tr><td>tests</td><td>143 501</td><td>+2 600</td><td>A2–A3 500, B1–B2 600, C1–C4 1 300, D2 screen 200</td><td>the test plugin's removed behaviour and its tests (A1)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="branches"><h2 class="text-2xl font-bold">Branches</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li><code class="p">m9-2-pulses</code> from master once v0.3.1 is merged, with the spec and this plan merged in first (from <code class="p">m9-2-pulses-spec</code>).</li>
+    <li>Each part goes on its own sub-branch from the milestone tip (<code class="p">m9-2-a1-versions</code>, <code class="p">m9-2-a2-edges</code>, …), in its own worktree, synced with <code class="p">uv sync --python 3.14</code>.</li>
+    <li>A part is reviewed by a separate agent (tests green, size within its line, claims re-run), then merged locally into <code class="p">m9-2-pulses</code>, and its worktree is removed. Agents never open pull requests.</li>
+    <li>One pull request at the end, after the local full suite. On it, <code class="p">full.yml</code> is dispatched by hand on the branch, so Windows and macOS are seen before the merge and not at the release tag. The lab check follows the merge.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="risks"><h2 class="text-2xl font-bold">Risks</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li><b>C2 is the largest UI part:</b> a second axis in a hand-drawn QML plot. Mitigation: C2 builds on the model of P10 and its screen tests read pixels from known points. If its first agent hands over, C2 splits into the axes (y2, ranges) and the curves (style, colours, refs).</li>
+    <li><b>Offline CI and pyarrow:</b> pyarrow is a large wheel. Mitigation: the core's tests never build plugins/pulses (P2), and the plugin's own CI job installs it from the lock. Add <code class="p">pulses</code> to the offline left-out set beside <code class="p">VISA_PLUGINS</code> (<code class="p">core_support/live.py:24</code>), with a rule test that any plugin with a non-SDK dependency is in it.</li>
+    <li><b>Detection guesses</b> can be wrong on odd CSVs. Mitigation: R2's rules exactly, the fields kept after a refusal, and a test per rule.</li>
+    <li><b>Output-off readings</b> differ by model and are not seen yet (spec Q5 notes). Mitigation: the check asks the instrument and never reads the level. The lab check records what a 2400 and a 2612 return.</li>
+    <li><b>Turn limits:</b> D1 and C2 are the largest. Mitigation: status files (P12).</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li>Locally, these pass: the full suite (offscreen, drawing on, in parallel as usual), the SDK on 3.11, every plugin in its own environment, qmllint, translations, and the guide check and walk.</li>
+    <li><code class="p">full.yml</code> is green on the branch on all three systems, and CI is green on the pull request; the pull request merges; <code class="p">sdk-v0.13.0</code> is tagged.</li>
+    <li>The spec's "Done when" list holds, then its lab check. M9.2 and 1.0 close with the app's <code class="p">v1.0.0</code> tag (P11).</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
+    <tbody><tr><td>0.1</td><td>2026-12-17</td><td>First draft, from spec 1.0 and the code on master at cd423eb0.</td></tr><tr><td>0.2</td><td>2026-12-20</td><td>Parts G1 to G4 from Giulio's answers on #151, shaped by the council.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+</body>
+</html>

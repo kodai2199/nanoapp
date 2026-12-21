@@ -8,6 +8,7 @@ arithmetic: no Qt, no matplotlib.
 from __future__ import annotations
 
 import colorsys
+from collections.abc import Mapping, Sequence
 
 # Eight hues apart, per theme; past eight the same hues come again darker, then lighter.
 CURVE_HUES = {
@@ -83,6 +84,54 @@ def curve_colour(slot: int, dark: bool = False) -> str:
     if round_ == 0:
         return base
     return _shade(base, 1 / DARKER) if round_ == 1 else _shade(base, LIGHTER)
+
+
+# The names an author may give a curve: (light, dark) shade of each, from the hues above.
+NAMED = {
+    "blue": (CURVE_HUES[False][0], CURVE_HUES[True][0]),
+    "green": (CURVE_HUES[False][2], CURVE_HUES[True][2]),
+    "red": ("#d92d20", "#ff6b5e"),
+    "orange": (CURVE_HUES[False][1], CURVE_HUES[True][1]),
+    "purple": (CURVE_HUES[False][3], CURVE_HUES[True][3]),
+    "grey": (OTHERS[False], OTHERS[True]),
+}
+
+
+def named(name: str, dark: bool = False) -> str:
+    """The shade of the palette colour ``name`` in the light or dark theme, ``#rrggbb``."""
+    return NAMED[name][dark]
+
+
+RIGHT = ("green", "orange", "purple", "red", "grey")  # the right axis, none named
+TONE, TONES = 0.13, 8
+# Neighbouring series take shades 2 to 4 steps apart, so a family's first few tell apart at a glance.
+TONE_ORDER = (0, 4, 2, 6, 1, 5, 3, 7)
+
+
+def hue(
+    colors: Mapping[str, str], y2: Sequence[str], y: str, right: bool, family: bool
+) -> str:
+    """The named colour of ``y``: the author's, the right axis' own, a family's blue, or ""."""
+    if colors.get(y):
+        return colors[y]
+    if right:
+        return RIGHT[y2.index(y) % len(RIGHT)]
+    return "blue" if family and y2 else ""
+
+
+def _mixed(colour: str, toward: float, share: float) -> str:
+    """`colour` moved `share` of the way to grey level `toward` (0 black, 1 white), `#rrggbb`."""
+    rgb = (int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    return _hex(tuple(c + (toward - c) * share for c in rgb))
+
+
+def tinted(name: str, tone: int = 0) -> tuple[str, str]:
+    """The (light, dark) shades of ``name`` for a family's value ``tone``, away from the card so
+    every shade keeps its contrast: darker on the light theme, lighter (toward white) on the dark
+    one; past TONES values they come round again."""
+    step = TONE_ORDER[tone % TONES]
+    light, dark = NAMED[name]
+    return _mixed(light, 0.0, TONE * step), _mixed(dark, 1.0, TONE * step)
 
 
 # Each later cycle of a sweep drawn there and back is this much lighter than the one before.

@@ -20,7 +20,8 @@ from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runqueue import MAX_SERIES, TEMPERATURE
 from PySide6.QtCore import Property, QObject, Qt, Signal
 
-from nanoapp.bridges._text import in_language, keep_units
+from nanoapp_core.plotmodel import say
+from nanoapp.bridges._text import keep_units
 from nanoapp.bridges._hub import Feed
 from nanoapp.bridges.base import Bridge, action, one_line, said, state
 from nanoapp.bridges.instruments import Instruments
@@ -83,9 +84,7 @@ def _held(held: Problem | None, language: str = "en") -> dict[str, Any]:
 
 def _lines_in(pair: Any, language: str) -> list[list[str]]:
     """`[old lines, new lines]` of a `confirm-changed`, each line as text of `language`."""
-    return [
-        [keep_units(in_language(line, language)) for line in lines] for lines in pair
-    ]
+    return [[keep_units(say(line, language)) for line in lines] for lines in pair]
 
 
 def _confirm_problem(problems: Mapping[str, Problem]) -> Problem | None:
@@ -143,7 +142,7 @@ def _row(
     role, index, setting = picked.groups() if picked else (name, None, "")
     found = form_roles.get(role) or {}
     row["role"] = role
-    row["roleLabel"] = in_language(found.get("label"), language) or role
+    row["roleLabel"] = say(found.get("label"), language) or role
     row["index"] = None if index is None else int(index)
     if picked is None:
         channels = (
@@ -168,7 +167,7 @@ def _row(
         zip(spec.get("choices") or (), spec.get("choiceLabels") or (), strict=False)
     ).get(row["text"], row["text"])
     row["kind"] = "atEnd" if setting == "at_end" else "setting"
-    row["label"] = in_language(spec.get("label"), language) or setting
+    row["label"] = say(spec.get("label"), language) or setting
     return row
 
 
@@ -237,6 +236,7 @@ class Queue(Bridge):
         self._feed.queue.connect(self._on_changed, Qt.ConnectionType.QueuedConnection)
         weak = weakref.ref(self)
         run.queue_on = lambda: (me := weak()) is not None and me.on
+        run.queue_add = lambda: me._add(True) if (me := weak()) is not None else None
         self.onChanged.connect(run.queue_moved)  # Start's `canStart` follows the queue
         self._hub.subscribe(self._control_moved)
         experiments.offersChanged.connect(
@@ -320,7 +320,7 @@ class Queue(Bridge):
         language = self._context.language
         offer = self._experiments.offer(entry.request.experiment)
         labels = (
-            {s.name: in_language(s.label, language) or s.name for s in offer.parameters}
+            {s.name: say(s.label, language) or s.name for s in offer.parameters}
             if offer
             else {}
         )
@@ -349,7 +349,7 @@ class Queue(Bridge):
         return {
             "id": entry.id,
             "kind": "run",
-            "title": in_language(entry.title, language),
+            "title": say(entry.title, language),
             "experiment": entry.request.experiment,
             "values": {
                 str(name): value
@@ -358,8 +358,7 @@ class Queue(Bridge):
             },
             "differs": differs,
             "confirmation": [
-                keep_units(in_language(line, language))
-                for line in entry.confirmation or ()
+                keep_units(say(line, language)) for line in entry.confirmation or ()
             ],
             "series": dict(entry.request.series or {}),
             "next": first,
@@ -395,8 +394,7 @@ class Queue(Bridge):
                 found.append(
                     {
                         "target": target,
-                        "label": in_language(spec.get("label"), language)
-                        or str(spec["name"]),
+                        "label": say(spec.get("label"), language) or str(spec["name"]),
                         "unit": str(spec.get("unit") or ""),
                         "role": role,
                         "roleLabel": role_label,
@@ -408,7 +406,7 @@ class Queue(Bridge):
             add(str(spec["name"]), spec, "", "", None)
         for role in experiment.get("roles") or ():
             name = str(role["name"])
-            label = in_language(role.get("label"), language) or name
+            label = say(role.get("label"), language) or name
             listed = role.get("shape", "list") == "list"
             for index in range(len(picks.get(name) or ())):
                 for spec in role.get("settings") or ():
@@ -445,6 +443,9 @@ class Queue(Bridge):
         if request is None:
             self._refuse(action, "no-experiment")
             return None
+        if self._run.owed():  # the same wait as Start's
+            self._refuse(action, "checks-running")
+            return None
         own = self._run.ownBlocker
         # a form that cannot run is not lined up to wait for a set of instruments it does not get
         if own.get("code"):
@@ -472,8 +473,7 @@ class Queue(Bridge):
         offer = self._experiments.offer(request.experiment) if request else None
         labels = {p.name: p.label for p in offer.parameters} if offer else {}
         label = {
-            language: in_language(labels.get(name), language) or name
-            for language in LANGUAGES
+            language: say(labels.get(name), language) or name for language in LANGUAGES
         }
         return said(problem, parameter=label)
 
@@ -492,10 +492,14 @@ class Queue(Bridge):
 
     @action("add")
     def add(self) -> None:
-        """Line up the form as it is now: the check is Start's."""
+        """Line up the form as it is now: the check is Start's. An experiment with a summary shows
+        it first, to accept (Run's Before-run sheet, which then calls `_add(True)`)."""
+        self._add()
+
+    def _add(self, asked: bool = False) -> None:
         queue = self._ready("add")
         request = self._request("add") if queue is not None else None
-        if request is None:
+        if request is None or (not asked and self._run.ask_add(request)):
             return
         follow = self._follows()
         self._submit(
@@ -616,7 +620,7 @@ class Queue(Bridge):
         if name == TEMPERATURE and name not in found:
             return {
                 "target": name,
-                "label": in_language(TEMPERATURE_LABEL, language),
+                "label": say(TEMPERATURE_LABEL, language),
                 "unit": "K",
             }
         return {
@@ -923,5 +927,6 @@ class Queue(Bridge):
         self._shut = True
         self.release_launches()
         self._run.queue_on = _no
+        self._run.queue_add = lambda: None
         self.leaving = _no
         self._later.clear()

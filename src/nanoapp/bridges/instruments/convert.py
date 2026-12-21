@@ -9,7 +9,7 @@ from nanoapp_core.live.limits import _MAX_STEP_DELAY
 from nanoapp_core.live.views import InstrumentsView, KeptChannel, LimitView, RoleView
 from nanoapp_core.problems import Problem
 
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import said
 from nanoapp.bridges.instruments.readiness import (
     _can_zero,
@@ -65,7 +65,7 @@ def _empty() -> dict[str, Any]:
 
 def _kind_label(label: Any, name: str, language: str) -> str:
     """A kind's label in the app's language, else the kind's own name."""
-    return in_language(label, language) or name
+    return say(label, language) or name
 
 
 def convert(
@@ -83,7 +83,7 @@ def convert(
     instruments = [
         {
             "name": i.name,
-            "driverName": in_language(i.driver_name, language),
+            "driverName": say(i.driver_name, language),
             "address": i.address,
             "simulated": i.simulated,
             "status": _LOOK.get(i.state, "idle"),
@@ -122,7 +122,7 @@ def convert(
         "found": [
             {
                 "driver": f.driver,
-                "driverName": in_language(f.driver_name, language),
+                "driverName": say(f.driver_name, language),
                 "address": f.address,
                 "description": f.description or "",
                 "simulated": f.simulated,
@@ -131,7 +131,7 @@ def convert(
             for f in sorted(
                 view.search.found,
                 key=lambda f: (
-                    in_language(f.driver_name, language).casefold(),
+                    say(f.driver_name, language).casefold(),
                     f.address,
                 ),
             )
@@ -139,14 +139,14 @@ def convert(
         "searched": [
             {
                 "driver": s.driver,
-                "driverName": in_language(s.driver_name, language),
+                "driverName": say(s.driver_name, language),
                 "outcome": s.outcome,
                 "problem": said(s.detail),
             }
             for s in sorted(
                 view.search.searched,
                 key=lambda s: (
-                    in_language(s.driver_name, language).casefold(),
+                    say(s.driver_name, language).casefold(),
                     s.driver,
                 ),
             )
@@ -154,7 +154,7 @@ def convert(
         "drivers": [
             {
                 "driver": d.driver,
-                "name": in_language(d.name, language),
+                "name": say(d.name, language),
                 "simulated": d.simulated,
                 "canSearch": d.can_search,
                 "problem": said(d.problem),
@@ -248,7 +248,7 @@ def _readings(role: RoleView, language: str, lent: bool) -> list[dict[str, Any]]
             role.output if lent and is_set and role.output is not None else item.value
         )
         value, unit = reading_parts(shown, item.unit, fixed_volts=is_set)
-        label = in_language(role.field_labels.get(item.name), language)
+        label = say(role.field_labels.get(item.name), language)
         found.append({"label": label, "value": value, "unit": unit, "set": is_set})
     return found
 
@@ -278,6 +278,16 @@ def _channel_kinds(
             "limits": [
                 _limit(f"{item.name}:{name}", limit, typed, language)
                 for limit in declared.get(name, ())
+            ],
+            "switches": [
+                {
+                    "name": one.name,
+                    "label": say(one.label, language),
+                    "help": say(one.help, language),
+                    "on": one.value,
+                }
+                for one in item.switches
+                if one.channel == name
             ],
         }
         for name, kinds in item.channel_kinds
@@ -327,11 +337,14 @@ def _limit(
     return {
         "name": limit.name,
         "unit": si_unit(limit.unit, step),
-        "label": in_language(limit.label, language),
+        "label": say(limit.label, language),
         "text": refused[0] if refused else si_number(limit.value, step),
         "defaultText": si_number(limit.default, step),
         "good": si_number(limit.value, step),
         "error": _told(problem, None) if problem is not None else {},
+        "hint": _told(Problem("no-direct-edges"), None)
+        if limit.name == "max_edge" and limit.value is None
+        else {},
         "fromFile": not refused and bool(limit.error),
     }
 

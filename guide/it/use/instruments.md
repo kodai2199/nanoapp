@@ -173,7 +173,7 @@ non è collegato; fermando il puntatore su di essi si legge il motivo. Un canale
 
 NanoApp invia a un canale al massimo ciò che i suoi limiti consentono, qualunque cosa chieda l’esperimento, e rifiuta un
 esperimento che chiede di più. I limiti appartengono al canale, perché proteggono ciò che vi è collegato, e **dipendono dal
-tipo di canale**. Una sorgente di tensione ne ha tre; un source meter ne ha un quarto, il limite di corrente:
+tipo di canale**. Una sorgente di tensione ne ha tre; un source meter ne ha altri due, il limite di corrente e il salto diretto massimo:
 
 | Campo | Significato |
 |---|---|
@@ -181,9 +181,12 @@ tipo di canale**. Una sorgente di tensione ne ha tre; un source meter ne ha un q
 | **Salto massimo**{.ui} | La variazione più grande in un colpo solo, maggiore di zero. Una variazione maggiore viene fatta a passi non più grandi di questo valore. |
 | **Attesa tra i passi**{.ui} | La pausa tra due passi, in secondi, al massimo 60. |
 | **Limite di corrente (compliance)**{.ui} | La corrente più grande che il source meter lascia passare, in ampere, di qualunque segno. Solo per i source meter. |
+| **Salto diretto massimo** | La variazione più grande che una misura può fare con un solo comando, come un fronte d’impulso. Solo per i source meter. All’inizio è vuoto: il canale non ammette allora salti diretti, e il campo dice «Nessun salto diretto su questo canale». Un campo vuoto non ferma mai un esperimento che non usa salti diretti. |
 
 Un controllore di temperatura ne ha due, in K e K/min: **Temperatura massima**{.ui}, il setpoint più alto, e **Velocità massima**{.ui}, con quanta rapidità il setpoint viene portato verso un obiettivo lontano (si veda [Una serie sulla
 temperatura](run.md#series-temperature)).
+
+Il salto diretto massimo non può superare la **Tensione massima**{.ui}: «Al massimo 60 V, la tensione massima del canale». E la tensione massima non può essere inferiore al salto diretto massimo: «Almeno 5 V, il salto diretto massimo». Lo leggono gli esperimenti che inviano un impulso ([Impulsi](pulses.md#edges)).
 
 Un canale che si limita a leggere (un misuratore, un ingresso del lock-in) non ne ha bisogno e non blocca mai un esperimento.
 

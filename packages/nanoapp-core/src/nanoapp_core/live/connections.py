@@ -434,23 +434,28 @@ class Connections(Part):
         self, name: str, channel: str | None, limit: str, value: float | None
     ) -> None:
         """Set one limit of a channel of instrument ``name`` (None: the whole instrument);
-        None clears it. Saved at once; refused "not-saved" (and nothing changes) when the
+        None clears it. A max_edge above the max_voltage is refused, whichever was
+        written last, at either scope. Saved at once; refused "not-saved" (and nothing changes) when the
         file cannot be written."""
         item = self._file[name]
-        if channel is None:
-            limits = {k: v for k, v in item.limits.items() if k != limit}
-            if value is not None:
-                limits[limit] = value
-            self.put(dataclasses.replace(item, limits=limits))
-            return
+        limits = dict(item.limits)
         table = {k: dict(v) for k, v in item.channel_limits.items()}
-        own = table.setdefault(channel, {})
+        own = limits if channel is None else table.setdefault(channel, {})
         own.pop(limit, None)
         if value is not None:
             own[limit] = value
-        if not own:
+        if not own and channel is not None:
             del table[channel]
-        self.put(dataclasses.replace(item, channel_limits=table))
+        if limit in ("max_edge", "max_voltage"):
+            for key in (None, *table):
+                now = {**limits, **table.get(key, {})}
+                edge, top = now.get("max_edge"), now.get("max_voltage")
+                if edge and top and edge > top:
+                    reason = "above-voltage" if limit == "max_edge" else "below-edge"
+                    raise Refused(
+                        Problem("invalid", {"reason": reason, "max": top, "min": edge})
+                    )
+        self.put(dataclasses.replace(item, limits=limits, channel_limits=table))
 
     def set_wired_to(self, name: str, channel: str, label: str) -> None:
         """Wire a channel of instrument ``name`` to ``label`` (free text; empty clears it).
@@ -465,6 +470,19 @@ class Connections(Part):
                 wired[channel] = label.strip()
             self.put(dataclasses.replace(item, wired_to=wired))
             self._notify.mark("instruments", "roles", "ready")
+
+    def set_switch(self, name: str, channel: str, switch: str, on: bool) -> None:
+        """Set one declared switch of a channel; saved at once, refused as ``put`` does."""
+        with self._lock:
+            self._life.check_open()
+            item = self.instrument(name)
+            spec = self.declares(self.lookup(item.driver)[0])
+            if not spec or switch not in spec.switches:
+                raise Refused(Problem("not-found", {"name": switch}))
+            chosen = {**item.switches.get(channel, {}), switch: on}
+            table = {**item.switches, channel: chosen}
+            self.put(dataclasses.replace(item, switches=table))
+        self._notify.mark("instruments", "roles", "ready")
 
     def remove(self, name: str) -> None:
         """Take the instrument off the file; refused "not-saved" when it cannot be written."""

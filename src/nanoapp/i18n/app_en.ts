@@ -270,12 +270,46 @@
 </context>
 <context>
     <name>AppPlot</name>
+    <message numerus="yes">
+        <source>%n points outside the range</source>
+        <translation>
+            <numerusform>%n point outside the range</numerusform>
+            <numerusform>%n points outside the range</numerusform>
+        </translation>
+    </message>
     <message>
         <source>%1 against %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>%1 points</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AppPlotSwitches</name>
+    <message>
+        <source>Logarithmic x axis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logarithmic y axis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logarithmic scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Number of last points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit to data</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -413,21 +447,13 @@
         <source>Start</source>
         <translation></translation>
     </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ComparePlotCard</name>
-    <message>
-        <source>Y axis</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Linear</source>
-        <translation>Linear</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>Log</translation>
-    </message>
     <message>
         <source>No points were saved</source>
         <translation type="unfinished"></translation>
@@ -1270,6 +1296,14 @@
     </message>
     <message>
         <source>Confirm the connections first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>row %1 of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>repeat %1 of %2 · row %3 of %4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2907,6 +2941,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Reading %1…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a file: its columns and how it is read show here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 changed on disk</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3044,18 +3086,6 @@
     </message>
     <message>
         <source>Back</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Logarithmic x axis</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Logarithmic scale</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Logarithmic y axis</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3379,6 +3409,10 @@
     </message>
     <message>
         <source>no</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not in every run, left out: %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -4,7 +4,7 @@ version = "0.3.1"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.12,<0.13"]
+dependencies = ["nanoapp-sdk>=0.13,<0.14"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -30,7 +30,7 @@ entries = ["sim_cryostat:SimCryostat"]
 [[tool.nanoapp.declared]]
 entry = "sim_cryostat:SimCryostat"
 kind = "driver"
-format = 3
+format = 4
 name = { en = "Simulated cryostat", it = "Criostato simulato" }
 kinds = [
   { name = "TemperatureController", label = { en = "Temperature controller", it = "Controllore di temperatura" }, methods = ["set_temperature", "read_temperature"], limits = ["max_temperature", "max_rate"], limit_units = { max_temperature = "K", max_rate = "K/min" }, readings = [["temperature", "K", "read_temperature"]], setting = ["temperature", "K", "set_temperature"], level = "read_temperature", bound = "max_temperature", zero = 0.0, at_end = ["keep"] },

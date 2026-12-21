@@ -75,3 +75,9 @@ def test_the_form_and_confirm_go_through_the_experiments_worker_and_close_ends_i
     assert b.rc._forms.pids() == []
     for each in pids:
         until(lambda each=each: not alive(each), "a form worker to end")
+
+
+def test_the_form_check_reads_the_facts_of_the_pick(control):
+    b = control()
+    (problem,) = b.rc.form(keeps("facts", {"gate": Pick("m:a")})).problems
+    assert problem["message"].startswith("File source meter|{'spare': False}|")

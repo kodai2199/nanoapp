@@ -9,6 +9,7 @@ from nanoapp_core import environments
 from core_support import live as support
 from core_support.live import FULL, instrument, project
 from core_support.lend import refused
+from nanoapp_core.errors import Refused
 from nanoapp_sdk.problem import Problem
 
 
@@ -242,3 +243,22 @@ def test_acceptance_ends_on_close_and_never_reaches_a_file(make_rig, tmp_path):
     again = make_rig().open()  # a restart on the same files starts without it
     assert not again.role("gate").accepted
     assert again.role("gate").limits_state == "none"
+
+
+def test_edge_and_voltage_refused_instrument_wide(make_rig, tmp_path):
+    """The instrument-wide limits keep max_edge at or below max_voltage, either way round."""
+    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=project()).open()
+    connections = rig.live.connections
+    connections.set_limit("m1", None, "max_voltage", 60.0)
+    with pytest.raises(Refused) as above:
+        connections.set_limit("m1", None, "max_edge", 70.0)
+    assert above.value.problem.facts["reason"] == "above-voltage"
+    assert above.value.problem.facts["max"] == 60.0
+    connections.set_limit("m1", None, "max_edge", 50.0)
+    with pytest.raises(Refused) as below:
+        connections.set_limit("m1", None, "max_voltage", 40.0)
+    assert below.value.problem.facts["reason"] == "below-edge"
+    assert rig.live.connections.file["m1"].limits == {
+        "max_voltage": 60.0,
+        "max_edge": 50.0,
+    }

@@ -38,8 +38,8 @@ def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(
     ).open()
     gate = rig.role("gate")
     assert gate.kind == "SourceMeter"
-    # in plugin order; "Pulses" (another plugin) also needs a source meter
-    assert {"Pulses", "Sweep", "Transfer curve"} <= set(gate.needed_by)
+    # in plugin order; "Pulse check" (another plugin) also needs a source meter
+    assert {"Pulse check", "Sweep", "Transfer curve"} <= set(gate.needed_by)
     assert gate.needed_by.index("Transfer curve") < gate.needed_by.index("Sweep")
     assert rig.role("inst").kind == "Raw"
     assert rig.role("inst").needed_by == ("Asks",)
@@ -48,6 +48,7 @@ def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(
         ("max_step", "V", None),
         ("step_delay", "s", None),
         ("current_limit", "A", None),
+        ("max_edge", "V", None),
     ]
     assert gate.limits_state == "none"
     assert {c.name: c.default for c in gate.limits} == {  # what the kind uses unset
@@ -55,6 +56,7 @@ def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(
         "max_step": None,
         "step_delay": None,
         "current_limit": 1e-6,
+        "max_edge": None,
     }
     assert [(r.name, r.unit, r.value, r.at) for r in gate.readings] == [
         ("voltage", "V", None, None),
@@ -358,3 +360,37 @@ def test_a_hidden_binding_can_go_to_a_visible_channel_and_back_to_none(
     assert bound(rig, "gate") is None
     assert _entry(rig.instruments_path, "sim1") == entry
     assert bound(rig, "extra") == "m2:a"
+
+
+def test_the_facts_of_a_channel_are_its_model_limits_and_switches(make_rig, tmp_path):
+    pinned = instrument(tmp_path, "m1", switches={"a": {"spare": True}})
+    rig = make_rig(
+        instruments=[pinned, instrument(tmp_path, "m2")],
+        roles=project(gate="m1:a"),
+    ).open()
+    facts = rig.live.channels.facts_of
+    label = {"en": "A test switch", "it": "A test switch"}
+    assert facts("m1:a") == {
+        "limits": {},
+        "model": "File source meter",
+        "label": "m1 · a",
+        "switches": {"spare": {"label": label, "on": True}},
+    }
+    assert facts("m1:b")["switches"]["spare"]["on"] is False  # the driver's default
+    assert facts("M2:a")["switches"]["spare"]["on"] is False  # written in any case
+    assert facts("m1")["switches"] == {}  # a whole instrument has none
+    none = {"limits": {}, "model": None, "label": None, "switches": {}}
+    assert facts("nowhere:a") == none and facts(None) == none
+    assert facts("M2:a")["label"] == "m2 · a"  # the file's name, as the card writes it
+    assert str(tmp_path) not in repr(facts("m1:a"))  # never an address or path
+
+
+def test_the_facts_of_a_driver_not_installed_name_no_model(make_rig, tmp_path):
+    ghost = instrument_files.Instrument("old", "vendor-driver", "GPIB0::1", {}, {})
+    rig = make_rig(instruments=[ghost], roles=project(gate="old:a")).open()
+    assert rig.live.channels.facts_of("old:a") == {
+        "limits": {},
+        "model": None,
+        "label": "old · a",
+        "switches": {},
+    }

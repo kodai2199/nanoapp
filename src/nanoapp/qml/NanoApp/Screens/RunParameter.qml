@@ -16,6 +16,8 @@ ColumnLayout {
     property var held
     // why it is wrong (a sentence; none when right)
     property string problem
+    // a small text the plugin put under this field (`Run.fieldNotes`): shown while it is not ""
+    property string note
     // the value it had before an edit (a copy for the next run): "was 0.1"
     property string was
     // a file parameter's `Run.files[name]`
@@ -32,6 +34,7 @@ ColumnLayout {
     readonly property alias valueLine: valueLabel
     readonly property alias unit: unitLine
     readonly property alias help: helpLine
+    readonly property alias noteLine: noteLine
     readonly property alias errorLine: errorLine
     readonly property alias wasLine: wasLine
     // the control that takes the value: its text field, box or button when it has one, else itself
@@ -138,6 +141,16 @@ ColumnLayout {
         id: helpLine
         visible: item.editable && !item.compact && (item.param.help ?? "") !== ""
         text: item.param.help ?? ""
+        role: "small"
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
+    AppLabel {
+        id: noteLine
+        objectName: "noteLine"
+        visible: item.editable && item.note !== ""
+        text: item.note
         role: "small"
         wrap: true
         Layout.fillWidth: true

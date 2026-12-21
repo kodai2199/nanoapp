@@ -127,7 +127,7 @@ ColumnLayout {
             onNoteActivated: Run.showFolder()
             onCopyDetails: Run.copyDetails()
             plots: root.info.runPlots.length > 0 ? root.info.runPlots
-                : (root.experiment.plots ?? []).map(item => ({ title: item.kind === "map" ? RunWords.mapTitle(item.titleLabels?.ys[0] ?? item.z, item.titleLabels?.x ?? item.x, item.titleLabels?.y ?? item.y) : RunWords.plotTitle(item.titleLabels?.ys ?? item.y, item.titleLabels?.x ?? item.x), feed: null, logY: false }))
+                : (root.experiment.plots ?? []).map(item => ({ title: item.kind === "map" ? RunWords.mapTitle(item.titleLabels?.ys[0] ?? item.z, item.titleLabels?.x ?? item.x, item.titleLabels?.y ?? item.y) : item.title ?? RunWords.plotTitle(item.titleLabels?.ys ?? item.y, item.titleLabels?.x ?? item.x), feed: null, logY: false }))
             AppButton {
                 id: exportButton
                 objectName: "exportButton"

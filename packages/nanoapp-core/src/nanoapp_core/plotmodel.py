@@ -13,11 +13,13 @@ import bisect
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import NamedTuple
+from types import MappingProxyType
+from typing import Any, NamedTuple
 
 from nanoapp_sdk import InputRun
 
 from nanoapp_core import palette
+from nanoapp_core.languages import DEFAULT_LANGUAGE
 from nanoapp_core.numbers import (
     PREFIXES,
     axis_scale,
@@ -36,6 +38,75 @@ MAX_TICKS = 10  # labels on a map axis
 # --- the declared plot -------------------------------------------------------------------------------
 
 
+class RefLine(NamedTuple):
+    """A reference line across the plot: at ``x`` or at ``y`` (the other is None)."""
+
+    x: float | None
+    y: float | None
+    label: object
+
+
+class PlotOptions(NamedTuple):
+    """The options set an author declares on a plot (M9.2), read once for every drawer.
+
+    Unset, a plot looks as it always did. Titles are text or one text per language.
+    """
+
+    y2: tuple[str, ...] = ()  # columns on the right axis
+    last: int | None = None  # the "Last points" switch and its number
+    title: object = None
+    x_title: object = None
+    y_title: object = None
+    y2_title: object = None
+    x_range: tuple[float, float] | None = None
+    y_range: tuple[float, float] | None = None
+    y2_range: tuple[float, float] | None = None
+    style: str = "line"  # "line" | "points" | "both"
+    colors: Mapping[str, str] = MappingProxyType({})  # column -> palette name
+    lines: tuple[RefLine, ...] = ()
+    start: Mapping[str, bool] = MappingProxyType({})  # switches that start on or off
+
+
+_RANGES = ("x_range", "y_range", "y2_range")
+_TEXTS = ("title", "x_title", "y_title", "y2_title")
+
+
+def say(value: object, language: str) -> str:
+    """An author's text in ``language`` (text, or one per language; English, then none)."""
+    if isinstance(value, Mapping):
+        value = value.get(language) or value.get(DEFAULT_LANGUAGE)
+    return "" if value is None else str(value)
+
+
+def spoken(options: PlotOptions, language: str) -> PlotOptions:
+    """``options`` with its titles and reference-line labels as text in ``language``."""
+    lines = tuple(r._replace(label=say(r.label, language)) for r in options.lines)
+    return options._replace(
+        lines=lines, **{k: say(getattr(options, k), language) or None for k in _TEXTS}
+    )
+
+
+def plot_options(plot: Mapping) -> PlotOptions:
+    """The options of a declared plot (a manifest block); a missing one is its default."""
+    y2 = plot.get("y2") or ()
+    found: dict[str, object] = {
+        "y2": (y2,) if isinstance(y2, str) else tuple(y2),
+        "last": plot.get("last"),
+        "style": plot.get("style", "line"),
+        "colors": dict(plot.get("colors") or {}),
+        "start": dict(plot.get("start") or {}),
+        "lines": tuple(
+            RefLine(r.get("x"), r.get("y"), r.get("label"))
+            for r in plot.get("lines") or ()
+        ),
+    }
+    for key in _TEXTS:
+        found[key] = plot.get(key)
+    for key in _RANGES:
+        found[key] = tuple(plot[key]) if plot.get(key) else None
+    return PlotOptions(**found)  # type: ignore[arg-type]
+
+
 class LineSpec(NamedTuple):
     """The curves of one plot: `ys` one by one, or one curve per value of `by`."""
 
@@ -48,6 +119,7 @@ class LineSpec(NamedTuple):
     leg: str | None = (
         None  # the column that says "up" or "back": a leg is drawn at a time
     )
+    options: PlotOptions = PlotOptions()
 
 
 class MapSpec(NamedTuple):
@@ -78,6 +150,12 @@ def _leg(plot: Mapping) -> str | None:
     return leg if isinstance(leg, str) and leg else None
 
 
+def start_log(plot: Any) -> tuple[bool, bool]:
+    """Whether the x and y axes are log at the start: the options' start keys, else the declaration."""
+    start = plot.options.start
+    return start.get("log_x", plot.log_x), start.get("log_y", plot.log_y)
+
+
 def plot_spec(plot: object) -> LineSpec | MapSpec | None:
     """A declared plot (as the manifest, the layout and a record give it); None if it is none."""
     if isinstance(plot, (list, tuple)) and len(plot) == 2:
@@ -98,17 +176,21 @@ def plot_spec(plot: object) -> LineSpec | MapSpec | None:
         if xs is False or ys is False:
             return None
         return MapSpec(x, y, z, scale, xs, ys, plot.get("label"), _leg(plot))  # type: ignore[arg-type]
-    log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
     directions = bool(plot.get("directions"))
+    try:
+        options = plot_options(plot)
+    except TypeError, AttributeError, ValueError:
+        return None
+    log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
     by = plot.get("by")
     if by is not None:
         if not isinstance(by, str) or not isinstance(y, str):
             return None
-        return LineSpec(x, [y], by, log_x, log_y, directions, _leg(plot))
+        return LineSpec(x, [y], by, log_x, log_y, directions, _leg(plot), options)
     if isinstance(y, str):
-        return LineSpec(x, [y], None, log_x, log_y, directions, _leg(plot))
+        return LineSpec(x, [y], None, log_x, log_y, directions, _leg(plot), options)
     if isinstance(y, list) and y and all(isinstance(n, str) for n in y):
-        return LineSpec(x, list(y), None, log_x, log_y, directions, _leg(plot))
+        return LineSpec(x, list(y), None, log_x, log_y, directions, _leg(plot), options)
     return None
 
 
@@ -461,6 +543,8 @@ def lines_model(
     log_y: bool,
     directions: bool,
     names: Mapping[str, str] | None = None,
+    x_title: str | None = None,
+    y_title: str | None = None,
 ) -> LinesModel:
     """The pieces and axes of ``curves`` (label, x, y, colour and optionally a ``Part`` list).
 
@@ -508,20 +592,25 @@ def lines_model(
         if log_y or len(y_units) != 1
         else _prefix(next(iter(y_units)), [p.ys for p in pieces])
     )
-    y_title = None
+
+    def title(name: str, log: bool, prefix: str, given: str | None) -> str:
+        names_ = {name: given} if given else names
+        return column_title(name, units, log and not given, prefix, names_)
+
+    shown = y_title
     if len(y_names) == 1:
-        y_title = column_title(y_names[0], units, log_y, y_prefix, names)
+        shown = title(y_names[0], log_y, y_prefix, y_title)
     elif len(y_units) == 1 and (unit := next(iter(y_units))):
-        y_title = f"[{y_prefix}{unit}]"
+        shown = " ".join(filter(None, [y_title, f"[{y_prefix}{unit}]"]))
     return LinesModel(
         tuple(pieces),
         Axis(
-            column_title(x_name, units, log_x, x_prefix, names),
+            title(x_name, log_x, x_prefix, x_title),
             x_prefix,
             x_factor,
             log_x,
         ),
-        Axis(y_title, y_prefix, y_factor, log_y),
+        Axis(shown, y_prefix, y_factor, log_y),
         len(curves),
         dropped,
     )

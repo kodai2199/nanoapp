@@ -159,11 +159,11 @@ Il parametro si annota con `File`, indicando i suffissi accettati e la dimension
 valore predefinito.
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:declaration"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:declaration"
 ```
 
 I `suffixes` si scrivono in minuscolo e iniziano con un punto. Se non viene indicato, `max_kb` vale 512, e in ogni caso
-non può superare 1024; un file più grande viene rifiutato.
+non può superare 10240 (10 MB); un file più grande viene rifiutato.
 
 Nel modulo compaiono **Scegli…**{.ui} e il nome del file, che viene letto nel momento in cui lo si sceglie. Se in
 seguito il file cambia sul disco, il modulo lo segnala ("è cambiato sul disco") e propone **Rileggi**{.ui}; finché non
@@ -180,7 +180,49 @@ La funzione riceve un oggetto `File`:
 | `file.data`, `file.size`, `file.sha256` | I byte, quanti sono e il loro hash. |
 
 L’SDK non interpreta né il CSV né altri formati: leggere le righe è compito del normale codice del plugin. L’esperimento
-degli impulsi ha una breve funzione apposta, che usa anche nel proprio controllo.
+Pulse check ha una breve funzione apposta, che usa anche nel proprio controllo.
+
+## Riempire i campi dal file {#from-file}
+
+Quando si sceglie un file, alcuni campi dipendono da ciò che contiene: un CSV ha colonne tra cui scegliere, un
+separatore, un’intestazione. All’intestazione che contiene il file si dà `from_file=("file", fn)`, dove `"file"` è il
+nome del parametro `File` sotto quell’intestazione:
+
+```python
+--8<-- "plugins/pulses/pulses/form.py:from_file_heading"
+```
+
+`fn(form, new)` restituisce `{campo: FromFile(...)}` per gli altri campi dell’intestazione. `new` è `True` quando il
+file è stato appena scelto e `False` quando l’utente ha cambiato un campo e il file viene letto di nuovo. Il plugin degli
+impulsi legge la tabella e risponde così:
+
+```python
+--8<-- "plugins/pulses/pulses/form.py:from_file"
+```
+
+`FromFile` ha tre parti, tutte facoltative:
+
+- `choices`: i valori che il campo offre (`None` lascia il campo com’è).
+- `value`: il valore che il file suggerisce. Si applica solo quando `new` è `True`, così una modifica dell’utente non
+  viene mai sovrascritta; altrimenti si dà `None`.
+- `shown`: con `False` il campo sparisce, ad esempio il separatore, che per un file Excel non significa nulla.
+
+La funzione gira nel worker come `check`, mentre l’utente scrive: deve essere rapida e non toccare il disco, perché il
+`File` contiene già i byte. Se si danno sia `choices` sia `value`, il valore deve essere fra le scelte. Se la funzione solleva un errore, questo diventa un problema sul campo del file. Un’analisi rifiuta `from_file`: non ha un modulo suo. Un’intestazione ha un solo `from_file`, e il file deve essere un parametro `File` sotto
+quell’intestazione; ogni altra forma viene rifiutata al caricamento. I campi nominati restano dichiarati con il loro
+`Param`: un campo `str` che qui riceve `choices` ha comunque un valore predefinito suo.
+
+### Una nota sotto un campo {#notes}
+
+Entrambe le funzioni possono anche mettere una breve riga di testo sotto un qualsiasi campo del modulo, compreso il campo
+del file: si restituisce `Noted(risultato, notes)` al posto di `risultato`. `notes` è `{nome del campo: testo}`, e un
+testo è una stringa oppure `{"en": ..., "it": ...}`; l’app mostra quello nella sua lingua. Il plugin degli impulsi dice
+alla persona come ha letto il file, come nell’esempio qui sopra. `check` fa lo stesso: `return Noted(problemi,
+{"gate": "Limite 5 V"})`, con `None` al posto dei problemi se non ne trova.
+
+- Una nota serve a ciò che la persona dovrebbe sapere, non a un errore: un errore resta fra i problemi del controllo.
+- Ogni risposta sostituisce la precedente: un campo senza nota nella risposta non ne mostra nessuna e non occupa spazio.
+- Un nome che non è un campo del modulo viene rifiutato come errore del plugin.
 
 ## Controllare i campi tra loro {#check}
 
@@ -189,7 +231,7 @@ si dà all’esperimento una funzione `check`. Questa riceve il modulo (tutti i 
 impostazioni) e restituisce i problemi trovati, ognuno associato a un campo:
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:check"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:check"
 ```
 
 - La funzione restituisce un dizionario che associa un messaggio a ciascun campo, oppure `None` (o un dizionario vuoto)
@@ -220,7 +262,7 @@ Per mostrare un riepilogo prima della misura si dà all’esperimento una funzio
 righe (livelli applicati, punti, durata, uscite che verranno accese):
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:summary"
+--8<-- "packages/nanoapp-core/tests/plugins/pulse-check/pulse_check.py:summary"
 ```
 
 In questo caso **Avvia**{.ui} apre la finestra **Prima di questa misura**{.ui} con il riepilogo e i pulsanti
@@ -228,11 +270,18 @@ In questo caso **Avvia**{.ui} apre la finestra **Prima di questa misura**{.ui} c
 Ogni riga è un testo o un testo per lingua. La funzione riceve lo stesso modulo di `check`, che a quel punto è già stato
 superato, e il riepilogo resta nella registrazione della misura. Un esperimento senza `confirm` parte subito.
 
+Ogni canale scelto (`form.gate`) porta anche dei dati sul suo strumento, in sola lettura e noti senza collegarsi
+(li vedono `check`, `plan` e `confirm`): `limits` (i limiti del canale, `{}` se non ce ne sono), `model` (il nome
+dichiarato dal driver) e `switches`, `{chiave: {"label": {"en": ..., "it": ...}, "on": True o False}}`: gli
+interruttori che il driver dichiara per il canale, come impostati nella pagina Strumenti. L’indirizzo del canale non
+compare mai. In un test gli interruttori si danno con
+`testing.confirm(esperimento, roles=..., switches={"gate": {"output_check": True}})`.
+
 ??? note "Il riepilogo nella coda e nelle serie"
     Per una misura aggiunta alla coda il riepilogo compare al momento dell’aggiunta. Una serie mostra un unico
     riepilogo per tutte le sue misure, e in seguito la coda non si ferma più per chiederlo.
 
-Entrambe le funzioni si collegano nel decoratore, come fa la dichiarazione degli impulsi vista sopra con `check=check` e
+Entrambe le funzioni si collegano nel decoratore, come fa la dichiarazione di Pulse check vista sopra con `check=check` e
 `confirm=summary`.
 
 Avanti: [colonne e grafici dai parametri](layout.md).
@@ -254,7 +303,7 @@ def up(run, out: kinds.SourceMeter, top: float = Param(1.0)):
 ```
 
 Per aggiungere il tempo che la misura dovrebbe richiedere e i punti che misura si restituisce invece
-`{"levels": {...}, "seconds": 90.0, "points": 861}` (`points` vale per impostazione predefinita la lista più lunga). I ruoli devono essere
+`{"levels": {...}, "seconds": 90.0, "points": 861}` (`points` vale per impostazione predefinita la lista più lunga). Con `"rows": 200`, i punti di una ripetizione, la pagina scrive «ripetizione 2 di 3 · riga 41 di 200» sotto il grafico mentre la misura procede (con una sola ripetizione, solo «riga 41 di 200»). I ruoli devono essere
 quelli dell’esperimento, i livelli numeri finiti, e un piano che restituisce altro viene rifiutato con un `TypeError` che lo dice. La pagina
 disegna al massimo 20 000 punti di una lista di livelli, diradati in modo uniforme, e conta punti e tempo sull’intera lista. Un esperimento senza `plan`
 non mostra il riquadro. Si prova con `testing.plan(experiment, params=...)`; il plugin fet-sweeps ne dichiara uno per ciascuno dei suoi tre

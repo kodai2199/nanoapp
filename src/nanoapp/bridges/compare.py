@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 from nanoapp_core import compare as core_compare
@@ -35,7 +35,7 @@ from nanoapp.bridges.labels import (
 )
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
-from nanoapp_core.plotmodel import LineSpec
+from nanoapp_core.plotmodel import LineSpec, say
 from nanoapp.plot import BuiltPlot
 
 log = logging.getLogger("nanoapp.compare")
@@ -135,13 +135,12 @@ def _problem_of(error: BaseException) -> Problem:
 class Compare(Bridge):
     """The plots the runs given to ``open`` all declare, one curve per run on each.
 
-    ``plots`` (a list of ``{name, title, titleIds, titleLabels, kind: "lines", feed, logX, logY,
+    ``plots`` (a list of ``{name, title, titleLabels, kind: "lines", feed, logX, logY,
     directions, series, map}``, the shape the run's own ``plots`` has, so the same plot code draws them;
     a series is ``{label, colour, feed, value, legend, dashed, cycle, ...}`` and every run is one colour),
     ``runs`` (the runs' names, in the order given), ``notes`` (plots the core left out: ``{text, x, y, parts}``, ``parts`` the units that clash), ``count`` (runs), ``shared`` (plots), ``loading``.
 
-    ``open(runIds)`` takes run folders. ``setLogY(index, on)`` turns a plot's y axis log or linear, on
-    screen and in the PNG. ``exportPng(folder)`` and ``exportCsv(folder)`` write ``compare-<x>-<y>.png``
+    ``open(runIds)`` takes run folders. ``exportPng(folder)`` and ``exportCsv(folder)`` write ``compare-<x>-<y>.png``
     and ``compare.csv`` into `folder` (``""``: the ``exports`` folder of the first run) and say
     ``done(action, path)`` (the file for one, else the folder); ``show(folder)`` opens a folder (``""``:
     where the last export went) in the file manager. A slot that did not do what it was asked says
@@ -159,6 +158,7 @@ class Compare(Bridge):
         super().__init__(context, parent)
         self._shell = shell
         self._plots: list[BuiltPlot] = []
+        self._labels: dict[str, object] = {}
         self._comparison: core_compare.Comparison | None = None
         self._folders: list[Path] = []
         self._exported: Path | None = None  # the folder the last export went to
@@ -183,6 +183,7 @@ class Compare(Bridge):
         found = getattr(self._comparison, "notes", None) or []
         facts = getattr(self._comparison, "clashes", None) or []
         notes = []
+        left_out = getattr(self._comparison, "left_out", None) or []
         for n, note in enumerate(found):
             note_facts = facts[n] if n < len(facts) else None
             notes.append(
@@ -195,9 +196,19 @@ class Compare(Bridge):
                     ]
                     if note_facts
                     else [],
+                    "leftOut": [],
                 }
             )
+        if left_out and notes:  # the last note: the plots not in every run, by title
+            notes[-1]["leftOut"] = [self._left_out_name(*found) for found in left_out]
         return notes
+
+    def _left_out_name(self, x: str, y: str, title: object) -> dict:
+        """A plot left out, in the window's language: its title, else the columns' names for the
+        page to word ("Ids against Vg")."""
+        language = self._context.language
+        label = lambda name: say(self._labels.get(name), language) or name  # noqa: E731
+        return {"title": say(title, language), "x": label(x), "y": label(y)}
 
     def _get_count(self) -> int:
         return len(self._folders)
@@ -257,6 +268,7 @@ class Compare(Bridge):
         if self._shut:
             return
         self._comparison = loaded.comparison
+        self._labels = loaded.labels
         self._plots = [
             self._build(plot, loaded.labels) for plot in loaded.comparison.plots
         ]
@@ -279,31 +291,46 @@ class Compare(Bridge):
     def _build(
         self, plot: core_compare.ComparedPlot, labels: Mapping[str, object]
     ) -> BuiltPlot:
-        spec = LineSpec(plot.x, [plot.y], None, plot.log_x, plot.log_y, plot.directions)
+        spec = LineSpec(
+            plot.x,
+            [plot.y],
+            None,
+            plot.log_x,
+            plot.log_y,
+            plot.directions,
+            None,
+            plot.options,
+        )
         units = {plot.x: plot.x_unit, plot.y: plot.y_unit}
+        units.update(zip(plot.options.y2, plot.y2_units))
         built = BuiltPlot(
             spec, labels, units, self._context.language, self, explicit=True
         )
         assert built.curves is not None
-        for number, series in enumerate(plot.series):
-            built.curves.add_run(
-                series.label,
-                number,
-                series.x,
-                series.y,
-                [
-                    (
-                        plot.directions and one.direction == "backward",
-                        one.cycle if plot.directions else 1,
-                        one.rows,
-                        one.curve,
-                    )
-                    for one in series.segments
-                ],
-                series.run,
-            )
+        sides = [(built.curves, plot.series, None)]
+        sides += [
+            (built.y2, group, name) for group, name in zip(plot.y2, plot.options.y2)
+        ]
+        for curves, group, column in sides:
+            for number, series in enumerate(group):
+                curves.add_run(  # type: ignore[union-attr]
+                    series.label,
+                    number,
+                    series.x,
+                    series.y,
+                    [
+                        (
+                            plot.directions and one.direction == "backward",
+                            one.cycle if plot.directions else 1,
+                            one.rows,
+                            one.curve,
+                        )
+                        for one in series.segments
+                    ],
+                    series.run,
+                    column,
+                )
         built.flush()  # stored runs are drawn at once
-        built.curves.feed.logYChanged.connect(self._scales_changed)
         return built
 
     def _drop(self) -> None:
@@ -358,30 +385,6 @@ class Compare(Bridge):
                 built.curves.retext(texts, names)
         self.runsChanged.emit()
         self.plotsChanged.emit()
-
-    # The scale.
-
-    @action("setLogY", int, bool)
-    def setLogY(self, index: int, on: bool) -> None:
-        """Draw plot `index` with a logarithmic y axis (or a linear one): the PNG follows."""
-        if self._comparison is None or not 0 <= index < len(self._plots):
-            refuse("not-found", what="thing")
-        curves = self._plots[index].curves
-        if curves is not None:
-            curves.feed.logY = bool(on)  # the curve plot follows, and `_scales_changed`
-
-    def _scales_changed(self) -> None:
-        """A plot's y axis turned log or linear (here, or by the L key on the plot): what is exported
-        says so too."""
-        if self._comparison is None:
-            return
-        plots = [
-            replace(plot, log_y=built.curves.feed.logY)
-            if built.curves is not None
-            else plot
-            for plot, built in zip(self._comparison.plots, self._plots)
-        ]
-        self._comparison = replace(self._comparison, plots=plots)
 
     # Exports.
 

@@ -74,8 +74,9 @@ def author_changes(copy: Path) -> None:
     source = copy / "fet_sweeps.py"
     edit(
         source,
-        '        Plot("vg", "ig", directions=True),\n    ],',
-        '        Plot("vg", "ig", directions=True),\n        Plot("vg", "ig", log_y=True),\n    ],',
+        '        Plot("vg", "ig", directions=True, title=against("ig", "vg")),\n    ],',
+        '        Plot("vg", "ig", directions=True, title=against("ig", "vg")),\n'
+        '        Plot("vg", "ig", log_y=True),\n    ],',
     )
     edit(
         source,

@@ -5,6 +5,7 @@ from nanoapp_sdk import (
     Layout,
     Param,
     Plot,
+    Ref,
     Roles,
     Settings,
     driver,
@@ -14,6 +15,7 @@ from nanoapp_sdk import (
 )
 from nanoapp_sdk.runtime.control import Control
 from nanoapp_sdk.runtime.engine import bind, execute
+from nanoapp_sdk.transport.run_dispatch import _layout_payload
 from sdk_support import DC, refused_parameter as refused
 
 
@@ -163,7 +165,7 @@ def test_a_file_value_arrives_as_a_file_from_a_dict_or_a_file():
     assert testing.start(table, params={"voltages": wire}).wait().points == [{"n": 3}]
     result = testing.start(table, params={"voltages": File("v.csv", b"1 2\n")}).wait()
     assert result.log == ["File v.csv"] and result.points == [{"n": 2}]
-    assert "voltages" in refused(lambda: testing.start(table).wait())
+    assert "Choose a file" in refused(lambda: testing.start(table).wait())
 
 
 # --- layout ----------------------------------------------------------------------------------
@@ -223,6 +225,53 @@ def test_the_layout_event_comes_before_the_first_point():
     assert events[kinds_seen.index("layout")][1] is result.layout
 
 
+def test_a_plot_with_options_comes_through_the_layout_unchanged():
+    styled = Plot(
+        "x",
+        "y",
+        y2="z",
+        by="k",
+        last=300,
+        title={"en": "Styled", "it": "Con stile"},
+        style="both",
+        lines=[Ref(y=0)],
+    )
+    events = []
+
+    @experiment(
+        name="Styled",
+        layout=lambda form: Layout(
+            {"x": "V", "y": "A", "z": "A", "k": ""}, plots=[styled]
+        ),
+    )
+    def styled_run(run):
+        run.emit(x=0.0, y=1.0, z=2.0, k=1)
+
+    result = execute(
+        styled_run.__nanoapp__,
+        None,
+        {},
+        None,
+        Control(),
+        on_event=lambda kind, payload: events.append((kind, payload)),
+    )
+    assert result.state == "done"
+    (plot,) = result.layout.plots
+    assert plot == styled and plot.last == 300 and plot.style == "both"
+    assert plot.title == {"en": "Styled", "it": "Con stile"} and plot.y2 == "z"
+    assert plot.by == "k" and plot.lines == (Ref(y=0),)
+    assert dict(events)["layout"] is result.layout
+    (sent,) = _layout_payload(result.layout)["plots"]
+    assert sent["title"] == {"en": "Styled", "it": "Con stile"}
+    assert (sent["y2"], sent["by"], sent["last"], sent["style"]) == (
+        "z",
+        "k",
+        300,
+        "both",
+    )
+    assert sent["lines"] == [{"y": 0}]
+
+
 def test_a_layout_refusal_fails_the_run_before_any_instrument_call():
     rack = Rack()
 
@@ -272,3 +321,69 @@ def test_limits_by_role_and_by_binding_name():
     assert "outs[2]" in refused(
         lambda: bind(lims.__nanoapp__, roles, {"outs[2]": {"max_step": 1.0}})
     )
+
+
+def test_testing_start_gives_the_form_and_check_the_pick_limits():
+    @driver(name="Lim2", channels=("a",))
+    class Lim2(Limited):
+        def connect(self, address=None):
+            pass
+
+        def set_level(self, channel, volts):
+            pass
+
+        def level(self, channel):
+            return 0.0
+
+    seen = []
+
+    def check(form):
+        seen.append(dict(form.out.limits))
+
+    @experiment(name="Lims2", columns={"n": ""}, check=check)
+    def lims2(run, out: Limited):
+        pass
+
+    testing.start(lims2, roles={"out": (Lim2(), "a")}, limits={"max_step": 0.5}).wait()
+    assert seen == [{"max_step": 0.5}]
+
+
+def test_output_off_fails_run_with_role_name():
+    from nanoapp_sdk import OutputOff, Switch
+
+    @driver(
+        name="Checked",
+        channels=("a",),
+        switches={"output_check": Switch("Check", default=False)},
+    )
+    class Checked(DC):
+        def __init__(self):
+            self.levels = {"a": 0.0}
+
+        def connect(self, address=None):
+            pass
+
+        def set_level(self, channel, volts):
+            self.levels[channel] = volts
+
+        def level(self, channel):
+            if self.switches[channel]["output_check"] and self.levels[channel]:
+                raise OutputOff(channel)
+            return self.levels[channel]
+
+    @experiment(name="Gate", columns={"v": "V"})
+    def gate(run, gate: DC):
+        gate.set_level(1.0)
+        run.emit(v=gate.level())
+
+    off = Checked()
+    done = testing.start(gate, roles={"gate": (off, "a")}).wait()
+    assert done.state == "done" and dict(off.switches["a"]) == {"output_check": False}
+    on = Checked()
+    result = testing.start(
+        gate, roles={"gate": (on, "a")}, switches={"gate": {"output_check": True}}
+    ).wait()
+    assert dict(on.switches["a"]) == {"output_check": True}
+    assert result.state == "failed" and result.error.type == "OutputOff"
+    assert result.error.message == "The gate's output was switched off during the run"
+    assert on.levels["a"] == 0.0  # walked back as on any error

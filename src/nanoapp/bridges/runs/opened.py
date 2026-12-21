@@ -9,7 +9,8 @@ from typing import Any
 from PySide6.QtCore import QObject
 
 from nanoapp_core.plugins import ParamSpec
-from nanoapp.bridges._text import analysis_name, heading_name, in_language
+from nanoapp_core.plotmodel import say
+from nanoapp.bridges._text import analysis_name, heading_name
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.runs.common import _nothing
 from nanoapp.bridges.runs.reading import _exports_of, _worded_choice
@@ -219,8 +220,7 @@ class OpenedRun:
         return [
             {
                 **item,
-                "label": in_language(specs[item["name"]].label, language)
-                or item["name"],
+                "label": say(specs[item["name"]].label, language) or item["name"],
                 "heading": heading_name(specs[item["name"]].heading),
             }
             if item["name"] in specs
@@ -238,7 +238,7 @@ class OpenedRun:
             if name and name not in found:
                 found[name] = {
                     "name": name,
-                    "label": in_language(spec.heading, language) or name,
+                    "label": say(spec.heading, language) or name,
                     "folded": False,
                 }
             if name and spec.folded:
@@ -250,7 +250,7 @@ class OpenedRun:
         return analysis_name(self._name, self._name_parts, self._context.language)
 
     def _shown_title(self) -> str:
-        return in_language(self._title, self._context.language)
+        return say(self._title, self._context.language)
 
     def _shown_analyses(self) -> list[dict[str, Any]]:
         """The analyses read for the opened run, each experiment's name in the app's language."""
@@ -262,7 +262,7 @@ class OpenedRun:
                     for key, value in item.items()
                     if key not in ("experiment", "nameParts")
                 },
-                "title": in_language(item["experiment"], language),
+                "title": say(item["experiment"], language),
                 "name": analysis_name(item["name"], item["nameParts"], language),
             }
             for item in self._analyses

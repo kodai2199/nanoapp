@@ -1,4 +1,4 @@
-"""CompareView (M8 step 7b): one card a shared plot with a curve per run, the legend, Linear and Log, the
+"""CompareView (M8 step 7b): one card a shared plot with a curve per run, the legend, the plot's switches, the
 exports and Esc, on stored runs through the real Compare bridge."""
 
 from __future__ import annotations
@@ -80,32 +80,28 @@ def test_each_card_has_the_legend_of_the_runs(view) -> None:
         assert one.legend(card) == ["vds = 0.1 V", "vds = 0.5 V"]
 
 
-def test_the_log_choice_turns_the_y_axis_log_and_back(view) -> None:
+def test_the_log_switch_turns_the_y_axis_log_and_back(view) -> None:
     one = view()
-    scale = one.cards()[0].part("scaleItem")
-    assert scale.property("currentValue") is False
-    scale.forceActiveFocus()
-    one.shown.key(Qt.Key.Key_Right)
+    switch = one.cards()[0].part("logSwitch")
+    assert switch.property("checked") is False
+    one.shown.click(switch)
     one.shown.settle()
-    assert scale.property("currentValue") is True
-    assert one.bridge._comparison.plots[0].log_y is True
+    assert switch.property("checked") is True
     assert all(s["feed"].logY for s in one.bridge.plots[0]["series"])
     assert not any(s["feed"].logY for s in one.bridge.plots[1]["series"])
-    assert one.cards()[1].part("scaleItem").property("currentValue") is False
-    one.shown.key(Qt.Key.Key_Left)
+    assert one.cards()[1].part("logSwitch").property("checked") is False
+    one.shown.click(switch)
     one.shown.settle()
-    assert scale.property("currentValue") is False
-    assert one.bridge._comparison.plots[0].log_y is False
+    assert switch.property("checked") is False
 
 
-def test_the_l_key_on_the_plot_and_the_choice_agree(view) -> None:
+def test_the_l_key_on_the_plot_and_the_switch_agree(view) -> None:
     one = view()
     card = one.cards()[0]
     card.part("plotItem").forceActiveFocus()
     one.shown.key(Qt.Key.Key_L)
     one.shown.settle()
-    assert card.part("scaleItem").property("currentValue") is True
-    assert one.bridge._comparison.plots[0].log_y is True
+    assert card.part("logSwitch").property("checked") is True
 
 
 def test_export_png_and_csv_write_into_the_first_runs_exports_and_say_so(view) -> None:
@@ -185,7 +181,7 @@ def test_a_card_takes_the_plot_share_of_the_window_and_clips_nothing(
     one = view(width=size[0], height=size[1])
     for card in one.cards():
         assert card.item().height() == pytest.approx(0.7 * size[1], abs=1.5)
-        for part in ("scaleItem", "plotItem", "plotItem.legendView"):
+        for part in ("logSwitch", "plotItem", "plotItem.legendView"):
             inner = card.part(part)
             if not inner.shown():
                 continue
@@ -199,3 +195,40 @@ def test_a_window_too_short_for_the_share_shows_the_whole_card(view) -> None:
     card = one.cards()[0].item()
     assert card.height() <= body.height() + 0.5
     assert card.height() >= 280  # Theme.cardMinWidth
+
+
+def test_a_held_range_gives_the_fit_switch_and_the_outside_note(view) -> None:
+    held = ({"x": "vg", "y": "i", "y_range": [0, 3.5e-9]},)
+    folders = [
+        compare_run(view.project / "a", "A", vds=0.1, plots=held),  # type: ignore[attr-defined]
+        compare_run(view.project / "b", "B", vds=0.5, scale=2.0, plots=held),  # type: ignore[attr-defined]
+    ]
+    one = view(folders)
+    card = one.cards()[0]
+    fit, note = card.part("fitSwitch"), card.part("outsideNote")
+    assert fit.shown() and fit.property("checked") is False
+    assert note.property("text") == "14 points outside the range"  # 6 of A and 8 of B
+    one.shown.click(fit)
+    one.shown.settle()
+    assert fit.property("checked") is True
+    until(
+        lambda: not note.shown(), what="the note to go"
+    )  # the feeds redraw on their timers
+
+
+def test_the_plots_not_in_every_run_are_named_in_the_notes_line(view) -> None:
+    gate = {"x": "vg", "y": "i", "title": {"en": "V_g and i", "it": "V_g e i"}}
+    drain = {"x": "ig", "y": "i", "title": {"en": "V_ds and i", "it": "V_ds e i"}}
+    shared = {"x": "vg", "y": "ig"}
+    a = compare_run(view.project / "x", "X", plots=(shared, gate))
+    b = compare_run(view.project / "y", "Y", plots=(shared, drain))
+    one = view([a, b])
+    one.visible("notesLine")
+    assert one.text("notesLine") == "Not in every run, left out: V_g and i; V_ds and i."
+    one.bridge._context.language = "it"  # the page words it again from the titles
+    one.bridge.runsChanged.emit()
+    one.shown.settle()
+    assert [p["title"] for p in one.bridge.notes[-1]["leftOut"]] == [
+        "V_g e i",
+        "V_ds e i",
+    ]

@@ -11,10 +11,10 @@ from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import QObject, QTimer
 
-from nanoapp.bridges._text import in_language
+from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import one_line, said
 from nanoapp.bridges.experiments import blocker_said
-from nanoapp.bridges.run.fields import _Form
+from nanoapp.bridges.run.fields import _Form, notes_of
 from nanoapp.bridges.run.parts import Face, cut, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
@@ -48,7 +48,9 @@ class RunCheck:
         unavailable: Callable[[], str],
         busy: Callable[[], bool],
         use_layout: Callable[[str, Mapping | None], None],
+        files: Callable[[], Any],
     ) -> None:
+        self._files = files
         self._hub = hub
         self._experiments = experiments
         self._instruments = instruments
@@ -158,6 +160,7 @@ class RunCheck:
             self.form_ok = False
             self._set(problems={}, blocker={}, ownBlocker={}, folderName="")
             return
+        self._files().ask(control, request)  # a file's hook, when owed
         if self._launching("check"):
             self._again = True
             return
@@ -222,13 +225,20 @@ class RunCheck:
     def field_blocker(self, name: str, code: str) -> dict[str, Any]:
         """The blocker for the first wrong field: the parameter is named by its label (a role by
         its name); a field with no channel chosen says it needs one."""
+        label = self._label(name)
+        return said(Problem("field", {"field": name, "problem": code, "label": label}))
+
+    def _label(self, name: str) -> dict[str, str]:
+        """A parameter's shown name in each language (its own name where it has no label)."""
         offer = self._offer()
         labels = {p.name: p.label for p in (offer.parameters if offer else ())}
-        label = {
-            language: in_language(labels.get(name), language) or name
-            for language in LANGUAGES
+        return {
+            language: say(labels.get(name), language) or name for language in LANGUAGES
         }
-        return said(Problem("field", {"field": name, "problem": code, "label": label}))
+
+    def owed(self) -> bool:
+        form, offer = self._form(), self._offer()
+        return bool(form and offer and self._files().owed(form, offer))
 
     def show(self, outcome: Any, error: BaseException | None) -> None:
         if error is not None:
@@ -271,6 +281,9 @@ class RunCheck:
                 (blocker_said(b, labels) for b in blockers if b.code not in passing),
                 {},
             )
+        # a file's hook is still to answer
+        if not blocker and self.owed():
+            blocker = own = said(Problem("checks-running"))
         error = result.error
         form.error = (
             None
@@ -283,6 +296,10 @@ class RunCheck:
             }
         )
         form.columns = self._columns_of(result.layout)
+        if (
+            result.notes is not None
+        ):  # a check that did not run or failed leaves the last ones
+            form.check_notes = dict(result.notes)
         self.form_ok = not blocker and form.error is None and not form.file_problems
         self._set(
             problems=mine,
@@ -291,6 +308,7 @@ class RunCheck:
             folderName=self._preview(folder_name),
             pluginError=form.error,
             columns=form.columns,
+            fieldNotes=notes_of(form, self._language()),
         )
         # the form's layout is kept for the next run; a run that is shown keeps its own plots
         # (`apply_layout` only rebuilds those of a shown run, so it is not called here)
@@ -319,7 +337,7 @@ class RunCheck:
             found.append(
                 {
                     "name": name,
-                    "label": in_language(item.get("label"), language) or name,
+                    "label": say(item.get("label"), language) or name,
                     "unit": str(item.get("unit") or ""),
                 }
             )

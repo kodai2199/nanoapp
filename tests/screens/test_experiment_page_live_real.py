@@ -36,6 +36,7 @@ def open_experiment(
     ref: str,
     name: str,
     size: tuple[int, int],
+    files: dict[str, Path] | None = None,
     **values: str,
 ) -> Keys:
     ctx = make_context(tmp_path)
@@ -82,6 +83,9 @@ def open_experiment(
     keys.key(Qt.Key.Key_Return)
     keys.wait(lambda: keys.run.experiment.get("ref") == ref, "the page opens")
     keys.wait(lambda: keys.page_shown(), "the page")
+    for field, path in (files or {}).items():
+        keys.run.chooseFile(field, str(path))
+        keys.wait(lambda: bool(keys.run.files.get(field)), "the file")
     for field, value in values.items():
         keys.run.setValue(field, value)
     keys.wait(lambda: keys.run.canStart, "the form checked")

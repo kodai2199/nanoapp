@@ -31,6 +31,7 @@ entries = [
   "keeps:check_raises",
   "keeps:check_hangs",
   "keeps:file_hangs",
+  "keeps:facts",
 ]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
@@ -295,4 +296,19 @@ parameters = [
   { name = "table", type = "file", suffixes = [".csv"], max_kb = 512, label = "Table", heading = "Table", from_file = "table" },
   { name = "mode", type = "str", default = "a", label = "Mode", heading = "Table", from_file = "table" },
 ]
+
+[[tool.nanoapp.declared]]
+entry = "keeps:facts"
+kind = "experiment"
+format = 4
+name = "Facts"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"] },
+]
+columns = [
+  { name = "vg", unit = "V", label = "Vg" },
+]
+plots = []
+check = true
+parameters = []
 # <<< nanoapp

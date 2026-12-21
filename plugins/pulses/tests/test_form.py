@@ -3,7 +3,7 @@
 import io
 
 import pytest
-from support import confirm, csv, fields, pick, plan, problems, rows
+from support import confirm, csv, fields, notes, pick, plan, problems, rows
 
 from pulses.form import pulses
 
@@ -130,12 +130,34 @@ def test_plan_points_and_time():
     assert walked["seconds"] == pytest.approx(0.2 + 0.2)  # 0 to 2 V, then 2 V to 0
 
 
+def test_the_preview_is_a_note_under_the_file_field_in_both_languages():
+    found = notes(csv(SEMICOLON))
+    assert list(found) == ["file"]
+    assert found["file"]["en"].startswith("Read as a CSV: semicolons, decimal commas")
+    assert "V_g" in found["file"]["en"] and "2 values" in found["file"]["en"]
+    assert found["file"]["it"] != found["file"]["en"] and "V_g" in found["file"]["it"]
+    # a column the person picked is the one described
+    assert (
+        "ids"
+        in notes(
+            csv(SEMICOLON), new=False, column="ids", delimiter="semicolon", decimal=","
+        )["file"]["en"]
+    )
+    # the confirmation keeps its own copy (R8)
+    assert any("Read as a CSV" in line for line in confirm(file=csv(SEMICOLON)))
+
+
+def test_the_file_field_is_called_pulse_file():
+    label = {p.name: p.label for p in pulses.__nanoapp__.spec.parameters}["file"]
+    assert label == {"en": "Pulse file", "it": "File degli impulsi"}
+
+
 def test_confirm_lists_r8():
     lines = confirm(
         file=csv("V_g;ids\n0,5;1\n-5;2\n10;3\n"),
         edges="direct",
-        gate=pick("k:a", max_edge=20.0, current_limit=1e-6),
-        drain=pick("k:b", current_limit=1e-6),
+        gate=pick("k:a", "Keithley 2612", True, max_edge=20.0, current_limit=1e-6),
+        drain=pick("k:b", "Keithley 2612", False, current_limit=1e-6),
         other_use="swept",
         other_start=0.0,
         other_stop=0.01,
@@ -148,13 +170,34 @@ def test_confirm_lists_r8():
     assert "3 values, 0 to 0.01 V" in text  # the drain, swept
     assert "9 points" in text and "wait 0.4 s" in text
     assert "Wait after a change: 0.4 s" in text
-    assert "Gate: k:a" in text and "Drain: k:b" in text and "1 µA" in text
+    assert "Gate: k:a (Keithley 2612), current limit 1 µA" in text
+    assert "Drain: k:b (Keithley 2612), current limit 1 µA" in text
+    assert (
+        "Stop a run if this output switches off: on for the gate, off for the drain"
+        in text
+    )
     assert lines[-1] == (
         "Both outputs are switched on, and walked to 0 V at the end, on Stop and on an error"
     )
     # ramped: no jump; fixed: one value
     again = "\n".join(confirm(file=rows(0, 1), other_value=0.1))
     assert "largest jump" not in again and "V_ds: 0.1 V" in again
+
+
+def test_confirm_names_the_model_and_the_check_in_both_languages():
+    from support import DECL, form
+
+    from nanoapp_sdk.declare.form import run_confirm
+
+    gate = pick("k:a", "Keithley 2612", True, current_limit=1e-6)
+    lines = run_confirm(DECL, form(gate=gate, drain=pick("k:b", "Keithley 2612")))
+    it = "\n".join(line["it"] for line in lines)
+    assert "Gate: k:a (Keithley 2612), limite di corrente 1 µA" in it
+    assert "Ferma la misura: attivo per il gate, non disponibile per il drain" in it
+    # a driver without the switch, or an unknown model, says less and is not an error
+    bare = "\n".join(confirm(gate=pick("k:a"), drain=pick("k:b")))
+    assert "Gate: k:a" in bare and "(" not in bare.split("Gate:")[1].split("\n")[0]
+    assert "switches off" not in bare
 
 
 def test_every_heading_and_the_italian():

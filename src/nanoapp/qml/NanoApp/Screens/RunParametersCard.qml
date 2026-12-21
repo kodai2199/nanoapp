@@ -30,6 +30,8 @@ AppCard {
     // an editable copy: what each field held when it opened (`was` is said beside a field that changed)
     property var was: ({})
     property var problems: ({})
+    // the notes under fields by name (`Run.fieldNotes`): text, in the app's language
+    property var notes: ({})
 // editable: the declared headings (`Run.experiment.headings`: `{name, label, folded}`), the names a `when`
 // hides (`Run.hidden`), a file parameter's chosen file by name (`Run.files`), and the experiment's ref
 // (a heading's fold is remembered for it).
@@ -332,6 +334,7 @@ property string ref
             compact: root.compact && ["number", "integer", "switch"].includes(param.kind) // lint-ok: field kinds, not shown
             held: root.values[modelData.name]
             problem: root.problems[modelData.name] ?? ""
+            note: root.notes[modelData.name] ?? ""
             was: modelData.name in root.was && String(root.was[modelData.name]) !== String(root.values[modelData.name]) ? String(root.was[modelData.name]) : ""
             entry: root.files[modelData.name] ?? ({})
             editable: root.editable

@@ -14,8 +14,23 @@ from pulses.form import pulses
 DECL = pulses.__nanoapp__
 
 
-def pick(channel="k:a", **limits):
-    return {"channel": channel, "kind": "SourceMeter", "settings": {}, "limits": limits}
+def pick(channel="k:a", model=None, check=None, **limits):
+    """A picked channel as the core sends it: ``check`` is the output-check switch (None: none)."""
+    switches = {}
+    if check is not None:
+        label = {
+            "en": "Stop a run if this output switches off",
+            "it": "Ferma la misura",
+        }
+        switches["output_check"] = {"label": label, "on": check}
+    return {
+        "channel": channel,
+        "kind": "SourceMeter",
+        "settings": {},
+        "limits": limits,
+        "model": model,
+        "switches": switches,
+    }
 
 
 def csv(text, name="pulses.csv"):
@@ -48,6 +63,10 @@ def problems(file=None, gate=None, drain=None, **params):
 
 def fields(file, new=True, **params):
     return run_file_fields(DECL, form(file, **params), new, "file")["fields"]
+
+
+def notes(file, new=True, **params):
+    return run_file_fields(DECL, form(file, **params), new, "file")["notes"]
 
 
 def plan(**kw):

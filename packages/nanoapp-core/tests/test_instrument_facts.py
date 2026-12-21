@@ -1,0 +1,93 @@
+"""What a plugin may read of an instrument: the core and the worker agree on it."""
+
+from nanoapp_core import instrument_files
+from nanoapp_sdk import Switch, driver, experiment, kinds, testing
+
+ADDRESS = "TCPIP::192.168.0.7::INSTR"
+
+
+class Level(kinds.Kind):
+    methods = ("set_level", "level")
+    setting = ("level", "V", "set_level")
+    level = "level"
+    at_end = ("zero", "keep")
+
+
+@driver(
+    name={"en": "Probe", "it": "Sonda"},
+    channels=("a", "b"),
+    switches={
+        "check": Switch({"en": "Stop on off", "it": "Ferma"}),
+        "fast": Switch("Fast", default=True),
+    },
+)
+class Probe(Level):
+    def connect(self, address=None):
+        pass
+
+    def set_level(self, channel, volts):
+        pass
+
+    def level(self, channel):
+        return 0.0
+
+
+def item(**switches):
+    return instrument_files.Instrument(
+        "p",
+        "probe",
+        ADDRESS,
+        {"max_voltage": 5.0},
+        {"b": {"max_step": 1.0}},
+        switches=switches,
+    )
+
+
+def test_facts_hold_the_model_the_merged_limits_and_the_labelled_switches():
+    spec = Probe.__nanoapp__.spec
+    facts = instrument_files.facts_of(item(a={"check": True}), spec, "a")
+    assert facts == {
+        "limits": {"max_voltage": 5.0},
+        "model": "Probe",
+        "switches": {
+            "check": {"label": {"en": "Stop on off", "it": "Ferma"}, "on": True},
+            "fast": {"label": {"en": "Fast", "it": "Fast"}, "on": True},
+        },
+    }
+    assert instrument_files.facts_of(item(), spec, "b")["limits"] == {
+        "max_voltage": 5.0,
+        "max_step": 1.0,
+    }
+    assert instrument_files.facts_of(item(), spec, None)["switches"] == {}
+
+
+def test_facts_never_carry_an_address():
+    facts = instrument_files.facts_of(item(), Probe.__nanoapp__.spec, "a")
+    assert "TCPIP" not in repr(facts) and "192.168" not in repr(facts)
+
+
+def test_the_core_and_the_worker_agree_on_which_switches_are_on():
+    spec = Probe.__nanoapp__.spec
+    for chosen in (
+        {},
+        {"check": True},
+        {"fast": False},
+        {"check": True, "fast": False},
+    ):
+        facts = instrument_files.facts_of(item(a=chosen), spec, "a")
+        seen = {}
+
+        def look(form):
+            seen["form"] = {k: v["on"] for k, v in form.out.switches.items()}
+
+        @experiment(name="Look", columns={"x": "V"}, check=look)
+        def look_run(run, out: Level):
+            seen["worker"] = dict(out_driver.switches["a"])
+            run.emit(x=0.0)
+
+        out_driver = Probe()
+        testing.start(
+            look_run, roles={"out": (out_driver, "a")}, switches={"out": chosen}
+        ).wait()
+        core = {k: v["on"] for k, v in facts["switches"].items()}
+        assert seen["worker"] == core == seen["form"], chosen

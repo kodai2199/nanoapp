@@ -78,6 +78,37 @@ def _amps(value) -> dict:
     return {lang: f"{number(value / scale)} {unit}" for lang in LANGS}
 
 
+def _model(pick) -> dict:
+    """`` (Keithley 2612)`` in every language, or nothing when the driver's name is not known."""
+    shown = f" ({pick.model})" if pick.model else ""
+    return {lang: shown for lang in LANGS}
+
+
+def _switch_lines(picks) -> list[dict]:
+    """One line for each switch the channels' drivers declare (any driver, by its label):
+    "<label>: on for the gate, off for the drain". A channel without it says "not offered"."""
+    labels = {}
+    for pick in picks.values():
+        for item in pick.switches.values():
+            labels.setdefault(item["label"]["en"], item["label"])
+    lines = []
+    for name, label in labels.items():
+        states = {}
+        for role, pick in picks.items():
+            found = next(
+                (i for i in pick.switches.values() if i["label"]["en"] == name), None
+            )
+            states[role] = "none" if found is None else ("on" if found["on"] else "off")
+        lines.append(
+            text(
+                "sum_switch",
+                label={lang: label.get(lang, name) for lang in LANGS},
+                **{role: text(f"check_{state}") for role, state in states.items()},
+            )
+        )
+    return lines
+
+
 def confirm(form):
     table, column, values = reading(form)
     pulsed, other = form.pulsed, OTHER[form.pulsed]
@@ -133,17 +164,15 @@ def confirm(form):
     )
     for role in ("gate", "drain"):
         pick, current = picks[role], picks[role].limits.get("current_limit")
-        lines.append(
-            text(
-                "sum_channel",
-                Role=text(f"name_{role}"),
-                channel=pick.channel,
-                current=_amps(current),
-            )
-            if current is not None
-            else text(
-                "sum_channel_free", Role=text(f"name_{role}"), channel=pick.channel
-            )
-        )
+        shown = {
+            "Role": text(f"name_{role}"),
+            "channel": pick.channel,
+            "model": _model(pick),
+        }
+        if current is None:
+            lines.append(text("sum_channel_free", **shown))
+        else:
+            lines.append(text("sum_channel", **shown, current=_amps(current)))
+    lines += _switch_lines(picks)
     lines.append(text("sum_end"))
     return lines

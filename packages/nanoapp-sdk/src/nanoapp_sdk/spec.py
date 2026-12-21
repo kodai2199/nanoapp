@@ -472,6 +472,28 @@ class DriverSpec(_Block):
     def kind_named(self, name: str) -> KindSpec | None:
         return next((k for k in self.kinds if k.name == name), None)
 
+    def switch_values(
+        self, chosen: Mapping[str, bool] | None = None
+    ) -> dict[str, bool]:
+        """Each declared switch's value: the driver's default, then what the file chose.
+
+        The one merge the worker (``driver.switches``) and the core (the facts a form reads) share.
+        """
+        return {k: v["default"] for k, v in self.switches.items()} | dict(chosen or {})
+
+    def switch_facts(self, chosen: Mapping[str, bool] | None = None) -> dict[str, dict]:
+        """``{key: {"label": {"en", "it"}, "on": bool}}`` of the declared switches."""
+        on = self.switch_values(chosen)
+        facts = {}
+        for key, item in self.switches.items():
+            label = item["label"]
+            label = label if isinstance(label, dict) else {"en": label}
+            facts[key] = {
+                "label": {"en": label["en"], "it": label.get("it", label["en"])},
+                "on": on[key],
+            }
+        return facts
+
     def channel_kinds(self, channel: str) -> tuple[str, ...] | None:
         found = next((c for c in self.channels if c.name == channel), None)
         return None if found is None else found.kinds

@@ -365,13 +365,26 @@ def test_limits_reach_the_form():
         formcheck.Chosen("gate", "gate", None, "smu1:a", {}, None),
         formcheck.Chosen("sources[0]", "sources", 0, "smu1:b", {}, None),
     ]
-    table = {"smu1:a": {"max_voltage": 5.0, "max_edge": 1.0}}
+    table = {
+        "smu1:a": {
+            "limits": {"max_voltage": 5.0, "max_edge": 1.0},
+            "model": "Meter",
+            "switches": {"s": {"label": {"en": "S", "it": "S"}, "on": True}},
+        }
+    }
     sent = formcheck.roles_payload(
-        decls, chosen, limits=lambda text: table.get(text, {})
+        decls,
+        chosen,
+        facts=lambda text: table.get(
+            text, {"limits": {}, "model": None, "switches": {}}
+        ),
     )
     assert sent["gate"]["limits"] == {"max_voltage": 5.0, "max_edge": 1.0}
-    assert sent["sources"][0]["limits"] == {}
-    assert "limits" not in formcheck.roles_payload(decls, chosen)["gate"]
+    assert sent["gate"]["model"] == "Meter"
+    assert sent["gate"]["switches"]["s"]["on"] is True
+    assert sent["sources"][0]["limits"] == {} and sent["sources"][0]["model"] is None
+    bare = formcheck.roles_payload(decls, chosen)["gate"]
+    assert not {"limits", "model", "switches"} & set(bare)
 
 
 def test_file_fields_passed_through(make):
@@ -391,6 +404,20 @@ def test_file_fields_passed_through(make):
     assert fields(missing.problems) == ["table"] and missing.fields == {}
     unknown = make().file_fields(request, "mode", new=True)
     assert fields(unknown.problems) == ["mode"] and unknown.fields == {}
+
+
+def test_notes_come_from_the_hook_and_from_the_check(make):
+    """A hook's or a check's notes reach the result; a failed check gives none (None)."""
+    request = Request("scenarios:scenarios:reads_file", {"table": csv(b"x y z")})
+    assert make().file_fields(request, "table", new=True).notes == {
+        "table": {"en": "3 rows", "it": "3 righe"}
+    }
+    form = make().form(request)
+    assert form.error is None and form.notes == {"mode": "mode is a"}
+    # a check that did not run (a field problem) gives none: no note on old values
+    assert make().form(Request("scenarios:scenarios:reads_file", {})).notes == {}
+    assert formcheck._notes_after({"type": "Busy"}) is None  # Busy keeps the last
+    assert formcheck._notes_after({"type": "Timeout"}) == {}
 
 
 def test_file_fields_overrun(make):

@@ -311,7 +311,7 @@ def _give_switches(bindings, given):
                     f"one of: {', '.join(declared) or 'none'}"
                 )
         if declared and binding.channel is not None:
-            values = {k: v["default"] for k, v in declared.items()} | chosen
+            values = spec.switch_values(chosen)
             own.setdefault(id(binding.driver), (binding.driver, {}))[1][
                 binding.channel
             ] = MappingProxyType(values)
@@ -662,6 +662,16 @@ def kept_state(kind, link):
     return {"value": _number(value), "unit": unit}
 
 
+def _facts_of(binding) -> dict:
+    """The ``model`` and ``switches`` of a binding's driver and channel, as the core sends them."""
+    spec = binding.driver.__nanoapp__.spec
+    chosen = getattr(binding.driver, "switches", {}).get(binding.channel, {})
+    return {
+        "model": plain(spec.name),
+        "switches": spec.switch_facts(chosen) if binding.channel else {},
+    }
+
+
 def _roles_data(decl, bindings) -> dict:
     """The picked channels of ``bindings`` as plain data (what ``build_form`` takes)."""
     data = {}
@@ -672,6 +682,7 @@ def _roles_data(decl, bindings) -> dict:
                 "kind": binding.kind.__name__,
                 "settings": binding.settings.as_dict() if binding.settings else {},
                 "limits": dict(binding.limits),
+                **_facts_of(binding),
             }
             for binding in bindings
             if binding.role == role.name

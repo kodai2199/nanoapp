@@ -6,6 +6,7 @@ from nanoapp_sdk import (
     File,
     FromFile,
     Heading,
+    Noted,
     Line,
     Param,
     Path,
@@ -15,7 +16,7 @@ from nanoapp_sdk import (
 )
 
 from pulses import checks, measure, plots, summary
-from pulses.table import TableError
+from pulses.table import TableError, describe
 
 DRAWN = 10_000  # the levels of the file's drawing: longer files are thinned
 
@@ -31,7 +32,7 @@ def file_fields(form, new):
     pulsed = form.pulsed
     table = checks.table_of(form, guess=new)
     csv = table.format == "csv"
-    return {
+    fields = {
         "column": FromFile(table.number_columns, table.pick(pulsed) if new else None),
         "header": FromFile(value=table.header if new else None, shown=csv),
         "delimiter": FromFile(
@@ -42,6 +43,21 @@ def file_fields(form, new):
         ),
         "decimal": FromFile(value=table.decimal if new else None, shown=csv),
     }
+    return Noted(fields, preview(form, table, new))
+
+
+def preview(form, table, new):
+    """The notes of the file hook: under the file field, how the file was read and what the
+    column holds, in both languages; none when the values are refused (the check says why)."""
+    try:
+        column = (
+            table.resolve(form.column)
+            if form.column and not new
+            else table.pick(form.pulsed)
+        )
+        return {"file": {lang: describe(table, column, lang) for lang in ("en", "it")}}
+    except TableError:
+        return {}
 
 
 # --8<-- [end:from_file]
@@ -98,7 +114,7 @@ class pulses(Experiment):
     file: File = Param(
         suffixes=(".csv", ".txt", ".tsv", ".feather", ".arrow", ".parquet"),
         max_kb=10_240,
-        label=t("File", "File"),
+        label=t("Pulse file", "File degli impulsi"),
     )
     column: str = Param("", label=t("Column", "Colonna"))
     header: bool = Param(True, label=t("Header row", "Riga di intestazione"))

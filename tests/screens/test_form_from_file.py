@@ -198,3 +198,79 @@ def test_queue_add_accepts_once(experiments_screen: Make) -> None:
     until(lambda: added(page), what="added")
     page.screen.shown.wait_until(lambda: not page.run.confirming, "the sheet closed")
     assert len(added(page)) == 1
+
+
+def note_of(page: PageScreen, field: str) -> Any:
+    """The note line under the field named `field` (its handle, shown or not)."""
+    found = next(f for f in page.fields() if f.property("param")["name"] == field)
+    return found.part("noteLine")
+
+
+def note_texts(page: PageScreen) -> dict[str, str]:
+    """The notes on show, by field name."""
+    return {
+        str(f.property("param")["name"]): str(f.part("noteLine").property("text"))
+        for f in page.fields()
+        if f.shown() and f.part("noteLine").shown()
+    }
+
+
+def test_a_note_shows_under_the_right_field_and_follows_the_file(
+    experiments_screen: Make, tmp_path: Path
+) -> None:
+    page = form(experiments_screen)
+    assert note_texts(page) == {}  # no note: nothing shown
+    choose(page, tmp_path, "p.csv")
+    until(lambda: not page.run.hidden, what="the fields")
+    page.screen.shown.wait_until(
+        lambda: note_texts(page) == {"table": "Read p.csv"}, "the note"
+    )
+    choose(page, tmp_path, "q.parquet")
+    page.screen.shown.wait_until(
+        lambda: note_texts(page) == {"table": "Read q.parquet"}, "the new note"
+    )
+
+
+def test_a_note_keeps_its_place_and_the_focus_through_a_busy_check(
+    experiments_screen: Make, tmp_path: Path
+) -> None:
+    page = form(experiments_screen)
+    choose(page, tmp_path, "p.csv")
+    until(lambda: not page.run.hidden, what="the fields")
+    control = page.screen.seams.controls[-1]
+    control.form_notes = {"column": "from the check"}
+    page.run.setValue("column", "id")
+    until(lambda: page.run.fieldNotes.get("column") == "from the check", what="bridge")
+    page.screen.shown.wait_until(
+        lambda: note_texts(page).get("column") == "from the check", "the check's note"
+    )
+    other = next(
+        f.part("input")
+        for f in page.fields()
+        if f.shown() and f.property("param")["name"] == "column"
+    )
+    page.screen.focus_on(other.item())
+    page.screen.settle()
+    before = page.screen.focus_id()
+    control.form_notes = None  # Busy: no answer on notes, the last stay
+    control.form_error = {"type": "Busy", "message": "busy"}
+    page.run.setValue("column", "vg")
+    until(lambda: page.run.pluginError, what="the busy answer")
+    page.screen.settle()
+    assert note_texts(page)["column"] == "from the check"
+    assert note_texts(page)["table"] == "Read p.csv"
+    assert page.screen.focus_id() == before
+
+
+def test_a_note_follows_the_language(experiments_screen: Make, tmp_path: Path) -> None:
+    page = form(experiments_screen)
+    choose(page, tmp_path, "p.csv")
+    page.screen.shown.wait_until(
+        lambda: note_texts(page).get("table") == "Read p.csv", "the note"
+    )
+    page.run._context.language = "it"
+    page.run.relabel()
+    page.screen.shown.wait_until(
+        lambda: note_texts(page).get("table") == "Letto p.csv", "the Italian note"
+    )
+    page.run._context.language = "en"

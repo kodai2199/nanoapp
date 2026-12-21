@@ -26,6 +26,7 @@ from nanoapp.bridges.run.fields import (
     _kind,
     _picks_asked,
     _typed,
+    notes_of,
 )
 from nanoapp.bridges.run.filereads import RunFiles
 from nanoapp.bridges.run.files import _file_entry, _is_file, _not_read
@@ -131,6 +132,7 @@ class RunForm:
             launching=launching,
             drop_launches=drop_launches,
             is_shut=face.is_shut,
+            language=face.language,
         )
 
     @property
@@ -225,6 +227,7 @@ class RunForm:
             self._set(
                 experiment={},
                 files={},
+                fieldNotes={},
                 values={},
                 name="",
                 sample="",
@@ -241,6 +244,7 @@ class RunForm:
             experiment=self.experiment_map(offer),
             values=dict(form.values),
             files=self.files.entries(form),
+            fieldNotes=notes_of(form, self._context.language),
             name=form.name,
             sample=form.sample,
             notes=form.notes,
@@ -347,6 +351,7 @@ class RunForm:
             values=dict(form.values),
             hidden=self.picks.hidden(offer, form),
             files={},
+            fieldNotes={},
             problems={},
         )
         self._schedule()

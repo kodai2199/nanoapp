@@ -202,6 +202,18 @@ bytes. A `value` must be one of the `choices` when both are given. If the hook r
 refused when the file loads. The fields it names keep their own `Param`: a `str` field that gets `choices` here still
 needs a default of its own.
 
+### A note under a field {#notes}
+
+Either hook can also put a small line of text under any field of the form, the file field included: return
+`Noted(result, notes)` instead of `result`. `notes` is `{field name: text}`, and a text is a string or
+`{"en": ..., "it": ...}`; the app shows the one in its language. The pulses plugin tells the person how it read the
+file, as in the example above. `check` does it the same way: `return Noted(problems, {"gate": "Limit 5 V"})`, with
+`None` for `problems` when it finds none.
+
+- A note is for what the person should know, not a mistake: a problem still goes in the check's problems.
+- Each answer replaces the last: a field with no note in the answer shows none, and takes no space.
+- A name that is not a field of the form is refused as a mistake of the plugin.
+
 ## Check fields against each other {#check}
 
 `min`, `max` and `choices` check one field at a time. For several fields together, or the content of a file,
@@ -246,6 +258,12 @@ outputs that go on):
 <kbd>Ctrl ↵</kbd> confirms, <kbd>Enter</kbd> alone does not. A line is text, or one text per language. The
 function gets the same form as `check`, already passed, and the record of the run keeps the summary. An
 experiment without `confirm` starts at once.
+
+Each picked channel (`form.gate`) also carries facts about its instrument, read-only and known without connecting
+(`check`, `plan` and `confirm` all see them): `limits` (the channel's limits, `{}` for none), `model` (the driver's
+declared name) and `switches`, `{key: {"label": {"en": ..., "it": ...}, "on": True or False}}`: the switches the
+driver declares for the channel, as set on the Instruments page. A channel never shows its address. In a test, give
+the switches with `testing.confirm(experiment, roles=..., switches={"gate": {"output_check": True}})`.
 
 ??? note "Details: queue and series"
     A run added to the queue shows its summary when it is added. A series shows one summary for all its runs,

@@ -6,6 +6,7 @@ import pytest
 
 from nanoapp_sdk import (
     File,
+    Noted,
     Layout,
     Param,
     ParameterError,
@@ -21,6 +22,7 @@ from nanoapp_sdk import (
 from nanoapp_sdk.declare.form import (
     PluginError,
     build_form,
+    checked as problems_and_notes,
     collect_form,
     run_check,
     run_confirm,
@@ -465,3 +467,94 @@ def test_pick_carries_limits():
     assert dict(form.sources[0].limits) == {}  # none sent: empty, not missing
     with pytest.raises(TypeError):
         form.gate.limits["max_voltage"] = 99.0  # read-only
+
+
+def test_pick_carries_the_model_and_switches_read_only():
+    facts = {
+        "model": "Keithley 2450",
+        "switches": {
+            "output_check": {"label": {"en": "Stop", "it": "Ferma"}, "on": True}
+        },
+    }
+    form = build_form(make(), None, {**ROLES, "gate": {**pick("Rack:c1"), **facts}})
+    assert form.gate.model == "Keithley 2450"
+    assert form.gate.switches["output_check"]["on"] is True
+    assert dict(form.gate.switches["output_check"]["label"]) == {
+        "en": "Stop",
+        "it": "Ferma",
+    }
+    assert form.sources[0].model is None and dict(form.sources[0].switches) == {}
+    with pytest.raises(TypeError):
+        form.gate.switches["output_check"]["on"] = False
+    with pytest.raises(TypeError):
+        form.gate.switches["other"] = {}
+
+
+def test_testing_gives_a_pick_its_driver_facts():
+    from sdk_support import DC
+
+    from nanoapp_sdk import Switch, driver
+
+    @driver(
+        name={"en": "Checked meter", "it": "Misuratore"},
+        channels=("a", "b"),
+        switches={
+            "check": Switch("Stop on off"),
+            "alt": Switch({"en": "Alt"}, default=True),
+        },
+    )
+    class Meter(DC):
+        def connect(self, address=None):
+            pass
+
+        def set_level(self, channel, volts):
+            pass
+
+        def level(self, channel):
+            return 0.0
+
+    seen = []
+
+    @experiment(
+        name="Look",
+        columns={"x": "V"},
+        confirm=lambda form: seen.append(form.out) or [],
+    )
+    def look(run, out: DC):
+        run.emit(x=0.0)
+
+    testing.confirm(
+        look, roles={"out": (Meter(), "a")}, switches={"out": {"check": True}}
+    )
+    (pick_,) = seen
+    assert pick_.model == "Checked meter"
+    assert {k: v["on"] for k, v in pick_.switches.items()} == {
+        "check": True,
+        "alt": True,
+    }
+    assert dict(pick_.switches["check"]["label"]) == {
+        "en": "Stop on off",
+        "it": "Stop on off",
+    }
+    assert dict(pick_.switches["alt"]["label"]) == {"en": "Alt", "it": "Alt"}
+
+
+def test_check_may_give_notes_beside_its_problems():
+    spec = make(check=lambda form: Noted([("top", "too high")], {"top": "a note"}))
+    problems, notes = problems_and_notes(spec, build_form(spec, None, ROLES))
+    assert [p["field"] for p in problems] == ["top"] and notes == {"top": "a note"}
+
+
+def test_check_notes_alone_and_none():
+    spec = make(check=lambda form: Noted(None, {"top": {"en": "a", "it": "b"}}))
+    assert problems_and_notes(spec, build_form(spec, None, ROLES)) == (
+        [],
+        {"top": {"en": "a", "it": "b"}},
+    )
+    assert problems_and_notes(make(), build_form(make(), None, ROLES)) == ([], {})
+
+
+def test_check_note_on_an_unknown_field_is_refused():
+    spec = make(check=lambda form: Noted(None, {"nope": "x"}))
+    with pytest.raises(PluginError, match="unknown field 'nope'"):
+        problems_and_notes(spec, build_form(spec, None, ROLES))

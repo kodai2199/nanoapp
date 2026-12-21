@@ -531,7 +531,8 @@ def read_file_fields(request: Request, file: str, new: bool) -> FileFieldsResult
     else:
         fields = {"column": {"choices": ["vg", "id"], "value": "vg" if new else None, "shown": True},
                   "delimiter": {"choices": None, "value": ";" if new else None, "shown": True}}  # fmt: skip
-    return FileFieldsResult(fields, request=request)
+    note = {"en": f"Read {name}", "it": f"Letto {name}"}
+    return FileFieldsResult(fields, request=request, notes={"table": note})
 
 
 def from_file_offer() -> Offer:
@@ -1471,6 +1472,9 @@ class StillControl(FakeControl):
         self.on_change, self.on_points, self.on_log = on_change, on_points, on_log
         self.begun = False
         self.file_hook = scene.file_hook
+        self.form_notes: dict[str, Any] | None = (
+            None  # what the check says under fields
+        )
 
     def _find(self, ref: str) -> Offer | None:
         return next((o for o in self.scene.offers if o.ref == ref), None)
@@ -1518,7 +1522,9 @@ class StillControl(FakeControl):
         _, problems, _ = self.check(request)
         problems = {**problems, **self._pick_problems(request)}
         found = tuple(_flaw(name, problem) for name, problem in problems.items())
-        return FormResult(found, self.scene.layout, None, request)
+        return FormResult(
+            found, self.scene.layout, self.form_error, request, self.form_notes
+        )
 
     def _pick_problems(self, request: Request) -> dict[str, Problem]:
         """What core says of the picks' settings (a number's range), on the field the SDK names:

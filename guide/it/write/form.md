@@ -212,6 +212,18 @@ La funzione gira nel worker come `check`, mentre l’utente scrive: deve essere 
 quell’intestazione; ogni altra forma viene rifiutata al caricamento. I campi nominati restano dichiarati con il loro
 `Param`: un campo `str` che qui riceve `choices` ha comunque un valore predefinito suo.
 
+### Una nota sotto un campo {#notes}
+
+Entrambe le funzioni possono anche mettere una breve riga di testo sotto un qualsiasi campo del modulo, compreso il campo
+del file: si restituisce `Noted(risultato, notes)` al posto di `risultato`. `notes` è `{nome del campo: testo}`, e un
+testo è una stringa oppure `{"en": ..., "it": ...}`; l’app mostra quello nella sua lingua. Il plugin degli impulsi dice
+alla persona come ha letto il file, come nell’esempio qui sopra. `check` fa lo stesso: `return Noted(problemi,
+{"gate": "Limite 5 V"})`, con `None` al posto dei problemi se non ne trova.
+
+- Una nota serve a ciò che la persona dovrebbe sapere, non a un errore: un errore resta fra i problemi del controllo.
+- Ogni risposta sostituisce la precedente: un campo senza nota nella risposta non ne mostra nessuna e non occupa spazio.
+- Un nome che non è un campo del modulo viene rifiutato come errore del plugin.
+
 ## Controllare i campi tra loro {#check}
 
 `min`, `max` e `choices` controllano un campo alla volta. Per controllare più campi insieme, o il contenuto di un file,
@@ -257,6 +269,13 @@ In questo caso **Avvia**{.ui} apre la finestra **Prima di questa misura**{.ui} c
 **Avvia**{.ui} e **Annulla**{.ui}. Per confermare si usa <kbd>Ctrl ↵</kbd>, mentre <kbd>Invio</kbd> da solo non basta.
 Ogni riga è un testo o un testo per lingua. La funzione riceve lo stesso modulo di `check`, che a quel punto è già stato
 superato, e il riepilogo resta nella registrazione della misura. Un esperimento senza `confirm` parte subito.
+
+Ogni canale scelto (`form.gate`) porta anche dei dati sul suo strumento, in sola lettura e noti senza collegarsi
+(li vedono `check`, `plan` e `confirm`): `limits` (i limiti del canale, `{}` se non ce ne sono), `model` (il nome
+dichiarato dal driver) e `switches`, `{chiave: {"label": {"en": ..., "it": ...}, "on": True o False}}`: gli
+interruttori che il driver dichiara per il canale, come impostati nella pagina Strumenti. L’indirizzo del canale non
+compare mai. In un test gli interruttori si danno con
+`testing.confirm(esperimento, roles=..., switches={"gate": {"output_check": True}})`.
 
 ??? note "Il riepilogo nella coda e nelle serie"
     Per una misura aggiunta alla coda il riepilogo compare al momento dell’aggiunta. Una serie mostra un unico

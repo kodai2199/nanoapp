@@ -297,6 +297,9 @@ class RunFiles:
             form.disk[name] = outcome["disk"]
             form.changed.discard(name)
             form.file_problems.pop(name, None)
+            form.file_notes.pop(
+                name, None
+            )  # the old file's note, until the hook answers
             self._clear_problem(form, name)
         elif isinstance(error, Refused) and error.problem is not None:
             if not again:  # a file read again that fails stays as it was

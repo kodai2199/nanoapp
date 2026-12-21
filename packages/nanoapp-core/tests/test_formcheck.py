@@ -414,7 +414,10 @@ def test_notes_come_from_the_hook_and_from_the_check(make):
     }
     form = make().form(request)
     assert form.error is None and form.notes == {"mode": "mode is a"}
-    assert make().form(Request("scenarios:scenarios:reads_file", {})).notes is None
+    # a check that did not run (a field problem) gives none: no note on old values
+    assert make().form(Request("scenarios:scenarios:reads_file", {})).notes == {}
+    assert formcheck._notes_after({"type": "Busy"}) is None  # Busy keeps the last
+    assert formcheck._notes_after({"type": "Timeout"}) == {}
 
 
 def test_file_fields_overrun(make):

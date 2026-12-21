@@ -4,6 +4,7 @@ own away. Fake control; files under tmp_path only."""
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +46,28 @@ def test_a_file_note_shows_under_its_field_and_follows_the_file(
     run_set.base.context.language = "en"
 
 
+def test_a_new_file_clears_the_old_note_while_its_hook_is_held(
+    run_set: RunSet, tmp_path: Path
+) -> None:
+    gate = threading.Event()
+    calls: list[int] = []
+
+    def hook(request: Any, file: str, new: bool) -> FileFieldsResult:
+        calls.append(1)
+        if len(calls) > 1:
+            gate.wait(5)
+        return noted(request, {"table": f"note {len(calls)}"})
+
+    opened(run_set, hook)
+    pick(run_set, tmp_path)
+    until(lambda: run_set.run.fieldNotes == {"table": "note 1"}, what="first note")
+    pick(run_set, tmp_path, "b\n", "b.csv")
+    until(lambda: run_set.run.reading == "table", what="reading the second")
+    assert run_set.run.fieldNotes == {}  # not the old file's, while the hook is held
+    gate.set()
+    until(lambda: run_set.run.fieldNotes == {"table": "note 2"}, what="second note")
+
+
 def test_a_refused_file_takes_its_note_away(run_set: RunSet, tmp_path: Path) -> None:
     refuse = {"on": False}
 
@@ -84,6 +107,9 @@ def test_a_check_note_stays_while_a_check_is_busy_or_fails(
     run_set.run.setValue("other", "2")
     until(lambda: run_set.run.pluginError, what="the busy answer")
     assert run_set.run.fieldNotes == {"other": "from the check"}
+    answers[0] = {"other": "again"}
+    run_set.run.setValue("other", "4")
+    until(lambda: run_set.run.fieldNotes == {"other": "again"}, what="the note again")
     answers[0] = {}  # a check that says none takes them away
     run_set.run.setValue("other", "3")
     until(lambda: not run_set.run.fieldNotes, what="the note gone")

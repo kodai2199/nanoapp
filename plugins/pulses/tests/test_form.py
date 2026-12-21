@@ -143,7 +143,8 @@ def test_the_preview_is_a_note_under_the_file_field_in_both_languages():
             csv(SEMICOLON), new=False, column="ids", delimiter="semicolon", decimal=","
         )["file"]["en"]
     )
-    assert not any("Read as" in line for line in confirm(file=csv(SEMICOLON)))
+    # the confirmation keeps its own copy (R8)
+    assert any("Read as a CSV" in line for line in confirm(file=csv(SEMICOLON)))
 
 
 def test_the_file_field_is_called_pulse_file():

@@ -3,7 +3,7 @@
 import math
 
 from pulses.checks import OTHER, both, other_levels, reading, words
-from pulses.table import TableError, number, text
+from pulses.table import TableError, describe, number, text
 
 LIMIT = 20_000  # the levels a plan sends: the form spreads longer ones evenly
 LANGS = ("en", "it")
@@ -128,6 +128,7 @@ def confirm(form):
     else:
         shown = text("sum_ramped")
     lines = [
+        {lang: describe(table, column, lang) for lang in LANGS},
         text(
             "sum_follows",
             V=quantity[pulsed],

@@ -63,7 +63,6 @@ _SAME_MESSAGE = "the sheet shows the refusal of the data folder already, and the
 # dialog open over the window, which the off-screen platform cannot show or close.
 NOT_CLICKED: dict[str, str] = {
     "changeFolder": "opens the system's folder dialog",
-    "chooseFile": "opens the system's file dialog",
     "addFolder": "opens the system's folder dialog (the Plugins page's)",
     "windowMinimize": "would minimize the test window",
     "windowMaximize": "would change the test window's size",
@@ -223,6 +222,16 @@ def _popup_of(item: QQuickItem) -> QQuickItem | None:
         if parent is not None and _kind(parent) == "QQuickOverlay":
             return a
     return None
+
+
+def _in_file_field(item: QQuickItem) -> bool:
+    """A file field's Choose button opens the system's file dialog."""
+    found = item.parentItem()
+    while found is not None:
+        if found.objectName() == "fileField":
+            return True
+        found = found.parentItem()
+    return False
 
 
 def _spot(window: Any, item: QQuickItem) -> QPoint | str:
@@ -435,7 +444,7 @@ class Visit:
                 ):  # the view's own popup (a click's is closed before the next)
                     self.outcome[key] = "behind a popup"
                 continue  # else out of reach now: tried again in a fresh run
-            if key[0] in NOT_CLICKED:
+            if key[0] in NOT_CLICKED or _in_file_field(item):
                 self.outcome[key] = "not clicked"
                 continue
             if item.property("selected") is True:

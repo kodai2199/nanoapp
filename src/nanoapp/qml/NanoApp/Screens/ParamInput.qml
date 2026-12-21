@@ -162,7 +162,7 @@ Loader {
             reading: Run.reading === root.param.name
             suffixes: root.param.suffixes ?? []
             label: Format.plain(root.param.label)
-            field.objectName: "chooseFile"
+            field.objectName: root.inputName
             onChosen: url => root.fileChosen(url)
             onReadAgain: root.fileAgain()
         }

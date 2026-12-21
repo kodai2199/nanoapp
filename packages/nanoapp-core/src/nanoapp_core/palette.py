@@ -103,7 +103,9 @@ def named(name: str, dark: bool = False) -> str:
 
 
 RIGHT = ("green", "orange", "purple", "red", "grey")  # the right axis, none named
-TONE, TONES = 0.1, 8
+TONE, TONES = 0.13, 8
+# Neighbouring series take shades 2 to 4 steps apart, so a family's first few tell apart at a glance.
+TONE_ORDER = (0, 4, 2, 6, 1, 5, 3, 7)
 
 
 def hue(
@@ -117,11 +119,19 @@ def hue(
     return "blue" if family and y2 else ""
 
 
+def _mixed(colour: str, toward: float, share: float) -> str:
+    """`colour` moved `share` of the way to grey level `toward` (0 black, 1 white), `#rrggbb`."""
+    rgb = (int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    return _hex(tuple(c + (toward - c) * share for c in rgb))
+
+
 def tinted(name: str, tone: int = 0) -> tuple[str, str]:
-    """The (light, dark) shades of ``name`` for a family's value ``tone``: TONE darker a value (none
-    clamps to white); past TONES values they come round again."""
-    factor = 1 / (1 + TONE * (tone % TONES))
-    return _shade(NAMED[name][0], factor), _shade(NAMED[name][1], factor)
+    """The (light, dark) shades of ``name`` for a family's value ``tone``, away from the card so
+    every shade keeps its contrast: darker on the light theme, lighter (toward white) on the dark
+    one; past TONES values they come round again."""
+    step = TONE_ORDER[tone % TONES]
+    light, dark = NAMED[name]
+    return _mixed(light, 0.0, TONE * step), _mixed(dark, 1.0, TONE * step)
 
 
 # Each later cycle of a sweep drawn there and back is this much lighter than the one before.

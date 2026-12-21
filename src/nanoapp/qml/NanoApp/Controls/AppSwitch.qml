@@ -24,7 +24,8 @@ Switch {
     rightPadding: keysSpace
     topPadding: 0
     bottomPadding: 0
-    implicitHeight: Theme.controlHeightSmall
+    // a label too long for its cell takes a second line, never cut
+    implicitHeight: Math.max(Theme.controlHeightSmall, words.implicitHeight)
     // the text item holds the room of the track as padding; the key caps sit in the switch's own
     implicitWidth: (label !== "" ? words.implicitWidth : track.width) + keysSpace
     hoverEnabled: true
@@ -89,6 +90,7 @@ Switch {
         text: root.text
         textFormat: root.subscripted ? Text.RichText : root.quantities ? Text.PlainText : Text.AutoText
         clip: root.subscripted
+        wrapMode: Text.Wrap
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
         color: root.enabled ? Theme.text : Theme.textDisabled

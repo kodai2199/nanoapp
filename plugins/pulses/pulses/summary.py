@@ -166,7 +166,7 @@ def confirm(form):
         pick, current = picks[role], picks[role].limits.get("current_limit")
         shown = {
             "Role": text(f"name_{role}"),
-            "channel": pick.channel,
+            "channel": pick.label or pick.channel,
             "model": _model(pick),
         }
         if current is None:

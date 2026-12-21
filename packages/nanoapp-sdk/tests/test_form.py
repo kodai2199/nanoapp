@@ -472,12 +472,15 @@ def test_pick_carries_limits():
 def test_pick_carries_the_model_and_switches_read_only():
     facts = {
         "model": "Keithley 2450",
+        "label": "rack · c1 — back gate",
         "switches": {
             "output_check": {"label": {"en": "Stop", "it": "Ferma"}, "on": True}
         },
     }
     form = build_form(make(), None, {**ROLES, "gate": {**pick("Rack:c1"), **facts}})
     assert form.gate.model == "Keithley 2450"
+    assert form.gate.label == "rack · c1 — back gate"
+    assert form.sources[0].label is None
     assert form.gate.switches["output_check"]["on"] is True
     assert dict(form.gate.switches["output_check"]["label"]) == {
         "en": "Stop",

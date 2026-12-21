@@ -279,7 +279,7 @@ class Channels(Part):
         return item.limits_for(channel if colon else None) if item else {}
 
     def facts_of(self, text: str | None) -> dict:
-        """The facts of channel ``text``: ``{"limits", "model", "switches"}`` (see ``instrument_files.facts_of``)."""
+        """The facts of channel ``text``: ``{"limits", "model", "label", "switches"}`` (see ``instrument_files.facts_of``)."""
         written, colon, channel = (text or "").partition(":")
         name = self._connections.names().get(written.casefold()) if text else None
         item = self._connections.file.get(name) if name else None

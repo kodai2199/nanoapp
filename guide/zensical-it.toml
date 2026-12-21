@@ -20,6 +20,7 @@ nav = [
       { "Esperimenti" = "use/experiments.md" },
       { "Eseguire una misura" = "use/run.md" },
       { "La misura lock-in" = "use/lockin.md" },
+      { "Impulsi" = "use/pulses.md" },
       { "Le misure" = "use/runs.md" },
       { "Confrontare e analizzare le misure" = "use/analyse.md" },
       { "Impostazioni e lingue" = "use/settings.md" },

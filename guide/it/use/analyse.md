@@ -88,6 +88,7 @@ riporta su un’unica figura ogni grafico che tutte dichiarano, con una scheda p
 - Si confrontano solo i grafici che hanno le stesse colonne su entrambi gli assi. I grafici con più curve e le mappe restano
   esclusi, e una riga lo segnala; se le misure non hanno nulla in comune, la pagina riporta
   **Queste misure non hanno nessun grafico in comune.**
+- È escluso anche un grafico che dichiarano solo alcune delle misure. Una nota sotto le schede li nomina tutti: «Non in tutte le misure, escluse: V_g e i_ds; i_g.» Compare quando una misura non ha un grafico che le altre hanno, ad esempio una fatta con una versione più vecchia dell’esperimento.
 - La legenda indica ciò che distingue le misure: i parametri che hanno valori diversi (`Vds = 5 V`); in mancanza di questi,
   le colonne che hanno un solo valore per misura, e in ultima istanza i nomi delle misure.
 - Le misure di una [serie](run.md#series-repeat) sono disegnate con una curva per passo, colorata secondo il valore del passo.

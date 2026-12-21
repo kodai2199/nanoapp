@@ -31,7 +31,9 @@ La pagina riporta sia ciò che era stato richiesto sia ciò che ne è risultato:
 - **Strumenti**{.ui}: per ogni ruolo, lo strumento e il canale che lo hanno svolto, insieme ai limiti in vigore.
 - Il grafico, con la riga del risultato, e il **Registro**{.ui}. Il grafico è quello disegnato durante la misura (curve con
   legenda, famiglie, mappe, una scheda per ciascun grafico), come spiegato in [Leggere il grafico](run.md#plot). La riga del
-  risultato riporta il numero di punti, la durata e se le uscite sono rimaste in sicurezza.
+  risultato riporta il numero di punti, la durata e se le uscite sono rimaste in sicurezza. Il grafico ha gli interruttori di una
+  misura in corso: **Scala logaritmica**{.ui} e, su un grafico che li dichiara, **Ultimi punti**{.ui} con il loro numero e
+  **Adatta ai dati**{.ui} ([Leggere il grafico](run.md#plot)). Cambiano solo ciò che vedi.
 
 Se una misura si è conclusa **NON in sicurezza**{.ui}, un avviso in alto indica anche i canali che potrebbero essere ancora
 attivi. Una misura ancora in corso si può aprire, ma **Analizza…**{.ui}, **Confronta**{.ui}, **Modifica dettagli…**{.ui},

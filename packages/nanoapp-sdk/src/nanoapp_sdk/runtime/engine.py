@@ -663,7 +663,8 @@ def kept_state(kind, link):
 
 
 def _facts_of(binding) -> dict:
-    """The ``model`` and ``switches`` of a binding's driver and channel, as the core sends them."""
+    """The ``model`` and ``switches`` of a binding's driver and channel. The ``label`` is the core's alone: a run
+    made here (``testing``) has none, so ``Pick.label`` is None."""
     spec = binding.driver.__nanoapp__.spec
     chosen = getattr(binding.driver, "switches", {}).get(binding.channel, {})
     return {

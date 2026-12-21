@@ -14,7 +14,7 @@ from pulses.form import pulses
 DECL = pulses.__nanoapp__
 
 
-def pick(channel="k:a", model=None, check=None, **limits):
+def pick(channel="k:a", model=None, check=None, named=None, **limits):
     """A picked channel as the core sends it: ``check`` is the output-check switch (None: none)."""
     switches = {}
     if check is not None:
@@ -29,6 +29,7 @@ def pick(channel="k:a", model=None, check=None, **limits):
         "settings": {},
         "limits": limits,
         "model": model,
+        "label": named,
         "switches": switches,
     }
 

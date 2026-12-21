@@ -373,13 +373,15 @@ def test_the_facts_of_a_channel_are_its_model_limits_and_switches(make_rig, tmp_
     assert facts("m1:a") == {
         "limits": {},
         "model": "File source meter",
+        "label": "m1 · a",
         "switches": {"spare": {"label": label, "on": True}},
     }
     assert facts("m1:b")["switches"]["spare"]["on"] is False  # the driver's default
     assert facts("M2:a")["switches"]["spare"]["on"] is False  # written in any case
     assert facts("m1")["switches"] == {}  # a whole instrument has none
-    assert facts("nowhere:a") == {"limits": {}, "model": None, "switches": {}}
-    assert facts(None) == {"limits": {}, "model": None, "switches": {}}
+    none = {"limits": {}, "model": None, "label": None, "switches": {}}
+    assert facts("nowhere:a") == none and facts(None) == none
+    assert facts("M2:a")["label"] == "m2 · a"  # the file's name, as the card writes it
     assert str(tmp_path) not in repr(facts("m1:a"))  # never an address or path
 
 
@@ -389,5 +391,6 @@ def test_the_facts_of_a_driver_not_installed_name_no_model(make_rig, tmp_path):
     assert rig.live.channels.facts_of("old:a") == {
         "limits": {},
         "model": None,
+        "label": "old · a",
         "switches": {},
     }

@@ -198,6 +198,15 @@ def test_confirm_names_the_model_and_the_check_in_both_languages():
     bare = "\n".join(confirm(gate=pick("k:a"), drain=pick("k:b")))
     assert "Gate: k:a" in bare and "(" not in bare.split("Gate:")[1].split("\n")[0]
     assert "switches off" not in bare
+    # the user reads the channel as the Connections card names it, not its id
+    named = "\n".join(
+        confirm(
+            gate=pick("k:a", "Keithley 2612", named="smu1 · a — back gate"),
+            drain=pick("k:b"),
+        )
+    )
+    assert "Gate: smu1 · a — back gate (Keithley 2612)" in named
+    assert "k:a" not in named
 
 
 def test_every_heading_and_the_italian():

@@ -159,7 +159,7 @@ instrument is not connected; rest the pointer on them for the reason. A channel 
 
 NanoApp sends a channel at most what its limits allow, whatever the experiment asks, and refuses an experiment that asks
 for more. The limits belong to the channel, because they protect what is wired to it, and **they depend on the channel's kind**.
-A voltage source has three; a source meter has a fourth, the current limit:
+A voltage source has three; a source meter has two more, the current limit and the largest direct edge:
 
 | Field | Meaning |
 |---|---|
@@ -167,9 +167,12 @@ A voltage source has three; a source meter has a fourth, the current limit:
 | **Largest jump**{.ui} | Largest single change, above zero. A bigger change is made in steps of at most this size. |
 | **Wait between steps**{.ui} | Pause between two steps, in seconds, at most 60. |
 | **Current limit (compliance)**{.ui} | Largest current the source meter lets through, in amperes, either sign. Source meters only. |
+| **Largest direct edge** | Largest change a run may make in one command, as a pulse edge does. Source meters only. Empty at first: the channel then allows no direct edge, and the field says "No direct edges on this channel". An empty field never stops an experiment that does not use direct edges. |
 
 A temperature controller has two, in K and K/min: **Maximum temperature**{.ui}, the largest set point, and **Maximum rate**{.ui}, how fast the set point is
 walked towards a far target (see [A series over temperature](run.md#series-temperature)).
+
+The largest direct edge cannot be above the **Maximum voltage**{.ui}: "At most 60 V, the channel's largest voltage". The maximum voltage cannot be below it: "At least 5 V, the largest direct edge". Experiments that send a pulse ([Pulses](pulses.md#edges)) read it.
 
 A channel that only reads (a meter, a lock-in input) needs none and never blocks an experiment.
 

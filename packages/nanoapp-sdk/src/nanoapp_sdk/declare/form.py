@@ -59,8 +59,9 @@ class Pick:
     and ``at_end`` ("zero" or "keep": how the run leaves the channel; the pick's own, else
     its role's first at_end value) and ``limits`` (a read-only mapping: the channel's limits, ``{}`` if none).
 
-    Two more facts are read-only and known without connecting: ``model`` (the driver's declared
-    name, ``None`` if unknown) and ``switches`` (``{key: {"label": {"en", "it"}, "on": bool}}``:
+    Three more facts are read-only and known without connecting: ``model`` (the driver's declared
+    name, ``None`` if unknown), ``label`` (the channel as the user's Connections card names it,
+    ``smu1 · a — back gate``, never an address; ``None`` if the core gave none) and ``switches`` (``{key: {"label": {"en", "it"}, "on": bool}}``:
     the switches the channel's driver declares, and whether each is on in this run).
     """
 
@@ -76,6 +77,7 @@ class Pick:
         limits=None,
         model=None,
         switches=None,
+        label=None,
     ):
         self.role = role
         self.index = index
@@ -85,6 +87,7 @@ class Pick:
         self.at_end = at_end
         self.limits = MappingProxyType(dict(limits or {}))
         self.model = model
+        self.label = label
         self.switches = MappingProxyType(
             {
                 key: MappingProxyType(
@@ -358,6 +361,7 @@ def _pick(decl, role, index, item, add) -> Pick | None:
         item.get("limits"),
         item.get("model"),
         item.get("switches"),
+        item.get("label"),
     )
 
 

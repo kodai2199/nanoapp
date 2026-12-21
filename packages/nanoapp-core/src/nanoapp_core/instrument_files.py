@@ -71,18 +71,28 @@ class Instrument:
         return merged
 
 
+def channel_label(item: Instrument, channel: str | None) -> str:
+    """The channel as the Connections card names it: ``smu1 · a — back gate`` (no address)."""
+    if not channel:
+        return item.name
+    wired = item.wired_to.get(channel, "")
+    plain = f"{item.name} · {channel}"
+    return f"{plain} — {wired}" if wired else plain
+
+
 def facts_of(item: Instrument | None, spec, channel: str | None) -> dict:
-    """What a plugin may read of the instrument behind a channel: ``{"limits", "model", "switches"}``.
+    """What a plugin may read of the instrument behind a channel: ``{"limits", "model", "label", "switches"}``.
 
     ``spec`` is the instrument's driver declaration (None when it is not installed). Only
     what the driver declares and the file chose goes in: never an address, a VISA string or a
     path. A whole-instrument role (no channel) has no switches.
     """
     if item is None:
-        return {"limits": {}, "model": None, "switches": {}}
+        return {"limits": {}, "model": None, "label": None, "switches": {}}
     return {
         "limits": item.limits_for(channel),
         "model": plain_text(spec.name) if spec else None,
+        "label": channel_label(item, channel),
         "switches": (
             spec.switch_facts(item.switches.get(channel, {}))
             if spec and channel is not None

@@ -548,6 +548,169 @@ def from_file_offer() -> Offer:
     return replace(offer, parameters=specs(more))
 
 
+REAL_PULSES = "pulses:pulses.form:pulses"
+# The file the pulses pictures choose: a header row, semicolons and decimal commas, 40 alternating levels.
+PULSE_LEVELS = tuple(0.0 if n % 2 == 0 else 5.0 for n in range(40))
+PULSE_CSV = (
+    "Vg;Vds\n" + "".join(f"{v:g};0,1\n".replace(".", ",") for v in PULSE_LEVELS)
+).encode()
+PULSE_WORDS = {
+    "en": "Read as a CSV: semicolons, decimal commas, a header row. Column Vg (1 of 2), 40 values, 0 to 5 V; first: 0, 5, 0, 5, 0, 5, …",
+    "it": "Letto come CSV: punti e virgola, virgole decimali, una riga di intestazione. Colonna Vg (1 di 2), 40 valori, da 0 a 5 V; primi: 0, 5, 0, 5, 0, 5, …",
+}
+PULSE_SWITCH = {
+    "en": "Stop a run if this output switches off: on for the gate, off for the drain (set on the Instruments page)",
+    "it": "Ferma la misura se questa uscita si spegne: attivo per il gate, non attivo per il drain (si imposta nella pagina Strumenti)",
+}
+# What the real `pulses.summary.confirm` gives for this file and two Keithley 2612 channels (G2, G4).
+REAL_PULSES_LINES = (
+    PULSE_WORDS,
+    {"en": "V_g follows pulses.csv, column Vg: 40 values, 0 to 5 V, ramped edges",
+     "it": "V_g segue pulses.csv, colonna Vg: 40 valori, da 0 a 5 V, salti a rampa"},
+    {"en": "V_ds: 0.1 V", "it": "V_ds: 0.1 V"},
+    {"en": "Wait after a change: 0.4 s", "it": "Attesa dopo una modifica: 0.4 s"},
+    {"en": "40 points · about 16 s (wait 0.4 s after each value, plus walks and readings)",
+     "it": "40 punti · circa 16 s (attesa di 0.4 s dopo ogni valore, più rampe e letture)"},
+    {"en": "Gate: k:a (Keithley 2612), current limit 1 µA",
+     "it": "Gate: k:a (Keithley 2612), limite di corrente 1 µA"},
+    {"en": "Drain: k:b (Keithley 2612), current limit 1 µA",
+     "it": "Drain: k:b (Keithley 2612), limite di corrente 1 µA"},
+    PULSE_SWITCH,
+    {"en": "Both outputs are switched on, and walked to 0 V at the end, on Stop and on an error",
+     "it": "Entrambe le uscite vengono accese e riportate a 0 V alla fine, con Stop e in caso di errore"},
+)  # fmt: skip
+
+
+def real_pulses_spec() -> ExperimentSpec:
+    """The manifest spec of the real pulses plugin: its generated declaration, read as it stands."""
+    path = Path(__file__).parents[2] / "plugins" / "pulses" / "pyproject.toml"
+    declared = tomllib.loads(path.read_text(encoding="utf-8"))["tool"]["nanoapp"][
+        "declared"
+    ]
+    return ExperimentSpec.from_data(declared[0])
+
+
+def real_pulses_layout() -> dict[str, Any]:
+    """What `pulses.plots.layout` gives: the ten columns and the four plots."""
+    columns = [
+        ("point", "", {"en": "Point", "it": "Punto"}),
+        ("repeat", "", {"en": "Repeat", "it": "Ripetizione"}),
+        ("row", "", {"en": "Row", "it": "Riga"}),
+        ("vg", "V", "V_g"),
+        ("vds", "V", "V_ds"),
+        ("vg_read", "V", {"en": "V_g read", "it": "V_g letta"}),
+        ("vds_read", "V", {"en": "V_ds read", "it": "V_ds letta"}),
+        ("ids", "A", "i_ds"),
+        ("ig", "A", "i_g"),
+        ("t_set", "s", {"en": "Level set at", "it": "Livello impostato a"}),
+    ]
+    pair = {"en": "V_g and i_ds", "it": "V_g e i_ds"}
+    timed = {"en": "V_g and i_ds, time", "it": "V_g e i_ds, tempo"}
+    return {
+        "columns": [{"name": n, "unit": u, "label": label} for n, u, label in columns],
+        "plots": [
+            {"x": "point", "y": "vg", "by": "repeat", "y2": "ids", "last": 300,
+             "title": pair, "style": "both", "lines": [{"y": 0}]},
+            {"x": "point", "y": "ig", "by": "repeat", "last": 300, "title": "i_g"},
+            {"x": "t_set", "y": "vg", "by": "repeat", "y2": "ids", "last": 300,
+             "title": timed, "style": "both"},
+            {"x": "t_set", "y": "ig", "by": "repeat", "last": 300,
+             "title": {"en": "i_g, time", "it": "i_g, tempo"}},
+        ],
+    }  # fmt: skip
+
+
+def real_pulses_offer(blockers: tuple[Problem, ...] = ()) -> Offer:
+    """The real pulses experiment as the core offers it: roles and fields read from its declaration."""
+    spec = real_pulses_spec()
+    return Offer(
+        ref=REAL_PULSES,
+        name={"en": "Pulses", "it": "Impulsi"},
+        plugin="pulses",
+        version="0.3.1",
+        folder=Path("/plugins/pulses"),
+        roles=tuple((r.name, r.kind) for r in spec.roles),
+        parameters=spec.parameters,
+        columns={"vg": "V", "vds": "V", "ids": "A", "ig": "A"},
+        plots=(("point", "vg"),),
+        in_name=(),
+        blockers=blockers,
+        kind_labels=real_kind_labels(),
+    )
+
+
+def real_pulses_fields(request: Request, file: str, new: bool) -> FileFieldsResult:
+    """What the pulses `file_fields` hook answers for the chosen CSV: its fields and the note."""
+    fields = {
+        "column": {"choices": ["Vg", "Vds"], "value": "Vg" if new else None, "shown": True},
+        "header": {"choices": None, "value": True if new else None, "shown": True},
+        "delimiter": {"choices": None, "value": "semicolon" if new else None, "shown": True},
+        "decimal": {"choices": None, "value": "," if new else None, "shown": True},
+    }  # fmt: skip
+    return FileFieldsResult(fields, request=request, notes={"file": PULSE_WORDS})
+
+
+def real_pulses_plan(request: Request) -> PlanResult:
+    """The levels of the file and its drawing, as `pulses.summary.plan` gives them."""
+    count = len(PULSE_LEVELS)
+    drawing = [{"levels": list(PULSE_LEVELS), "dashed": False}]
+    return PlanResult(
+        {"gate": PULSE_LEVELS, "drain": (0.1,)},
+        {"gate": count, "drain": 1},
+        16.0,
+        count,
+        drawings={"Pulse file": drawing, "File degli impulsi": drawing},
+        request=request,
+    )
+
+
+def real_pulses_points(count: int) -> tuple[dict[str, float], ...]:
+    """The first `count` points of a pulse run: 40 rows, the drain at 0.1, 0.2 and 0.3 V in turn."""
+    rows = []
+    for i in range(count):
+        repeat, row = divmod(i, len(PULSE_LEVELS))
+        vg = PULSE_LEVELS[row]
+        vds = 0.1 * (repeat + 1)
+        ids = (0.4 + 3.0 * vg / 5.0 * math.exp(-(row % 2) * 0.1)) * 1e-6 * (repeat + 1)
+        rows.append({"point": i + 1, "repeat": repeat + 1, "row": row + 1, "vg": vg, "vds": vds,
+                     "vg_read": vg, "vds_read": vds, "ids": ids, "ig": (30.0 + 2.0 * vg) * 1e-12,
+                     "t_set": 0.9 * (i + 1)})  # fmt: skip
+    return tuple(rows)
+
+
+def real_pulses_live() -> Scene:
+    """A pulse run, 61 of 120 points, the second drain value, as Live shows it."""
+    count = 61
+    blockers = (Problem("run-active", {"experiment": "Pulses"}),)
+    request = Request(
+        REAL_PULSES, {"pulsed": "gate", "other_use": "swept"}, "S12", "", ""
+    )
+    view = run_view(
+        "running", points=count, done=count, total=120, elapsed=55.0, remaining=54.0,
+        experiment=REAL_PULSES, title="Pulses", request=request, layout=real_pulses_layout(),
+    )  # fmt: skip
+    return Scene(
+        (real_pulses_offer(blockers), transfer_offer(blockers)),
+        view=view,
+        points=real_pulses_points(count),
+        log=log_of(count),
+        opened=REAL_PULSES,
+        specs={REAL_PULSES: real_pulses_spec()},
+    )
+
+
+def real_pulses_form(**more: Any) -> Scene:
+    """The pulses page, ready for a file to be chosen (the picture's step does it)."""
+    return Scene(
+        (real_pulses_offer(), transfer_offer()),
+        opened=REAL_PULSES,
+        specs={REAL_PULSES: real_pulses_spec()},
+        layout=real_pulses_layout(),
+        file_hook=real_pulses_fields,
+        **more,
+    )
+
+
 FORM_PARAMETERS = (
     {
         "name": "vds",
@@ -1142,6 +1305,9 @@ STATES: dict[str, Callable[[], Scene]] = {
         confirm=PULSES_LINES,
         file={"name": "gate-pulses.csv", "path": "/data/Anna/gate-pulses.csv"},
     ),
+    "pulses-form": lambda: real_pulses_form(),
+    "pulses-confirm": lambda: real_pulses_form(confirm=REAL_PULSES_LINES),
+    "pulses-live": real_pulses_live,
     "from-file": lambda: Scene(
         (from_file_offer(),), opened=PULSES, file_hook=read_file_fields
     ),
@@ -1499,6 +1665,9 @@ class StillControl(FakeControl):
         if request.experiment == REF and self.plan_hook is None:
             self._do("plan", request)
             return transfer_plan(request)
+        if request.experiment == REAL_PULSES and self.plan_hook is None:
+            self._do("plan", request)
+            return real_pulses_plan(request)
         if request.experiment == REAL_LOCKIN and self.plan_hook is None:
             self._do("plan", request)
             return real_lockin_plan(request)

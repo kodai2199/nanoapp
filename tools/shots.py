@@ -1342,7 +1342,10 @@ def _arrived(plot: dict, points: int) -> bool:
     """Whether the run's points are in `plot`: a family's curves hold them between them, a map's cells one each."""
     series = plot["series"]
     if series and all(s["value"] is not None or s["others"] for s in series):
-        return sum(s["feed"].count for s in series) == points
+        # a right axis has its own curves for the same points
+        return sum(s["feed"].count for s in series) == points * (
+            2 if plot.get("y2Feed") is not None else 1
+        )
     if plot["kind"] == "map":  # one cell for each point (the fake's grid is declared)
         return plot["feed"].filled == points
     return plot["feed"].count == points

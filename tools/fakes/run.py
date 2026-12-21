@@ -693,7 +693,16 @@ def real_pulses_live() -> Scene:
         (real_pulses_offer(blockers), transfer_offer(blockers)),
         view=view,
         points=real_pulses_points(count),
-        log=log_of(count),
+        log=log_of(count)[:2]
+        + tuple(
+            line(
+                0.9 * (at + 1),
+                f"Point {at + 1} of 120 · Vg {row['vg']:.0f} V · Ids {row['ids'] * 1e6:.1f} µA",
+                source="experiment",
+            )
+            for at, row in enumerate(real_pulses_points(count))
+            if at >= count - 2
+        ),
         opened=REAL_PULSES,
         specs={REAL_PULSES: real_pulses_spec()},
     )

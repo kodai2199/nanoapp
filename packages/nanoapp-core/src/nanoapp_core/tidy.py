@@ -34,11 +34,10 @@ from nanoapp_core.datafolder import (
     DataFolder,
     RunSummary,
     User,
-    _resolved,
     is_run,
 )
 from nanoapp_core.record import RUN_FILE, RecordFormatError, check_format, read_record
-from nanoapp_core.store import Store, read_json, rename
+from nanoapp_core.store import Store, read_json, rename, resolved
 
 __all__ = [
     "NAME_LIMIT",
@@ -119,7 +118,7 @@ def _folder_name_of(record: Mapping, name: str) -> str:
 
 
 def _is_active(folder: Path, active: Collection[Path]) -> bool:
-    return _resolved(folder) in {_resolved(Path(one)) for one in active}
+    return resolved(folder) in {resolved(Path(one)) for one in active}
 
 
 def _read_record(folder: Path) -> dict:
@@ -296,16 +295,16 @@ def move_runs(
     seen: set[Path] = set()
     for one in run_folders:  # a run listed twice moves once
         run = Path(one)
-        if _resolved(run) not in seen:
-            seen.add(_resolved(run))
+        if resolved(run) not in seen:
+            seen.add(resolved(run))
             runs.append(run)
     target = Path(project_folder)
-    users = {_resolved(run.parent.parent) for run in runs}
+    users = {resolved(run.parent.parent) for run in runs}
     try:
         not_a_project = (
             not target.is_dir()
             or is_run(target)
-            or any(user != _resolved(target.parent) for user in users)
+            or any(user != resolved(target.parent) for user in users)
         )
     except OSError as error:
         raise Refused("os", f"{target}: {error.strerror or error}", target) from None
@@ -320,7 +319,7 @@ def move_runs(
         if _is_active(run, active):
             raise Refused("in-run", f"{run} is a run going now.", run)
         records.append(_read_record(run))
-        if _resolved(run.parent) == _resolved(target):
+        if resolved(run.parent) == resolved(target):
             raise Refused(
                 "same-project", f"{run.name} is already in {target.name}.", run
             )
@@ -392,11 +391,11 @@ def rename_project(
     new_folder_name = names.folder_name(new_name)
     if new_folder_name == project:
         return user, folder
-    if open_project is not None and _resolved(Path(open_project)) == _resolved(folder):
+    if open_project is not None and resolved(Path(open_project)) == resolved(folder):
         raise Refused("project-open", f"{project!r} is open: close it first.", folder)
-    here = _resolved(folder)
+    here = resolved(folder)
     if any(
-        here == one or here in one.parents for one in map(_resolved, map(Path, active))
+        here == one or here in one.parents for one in map(resolved, map(Path, active))
     ):
         raise Refused("in-run", f"A run is going in {project!r}.", folder)
     try:

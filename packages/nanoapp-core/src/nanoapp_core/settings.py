@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar, Self
 
-from nanoapp_core.store import Store, StoreRefused
+from nanoapp_core.store import Store, StoreRefused, resolved
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
@@ -318,7 +318,7 @@ def plugin_folders(
     hidden = (
         set()
         if include_hidden
-        else {_resolved(record.path) for record in records if record.hidden}
+        else {resolved(record.path) for record in records if record.hidden}
     )
     candidates: list[Path] = []
     if app_root is not None:
@@ -329,7 +329,7 @@ def plugin_folders(
     candidates += [
         record.path
         for record in records
-        if record.kind == "folder" and _resolved(record.path) not in hidden
+        if record.kind == "folder" and resolved(record.path) not in hidden
     ]
     found: list[Path] = []
     seen: set[Path] = set()
@@ -343,16 +343,9 @@ def plugin_folders(
     return found
 
 
-def _resolved(path: Path) -> Path:
-    try:
-        return Path(path).resolve()
-    except OSError:
-        return Path(path)
-
-
 def _without(folder: Path, hidden: set[Path]) -> list[Path]:
     """``folder``, or, when a hidden plugin is one of its sub-folders, its other sub-folders."""
-    if not any(_resolved(path).parent == folder.resolve() for path in hidden):
+    if not any(resolved(path).parent == folder.resolve() for path in hidden):
         return [folder]
     try:
         children = sorted(folder.iterdir(), key=lambda path: path.name)

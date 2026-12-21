@@ -103,7 +103,7 @@ def named(name: str, dark: bool = False) -> str:
 
 
 RIGHT = ("green", "orange", "purple", "red", "grey")  # the right axis, none named
-TONE, TONES = 0.11, 8
+TONE, TONES = 0.13, 8
 
 
 def hue(
@@ -129,7 +129,7 @@ def tinted(name: str, tone: int = 0) -> tuple[str, str]:
     one; past TONES values they come round again."""
     step = tone % TONES
     light, dark = NAMED[name]
-    return _mixed(light, 0.0, TONE * step), _mixed(dark, 1.0, TONE * step * 1.2)
+    return _mixed(light, 0.0, TONE * step), _mixed(dark, 1.0, TONE * step)
 
 
 # Each later cycle of a sweep drawn there and back is this much lighter than the one before.

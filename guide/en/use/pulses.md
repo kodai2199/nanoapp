@@ -53,7 +53,13 @@ Pick another from the list.
 
 ### The preview {#preview}
 
-A small drawing beside the fields shows the levels of the file. A long file is thinned to what fits. If the file is
+Under the **Pulse file** field a note says how the file was read, for example "Read as a CSV: semicolons, decimal commas, a
+header row. Column Vg (1 of 2), 40 values, 0 to 5 V; first: 0, 5, 0, 5, 0, 5, …". It follows every change you make to the
+fields under it. A small drawing beside the fields shows the levels of the file. A long file is thinned to what fits.
+
+![The Pulses form with a file chosen: the note under the file field, the fields under it and the drawing of the levels](../assets/pictures/run-pulses-form.png)
+
+If the file is
 refused, the field turns red with the row and the reason, for example "pulses.csv, row 41: '1,2x' is not a number. No row
 was skipped." The app never skips a row: a missing, non-numeric or infinite value refuses the whole file. Fix the file, or
 change **Column** or a CSV field. A file that is not UTF-8 text is refused ("pulses.csv is not UTF-8 text"), and so is a
@@ -62,8 +68,7 @@ CSV whose **Delimiter** and **Decimal separator** are the same ("The delimiter a
 If the file changes on disk after it was read, the field says "changed on disk: read it again" and offers **Read again**{.ui}.
 Nothing changes until you press it ([A parameter that is a file](experiments.md#file)).
 
-The reading itself (CSV or Feather, the delimiter, the column) is listed on the first line of
-[Before this run](#confirm).
+The note is the same as the first line of [Before this run](#confirm).
 
 ## Set up the run {#form}
 
@@ -129,7 +134,7 @@ outputs where they are, as in every run; the log says so. A reading that is out 
 
 A Keithley channel has a switch, **Stop a run if this output switches off**, on the
 [instruments](keithley.md#output-check). With it on, the run stops with a message if the output was switched off during the
-run, and the other channel walks to 0 V.
+run, and the other channel walks to 0 V. [Before this run](#confirm) says, for each channel, whether the switch is on.
 
 ## Live {#live}
 
@@ -142,6 +147,8 @@ run, and the other channel walks to 0 V.
 
 Each value of the other channel has its own colour. Each plot has **Last points**{.ui}, off at first, with its number (300):
 on, the plot draws only the last points and slides along ([Read the plot](run.md#plot)).
+
+![Live during a pulse run: the pulsed level and i_ds against the point number](../assets/pictures/run-pulses-live.png)
 
 The progress line counts points: "41 of 200 points". Under the plot, the readings line shows the last point's values, and
 the line beneath it says where the run is in the file: "repeat 2 of 3 · row 41 of 200". With one repeat it reads only
@@ -171,7 +178,11 @@ settings. A CSV and a PNG of each of the four plots are saved as for any run ([E
 - the pulsed column, the number of values, their range, and the edges (on **Direct**, the largest jump and the channel's limit);
 - the other channel's value or values, and the wait after a change;
 - the number of points, the time ("about 3 min", with the wait after each value, plus walks and readings);
-- each channel with its current limit;
+- each channel with its instrument model and current limit, for example "Gate: k:a (Keithley 2612), current limit 1 µA";
+- for each switch the channels' drivers offer, whether it is on: "Stop a run if this output switches off: on for the gate,
+  off for the drain (set on the Instruments page)";
 - "Both outputs are switched on, and walked to 0 V at the end, on Stop and on an error".
+
+![The Before this run list of a pulse run: how the file was read, the levels, each channel's model and its output check](../assets/pictures/run-pulses-confirm.png)
 
 <kbd>Ctrl ↵</kbd> starts the run. <kbd>Esc</kbd> or **Cancel**{.ui} starts nothing.

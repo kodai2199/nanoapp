@@ -94,7 +94,7 @@ and removing it takes them away. The experiment's `check` reads `source.settings
 ## What a pick tells the code: its limits {#limits}
 
 `check`, `layout`, `plan` and `confirm` get each picked channel as a `Pick`: `role`, `index`, `channel`, `kind`,
-`settings`, `at_end` and `limits`. `limits` is a read-only mapping of the limits the channel has for this run, such as
+`settings`, `at_end`, `limits`, `model` and `switches`. `limits` is a read-only mapping of the limits the channel has for this run, such as
 `max_voltage` or `max_edge`; it is `{}` when the kind has none. A limit the user left empty is not a key:
 
 ```python
@@ -103,6 +103,12 @@ and removing it takes them away. The experiment's `check` reads `source.settings
 
 Here `picks` maps a role name to its `Pick` and `words` builds the message in both languages. `max_edge` is optional, so `.get` gives `None` when the user set none. The form can then say the instrument has no
 direct edges before the run starts. What `max_edge` is, and how a run uses it: [Direct edges](pacing.md#edges).
+
+Two more facts are known without connecting. `model` is the driver's name for the channel (`"Keithley 2612"`), or `None`
+when it is not known. `switches` is `{key: {"label": {"en": ..., "it": ...}, "on": True or False}}`: the on/off options
+the channel's driver declares ([Switches](driver.md#switches)) and whether each is on in this run. The Pulses `confirm` uses
+them to say each channel's model and its output check; the same lines are in `testing.confirm`
+([Testing](testing.md)).
 
 ## At end: zero or keep {#at-end}
 

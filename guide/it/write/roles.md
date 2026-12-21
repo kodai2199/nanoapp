@@ -99,7 +99,7 @@ sé le relative impostazioni e toglierla le fa sparire. Il `check` dell’esperi
 ## Che cosa dice una scelta al codice: i suoi limiti {#limits}
 
 `check`, `layout`, `plan` e `confirm` ricevono ogni canale scelto come un `Pick`: `role`, `index`, `channel`, `kind`,
-`settings`, `at_end` e `limits`. `limits` è un dizionario in sola lettura dei limiti che il canale ha per questa misura,
+`settings`, `at_end`, `limits`, `model` e `switches`. `limits` è un dizionario in sola lettura dei limiti che il canale ha per questa misura,
 come `max_voltage` o `max_edge`; è `{}` se il tipo non ne ha. Un limite lasciato vuoto dall’utente non compare fra le
 chiavi:
 
@@ -110,6 +110,12 @@ chiavi:
 Qui `picks` associa il nome di un ruolo al suo `Pick` e `words` costruisce il messaggio nelle due lingue. `max_edge` è facoltativo, quindi `.get` dà `None` se l’utente non ne ha impostato uno. Il modulo può così dire che lo
 strumento non ammette salti diretti prima che la misura parta. Che cos’è `max_edge` e come lo usa una misura: [Salti
 diretti](pacing.md#edges).
+
+Altri due dati si conoscono senza connettersi. `model` è il nome che il driver dà al canale (`"Keithley 2612"`), oppure
+`None` se non è noto. `switches` è `{chiave: {"label": {"en": ..., "it": ...}, "on": True o False}}`: le opzioni sì/no che il
+driver del canale dichiara ([Interruttori](driver.md#switches)) e se ciascuna è attiva in questa misura. Il `confirm` di
+Impulsi li usa per dire il modello di ogni canale e la sua verifica dell'uscita; le stesse righe le dà `testing.confirm`
+([Test](testing.md)).
 
 ## A fine misura: azzerare o lasciare acceso {#at-end}
 

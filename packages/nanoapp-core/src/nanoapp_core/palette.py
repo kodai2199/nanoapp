@@ -104,6 +104,8 @@ def named(name: str, dark: bool = False) -> str:
 
 RIGHT = ("green", "orange", "purple", "red", "grey")  # the right axis, none named
 TONE, TONES = 0.13, 8
+# Neighbouring series take shades 2 to 4 steps apart, so a family's first few tell apart at a glance.
+TONE_ORDER = (0, 4, 2, 6, 1, 5, 3, 7)
 
 
 def hue(
@@ -127,7 +129,7 @@ def tinted(name: str, tone: int = 0) -> tuple[str, str]:
     """The (light, dark) shades of ``name`` for a family's value ``tone``, away from the card so
     every shade keeps its contrast: darker on the light theme, lighter (toward white) on the dark
     one; past TONES values they come round again."""
-    step = tone % TONES
+    step = TONE_ORDER[tone % TONES]
     light, dark = NAMED[name]
     return _mixed(light, 0.0, TONE * step), _mixed(dark, 1.0, TONE * step)
 

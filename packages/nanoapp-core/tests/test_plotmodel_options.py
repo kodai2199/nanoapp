@@ -87,6 +87,7 @@ def test_a_familys_shades_differ_and_come_round_after_eight() -> None:
         assert (
             shades[0] == base and palette.tinted(name, palette.TONES + 3) == shades[3]
         )
+        assert sorted(palette.TONE_ORDER) == list(range(palette.TONES))
         for theme in (0, 1):  # in each theme: all apart, none gone white
             found = {pair[theme] for pair in shades}
             assert len(found) == palette.TONES and "#ffffff" not in found
@@ -108,7 +109,7 @@ def _contrast(a: str, b: str) -> float:
 
 def test_every_shade_of_a_family_reads_on_its_card_and_neighbours_differ() -> None:
     """Shades go away from the card (darker on light, lighter on dark): every one keeps 3:1
-    against the card of its theme, and neighbours are at least 15 apart in RGB."""
+    against the card of its theme, and neighbours are at least 30 apart in RGB."""
     cards = ("#ffffff", "#111620")  # Theme.surfaceCard, light and dark
     for name in palette.NAMED:
         for theme, card in enumerate(cards):
@@ -123,4 +124,4 @@ def test_every_shade_of_a_family_reads_on_its_card_and_neighbours_differ() -> No
                     )
                     ** 0.5
                 )
-                assert gap >= 15, (name, theme, a, b)
+                assert gap >= 30, (name, theme, a, b)

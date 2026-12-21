@@ -92,13 +92,35 @@ def test_a_familys_shades_differ_and_come_round_after_eight() -> None:
             assert len(found) == palette.TONES and "#ffffff" not in found
 
 
-def test_two_values_of_a_family_are_told_apart_at_a_glance() -> None:
-    """Repeat 1 and repeat 2 of a plot split by a column must not read as one colour (guide
-    picture of the pulses): the second is at least 15% darker in the brightest channel."""
+def _luminance(colour: str) -> float:
+    def lin(v: int) -> float:
+        c = v / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (lin(int(colour[i : i + 2], 16)) for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contrast(a: str, b: str) -> float:
+    high, low = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_every_shade_of_a_family_reads_on_its_card_and_neighbours_differ() -> None:
+    """Shades go away from the card (darker on light, lighter on dark): every one keeps 3:1
+    against the card of its theme, and neighbours are at least 15 apart in RGB."""
+    cards = ("#ffffff", "#111620")  # Theme.surfaceCard, light and dark
     for name in palette.NAMED:
-        for theme in (0, 1):
-            first, second = (palette.tinted(name, n)[theme] for n in (0, 1))
-            bright = [
-                max(int(c[i : i + 2], 16) for i in (1, 3, 5)) for c in (first, second)
-            ]
-            assert bright[1] <= 0.85 * bright[0]
+        for theme, card in enumerate(cards):
+            shades = [palette.tinted(name, n)[theme] for n in range(palette.TONES)]
+            for shade in shades:
+                assert _contrast(shade, card) >= 3.0, (name, theme, shade)
+            for a, b in zip(shades, shades[1:]):
+                gap = (
+                    sum(
+                        (int(a[i : i + 2], 16) - int(b[i : i + 2], 16)) ** 2
+                        for i in (1, 3, 5)
+                    )
+                    ** 0.5
+                )
+                assert gap >= 15, (name, theme, a, b)

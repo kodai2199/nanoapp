@@ -104,3 +104,34 @@ def test_the_label_is_the_channel_as_the_connections_card_names_it():
     assert instrument_files.facts_of(wired, spec, None)["label"] == "p"
     assert ADDRESS not in instrument_files.facts_of(wired, spec, "a")["label"]
     assert instrument_files.facts_of(None, spec, "a")["label"] is None
+
+
+def test_the_worker_reads_the_cores_label_in_every_hook_and_invents_none():
+    """What the core sends in `roles` (one label for check, plan, confirm and start: they share one form) is
+    what a Pick holds; a run made by `testing` has no core, so no label."""
+    from nanoapp_core.formcheck import Chosen, roles_payload
+    from nanoapp_sdk.declare.form import build_form
+
+    spec = Probe.__nanoapp__.spec
+    wired = replace(item(), wired_to={"a": "back gate"})
+    seen = {}
+
+    @experiment(
+        name="Look",
+        columns={"x": "V"},
+        check=lambda form: seen.update(check=form.out.label),
+    )
+    def look_run(run, out: Level):
+        run.emit(x=0.0)
+
+    decl = look_run.__nanoapp__
+    chosen = [Chosen("out", "out", None, "p:a", {}, None)]
+    roles = roles_payload(
+        decl.spec.roles,
+        chosen,
+        facts=lambda text: instrument_files.facts_of(wired, spec, "a"),
+    )
+    core = instrument_files.facts_of(wired, spec, "a")["label"]
+    assert build_form(decl, {}, roles).out.label == core == "p · a — back gate"
+    testing.start(look_run, roles={"out": (Probe(), "a")}).wait()
+    assert seen["check"] is None  # the worker made none of its own

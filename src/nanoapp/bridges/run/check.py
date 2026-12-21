@@ -14,7 +14,7 @@ from PySide6.QtCore import QObject, QTimer
 from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import one_line, said
 from nanoapp.bridges.experiments import blocker_said
-from nanoapp.bridges.run.fields import _Form
+from nanoapp.bridges.run.fields import _Form, notes_of
 from nanoapp.bridges.run.parts import Face, cut, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
@@ -296,6 +296,10 @@ class RunCheck:
             }
         )
         form.columns = self._columns_of(result.layout)
+        if (
+            result.notes is not None
+        ):  # a check that did not run or failed leaves the last ones
+            form.check_notes = dict(result.notes)
         self.form_ok = not blocker and form.error is None and not form.file_problems
         self._set(
             problems=mine,
@@ -304,6 +308,7 @@ class RunCheck:
             folderName=self._preview(folder_name),
             pluginError=form.error,
             columns=form.columns,
+            fieldNotes=notes_of(form, self._language()),
         )
         # the form's layout is kept for the next run; a run that is shown keeps its own plots
         # (`apply_layout` only rebuilds those of a shown run, so it is not called here)

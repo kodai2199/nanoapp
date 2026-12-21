@@ -20,6 +20,7 @@ from nanoapp_sdk.declare.form import (
     PluginError,
     _misuse,
     build_form,
+    checked,
     collect_form,
     layout_parts,
     run_check,
@@ -390,16 +391,18 @@ class _ExperimentWorker(_Worker):
         parameters are at fault it cannot: ``null``). The author's own code failing, or
         overrunning the time limit, comes back as ``error`` (and nothing else is known).
         """
-        return self._later(self._form_job, message, {"problems": [], "layout": None})
+        return self._later(
+            self._form_job, message, {"problems": [], "layout": None, "notes": None}
+        )
 
     def _form_job(self, message):
         decl = self._obj.__nanoapp__
         form, problems = collect_form(decl, message.params, message.roles)
-        layout = None
+        layout, notes = None, None  # notes: None when check did not run
         try:
             if not problems:
                 self._checks.doing("check", decl.check)
-                problems = run_check(decl, form)
+                problems, notes = checked(decl, form)
                 self._checks.doing("layout", decl.layout)
                 layout = run_layout(decl, form)
             elif form is not None:
@@ -409,9 +412,14 @@ class _ExperimentWorker(_Worker):
                 except PluginError:
                     pass  # it failed for the very problems listed
         except PluginError as error:
-            return {"problems": [], "layout": None, "error": self._plugin_error(error)}
+            return {
+                "problems": [],
+                "layout": None,
+                "notes": None,
+                "error": self._plugin_error(error),
+            }
         shown = None if layout is None else _layout_payload(layout)
-        return {"problems": problems, "layout": shown}
+        return {"problems": problems, "layout": shown, "notes": notes}
 
     def _confirm(self, message):
         """The lines to show before a run starts; problems on fields, or the author's error."""

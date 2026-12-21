@@ -259,6 +259,7 @@ columns = [
   { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
+check = true
 parameters = [
   { name = "table", type = "file", suffixes = [".csv"], max_kb = 512, label = "Table", heading = "Table", from_file = "table" },
   { name = "mode", type = "str", default = "a", label = "Mode", heading = "Table", from_file = "table" },

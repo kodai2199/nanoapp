@@ -299,6 +299,15 @@ def _defaults(offer: Offer) -> dict[str, object]:
     return {s.name: _typed(s, s.default) for s in offer.parameters}
 
 
+def notes_of(form: _Form, language: str) -> dict[str, str]:
+    """The notes under the fields, `{field: text}` in the app's language: the hooks' of the files,
+    then the check's (which wins on the same field). An empty note shows nothing."""
+    given: dict[str, Any] = {}
+    for notes in (*form.file_notes.values(), form.check_notes):
+        given.update(notes)
+    return {n: t for n, t in ((n, say(v, language)) for n, v in given.items()) if t}
+
+
 @dataclass
 class _Form:
     """What is typed for one experiment."""
@@ -328,9 +337,14 @@ class _Form:
     # file the (sha read, request answered) of its last answer (see `RunFiles.owed`)
     answers: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
     keys: dict[str, tuple[str, str]] = field(default_factory=dict)
+    # the notes under fields (M9.2 G4), as the plugin gave them (text or one text per language):
+    # the last check's, and each file's hook's; an answer replaces its own, a busy check none
+    check_notes: dict[str, Any] = field(default_factory=dict)
+    file_notes: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def forget_files(self) -> None:
         self.answers.clear()
+        self.file_notes.clear()
         self.keys.clear()
         self.disk.clear()
         self.changed.clear()

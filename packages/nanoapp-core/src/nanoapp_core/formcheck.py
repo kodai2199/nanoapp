@@ -16,6 +16,7 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from nanoapp_sdk.values import convert_values, sentences, shown_values
 from nanoapp_sdk.wire import Confirm, FileFields, Form, Plan, RemoteError
@@ -375,6 +376,11 @@ def roles_payload(
     return sent
 
 
+def _notes_after(error: Mapping | None) -> dict | None:
+    """The notes of a check that failed: none, except while it is Busy (None: keep the last)."""
+    return None if error and error.get("type") == "Busy" else {}
+
+
 @dataclass(frozen=True)
 class FormResult:
     """What the form shows: `problems` (`{"field", "message"}`; the core's first, then the
@@ -383,12 +389,15 @@ class FormResult:
     or None, and `error` (the plugin's `{"type", "message", "file", "line"}`, or the worker's
     failure) when the check could not be made: Start stays off then as with a problem. While
     problems exist the `layout` is the last the worker gave for the experiment, else its fixed
-    one, else None. `request` is the one this answers (a bridge drops a stale answer)."""
+    one, else None. `notes` ({field: text or one text per language}) are what the check
+    said under fields; {} when it did not run or failed, None only while it is Busy (the last stay). `request` is
+    the one this answers (a bridge drops a stale answer)."""
 
     problems: tuple[Mapping, ...] = ()
     layout: Mapping | None = None
     error: Mapping | None = None
     request: object | None = None
+    notes: Mapping | None = None
 
     @property
     def ok(self) -> bool:
@@ -429,12 +438,14 @@ class PlanResult:
 @dataclass(frozen=True)
 class FileFieldsResult:
     """What a file fills in its heading's other fields: `fields` ({name: {"choices", "value",
-    "shown"}}, as the worker sent them), or `problems` (on the file field) or an `error`."""
+    "shown"}}, as the worker sent them) and `notes` ({field: text}, under any field), or
+    `problems` (on the file field) or an `error`."""
 
     fields: Mapping[str, Mapping] = field(default_factory=dict)
     problems: tuple[Mapping, ...] = ()
     error: Mapping | None = None
     request: object | None = None
+    notes: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -510,10 +521,12 @@ class FormCheck:
         key = f"{plugin.name}:{entry.ref}" if entry else ""
         if problems:
             kept = self._kept(key, entry) if entry else None
-            return FormResult(tuple(problems), kept, request=request)
+            return FormResult(tuple(problems), kept, request=request, notes={})
         answer, error = self._ask(plugin, entry, Form, request, chosen)
         if error is not None:
-            return FormResult((), self._kept(key, entry), error, request)
+            return FormResult(
+                (), self._kept(key, entry), error, request, _notes_after(error)
+            )
         layout = answer.get("layout")
         if layout is not None:
             self._keep(key, layout)
@@ -522,7 +535,15 @@ class FormCheck:
         )
         if layout is None and (found_problems or answer.get("error")):
             layout = self._kept(key, entry)
-        return FormResult(found_problems, layout, answer.get("error"), request)
+        return FormResult(
+            found_problems,
+            layout,
+            answer.get("error"),
+            request,
+            _notes_after(answer.get("error"))
+            if answer.get("error")
+            else dict(answer.get("notes") or {}),
+        )
 
     def confirm(self, request) -> ConfirmResult:
         plugin, entry, chosen, problems = self._enter(request)
@@ -658,6 +679,7 @@ class FormCheck:
             tuple(answer.get("problems") or ()),
             answer.get("error"),
             request,
+            dict(answer.get("notes") or {}),
         )
 
     def _ask(

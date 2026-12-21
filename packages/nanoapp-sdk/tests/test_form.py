@@ -6,6 +6,7 @@ import pytest
 
 from nanoapp_sdk import (
     File,
+    Noted,
     Layout,
     Param,
     ParameterError,
@@ -21,6 +22,7 @@ from nanoapp_sdk import (
 from nanoapp_sdk.declare.form import (
     PluginError,
     build_form,
+    checked as problems_and_notes,
     collect_form,
     run_check,
     run_confirm,
@@ -535,3 +537,24 @@ def test_testing_gives_a_pick_its_driver_facts():
         "it": "Stop on off",
     }
     assert dict(pick_.switches["alt"]["label"]) == {"en": "Alt", "it": "Alt"}
+
+
+def test_check_may_give_notes_beside_its_problems():
+    spec = make(check=lambda form: Noted([("top", "too high")], {"top": "a note"}))
+    problems, notes = problems_and_notes(spec, build_form(spec, None, ROLES))
+    assert [p["field"] for p in problems] == ["top"] and notes == {"top": "a note"}
+
+
+def test_check_notes_alone_and_none():
+    spec = make(check=lambda form: Noted(None, {"top": {"en": "a", "it": "b"}}))
+    assert problems_and_notes(spec, build_form(spec, None, ROLES)) == (
+        [],
+        {"top": {"en": "a", "it": "b"}},
+    )
+    assert problems_and_notes(make(), build_form(make(), None, ROLES)) == ([], {})
+
+
+def test_check_note_on_an_unknown_field_is_refused():
+    spec = make(check=lambda form: Noted(None, {"nope": "x"}))
+    with pytest.raises(PluginError, match="unknown field 'nope'"):
+        problems_and_notes(spec, build_form(spec, None, ROLES))

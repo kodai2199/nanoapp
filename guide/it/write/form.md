@@ -212,6 +212,18 @@ La funzione gira nel worker come `check`, mentre l’utente scrive: deve essere 
 quell’intestazione; ogni altra forma viene rifiutata al caricamento. I campi nominati restano dichiarati con il loro
 `Param`: un campo `str` che qui riceve `choices` ha comunque un valore predefinito suo.
 
+### Una nota sotto un campo {#notes}
+
+Entrambe le funzioni possono anche mettere una breve riga di testo sotto un qualsiasi campo del modulo, compreso il campo
+del file: si restituisce `Noted(risultato, notes)` al posto di `risultato`. `notes` è `{nome del campo: testo}`, e un
+testo è una stringa oppure `{"en": ..., "it": ...}`; l’app mostra quello nella sua lingua. Il plugin degli impulsi dice
+alla persona come ha letto il file, come nell’esempio qui sopra. `check` fa lo stesso: `return Noted(problemi,
+{"gate": "Limite 5 V"})`, con `None` al posto dei problemi se non ne trova.
+
+- Una nota serve a ciò che la persona dovrebbe sapere, non a un errore: un errore resta fra i problemi del controllo.
+- Ogni risposta sostituisce la precedente: un campo senza nota nella risposta non ne mostra nessuna e non occupa spazio.
+- Un nome che non è un campo del modulo viene rifiutato come errore del plugin.
+
 ## Controllare i campi tra loro {#check}
 
 `min`, `max` e `choices` controllano un campo alla volta. Per controllare più campi insieme, o il contenuto di un file,

@@ -3,7 +3,7 @@
 import io
 
 import pytest
-from support import confirm, csv, fields, pick, plan, problems, rows
+from support import confirm, csv, fields, notes, pick, plan, problems, rows
 
 from pulses.form import pulses
 
@@ -128,6 +128,28 @@ def test_plan_points_and_time():
         other_wait=0.0,
     )
     assert walked["seconds"] == pytest.approx(0.2 + 0.2)  # 0 to 2 V, then 2 V to 0
+
+
+def test_the_preview_is_a_note_under_the_file_field_in_both_languages():
+    found = notes(csv(SEMICOLON))
+    assert list(found) == ["file"]
+    assert found["file"]["en"].startswith("Read as a CSV: semicolons, decimal commas")
+    assert "V_g" in found["file"]["en"] and "2 values" in found["file"]["en"]
+    assert found["file"]["it"] != found["file"]["en"] and "V_g" in found["file"]["it"]
+    # a column the person picked is the one described
+    assert (
+        "ids"
+        in notes(
+            csv(SEMICOLON), new=False, column="ids", delimiter="semicolon", decimal=","
+        )["file"]["en"]
+    )
+    # the confirmation keeps its own copy (R8)
+    assert any("Read as a CSV" in line for line in confirm(file=csv(SEMICOLON)))
+
+
+def test_the_file_field_is_called_pulse_file():
+    label = {p.name: p.label for p in pulses.__nanoapp__.spec.parameters}["file"]
+    assert label == {"en": "Pulse file", "it": "File degli impulsi"}
 
 
 def test_confirm_lists_r8():

@@ -138,6 +138,11 @@ def _guard(event: str, args: tuple) -> None:
 sys.addaudithook(_guard)
 
 
+# The example plugins are projects of their own: their tests run in a copy
+# (tests/packaging/test_examples.py), never inside the core package.
+collect_ignore_glob = ["packages/nanoapp-core/src/nanoapp_core/examples/*"]
+
+
 def pytest_configure(config) -> None:
     """Build the plugin environments the tests start workers in, once, before any test runs.
 

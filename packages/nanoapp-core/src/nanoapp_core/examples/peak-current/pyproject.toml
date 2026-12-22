@@ -1,0 +1,36 @@
+[project]
+name = "peak-current"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk>=0.13,<0.14"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../../../../nanoapp-sdk", editable = true }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.nanoapp]
+entries = ["peak_current:peak_current"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "peak_current:peak_current"
+kind = "analysis"
+format = 4
+name = "Peak current"
+runs = { argument = "runs", min = 1, columns = { v = "V", i = "A" } }
+columns = [
+  { name = "run", unit = "", label = "Run" },
+  { name = "v", unit = "V", label = "At voltage" },
+  { name = "peak", unit = "A", label = "Peak current" },
+]
+plots = []
+parameters = []
+# <<< nanoapp

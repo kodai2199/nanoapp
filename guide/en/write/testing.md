@@ -12,7 +12,7 @@
 Put `test_iv_curve.py` in the plugin folder; `pytest` runs every `test_` function in every `test_` file.
 
 ```python
---8<-- "guide/code/first-experiment/test_iv_curve.py"
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/test_iv_curve.py"
 ```
 
 The helper `sweep` wires the role `smu` to channel `c` of the simulated source meter, a diode, so the

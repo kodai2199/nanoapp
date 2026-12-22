@@ -33,8 +33,8 @@ REPO = Path(__file__).resolve().parent.parent
 GUIDE = REPO / "guide"
 I18N = REPO / "src" / "nanoapp" / "i18n"
 DEFAULT_OUT = REPO / "src" / "nanoapp" / "guide"
-# The plugin the first-experiment page is written from; the page includes its files.
-EXAMPLE = GUIDE / "code" / "first-experiment"
+# The example plugins (the core package carries them); the author pages include their files.
+EXAMPLES = REPO / "packages" / "nanoapp-core" / "src" / "nanoapp_core" / "examples"
 SDK_PROJECT = REPO / "packages" / "nanoapp-sdk" / "pyproject.toml"
 # The app's own mark and typefaces, staged into every language's assets so the guide looks like the app.
 BRAND_FILES = {
@@ -651,7 +651,7 @@ def check_ui_names(guide_dir: Path = GUIDE, i18n_dir: Path = I18N) -> list[str]:
 
 
 def check_example_sdk_range(
-    example: Path = EXAMPLE, sdk_project: Path = SDK_PROJECT
+    example: Path = EXAMPLES / "iv-curve", sdk_project: Path = SDK_PROJECT
 ) -> list[str]:
     """The example plugin asks for the SDK's own minor line: `>=X.Y,<X.(Y+1)` for the SDK at X.Y.Z."""
     sdk = tomllib.loads(sdk_project.read_text(encoding="utf-8"))["project"]["version"]
@@ -673,9 +673,9 @@ def check_example_sdk_range(
 
 def check() -> list[str]:
     """Every check, on the sources and on a fresh build."""
-    problems = (
-        check_sources() + check_nav() + check_ui_names() + check_example_sdk_range()
-    )
+    problems = check_sources() + check_nav() + check_ui_names()
+    for example in sorted(EXAMPLES.glob("*/pyproject.toml")):
+        problems += check_example_sdk_range(example.parent)
     with tempfile.TemporaryDirectory(prefix="nanoapp-guide-check-") as temp:
         build(Path(temp))
         problems += check_links(Path(temp)) + check_offline(Path(temp))

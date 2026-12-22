@@ -1,0 +1,36 @@
+[project]
+name = "pretend-meter"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["nanoapp-sdk>=0.13,<0.14"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+nanoapp-sdk = { path = "../../../../../nanoapp-sdk", editable = true }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.nanoapp]
+entries = ["pretend_meter:PretendMeter"]
+
+# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
+[[tool.nanoapp.declared]]
+entry = "pretend_meter:PretendMeter"
+kind = "driver"
+format = 4
+name = "Pretend meter"
+kinds = [
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" }, max_edge = { en = "Largest direct edge", it = "Salto diretto massimo" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit", "max_edge"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A", max_edge = "V" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, optional_limits = ["max_edge"], readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
+]
+channels = [
+  { name = "main", kinds = ["SourceMeter"] },
+]
+simulated = true
+discover = true
+# <<< nanoapp

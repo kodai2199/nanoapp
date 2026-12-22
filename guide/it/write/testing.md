@@ -13,7 +13,7 @@ Basta mettere `test_iv_curve.py` nella cartella del plugin: `pytest` esegue tutt
 `test_`.
 
 ```python
---8<-- "guide/code/first-experiment/test_iv_curve.py"
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/test_iv_curve.py"
 ```
 
 La funzione di supporto `sweep` collega il ruolo `smu` al canale `c` del source meter simulato, dove c’è un diodo, e

@@ -18,7 +18,9 @@ cd iv-curve
 Nella cartella si crea `pyproject.toml`:
 
 ```toml
---8<-- "guide/code/first-experiment/pyproject.toml:project"
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/pyproject.toml:project"
+nanoapp-sdk = { git = "https://github.com/kodai2199/nanoapp", subdirectory = "packages/nanoapp-sdk" }
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/pyproject.toml:tools"
 ```
 
 - `name` è il nome con cui l’app elenca il plugin.
@@ -43,10 +45,10 @@ uv sync
 `iv_curve.py`:
 
 ```python
---8<-- "guide/code/first-experiment/iv_curve.py:imports"
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/iv_curve.py:imports"
 
 
---8<-- "guide/code/first-experiment/iv_curve.py:experiment"
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/iv_curve.py:experiment"
 ```
 
 Il decoratore `@experiment` contrassegna la funzione. Il suo primo argomento è sempre `run`, l’oggetto attraverso

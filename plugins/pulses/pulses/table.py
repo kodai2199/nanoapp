@@ -34,6 +34,9 @@ _NUMBER = re.compile(
     re.I,
 )
 _COMMA_NUMBER = re.compile(r"\s*[+-]?\d*,\d+(?:e[+-]?\d+)?\s*", re.I)
+# a column made of these characters alone holds no "inf", "nan", "1_000" or
+# foreign digit, so ``float`` takes exactly what ``_NUMBER`` takes
+_OTHER_CHAR = re.compile(r"[^0-9+\-.eE \t]")
 # a column's name says what it holds: (prefixes, words) per pulsed channel
 _SAYS = {"gate": (("vg",), ("gate",)), "drain": (("vds", "vd"), ("drain", "bias"))}
 
@@ -84,9 +87,11 @@ class Table:
         header=None,
         delimiter=None,
         decimal=None,
+        parsed=None,
     ):
         self.file, self.format = file, fmt
         self._columns = columns  # name -> cells: str, a number, or None when missing
+        self._parsed = parsed or {}  # name -> floats, where every cell is a number
         self.number_columns = number_columns
         self.header, self.delimiter, self.decimal = header, delimiter, decimal
         self._last = (
@@ -135,7 +140,9 @@ class Table:
 
     def _parse(self, name: str) -> list[float]:
         file, cells = self.file.name, self._columns[name]
-        if self.format != "csv":
+        if name in self._parsed:
+            out = self._parsed[name]
+        elif self.format != "csv":
             for row, cell in enumerate(cells, 1):
                 if cell is None:
                     raise TableError("missing", file=file, row=row)
@@ -195,6 +202,28 @@ def _is_number(cell, mark) -> bool:
     )
 
 
+def _floats(cells, mark) -> list[float] | None:
+    """Every cell as a float, in one pass of the whole column; ``None`` when a
+    cell needs the look of ``_is_number`` (a gap, text, "inf", a bare "1,")."""
+    try:
+        whole = "\n".join(cells)
+    except TypeError:  # a missing cell
+        return None
+    if mark == "," and "," in whole:
+        if re.search(r",(?![0-9])", whole):
+            return None
+        cells = [c.replace(",", ".") for c in cells]
+        whole = "".join(cells)
+    else:
+        whole = "".join(cells)
+    if _OTHER_CHAR.search(whole):
+        return None
+    try:
+        return list(map(float, cells))
+    except ValueError:
+        return None
+
+
 def _split(text, delimiter):
     rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
     while rows and not rows[-1]:
@@ -241,6 +270,7 @@ def _read_csv(file, header, delimiter, decimal) -> Table:
         decimal = (
             ","
             if delimiter != ","
+            and "," in text
             and any(_COMMA_NUMBER.fullmatch(c) for row in rows for c in row)
             else "."
         )
@@ -262,13 +292,18 @@ def _read_csv(file, header, delimiter, decimal) -> Table:
         name: [row[i] if i < len(row) and row[i].strip() else None for row in data]
         for i, name in enumerate(names)
     }
-    numeric = []
+    numeric, parsed = [], {}
     for name, cells in columns.items():
+        found = _floats(cells, decimal) if cells else None
+        if found is not None:
+            parsed[name] = found
+            numeric.append(name)
+            continue
         seen = [c for c in cells if c is not None]
         count = sum(_is_number(c, decimal) for c in seen)
         if count and 2 * count >= len(seen):
             numeric.append(name)
-    return Table(file, "csv", columns, numeric, header, delimiter, decimal)
+    return Table(file, "csv", columns, numeric, header, delimiter, decimal, parsed)
 
 
 def _read_arrow(file, fmt) -> Table:

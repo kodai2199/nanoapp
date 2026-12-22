@@ -11,6 +11,7 @@ that is missing, not a number or not finite refuses the whole file and names its
 """
 
 import csv
+import gc
 import io
 import math
 import re
@@ -178,7 +179,15 @@ def read_table(file: File, *, header=None, delimiter=None, decimal=None) -> Tabl
             size=f"{file.size / 2**20:.1f}".removesuffix(".0"),
         )
     if fmt == "csv":
-        table = _read_csv(file, header, delimiter, decimal)
+        # a million rows are a million lists, none in a cycle: the collector only
+        # scans them again and again, which doubles the read
+        collecting = gc.isenabled()
+        gc.disable()
+        try:
+            table = _read_csv(file, header, delimiter, decimal)
+        finally:
+            if collecting:
+                gc.enable()
     else:
         table = _read_arrow(file, fmt)
     if not table.number_columns:

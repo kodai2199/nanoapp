@@ -12,14 +12,16 @@ dev = ["pytest>=8"]
 package = false
 
 [tool.uv.sources]
-nanoapp-sdk = { git = "https://github.com/kodai2199/nanoapp", subdirectory = "packages/nanoapp-sdk" }
+# --8<-- [end:project]
+nanoapp-sdk = { path = "../../../../../nanoapp-sdk", editable = true }
+# --8<-- [start:tools]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 
 [tool.nanoapp]
 entries = ["iv_curve:iv_curve"]
-# --8<-- [end:project]
+# --8<-- [end:tools]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
 [[tool.nanoapp.declared]]

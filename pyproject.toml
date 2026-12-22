@@ -53,7 +53,7 @@ faulthandler_timeout = 600
 # not on the app's 3.14. Without this, ruff format writes 3.14-only syntax into it.
 "packages/nanoapp-sdk/**" = "py311"
 "plugins/**" = "py311"
-"guide/code/**" = "py311"  # a plugin the guide shows, run in its own environment
+"packages/nanoapp-core/src/nanoapp_core/examples/**" = "py311"  # plugins, run in their own environments
 "packages/nanoapp-core/tests/plugins/**" = "py311"
 "conftest.py" = "py311"  # also loaded by the SDK's test run on Python 3.11
 "scripts/ci_issue.py" = "py311"

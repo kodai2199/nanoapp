@@ -91,6 +91,8 @@ def test_the_core_imports_nothing_private_from_the_sdk() -> None:
     found = [
         f"{path.relative_to(CORE)}: {line}"
         for path in sorted(CORE.rglob("*.py"))
+        # the example plugins are authors' code, not the core's
+        if "examples" not in path.relative_to(CORE).parts
         for line in private_imports(path.read_text(encoding="utf-8"))
     ]
     assert found == []

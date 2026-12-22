@@ -2,7 +2,6 @@
 
 import importlib.util
 import json
-import os
 from xml.sax.saxutils import escape
 import re
 import shutil

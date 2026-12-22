@@ -220,14 +220,17 @@ def test_an_example_range_that_drifted_from_the_sdk_fails(
 def test_the_sample_has_one_copy() -> None:
     """The guide's IV curve is the example in the core package: there is no second copy of it."""
     examples = REPO / "packages" / "nanoapp-core" / "src" / "nanoapp_core" / "examples"
-    ignore = {".venv", "old", "examples", "node_modules"}
-    copies = [
-        path
-        for path in REPO.rglob("iv_curve.py")
-        if not ignore & set(path.relative_to(REPO).parts[:1])
+    # tracked files only: worktrees and environments hold copies of their own
+    found = subprocess.run(
+        ["git", "ls-files", ":(glob)**/iv_curve.py", "guide/code"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert found == [
+        (examples / "iv-curve" / "iv_curve.py").relative_to(REPO).as_posix()
     ]
-    assert copies == [examples / "iv-curve" / "iv_curve.py"]
-    assert not (REPO / "guide" / "code").exists()
     for lang in ("en", "it"):
         page = (REPO / "guide" / lang / "write" / "first-experiment.md").read_text(
             encoding="utf-8"

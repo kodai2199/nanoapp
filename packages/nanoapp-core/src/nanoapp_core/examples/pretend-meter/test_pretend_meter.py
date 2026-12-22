@@ -7,24 +7,80 @@ from pretend_meter import Link, PretendMeter
 pretend = pytest.mark.skipif(Link.ADDRESS != "PRETEND::1", reason="Link is real")
 
 
+class Spy(Link):
+    """The pretend link, keeping the list of the commands it was sent."""
+
+    def __init__(self, on=False, function="VOLT"):
+        super().__init__(Link.ADDRESS)
+        self.on, self.function, self.sent = on, function, []
+
+    def write(self, command):
+        self.sent.append(command)
+        super().write(command)
+
+
 @experiment(name="One point", columns={"v": "V", "i": "A"})
 def one_point(run, smu: kinds.SourceMeter, volts: float = Param(1.0, unit="V")):
     smu.set_voltage(volts)
     run.emit(v=smu.measure_voltage(), i=smu.measure_current())
 
 
-def measure(volts, current_limit):
+@experiment(name="Read", columns={"v": "V", "i": "A"})
+def read(run, smu: kinds.SourceMeter):
+    run.emit(v=smu.measure_voltage(), i=smu.measure_current())
+
+
+def start(experiment, link, current_limit=1e-6, **params):
     meter = PretendMeter()
     meter.connect(Link.ADDRESS)
-    result = testing.start(
-        one_point,
+    meter.link = link
+    return testing.start(
+        experiment,
         roles={"smu": (meter, "main")},
-        params={"volts": volts},
+        params=params,
         limits={"current_limit": current_limit},
     ).wait()
+
+
+def measure(volts, current_limit=1e-6):
+    result = start(one_point, Spy(), current_limit, volts=volts)
     assert result.state == "done", result.error
-    assert meter.link.volts == 0.0  # the run leaves the output at 0 V
     return result.points[0]
+
+
+@pretend
+def test_voltage_is_selected_and_limited_before_the_output_comes_on():
+    link = Spy(function="CURR")
+    assert start(one_point, link, volts=1.0).state == "done"
+    assert link.sent == [
+        ":SOUR:FUNC VOLT",
+        ":SENS:CURR:PROT 1e-06",
+        ":SOUR:VOLT 1.0",
+        ":OUTP ON",
+        ":SOUR:VOLT 0.0",  # the run ends at 0 V
+    ]
+
+
+@pretend
+def test_a_run_that_only_reads_leaves_the_output_off():
+    link = Spy()
+    assert start(read, link).points == [{"v": 0.0, "i": 0.0}]
+    assert not link.on and ":OUTP ON" not in link.sent
+
+
+@pretend
+def test_a_point_at_zero_volts_is_measured_with_the_output_on():
+    link = Spy()
+    assert start(one_point, link, volts=0.0).state == "done"
+    assert link.on
+
+
+@pretend
+def test_a_live_current_source_is_left_alone():
+    link = Spy(on=True, function="CURR")
+    result = start(one_point, link, volts=1.0)
+    assert result.state == "failed" and "current source" in str(result.error)
+    assert all(command.startswith(":SOUR:VOLT ") for command in link.sent), link.sent
 
 
 @pretend

@@ -1,3 +1,5 @@
+import math
+
 from nanoapp_sdk import Column, Inputs, analysis
 
 
@@ -11,10 +13,15 @@ from nanoapp_sdk import Column, Inputs, analysis
 )
 def peak_current(run, runs=Inputs(v="V", i="A")):
     for r in runs:
-        volts, amps = r["v"], r["i"]
-        if not amps:
-            run.log(f"{r.name} has no points: left out.")
+        # A point that was not measured (None or nan) is not a current: leave it out.
+        points = [
+            (v, i)
+            for v, i in zip(r["v"], r["i"])
+            if all(x is not None and math.isfinite(x) for x in (v, i))
+        ]
+        if not points:
+            run.log(f"{r.name} has no measured points: left out.")
             continue
         # The largest in size, sign kept: -1 mA in reverse is more current than 0.9 mA forward.
-        n = max(range(len(amps)), key=lambda k: abs(amps[k]))
-        run.emit(run=r.name, v=volts[n], peak=amps[n])
+        volts, amps = max(points, key=lambda point: abs(point[1]))
+        run.emit(run=r.name, v=volts, peak=amps)

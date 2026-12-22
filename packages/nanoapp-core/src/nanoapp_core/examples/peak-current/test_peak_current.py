@@ -19,10 +19,16 @@ def test_each_curve_gives_its_largest_current_with_its_sign():
     ]
 
 
-def test_a_curve_with_no_points_is_left_out():
-    result = testing.start(peak_current, runs=[curve("stopped", [], [])]).wait()
+def test_gaps_are_left_out_and_a_curve_with_nothing_else_gives_no_row():
+    nan = float("nan")
+    runs = [
+        curve("gaps", [0.0, 1.0, nan, 2.0], [nan, 1e-3, 9e-3, None]),
+        curve("only gaps", [0.0, 1.0], [nan, None]),
+        curve("stopped", [], []),
+    ]
+    result = testing.start(peak_current, runs=runs).wait()
     assert result.state == "done", result.error
-    assert result.points == []
+    assert result.points == [{"run": "gaps", "v": 1.0, "peak": 1e-3}]
 
 
 def test_the_manifest_matches_the_code():

@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import sys
 import sysconfig
-import tomllib
 import zipfile
 from pathlib import Path
 
@@ -100,15 +99,6 @@ def test_each_example_passes_its_own_tests(name: str, tmp_path: Path) -> None:
         "sys.exit(pytest.main(['-q', '-p', 'no:cacheprovider']))"
     )
     run(folder, str(python), "-c", code, sysconfig.get_path("purelib"))
-
-
-@pytest.mark.parametrize("name", FILES)
-def test_manifest_matches_the_code(name: str) -> None:
-    run(EXAMPLES / name, sys.executable, "-m", "nanoapp_sdk", "check")
-    project = tomllib.loads(
-        (EXAMPLES / name / "pyproject.toml").read_text(encoding="utf-8")
-    )
-    assert project["project"]["name"] == name
 
 
 def test_connect_changes_no_output(tmp_path: Path) -> None:

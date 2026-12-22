@@ -66,7 +66,10 @@ def violations(
         ):
             continue
         # The core's example plugins are plugins: they are checked as such below.
-        if own == "nanoapp_core" and "examples" in path.relative_to(package_dir).parts:
+        if (
+            own == "nanoapp_core"
+            and path.relative_to(package_dir).parts[0] == "examples"
+        ):
             continue
         here = set(allowed) | (extra or {}).get(
             path.relative_to(package_dir).as_posix(), set()
@@ -237,6 +240,7 @@ def test_plugins_import_nothing_from_nanoapp_but_the_sdk() -> None:
         for p in sorted(folder.rglob("*.py"))
         if ".venv" not in p.parts
     ]
+    assert any(PLUGINS in p.parents for p in files), f"no plugin files under {PLUGINS}"
     assert examples / "iv-curve" / "iv_curve.py" in files
     found = [
         f"{p.relative_to(PACKAGES.parent)}: {n}"

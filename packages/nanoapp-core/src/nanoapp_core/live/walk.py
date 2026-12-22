@@ -80,6 +80,8 @@ class _Agent:
         self.wake = threading.Event()
         self.want = False  # the instrument should be connected
         self.ops = 0  # connect, disconnect and replace operations queued or running (the instruments' lock)
+        # disconnects and address changes queued or running: no output is raised meanwhile
+        self.parting = 0
         self.stop = False
         self.dead = False
         self.thread: Service | None = None
@@ -175,6 +177,15 @@ class Walks(Part):
         """The instrument should not be connected. Takes no lock (a caller may hold the
         instruments')."""
         agent.want = False
+
+    def count_parting(self, agent: _Agent) -> None:
+        """A disconnect or an address change is coming. Caller holds the lock."""
+        agent.parting += 1
+
+    def parted(self, agent: _Agent) -> None:
+        with self._lock:
+            agent.parting -= 1
+        self._notify.mark("roles", "ready")
 
     def mark_dead(self, agent: _Agent) -> None:
         """The instrument is removed: the agent's thread ends and nothing connects it
@@ -786,7 +797,11 @@ class Walks(Part):
             return Problem("not-bound", {"role": info.name})
         if self._zeroing.running or self._loans.paused:
             return Problem("busy", {"name": info.name})
-        if self._connections.state_of(target.instrument) is not State.CONNECTED:
+        # a disconnect on its way would leave the output where it is raised to
+        agent = self.agents.get(target.instrument)
+        leaving = agent is not None and (agent.parting or not agent.want)
+        state = self._connections.state_of(target.instrument)
+        if leaving or state is not State.CONNECTED:
             return Problem("not-connected", {"instrument": target.instrument})
         limits, state = self._viewing.limits_state(info)
         if any(limit.error for limit in limits):

@@ -166,6 +166,7 @@ class Connections(Part):
             )  # another address, another instrument
             agent = self._walks.agents[name]
             self._walks.count_op(agent)
+            self._walks.count_parting(agent)
         self._walks.spawn_op(agent, self._replace_op, agent, item, True, counted=True)
         self._notify.mark("instruments", "roles", "ready")
 
@@ -180,6 +181,9 @@ class Connections(Part):
                 self._walks.instrument_renamed(agent, item.name)
             except Exception:
                 return
+            finally:
+                if reconnect:
+                    self._walks.parted(agent)
         if reconnect and (was or agent.want):
             self.want_connected(agent)
 
@@ -292,6 +296,7 @@ class Connections(Part):
             ) in agents:  # with the check: `lend` sees the wish and the op, or neither
                 self._walks.wish_not_connected(agent)
                 self._walks.count_op(agent)
+                self._walks.count_parting(agent)
         for agent in agents:
             self._walks.spawn_op(agent, self._disconnect_op, agent, counted=True)
 
@@ -300,6 +305,9 @@ class Connections(Part):
             self.instruments.disconnect(agent.iname)
         except Exception:
             pass
+        with agent.lock:  # its run ended with the worker: a new one must not get it
+            self._walks.drop_run(agent, polite=False)
+        self._walks.parted(agent)
         if agent.want:  # a connect was asked while this one was on its way
             self._connect_op(agent)
 

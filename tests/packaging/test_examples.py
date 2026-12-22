@@ -74,6 +74,8 @@ def test_wheel_carries_the_examples(tmp_path: Path) -> None:
         "--no-sources",
         "--out-dir",
         "dist",
+        # the build backend may have to be fetched, as for the app's own wheel
+        env={k: v for k, v in ENV.items() if k != "UV_OFFLINE"},
     )
     (wheel,) = (copy / "dist").glob("*.whl")
     prefix = "nanoapp_core/examples/"

@@ -164,7 +164,12 @@ class RunFiles:
     def _hooked(self, ref: str, file: str, key: tuple, new: bool, result: Any) -> None:
         """A hook answered: its fields go in, or the file is refused and the fields stay as they were."""
         form, offer = self._forms().get(ref), self._offer()
-        if form is None or offer is None or offer.ref != ref or self._locked_for(ref):
+        if form is None or offer is None or offer.ref != ref:
+            return
+        if self._locked_for(ref):
+            # dropped, so still owed (`owed` refuses the queue); the form's own blocker would
+            # keep the way to the next run's copy shut with no reason until the run ends
+            self._set(ownBlocker={}, reading="")
             return
         self._asking.pop((ref, file), None)
         if not _is_file(form.values.get(file)) or self._key(form, file) != key:

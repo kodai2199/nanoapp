@@ -548,6 +548,8 @@ class Run(Bridge):
         """While a run goes, open its form for the next run (`on`) or shut it again: edits then
         reach the form, never the run, which went with the request it started from."""
         self.assign(nextOpen=bool(on))
+        if on and self.owed():  # an answer dropped while the form was locked
+            self._check.schedule()
 
     @action("setValue", str, "QVariant")
     def setValue(self, name: str, value: Any) -> None:

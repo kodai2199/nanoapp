@@ -312,3 +312,29 @@ def test_an_unread_file_holds_the_queue_while_a_run_goes(
     own = run_set.run.ownBlocker.get("code")
     gate.set()
     assert own == "checks-running"
+
+
+def test_an_answer_dropped_under_a_run_does_not_leave_the_next_run_shut_off(
+    run_set: RunSet, tmp_path: Path
+) -> None:
+    gate, answered = threading.Event(), threading.Event()
+
+    def hook(request: Any, file: str, new: bool) -> FileFieldsResult:
+        gate.wait(5)
+        answered.set()
+        return answer(request, mode={}, skip={})
+
+    control = opened(run_set, hook)
+    pick(run_set, tmp_path)
+    until(
+        lambda: run_set.run.ownBlocker.get("code") == "checks-running",
+        what="the file unread",
+    )
+    control.show(busy=True, state="running", title="T", started=1.0, run="r1")
+    until(lambda: run_set.run.locked, what="the form locked")
+    gate.set()
+    assert answered.wait(5)
+    until(lambda: not run_set.run.ownBlocker, what="the queue button free")
+    assert run_set.run.owed()  # still unread: nothing is queued from it
+    run_set.run.setNext(True)  # the copy for the next run asks again
+    until(lambda: not run_set.run.owed(), what="the file read")

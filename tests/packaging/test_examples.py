@@ -36,9 +36,9 @@ ENV = {
 }
 
 
-def run(cwd: Path, *command: str) -> str:
+def run(cwd: Path, *command: str, env=ENV) -> str:
     done = subprocess.run(
-        command, cwd=cwd, capture_output=True, text=True, env=ENV, timeout=240
+        command, cwd=cwd, capture_output=True, text=True, env=env, timeout=240
     )
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
     return done.stdout
@@ -53,7 +53,9 @@ def copy_of(name: str, into: Path) -> Path:
     path = folder / "pyproject.toml"
     text = path.read_text(encoding="utf-8")
     assert text.count(SOURCE_LINE) == 1
-    text = text.replace(SOURCE_LINE, f"nanoapp-sdk = {{ path = '{SDK}' }}")
+    text = text.replace(
+        SOURCE_LINE, f"nanoapp-sdk = {{ path = '{SDK}', editable = true }}"
+    )
     assert '[dependency-groups]\ndev = ["pytest>=8"]\n' in text
     text = text.replace('[dependency-groups]\ndev = ["pytest>=8"]\n', "")
     path.write_text(text, encoding="utf-8")

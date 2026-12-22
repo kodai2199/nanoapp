@@ -12,6 +12,8 @@ class Link:
     """The cable and the instrument behind it, with a 1 kOhm resistor on the output."""
 
     ADDRESS = "PRETEND::1"
+    # NanoApp limits a source meter to 1 uA until told otherwise, and this load draws that
+    # at 1 mV: give the instrument a current limit of 2 mA to see the line up to 1 V.
     OHMS = 1000.0
 
     def __init__(self, address):

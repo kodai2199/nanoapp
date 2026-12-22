@@ -142,7 +142,7 @@ def test_the_three_fit_together(tmp_path: Path) -> None:
     instruments = tmp_path / "instruments.toml"
     instruments.write_text(
         '[instruments.meter]\nplugin = "pretend-meter"\naddress = "PRETEND::1"\n'
-        "[instruments.meter.limits]\ncurrent_limit = 0.01\n"
+        "[instruments.meter.limits]\ncurrent_limit = 1e-6\n"
         '[roles]\nsmu = "meter:main"\n',
         encoding="utf-8",
     )
@@ -176,8 +176,8 @@ def test_the_three_fit_together(tmp_path: Path) -> None:
     record = read_record(curve)
     assert record.simulated, "a pretend meter's run is never taken for a real one"
     (peak,) = read_points(cli("analyse", "peak-current", str(curve))).to_pylist()
-    # 1 kOhm from -1 V to 0.9 V: the largest current in size is the reverse one, sign kept
-    assert peak["peak"] == pytest.approx(-1e-3)
+    # 10 MOhm from -1 V to 0.9 V: the largest current in size is the reverse one, sign kept
+    assert peak["peak"] == pytest.approx(-1e-7)
     assert peak["v"] == pytest.approx(-1.0)
 
 

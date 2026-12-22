@@ -9,12 +9,12 @@ from nanoapp_sdk import driver, kinds
 
 
 class Link:
-    """The cable and the instrument behind it, with a 1 kOhm resistor on the output."""
+    """The cable and the instrument behind it, with a 10 MOhm resistor on the output."""
 
     ADDRESS = "PRETEND::1"
-    # NanoApp limits a source meter to 1 uA until told otherwise, and this load draws that
-    # at 1 mV: give the instrument a current limit of 2 mA to see the line up to 1 V.
-    OHMS = 1000.0
+    # NanoApp limits a source meter to 1 uA until told otherwise. This load draws that at 10 V:
+    # a sweep beyond it shows the current stop at the limit.
+    OHMS = 10e6
 
     def __init__(self, address):
         if address != self.ADDRESS:

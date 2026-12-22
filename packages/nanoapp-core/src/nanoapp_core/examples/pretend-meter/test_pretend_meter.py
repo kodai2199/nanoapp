@@ -28,14 +28,15 @@ def measure(volts, current_limit):
 
 
 @pretend
-def test_the_load_is_one_kiloohm():
-    assert measure(1.0, current_limit=0.01) == {"v": 1.0, "i": 0.001}
+def test_the_load_is_ten_megohm():
+    assert measure(1.0, current_limit=1e-6) == pytest.approx({"v": 1.0, "i": 1e-7})
 
 
 @pretend
 @pytest.mark.parametrize("sign", [1, -1])
 def test_the_current_stops_at_the_limit_and_the_voltage_drops(sign):
-    assert measure(5.0 * sign, current_limit=0.001) == {"v": sign, "i": 0.001 * sign}
+    point = measure(50.0 * sign, current_limit=1e-6)
+    assert point == pytest.approx({"v": 10.0 * sign, "i": 1e-6 * sign})
 
 
 @pretend

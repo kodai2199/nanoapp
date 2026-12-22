@@ -268,7 +268,8 @@ class Connections(Part):
                     self._walks.clear_broken(agent)  # a new try
                 agent.wake.set()
                 self._notify.mark("instruments", "problems", "ready")
-            if self.state_of(agent.name) is not State.CONNECTED:
+            # still connected but not wanted: a disconnect is on its way, and this undoes it
+            if self.state_of(agent.name) is not State.CONNECTED or not agent.want:
                 self.want_connected(agent)
 
     def disconnect(self, name: str | None = None) -> None:
@@ -299,6 +300,8 @@ class Connections(Part):
             self.instruments.disconnect(agent.iname)
         except Exception:
             pass
+        if agent.want:  # a connect was asked while this one was on its way
+            self._connect_op(agent)
 
     def search(self) -> None:
         """Ask every installed driver which instruments it can find; results come to

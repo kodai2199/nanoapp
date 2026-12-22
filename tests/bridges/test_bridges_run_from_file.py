@@ -82,6 +82,27 @@ def test_reading_state_blocks_start(run_set: RunSet, tmp_path: Path) -> None:
     assert run_set.run.reading == "" and not run_set.run.hidden
 
 
+def test_reading_a_second_file_holds_the_queue_at_once(run_set: RunSet, tmp_path: Path) -> None:
+    gate = threading.Event()
+    gate.set()
+    opened(
+        run_set,
+        lambda request, file, new: (gate.wait(5), answer(request, mode={}, skip={}))[1],
+    )
+    pick(run_set, tmp_path)
+    until(lambda: run_set.run.canStart, what="Start on")
+    assert not run_set.run.ownBlocker.get("code")
+    seen: list[str | None] = []  # the queue's blocker at the moment the reading is said
+    run_set.run.readingChanged.connect(
+        lambda: run_set.run.reading and seen.append(run_set.run.ownBlocker.get("code"))
+    )
+    gate.clear()
+    pick(run_set, tmp_path, "b\n", "u.csv")
+    until(lambda: seen, what="reading")
+    gate.set()
+    assert seen[0] is not None
+
+
 def test_detected_values_applied_on_new(run_set: RunSet, tmp_path: Path) -> None:
     control = opened(
         run_set, lambda r, f, new: answer(r, mode={"value": "b"}, skip={"value": 2})

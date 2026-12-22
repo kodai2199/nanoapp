@@ -14,7 +14,7 @@ import pytest
 
 from nanoapp_core import create, plugins
 from nanoapp_core.errors import Refused
-from nanoapp_core.problems import sentence
+from nanoapp_core.problems import sentence, words
 from nanoapp_sdk.tooling import manifest
 
 REPO = Path(__file__).resolve().parents[3]
@@ -124,7 +124,7 @@ def test_a_name_that_is_refused(tmp_path, shown, code):
 def test_the_words_of_the_refusals(tmp_path):
     (tmp_path / "x").mkdir()
     said = [
-        sentence(create.check_name(shown, tmp_path, ["a"]), language)
+        words(create.check_name(shown, tmp_path, ["a"]))[language]
         for shown in ("?", "con", "A", "x")
         for language in ("en", "it")
     ]

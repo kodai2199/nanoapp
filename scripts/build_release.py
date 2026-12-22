@@ -1,5 +1,5 @@
 """Build what a release installs: the app, core and SDK wheels and `install-requirements.txt`.
-uv run python scripts/build_release.py --out DIR [--base-url URL] [--root DIR]
+uv run python scripts/build_release.py --out DIR [--base-url URL] [--sdk-base URL] [--root DIR]
 A release installs its own built wheels (plan 1.3), not a Git source: uv_build packs only the
 package's own folder, so the first-party plugins (with the SDK they need) and the guide are staged
 into `src/nanoapp/` before the build, and neither is in Git. Steps: stage the plugins, build the
@@ -7,6 +7,10 @@ guide, `uv build` the three wheels into DIR, and write `install-requirements.txt
 lines `nanoapp @ <base>/<wheel>#sha256=<hex>`, `nanoapp-core @ ...`, `nanoapp-sdk @ ...`. `--base-url` is where
 the files will be (the release's download URL); the default is DIR itself as a file:// URL, for CI
 and tests. `--root` is the checkout to build (default: this one). The package and release jobs both call it.
+
+The core wheel carries the address of the SDK wheel, under `--sdk-base` or else `--base-url`: a
+new plugin takes its SDK from there. Files that install wheels from a local folder but reach users
+(the zip) need `--sdk-base`.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import hashlib
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -24,6 +29,8 @@ import ship_plugins  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 REQUIREMENTS = "install-requirements.txt"
+# Read by nanoapp_core.create; in the source tree only while the wheels are built.
+SDK_ADDRESS = Path("packages/nanoapp-core/src/nanoapp_core/examples/sdk-address.txt")
 # Requirement name and the start of its wheel's file name, in install order.
 WHEELS = (
     ("nanoapp", "nanoapp-"),
@@ -46,6 +53,7 @@ def build(
     out: Path,
     base_url: str | None = None,
     *,
+    sdk_base: str | None = None,
     root: Path = REPO,
     uv: str = "uv",
 ) -> Path:
@@ -65,12 +73,25 @@ def build(
         root,
         "the guide build",
     )
-    _run(
-        [uv, "build", "--all-packages", "--wheel", "--out-dir", str(out)],
-        root,
-        "uv build",
-    )
     base = (base_url or out.as_uri()).rstrip("/")
+    sdk = tomllib.loads(
+        (root / "packages/nanoapp-sdk/pyproject.toml").read_text(encoding="utf-8")
+    )["project"]["version"]
+    sdk_wheel = f"nanoapp_sdk-{sdk}-py3-none-any.whl"
+    address = root / SDK_ADDRESS
+    address.write_text(
+        f"{(sdk_base or base).rstrip('/')}/{sdk_wheel}\n", encoding="utf-8"
+    )
+    try:
+        _run(
+            [uv, "build", "--all-packages", "--wheel", "--out-dir", str(out)],
+            root,
+            "uv build",
+        )
+    finally:
+        address.unlink()
+    if not (out / sdk_wheel).is_file():
+        raise SystemExit(f"the SDK wheel is not {sdk_wheel}, the name in its address")
     lines = []
     for name, prefix in WHEELS:
         found = sorted(out.glob(f"{prefix}*.whl"))
@@ -88,10 +109,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--base-url", help="where the files will be; default: --out as a file:// URL"
     )
+    parser.add_argument(
+        "--sdk-base", help="where the SDK wheel will be; default: --base-url"
+    )
     parser.add_argument("--root", type=Path, default=REPO, help="checkout to build")
     parser.add_argument("--uv", default=shutil.which("uv") or "uv")
     args = parser.parse_args(argv)
-    requirements = build(args.out, args.base_url, root=args.root, uv=args.uv)
+    requirements = build(
+        args.out, args.base_url, sdk_base=args.sdk_base, root=args.root, uv=args.uv
+    )
     print(requirements.read_text(encoding="utf-8"), end="")
     return 0
 

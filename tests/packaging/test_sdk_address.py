@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import create
-from test_install_scripts import _copy_of_the_checkout
+from tests.packaging.test_install_scripts import _copy_of_the_checkout
 
 REPO = Path(__file__).resolve().parent.parent.parent
 SDK = REPO / "packages" / "nanoapp-sdk"

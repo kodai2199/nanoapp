@@ -162,6 +162,7 @@ class Instruments(Bridge):
         )
         shell.gate = self.request
         settings.report = self._refuse
+        settings.reopen_loses = self._life.runs_waiting
         shell.projectChanged.connect(self._life.project_moved)
         shell.userChanged.connect(self._life.sync)
         settings.showSimulatedChanged.connect(self._life.sync)
@@ -237,7 +238,7 @@ class Instruments(Bridge):
         """Read the plugin folders again: the instruments are reopened through the usual gate
         (outputs zeroed first). Nothing happens while a way out is waiting, the instruments close or a job
         (an open, say) is running: pressed twice, it reloads once.
-        A run going or the queue on: refused `in-run`."""
+        A run going or the queue on: refused `in-run`; runs waiting: `queue-waiting`."""
         self._life.reload()
 
     @action("now", result=float, nothing=0.0)

@@ -458,11 +458,21 @@ class Life:
             log.exception("The run was not read for reloading")
             return True  # unknown: not now
 
+    def runs_waiting(self) -> bool:
+        """Runs wait in the queue: reopening the instruments would close it and lose them."""
+        try:
+            queue = self._hub.queue
+            return queue is not None and bool(queue.view().entries)
+        except Exception:
+            log.exception("The queue was not read before reopening")
+            return True  # unknown: not now
+
     def reload(self) -> None:
         """Read the plugin folders again: the instruments are reopened through the usual gate
         (outputs zeroed first). Nothing happens while a way out is waiting, the instruments close or a job
         (an open, say) is running: pressed twice, it reloads once.
-        A run going or the queue on: refused `in-run`."""
+        A run going or the queue on: refused `in-run`; runs waiting in a queue that is held
+        or off: refused `queue-waiting`."""
         if (
             self._shut
             or self._phase
@@ -473,6 +483,8 @@ class Life:
             return
         if self._in_run():  # not a way out the run gate would ask about: refused
             refuse("in-run")
+        if self.runs_waiting():
+            refuse("queue-waiting")
         self._parked = None
         self._problems.clear_open()
         if not self.request(lambda: None):

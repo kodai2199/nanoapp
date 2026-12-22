@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QMetaObject, Qt, QUrl
 from PySide6.QtQml import QQmlComponent, qmlEngine
 
 from nanoapp.bridges.base import said
@@ -80,6 +80,30 @@ def test_the_sheet_opens_over_any_page_and_leaves_the_page_as_it_was(
     page.screen.shown.key(Qt.Key.Key_Escape)
     until(lambda: not is_open(page), what="the sheet closed")
     assert page.screen.shown.bridges.shell.section == "instruments"
+
+
+def test_the_list_opened_as_the_sheet_fades_keeps_the_focus(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    queue_list = page.screen.find("queueList")
+    window = page.screen.shown.window
+    page.screen.shown.key(Qt.Key.Key_Escape)
+    assert sheet(page).property("visible"), "the sheet was still fading"
+    QMetaObject.invokeMethod(queue_list.item(), "open")
+    until(lambda: not sheet(page).property("visible"), what="the sheet gone")
+    page.screen.shown.settle()
+    assert queue_list.property("opened")
+
+    def in_the_list() -> bool:
+        content = queue_list.property("contentItem")
+        item = window.activeFocusItem()
+        while item is not None and item != content:
+            item = item.parentItem()
+        return item is not None
+
+    assert in_the_list(), window.activeFocusItem().objectName()
 
 
 def field_labels(card: Any) -> list[str]:

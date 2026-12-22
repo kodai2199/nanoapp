@@ -156,6 +156,7 @@ COMPONENTS: dict[str, str] = {
         "AppScroller { width: 200; height: 100; contentHeight: 400\n"
         '    Rectangle { width: 200; height: 400; color: "transparent" } }'
     ),
+    "FocusReturn": "Popup { id: host; property var back: FocusReturn { popup: host } }",
 }
 
 

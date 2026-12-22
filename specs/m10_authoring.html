@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M10 Authoring tools</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>
+pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}
+/* The app, drawn in its own light theme. */
+.app{background:#fff;color:#111827;font:13px/1.4 Inter,system-ui,sans-serif;border:1px solid #d1d5db;border-radius:12px;padding:16px;overflow-x:auto}
+.app *{box-sizing:border-box}
+.app .card-h{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;margin-bottom:14px}
+.app .f{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+.app .f>label{color:#4b5563;font-size:12.5px}
+.app .in{height:34px;border:1px solid #d1d5db;border-radius:8px;display:flex;align-items:center;padding:0 10px;background:#fff}
+.app .in.bad{border-color:#dc2626}
+.app .err{color:#dc2626;font-size:12px}
+.app .warn{color:#b45309}
+.app .note{color:#4b5563;font-size:12.5px}
+.app .btn{display:inline-grid;place-items:center;height:34px;padding:0 14px;border-radius:8px;border:1px solid #d1d5db;background:#fff;font-weight:600;white-space:nowrap}
+.app .btn.primary{background:#047857;border-color:#047857;color:#fff}
+.app .btn.off{opacity:.45}
+.app .new{outline:2px solid #f59e0b;outline-offset:3px;border-radius:6px}
+.app .dlg{max-width:620px;border:1px solid #d1d5db;border-radius:12px;padding:18px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.app .pick{border:1px solid #d1d5db;border-radius:8px;padding:10px 12px;margin-bottom:8px}
+.app .pick.on{border:2px solid #047857;padding:9px 11px}
+.app .bar{display:flex;flex-wrap:wrap;gap:8px}
+.app .bar.end{justify-content:flex-end;margin-top:14px}
+.app .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;border-top:1px solid #e5e7eb;padding:12px 0}
+.app .row>.wide{grid-column:1/-1}
+.app .banner{border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:10px 12px;display:flex;gap:14px;align-items:center;justify-content:space-between}
+.app .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.cap{font-size:13px;opacity:.75;margin-top:6px}
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M10</span><span class="badge badge-warning">Version 0.1</span><span class="badge badge-warning">Draft</span><span class="badge badge-outline">22 Dec 2026</span><span class="badge badge-outline">Needs M6, M9.2</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M10 · Authoring tools</h1>
+  <p class="text-xl opacity-90 max-w-3xl">A physicist who has never seen NanoApp's code writes a working experiment. The app makes the first version from an example, reads the file again each time it is saved, and says which line is wrong when one is.</p>
+  <div class="alert alert-warning max-w-4xl"><span><b>Draft for review.</b> Giulio is away and has delegated the choices of this spec. There are no open questions: each choice he might have wanted to make is in <a class="link" href="#decisions">Decided for Giulio</a>, with what it costs to change.</span></div>
+</header>
+
+<section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in four lines</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>What it is</th><th>Built on</th></tr></thead>
+    <tbody>
+      <tr><th>Examples</th><td>Three small working plugins: an experiment, an instrument driver and an analysis. The same files are the template you start from, the gallery you choose in, and the code the guide shows.</td><td>the guide's IV curve, in <code class="p">guide/code/first-experiment</code></td></tr>
+      <tr><th>New plugin…</th><td>One dialog: choose an example, give it a name. The app writes the folder and prepares it. No terminal, no hand-written <code class="p">pyproject.toml</code>. The command line does the same from the same code.</td><td>Settings › Plugins, the plugins folder of the user</td></tr>
+      <tr><th>Read again on save</th><td>The app notices a saved file within a few seconds, brings the plugin's description up to date and shows the new form. A mistake is shown with file and line.</td><td><code class="p">nanoapp_sdk sync</code>, the environments, the Plugins jobs</td></tr>
+      <tr><th>Guide</th><td>The author pages start from <b>New plugin…</b>, in English and Italian.</td><td><code class="p">guide/*/write</code></td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">Two words used throughout. The <b>manifest</b> is the generated part of a plugin's <code class="p">pyproject.toml</code>: it describes the form, so that the app can draw it without running the author's code. The <b>environment</b> is the plugin's own Python, in <code class="p">.venv</code> inside its folder.</p>
+</section>
+
+<section class="space-y-4" id="who"><h2 class="text-2xl font-bold">Who it is for, and why</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>The author</b> is a physicist who can write a loop in Python. They do not know what an environment, a lock file or a manifest is, and should not need to.</li>
+    <li><b>Today</b> they need a terminal, <code class="p">uv</code> and <code class="p">git</code>, a <code class="p">pyproject.toml</code> written by hand, and one command after every edit of the form. Forgetting that command gives a refusal that names a command.</li>
+    <li><b>Done when</b> (roadmap): a physicist who has never seen the code adds a working experiment by following the guide. This is article A1, "authors write only Python".</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="walk"><h2 class="text-2xl font-bold">The author's walk</h2>
+  <div class="grid lg:grid-cols-2 gap-6">
+    <div>
+      <h3 class="font-bold mb-2">From nothing to a first run</h3>
+      <ol class="list-decimal pl-6 space-y-1">
+        <li>Settings › Plugins › <b>New plugin…</b></li>
+        <li>Choose "IV curve", type "Diode test", press <b>Create</b>.</li>
+        <li>The row "Diode test" appears at once and says "Preparing…". It needs the network the first time.</li>
+        <li>It says "Ready". Press <b>Show folder</b> and open <code class="p">iv_curve.py</code> in any editor.</li>
+        <li>On Instruments, turn on the simulated instruments and add the simulated source meter; or use a real one.</li>
+        <li>On Experiments, open "Diode test", give <code class="p">smu</code> a channel, press <b>Start</b>. Points are drawn, the run is stored.</li>
+      </ol>
+    </div>
+    <div>
+      <h3 class="font-bold mb-2">Edit, save, start once more</h3>
+      <ol class="list-decimal pl-6 space-y-1">
+        <li>Add a parameter <code class="p">wait</code> to the function and save.</li>
+        <li>Within a few seconds the open form shows the new field. What was typed in the other fields is still there.</li>
+        <li>Press <b>Start</b>. The new code runs.</li>
+        <li>Leave a bracket open and save. The form says <code class="p">iv_curve.py:14: SyntaxError: '(' was never closed</code>, and Start is off.</li>
+        <li>Close the bracket and save. The message goes and Start is back.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">Rules for this milestone</h2>
+  <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
+    <li><b>The author's files are theirs.</b> The app writes only three things in a plugin folder: the generated part of <code class="p">pyproject.toml</code>, <code class="p">uv.lock</code>, and what is inside <code class="p">.venv</code>.</li>
+    <li><b>Only the author's own plugins are read again on save:</b> those in the user's plugins folder and those added with "Add from a folder…". Plugins that come with NanoApp, from Git or from a checkout are never touched by this.</li>
+    <li><b>The files on disk are live.</b> Each run starts a new worker from the folder, so waiting to read a file again protects nothing by itself. Every place that starts code compares the files first (R9, R13).</li>
+    <li><b>Nothing that is going is changed.</b> A run, an analysis or a connected instrument keeps the code it started with until it ends.</li>
+    <li><b>One broken plugin stops only itself.</b></li>
+    <li><b>The app still never imports plugin code</b> (A6). Reading is done by the plugin's own Python, in a separate process.</li>
+  </ol>
+</section>
+
+<section class="space-y-4" id="examples"><h2 class="text-2xl font-bold">The examples</h2>
+  <p class="max-w-4xl">They live once, in <code class="p">packages/nanoapp-core/src/nanoapp_core/examples/</code>, so the installed app carries them with no extra step. <code class="p">guide/code/first-experiment</code> moves there. The three fit together: the driver gives an instrument, the experiment makes a run with it, the analysis reads that run.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Example</th><th>Files</th><th>What it shows</th><th>In the guide</th></tr></thead>
+    <tbody>
+      <tr><th>IV curve<br><span class="opacity-70 font-normal">experiment</span></th><td><code class="p">iv_curve.py</code>, <code class="p">test_iv_curve.py</code>, <code class="p">pyproject.toml</code></td><td>One loop, three parameters, one instrument, one plot. Today's sample, unchanged.</td><td>Your first experiment</td></tr>
+      <tr><th>Pretend meter<br><span class="opacity-70 font-normal">driver</span></th><td><code class="p">pretend_meter.py</code>, <code class="p">test_pretend_meter.py</code>, <code class="p">pyproject.toml</code></td><td>A one-channel source meter. A small class <code class="p">Link</code> stands in for the cable and a 1 kΩ load, and it respects the current limit. To drive a real instrument the author replaces <code class="p">Link</code>. It is declared <code class="p">simulated=True</code>, so its runs are never taken for real ones. <code class="p">connect</code> changes no output.</td><td>A driver (its first example; today that part is a skeleton that does not run)</td></tr>
+      <tr><th>Peak current<br><span class="opacity-70 font-normal">analysis</span></th><td><code class="p">peak_current.py</code>, <code class="p">test_peak_current.py</code>, <code class="p">pyproject.toml</code></td><td>Reads <code class="p">v</code> and <code class="p">i</code> of one or more IV curves and gives the largest current of each.</td><td>Writing an analysis (its smallest example)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl"><b>What creation changes in the copy.</b> The project name in <code class="p">pyproject.toml</code>; the shown name, both in the <code class="p">.py</code> file and in the generated part; the line that says where the SDK comes from. The guide's marker lines (<code class="p"># --8&lt;--</code>) are left out. Files and functions keep their names, so the guide's text fits what the author sees.</p>
+  <p class="max-w-4xl"><b>Where the SDK comes from.</b> An installed app writes the address of the SDK file attached to its own release:</p>
+<pre class="code">[tool.uv.sources]
+nanoapp-sdk = { url = "https://github.com/kodai2199/nanoapp/releases/download/v&lt;app&gt;/nanoapp_sdk-&lt;sdk&gt;-py3-none-any.whl" }</pre>
+  <p class="max-w-4xl">It needs no <code class="p">git</code>, never moves under the author, and works on a colleague's computer. An app started from a checkout writes the path of that checkout's SDK instead. The stored examples carry a path to the SDK beside them, which creation always replaces; the guide shows the address, not that path.</p>
+</section>
+
+<section class="space-y-4" id="reading"><h2 class="text-2xl font-bold">How a plugin is read again</h2>
+  <h3 class="font-bold">Noticing a save</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Once a second, away from the window's thread, the app makes a <b>fingerprint</b> of each of the author's plugins: a hash of the contents of its <code class="p">.py</code> files, <code class="p">strings.toml</code>, <code class="p">pyproject.toml</code> and <code class="p">uv.lock</code>. The generated part of <code class="p">pyproject.toml</code> does not count, so the app's own writing there is not taken for an edit. Folders whose name starts with a dot, and <code class="p">__pycache__</code>, are skipped.</li>
+    <li>It acts when the fingerprint differs from the last one read <b>and</b> two in a row agree. So a file being written, or an editor that saves by renaming, is not read half-way. A file that cannot be opened at that moment counts as "not settled yet".</li>
+    <li>It asks nothing of the system, so it works the same on Windows, macOS, Linux and network drives. Saving without a change does nothing.</li>
+    <li>The last fingerprint read is kept in <code class="p">.venv/nanoapp-read</code>, so an edit made while the app was closed is noticed at the next start. A plugin that was never prepared is not built at start: its first opening does that, as today.</li>
+  </ul>
+  <h3 class="font-bold">One reading</h3>
+  <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
+    <li>Prepare the environment, only if the author's part of <code class="p">pyproject.toml</code> or <code class="p">uv.lock</code> changed. When the lock file is missing or no longer fits, run <code class="p">uv lock</code> first. Today any change of <code class="p">pyproject.toml</code> counts, the generated part included; from now on that part does not, so adding a parameter needs no network and no wait. An idle form worker of the plugin is stopped before its environment is changed (on Windows its files would be locked).</li>
+    <li>Run <code class="p">python -m nanoapp_sdk sync</code> with the plugin's own Python, with no input and at most 30 seconds.</li>
+    <li>Read the manifest and refresh Experiments, Analyses and the open form.</li>
+    <li>Keep the fingerprint taken <b>before</b> step 1. If the files differ from it by now, one more reading follows, so no save is missed.</li>
+  </ol>
+  <p class="max-w-4xl">It is a job of the Plugins page: one at a time, and Start, "Add to queue" and Continue are refused for that plugin while it goes. If it fails, <code class="p">pyproject.toml</code> stays as it was, and the same files are not tried again until they change, "Read again" is pressed or the app starts again.</p>
+  <p class="max-w-4xl"><b>Reading runs the author's file from top to bottom,</b> as Python does with any import. Code outside a function would run at every save. The guide says so in a warning, and a plugin with a driver is never read while any run is going (next section).</p>
+</section>
+
+<section class="space-y-4" id="safety"><h2 class="text-2xl font-bold">What is going on when the file is saved</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>At that moment</th><th>What happens</th><th>What the user does next</th></tr></thead>
+    <tbody>
+      <tr><th>Nothing uses the plugin</th><td>It is read at once.</td><td>Start.</td></tr>
+      <tr><th>Its form is open</th><td>Read at once. A parameter with the same name and type keeps what was typed. A new one, or one whose type changed, gets its default. One that is gone is dropped. A kept number outside new bounds is shown with the usual message under the field.</td><td>Start, or correct the field.</td></tr>
+      <tr><th>A run of it is going</th><td>The run goes on with the code it loaded. The plugin is read when the run has ended, outputs at their safe state included. Until then this plugin cannot be added to the queue.</td><td>Wait, or stop the run.</td></tr>
+      <tr><th>An analysis of it is going</th><td>The same: read when the analysis ends.</td><td>Wait, or stop it.</td></tr>
+      <tr><th>Runs of it wait in the queue</th><td>It is read. Each waiting run remembers the fingerprint it was added with. At its turn the queue finds another one and <b>waits before starting it</b>, with the reason. What was typed for that run is not changed.</td><td><b>Continue</b>, available once the plugin has been read, accepts the new code for every waiting run of this plugin; <b>Edit</b> puts the run back in the form; or remove it.</td></tr>
+      <tr><th>Its driver's instrument is connected</th><td>Nothing is touched: not the instrument, not its output, not the manifest. A banner on Instruments says the driver changed.</td><td><b>Reconnect</b>, when it suits them.</td></tr>
+      <tr><th>It has a driver, and any run is going</th><td>It waits for the end of that run, whichever plugin it belongs to: a driver file that opens its cable outside a function could disturb the measurement.</td><td>Wait, or stop the run.</td></tr>
+      <tr><th>It has a driver, none of its instruments is connected, but others are, or runs wait in the queue</th><td>It is read. The instruments still know the old list of drivers, so the same banner is shown.</td><td><b>Reconnect</b>.</td></tr>
+      <tr><th>It has a driver, no instrument at all is connected and no run waits</th><td>It is read and the list of drivers is refreshed with no question.</td><td>Add or connect the instrument.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl"><b>Reconnect</b> is the reload the Instruments page already has. In order: the usual question if an output is on, every output to 0 V, all instruments closed, the plugin read, all instruments opened again. It is refused while a run goes or <b>any run waits in the queue</b>: closing the instruments empties the queue, and today a reload with the queue off loses the waiting runs without a word. So a driver never changes under a waiting run. If the plugin cannot be read, the instruments are opened anyway and only those of this driver stay off, with the file and line as the reason. A plugin with both a driver and experiments follows the driver's rows.</p>
+</section>
+
+<section class="space-y-4" id="req"><h2 class="text-2xl font-bold">Requirements</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>Requirement</th><th>Proved by a test that</th></tr></thead>
+    <tbody>
+      <tr><th colspan="3">Creating</th></tr>
+      <tr><th>R1</th><td>The three examples exist once, in the core package, and are in its built wheel. The guide includes its code from them.</td><td>builds the wheel and finds the files; the guide check finds no second copy; a copy of each, created in a temporary folder, passes its own <code class="p">pytest</code> and <code class="p">nanoapp_sdk check</code>. No environment is ever made inside the package. ruff checks the examples for Python 3.11.</td></tr>
+      <tr><th>R2</th><td>One core function creates a plugin from an example, a name and a parent folder. It writes to a temporary folder beside the target, <code class="p">pyproject.toml</code> last, then renames it.</td><td>creates each example under a name with an accent, a quote and a backslash; <code class="p">check</code> passes with no <code class="p">sync</code>; no marker line and no old name is left.</td></tr>
+      <tr><th>R3</th><td>The folder and project name comes from the typed name: small letters <code class="p">a-z</code>, digits and "-", accents removed, at most 40 characters. The shown name stays as typed.</td><td>uses a table of names: "Diodo è 2" gives <code class="p">diodo-e-2</code>.</td></tr>
+      <tr><th>R4</th><td>Creation never writes into a folder that exists, even an empty one, and leaves nothing behind when it fails. The refusals are in <a class="link" href="#words">Words</a>, W1 to W6.</td><td>makes each case, including a disk-full error at each write, and compares the parent folder before and after.</td></tr>
+      <tr><th>R5</th><td>Creation itself needs no network. Preparing follows as a separate step, and its failure leaves a listed plugin with a next action.</td><td>creates with <code class="p">uv</code> offline: the row is there, "Could not be prepared", and "Prepare again" succeeds once the network is back.</td></tr>
+      <tr><th>R6</th><td>The SDK line is the release file's address in an installed app and a path in a checkout. The address is the name of the wheel that release builds, and the core has the app's version.</td><td>builds the release files and compares the name; compares the two versions; prepares a created plugin from a release built with a local address.</td></tr>
+      <tr><th>R7</th><td>The app makes the user's plugins folder at start if it is missing, so a new plugin appears in Experiments even while a run goes.</td><td>starts with an empty settings folder and creates a plugin during a run of another one.</td></tr>
+      <tr><th>R8</th><td>The menu of a plugin in the user's folder gains <b>Remove</b>. It asks first, then moves the folder to the system's trash, as for a Git plugin; it is refused while the plugin is in use. An idle form worker is stopped first.</td><td>removes one with a fake trash and its form open, on Windows too; is refused with a run waiting in the queue.</td></tr>
+      <tr><th colspan="3">Reading again</th></tr>
+      <tr><th>R9</th><td>A saved change to an author's plugin is read with no action. Adding a parameter reaches the form within 5 seconds of the save and uses no network. Start and "Add to queue" compare the fingerprint first: when it differs, they are refused with W12 and the reading begins at once (or with W15 when the plugin waits for the instruments, R16b).</td><td>saves in place, by rename, with CRLF and in two halves, on the three systems; adds a parameter with the network off after the first preparation, and counts no call of <code class="p">uv</code>; presses Start in the same moment as the save and sees that old description and new code never meet.</td></tr>
+      <tr><th>R10</th><td>Shipped, Git and checkout plugins are never read on save.</td><td>edits one of each and finds <code class="p">pyproject.toml</code> unchanged.</td></tr>
+      <tr><th>R11</th><td>A missing or outdated <code class="p">uv.lock</code> of an author's plugin is made by the app. For any other plugin it stays the error it is today. "Add from a folder…" also accepts a plugin that was never generated, and reads it; today it refuses.</td><td>adds a dependency to <code class="p">pyproject.toml</code> and starts a run that uses it; adds a folder with neither lock file nor generated part and starts its experiment.</td></tr>
+      <tr><th>R12</th><td>The open form keeps, resets and drops fields as in the table above. A run taken from the queue with Edit, or from a past run, follows the same rule.</td><td>renames, retypes and removes a parameter with the form open; no <code class="p">unknown-parameter</code> problem is left.</td></tr>
+      <tr><th>R13</th><td>A waiting run whose plugin's files changed is not started by itself (code <code class="p">plugin-changed</code>). Continue is off until the plugin has been read. It then accepts the files as last read, for every waiting run of that plugin; edited once more after that, the queue waits again. If the summary the user confirmed changed too, the same message shows the "Was" and "Now" lines of the files as last read, and Continue accepts both.</td><td>queues two runs, edits only the loop, runs the queue: it waits once, and starts both after Continue. Saves a new parameter while the run before is going: the queue waits once, not twice. With another edit between the two runs it waits again.</td></tr>
+      <tr><th>R14</th><td>Continue on today's "What it would run changed" also accepts the lines it showed. Now it waits again with the same message.</td><td>changes the summary, presses Continue, and the run starts with the new lines in its record.</td></tr>
+      <tr><th>R15</th><td>A plugin used by a run or an analysis that is going is read only after it has ended. Waiting runs do not delay the reading.</td><td>saves during each; the worker's process is the same to the end, <code class="p">pyproject.toml</code> is unchanged until then.</td></tr>
+      <tr><th>R16</th><td>With a driver, the last four rows of the table above hold. A reload of the instruments, by Reconnect or by today's Refresh, is refused with W18 while runs wait in the queue. No path sets an output, closes an instrument or changes the manifest of a connected driver without <b>Reconnect</b>.</td><td>saves a driver with its fake instrument at 1 V: the fake gets no call and stays at 1 V. After Reconnect it saw 0 V before it was closed, and the new code answers. With two runs waiting and the queue off, Reconnect is refused and both are still there. Saves a driver during another plugin's run: its file is not imported until the end.</td></tr>
+      <tr><th>R16b</th><td>Old driver code and a new description never meet. While the banner is shown, these are refused with W15: starting an experiment of that same plugin, connecting an instrument of it, whether by a button or by itself (opening an experiment's page connects its instruments), searching for instruments with it, and starting any run on its instrument when its manifest on disk is no longer the one the instruments were opened with (the author ran <code class="p">sync</code> by hand). Runs of other plugins on the untouched instrument go on as usual. <b>One exception, for safety:</b> when an instrument is lost during a run, the app still connects it once to bring its output to 0 V, with the files as they are; if that fails, the message is today's "not safe" one.</td><td>makes each case, and one run of another plugin on the connected instrument, which starts; loses the instrument during a run after an edit, once with a good file and once with a broken one.</td></tr>
+      <tr><th>R17</th><td>The record of a run names the fingerprint of the plugin's files (<code class="p">made_by.code</code>), and that of each driver beside its version, because an author edits many times under one version number (A9).</td><td>runs, edits, runs: same version, two fingerprints.</td></tr>
+      <tr><th colspan="3">When it is wrong</th></tr>
+      <tr><th>R18</th><td>A mistake met while importing a plugin gives the author's file and line, whatever its type: <code class="p">iv_curve.py:14: NameError: …</code>. This includes a file that calls <code class="p">exit()</code>. A file that never finishes loading is stopped after 30 seconds and named. A function or file renamed without its line in <code class="p">pyproject.toml</code> says which line to change (W19). For an author's plugin no message in the app sends the user to a terminal: "manifest no longer matches" and "not generated" point to "Read again".</td><td>uses a table of broken files: syntax, unknown name, missing library, wrong declaration, <code class="p">exit()</code>, endless loop, renamed function, renamed file.</td></tr>
+      <tr><th>R19</th><td>While a plugin cannot be read it stays listed, with the reason on its row, its experiment and its form, and Start is off. Everything else works.</td><td>breaks one of two plugins and runs the other; repairs the first and runs it.</td></tr>
+      <tr><th>R20</th><td><code class="p">sync</code> writes the file whole or not at all, and never over a newer save: if <code class="p">pyproject.toml</code> changed since it was read, it starts over from the new text. If another program has the file locked (Windows), it tries for two seconds, then leaves the file as it was and says W20. This is in the SDK (0.13.1), which runs in the plugin's own environment; so the app never runs <code class="p">sync</code> by itself with an older one (R21).</td><td>changes the file between the read and the write; stops the process at the write; keeps the file locked on Windows.</td></tr>
+      <tr><th>R21</th><td>An author's plugin whose SDK is too old for this app, or older than 0.13.1 when it must be read again, says so with the two lines to put in <code class="p">pyproject.toml</code> (W16). Saving them mends it. Until then a plugin that worked goes on working as it was last generated.</td><td>uses an environment with SDK 0.13.0 and one with an older protocol number, sees no <code class="p">sync</code>, and applies the lines shown.</td></tr>
+      <tr><th colspan="3">Command line, guide, access</th></tr>
+      <tr><th>R22</th><td><code class="p">python -m nanoapp_core new</code> lists the examples. <code class="p">… new &lt;example&gt; "&lt;name&gt;" [--to FOLDER]</code> creates one and prepares it, with the app's own function; without <code class="p">--to</code>, in the user's plugins folder.</td><td>compares the folder it makes, byte for byte, with the one the app makes.</td></tr>
+      <tr><th>R23</th><td>The installed <code class="p">nanoapp</code> command passes every core command on (<code class="p">nanoapp new</code>, <code class="p">nanoapp run</code>, …), looking in the app's own plugin folders when <code class="p">--plugins</code> is not given. No window opens. The options it has today stay.</td><td>runs each command from an installed wheel in an empty folder.</td></tr>
+      <tr><th>R24</th><td>The guide pages below follow the new walk, in English and Italian, and every command and file on them is tested.</td><td>extends the guide checks and the guide walk, drawing included.</td></tr>
+      <tr><th>R25</th><td>Everything new is in English and Italian, reachable by keyboard, and named for screen readers. "New plugin…" is also in the finder and in the empty state of Experiments.</td><td>does the walk with keys only, in both languages.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="mockups"><h2 class="text-2xl font-bold">Screens</h2>
+  <p class="cap">Orange outlines mark what is new.</p>
+
+  <h3 class="font-bold">New plugin</h3>
+  <div class="app"><div class="dlg">
+    <div class="card-h">New plugin</div>
+    <div class="note" style="margin-bottom:8px">Start from an example. It works as it is; then change it.</div>
+    <div class="pick on"><b>IV curve</b> · experiment<br><span class="note">Sets a voltage, reads the current, repeats.</span></div>
+    <div class="pick"><b>Pretend meter</b> · instrument driver<br><span class="note">A source meter with no cable. Replace one class to drive yours.</span></div>
+    <div class="pick"><b>Peak current</b> · analysis<br><span class="note">Reads finished IV curves and gives the largest current of each.</span></div>
+    <div class="f" style="margin-top:14px"><label>Name</label><div class="in">Diode test</div><span class="note">Folder: <span class="mono">C:\Users\anna\AppData\Roaming\NanoApp\plugins\diode-test</span></span></div>
+    <div class="bar end"><span class="btn">Cancel</span><span class="btn primary">Create</span></div>
+  </div></div>
+  <p class="cap">Opens with "IV curve" chosen and the cursor in Name. Up and Down change the example, Enter creates, Esc cancels.</p>
+
+  <h3 class="font-bold">Settings › Plugins</h3>
+  <div class="app">
+    <div class="bar" style="margin-bottom:12px"><span class="btn primary new">New plugin…</span><span class="btn">Add from a folder…</span><span class="btn">Add from Git…</span><span class="btn">Browse…</span><span class="btn">Look for updates</span></div>
+    <div class="row"><div><b>Diode test</b><br><span class="note">Your plugins folder · v0.1.0</span></div><div>Ready &nbsp; <span class="btn new">Show folder</span> &nbsp; ⋯</div></div>
+    <div class="row"><div><b>Hall bar</b><br><span class="note">Folder · v0.1.0 · D:\code\hall-bar</span></div><div class="err">Its code has a mistake &nbsp; <span class="btn new">Show folder</span> &nbsp; ⋯</div>
+      <div class="wide err mono">hall_bar.py:14: SyntaxError: '(' was never closed</div><div class="wide note">Correct the file and save it: NanoApp reads it again by itself.</div></div>
+    <div class="row"><div><b>Gate leak</b><br><span class="note">Your plugins folder · v0.1.0</span></div><div class="warn">Changed; read when the run ends &nbsp; ⋯</div></div>
+  </div>
+  <p class="cap">The ⋯ menu of an author's plugin gains "Read again"; in the user's plugins folder also "Remove".</p>
+
+  <h3 class="font-bold">Experiments: a form whose file has a mistake, and the queue</h3>
+  <div class="app">
+    <div class="card-h">Hall bar</div>
+    <div class="new" style="padding:8px"><div class="err"><b>Its code has a mistake.</b> <span class="mono">hall_bar.py:14: SyntaxError: '(' was never closed</span></div><div class="note">Correct the file and save it: NanoApp reads it again by itself.</div></div>
+    <div class="bar" style="margin-top:14px"><span class="btn primary off">Start</span><span class="btn off">Add to queue</span><span class="btn">Show folder</span></div>
+  </div>
+  <div class="app">
+    <div class="card-h">Runs queue</div>
+    <div class="warn new" style="padding:4px 8px">The code of “Diode test” changed since this run was queued. Continue runs it with the new code.</div>
+    <div class="bar" style="margin-top:14px"><span class="btn">Continue</span><span class="btn">Clear the queue</span></div>
+    <div class="row" style="margin-top:12px"><div>Diode test · Start voltage −1 V</div><div>⋯</div></div>
+  </div>
+
+  <h3 class="font-bold">Instruments</h3>
+  <div class="app"><div class="banner new"><span>The driver plugin “Pretend meter” changed. Reconnect the instruments to use it: every output goes to 0 V first.</span><span class="btn">Reconnect</span></div></div>
+</section>
+
+<section class="space-y-4" id="states"><h2 class="text-2xl font-bold">States</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>State</th><th>What is shown</th><th>Next action</th></tr></thead>
+    <tbody>
+      <tr><th colspan="3">New plugin dialog</th></tr>
+      <tr><td>Opened, no name</td><td>The three examples; Create is off</td><td>Type a name, or Cancel</td></tr>
+      <tr><td>Name typed</td><td>The folder it will make</td><td>Create</td></tr>
+      <tr><td>Name refused</td><td>W1 to W4 under the field; Create is off</td><td>Another name</td></tr>
+      <tr><td>Creating</td><td>"Creating…"; the buttons are off (well under a second)</td><td>None needed</td></tr>
+      <tr><td>Could not be written</td><td>W5 or W6 in the dialog; name and choice are kept</td><td>Create once more, or Cancel</td></tr>
+      <tr><td>Created</td><td>The dialog closes; the new row has the focus and W7 is said</td><td>Show folder; Experiments</td></tr>
+      <tr><td>Another Plugins job is going</td><td>The files are made; the row says "To prepare", then "Preparing…" when its turn comes</td><td>None needed</td></tr>
+      <tr><th colspan="3">Row of an author's plugin</th></tr>
+      <tr><td>Ready</td><td>"Ready"</td><td>Show folder</td></tr>
+      <tr><td>Being read</td><td>"Reading…", or "Preparing…" with progress when the environment changes</td><td>None needed</td></tr>
+      <tr><td>Waits for a run or an analysis</td><td>W8</td><td>None needed, or stop the run</td></tr>
+      <tr><td>Waits for the instruments</td><td>W9</td><td>Open the instruments (button)</td></tr>
+      <tr><td>Mistake in the code</td><td>W10, the file and line, W11</td><td>Correct and save; Show folder; Read again</td></tr>
+      <tr><td>Offline, or the build failed</td><td>"Could not be prepared" and today's reason</td><td>Prepare again (button)</td></tr>
+      <tr><td>Never generated</td><td>"Not generated"</td><td>Read again (button)</td></tr>
+      <tr><td><code class="p">pyproject.toml</code> cannot be read</td><td>"Its manifest cannot be read" and the line</td><td>Correct and save; Show folder</td></tr>
+      <tr><td>SDK too old</td><td>W16 with the two lines and "Copy"</td><td>Paste them in and save</td></tr>
+      <tr><td><code class="p">pyproject.toml</code> is locked by another program</td><td>W20</td><td>Close it there, then Read again (button)</td></tr>
+      <tr><td>Folder gone</td><td>The row goes, as today</td><td>New plugin…, or Add from a folder…</td></tr>
+      <tr><th colspan="3">Experiments: card and open form</th></tr>
+      <tr><td>No experiments</td><td>"No experiments installed yet"</td><td>New plugin… (new); Open folder; Refresh</td></tr>
+      <tr><td>Being read</td><td>The form stays; Start says W12</td><td>Wait a moment</td></tr>
+      <tr><td>Read</td><td>The new form, what was typed kept</td><td>Start</td></tr>
+      <tr><td>Mistake in the code</td><td>W10, the file and line, W11; Start and Add to queue are off</td><td>Correct and save; Show folder</td></tr>
+      <tr><td>The experiment is no longer in the file</td><td>The form closes with W13</td><td>Choose another experiment</td></tr>
+      <tr><th colspan="3">Queue</th></tr>
+      <tr><td>Files changed, not read yet</td><td>W14 and "Reading…"; Continue is off</td><td>Wait a moment; Edit; Remove; Clear the queue</td></tr>
+      <tr><td>Files changed, but the plugin also has a driver that waits for Reconnect</td><td>W15 and W18; Continue is off for this run</td><td>Edit or Remove its waiting runs, or Clear the queue; then Reconnect</td></tr>
+      <tr><td>Files changed and read</td><td>W14, and "Was" and "Now" lines when the summary changed</td><td>Continue; Edit; Remove; Clear the queue</td></tr>
+      <tr><td>A parameter is gone or no longer fits</td><td>Today's "Cannot start: …" with the field</td><td>Edit (the form drops or marks it); Remove</td></tr>
+      <tr><td>Mistake in the code</td><td>"Cannot start: " and the file and line</td><td>Correct and save, then Continue</td></tr>
+      <tr><th colspan="3">Instruments</th></tr>
+      <tr><td>A driver changed or is new</td><td>W15</td><td>Reconnect</td></tr>
+      <tr><td>The same, while a run goes</td><td>W15; Reconnect is off and today's reason is beside it</td><td>Wait, or stop the run</td></tr>
+      <tr><td>The same, while runs wait in the queue</td><td>W15; Reconnect is off, with W18</td><td>Open the queue (button): run them or clear it</td></tr>
+      <tr><td>Reconnecting</td><td>"Opening the instruments…", as today</td><td>None needed</td></tr>
+      <tr><td>The driver has a mistake</td><td>The other instruments open; its own say the file and line</td><td>Correct and save, then Reconnect</td></tr>
+      <tr><td>A new simulated driver, simulated instruments hidden</td><td>W7 adds: "It is listed with the simulated instruments."</td><td>Show simulated instruments (button)</td></tr>
+      <tr><th colspan="3">Analysis</th></tr>
+      <tr><td>Being read, or a mistake</td><td>As for an experiment, in the analysis form</td><td>Wait; or correct and save</td></tr>
+      <tr><td>Going while its file is saved</td><td>The analysis goes on; the plugin's row says W8</td><td>None needed</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="words"><h2 class="text-2xl font-bold">Words</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>When</th><th>English</th><th>Italian</th></tr></thead>
+    <tbody>
+      <tr><td></td><td>Buttons</td><td>New plugin… · Create · Creating… · Read again · Reconnect · Reading…</td><td>Nuovo plugin… · Crea · Creazione… · Rileggi · Riconnetti · Lettura…</td></tr>
+      <tr><td></td><td>Dialog</td><td>Start from an example. It works as it is; then change it.</td><td>Si parte da un esempio. Funziona così com’è; poi lo si modifica.</td></tr>
+      <tr><td></td><td>Examples</td><td>experiment: Sets a voltage, reads the current, repeats.<br>instrument driver: A source meter with no cable. Replace one class to drive yours.<br>analysis: Reads finished IV curves and gives the largest current of each.</td><td>esperimento: Imposta una tensione, legge la corrente, ripete.<br>driver di strumento: Un source meter senza cavo. Basta sostituire una classe per pilotare il proprio.<br>analisi: Legge curve IV finite e dà la corrente massima di ciascuna.</td></tr>
+      <tr><td>W1</td><td>No usable letter</td><td>Use at least one letter from a to z, or a digit.</td><td>Serve almeno una lettera dalla a alla z, o una cifra.</td></tr>
+      <tr><td>W2</td><td>Reserved by the system or by Python tools (<code class="p">con</code>, <code class="p">nanoapp-sdk</code>, <code class="p">pytest</code>)</td><td>“{name}” is a reserved name. Choose another.</td><td>“{name}” è un nome riservato. Sceglierne un altro.</td></tr>
+      <tr><td>W3</td><td>A plugin has that name</td><td>There is already a plugin named “{name}”. Choose another name.</td><td>Esiste già un plugin di nome “{name}”. Scegliere un altro nome.</td></tr>
+      <tr><td>W4</td><td>The folder exists</td><td>The folder {folder} already exists. Nothing was written. Choose another name.</td><td>La cartella {folder} esiste già. Non è stato scritto nulla. Scegliere un altro nome.</td></tr>
+      <tr><td>W5</td><td>Disk full</td><td>The disk is full. Nothing was created. Free some space and try again.</td><td>Il disco è pieno. Non è stato creato nulla. Liberare spazio e riprovare.</td></tr>
+      <tr><td>W6</td><td>Any other write error</td><td>{folder} cannot be written: {detail}. Nothing was created.</td><td>Non si può scrivere in {folder}: {detail}. Non è stato creato nulla.</td></tr>
+      <tr><td>W7</td><td>Created</td><td>Created “{name}”. Open its folder to edit it; NanoApp reads it again at every save.</td><td>Creato “{name}”. Aprire la cartella per modificarlo; NanoApp lo rilegge a ogni salvataggio.</td></tr>
+      <tr><td></td><td>added for a simulated driver</td><td>It is listed with the simulated instruments.</td><td>È elencato tra gli strumenti simulati.</td></tr>
+      <tr><td>W8</td><td>Waits for a run / an analysis</td><td>Changed; read when the run ends · Changed; read when the analysis ends</td><td>Modificato; riletto a fine misura · Modificato; riletto a fine analisi</td></tr>
+      <tr><td>W9</td><td>Waits for the instruments</td><td>Changed; reconnect the instruments to use it</td><td>Modificato; riconnettere gli strumenti per usarlo</td></tr>
+      <tr><td>W10</td><td>Mistake in the code</td><td>Its code has a mistake</td><td>Il suo codice ha un errore</td></tr>
+      <tr><td></td><td>never finishes loading</td><td>{file} did not finish loading in 30 seconds. Look for a loop outside a function.</td><td>{file} non ha finito di caricarsi in 30 secondi. Cercare un ciclo fuori da una funzione.</td></tr>
+      <tr><td>W11</td><td>under W10</td><td>Correct the file and save it: NanoApp reads it again by itself.</td><td>Correggere il file e salvarlo: NanoApp lo rilegge da solo.</td></tr>
+      <tr><td>W12</td><td>Start or Add while it is read</td><td>{plugin} was just edited and is being read again. Try again in a moment.</td><td>{plugin} è appena stato modificato e viene riletto. Riprovare tra un momento.</td></tr>
+      <tr><td></td><td>Add while a run uses it</td><td>{plugin} was edited while it is in use. It can be queued when the run ends.</td><td>{plugin} è stato modificato mentre è in uso. Si può mettere in coda a fine misura.</td></tr>
+      <tr><td>W13</td><td>The experiment is gone</td><td>“{name}” is no longer in its plugin.</td><td>“{name}” non è più nel suo plugin.</td></tr>
+      <tr><td>W14</td><td>Waiting run, files changed</td><td>The code of “{plugin}” changed since this run was queued. Continue runs it with the new code.</td><td>Il codice di “{plugin}” è cambiato da quando la misura è in coda. Continua la esegue con il codice nuovo.</td></tr>
+      <tr><td>W15</td><td>Driver changed / new</td><td>The driver plugin “{name}” changed. Reconnect the instruments to use it: every output goes to 0 V first.<br>The driver plugin “{name}” is new. Reconnect the instruments to list it: every output goes to 0 V first.</td><td>Il plugin driver “{name}” è cambiato. Riconnettere gli strumenti per usarlo: prima ogni uscita va a 0 V.<br>Il plugin driver “{name}” è nuovo. Riconnettere gli strumenti per elencarlo: prima ogni uscita va a 0 V.</td></tr>
+      <tr><td>W16</td><td>SDK too old</td><td>This plugin uses an SDK older than this NanoApp. Put these two lines in its pyproject.toml and save: {lines}</td><td>Questo plugin usa un SDK più vecchio di questo NanoApp. Mettere queste due righe nel suo pyproject.toml e salvare: {lines}</td></tr>
+      <tr><td>W17</td><td>Remove, asked first</td><td>Remove “{name}”? Its folder, with your code, goes to the trash.</td><td>Rimuovere “{name}”? La cartella, con il codice, va nel cestino.</td></tr>
+      <tr><td>W18</td><td>Reload with runs waiting</td><td>Runs are waiting in the queue, and reconnecting would lose them. Run them or clear the queue first.</td><td>Ci sono misure in coda, e riconnettendo andrebbero perse. Prima eseguirle o svuotare la coda.</td></tr>
+      <tr><td>W19</td><td>The file or function of an entry is not there</td><td>pyproject.toml, line {line}: “{entry}” is not in the plugin. If you renamed it, write the new name there.</td><td>pyproject.toml, riga {line}: “{entry}” non è nel plugin. Se è stato rinominato, scrivere lì il nome nuovo.</td></tr>
+      <tr><td>W20</td><td>File locked</td><td>pyproject.toml is in use by another program, so NanoApp could not update it. Close it there, then press Read again.</td><td>pyproject.toml è in uso da un altro programma e NanoApp non ha potuto aggiornarlo. Chiuderlo lì, poi premere Rileggi.</td></tr>
+      <tr><td>W21</td><td>Manifest out of date, author's plugin</td><td>“{name}” has not been read since its last change. Press Read again in Settings › Plugins.</td><td>“{name}” non è stato riletto dopo l’ultima modifica. Premere Rileggi in Impostazioni › Plugin.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">What Python says (the part after file and line) stays in English, as Python wrote it. The command line prints the English sentence as its one <code class="p">error:</code> line and returns 1. If <code class="p">nanoapp new</code> made the files but could not prepare them, it says both.</p>
+</section>
+
+<section class="space-y-4" id="guide"><h2 class="text-2xl font-bold">Guide pages that change</h2>
+  <p class="max-w-4xl">Each in <code class="p">guide/en</code> and <code class="p">guide/it</code>, with new pictures of the dialog and the row.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Page</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td><code class="p">write/index.md</code></td><td>Starts from New plugin…. The three examples, and that they may be copied freely.</td></tr>
+      <tr><td><code class="p">write/first-experiment.md</code></td><td>The walk of this spec: create, run in the app, edit, save. The explanations of parameters, roles, columns and plots stay. "Without the app" keeps the commands of today, starting with <code class="p">nanoapp new</code>. A short list of common mistakes with the message each gives, and the warning that code outside a function runs at every save.</td></tr>
+      <tr><td><code class="p">write/driver.md</code></td><td>Opens with Pretend meter, whole and running, then "replace <code class="p">Link</code> with your instrument". Reconnect after an edit. The rest stays.</td></tr>
+      <tr><td><code class="p">write/analysis.md</code></td><td>The smallest analysis is the example.</td></tr>
+      <tr><td><code class="p">write/testing.md</code></td><td>Each example has a test to start from. The SDK line, and how to change it for a newer app.</td></tr>
+      <tr><td><code class="p">use/plugins.md</code></td><td>New plugin…, the new states, Read again, Remove; what the app writes in an author's folder.</td></tr>
+      <tr><td><code class="p">use/instruments.md</code>, the queue's page</td><td>The Reconnect banner; the "code changed" message and Continue.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="evidence"><h2 class="text-2xl font-bold">What the code does today</h2>
+  <p class="max-w-4xl">Read on 22 December, on <code class="p">master</code> at 0.3.1. Core files are in <code class="p">packages/nanoapp-core/src/nanoapp_core</code>, bridges in <code class="p">src/nanoapp/bridges</code>, SDK files in <code class="p">packages/nanoapp-sdk/src/nanoapp_sdk</code>.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Fact</th><th>Where</th><th>So</th></tr></thead>
+    <tbody>
+      <tr><td>The user's plugins folder is already searched, when it exists.</td><td>core <code class="p">settings.py:297-343</code></td><td>R7: make it at start</td></tr>
+      <tr><td>Every run starts a new worker and reads the plugins from disk.</td><td>core <code class="p">runner.py:513</code>, <code class="p">1224-1241</code></td><td>R9, R13</td></tr>
+      <tr><td>At its turn a queued run is checked against today's manifest and its confirmed summary. A change only in the code is not noticed.</td><td>core <code class="p">runqueue.py:798-854</code></td><td>R13</td></tr>
+      <tr><td>Continue clears the wait but not its cause, so a changed summary makes the queue wait again.</td><td>core <code class="p">runqueue.py:650-657</code>, <code class="p">811-822</code>; <code class="p">queuestate.py:523-528</code></td><td>R14</td></tr>
+      <tr><td>A form worker is started again when a <code class="p">.py</code> file changes, by date and size.</td><td>core <code class="p">formcheck.py:725-822</code></td><td>One fingerprint replaces this one</td></tr>
+      <tr><td>The open form takes a new description but keeps every old field.</td><td><code class="p">run/form.py:414-422</code>; SDK <code class="p">values.py:381-402</code></td><td>R12</td></tr>
+      <tr><td>The environment is tied to all of <code class="p">pyproject.toml</code>, generated part included.</td><td>core <code class="p">environments.py:156-178</code></td><td>Leave the generated part out, so an edit of the form rebuilds nothing</td></tr>
+      <tr><td>Closing the instruments always closes the queue; a reload only checks that the queue is not on.</td><td><code class="p">_hub.py:494-504</code>; <code class="p">instruments/life.py:449-459</code></td><td>R16, W18</td></tr>
+      <tr><td>Opening an experiment's page connects the instruments of its roles.</td><td>core <code class="p">live/channels.py:193-204</code></td><td>R16b</td></tr>
+      <tr><td>"Add from a folder…" refuses a plugin that was never generated.</td><td>core <code class="p">sources.py:261-271</code></td><td>R11</td></tr>
+      <tr><td>No <code class="p">uv.lock</code> is an error, and nothing in the app makes one.</td><td>core <code class="p">environments.py:341-349</code></td><td>R11</td></tr>
+      <tr><td>The instruments keep the list of plugins they were opened with.</td><td>core <code class="p">live/connections.py:50-62</code>, <code class="p">instruments.py:179-190</code></td><td>R16</td></tr>
+      <tr><td>A reload of the instruments exists: outputs to zero first, refused during a run or a queue.</td><td><code class="p">instruments/life.py:461-479</code></td><td>Reconnect uses it</td></tr>
+      <tr><td>"Is this plugin in use?" does not know about analyses, and counts waiting runs.</td><td><code class="p">_hub.py:280-317</code>; <code class="p">analyses.py:59-114</code></td><td>R15</td></tr>
+      <tr><td>Only syntax and declaration mistakes carry a line.</td><td>SDK <code class="p">tooling/manifest.py:182-188</code></td><td>R18</td></tr>
+      <tr><td><code class="p">sync</code> reads, imports the code, then writes the whole file in place.</td><td>SDK <code class="p">tooling/manifest.py:273-289</code></td><td>R20</td></tr>
+      <tr><td>Releases carry the SDK's wheel. The guide's SDK line needs <code class="p">git</code> and follows the newest <code class="p">master</code>.</td><td><code class="p">scripts/ci_release_files.sh:5-9</code>; <code class="p">guide/code/first-experiment/pyproject.toml:15</code></td><td>R6</td></tr>
+      <tr><td>The installed command has no way to the core's commands.</td><td><code class="p">src/nanoapp/app.py:613-631</code></td><td>R23</td></tr>
+      <tr><td>CI runs the guide's sample and its commands.</td><td><code class="p">tests/rules/test_guide.py:222-235</code>, <code class="p">test_guide_outputs.py:23</code></td><td>R1, R24: point them at the examples</td></tr>
+    </tbody>
+  </table></div>
+  <h3 class="font-bold">Item P10 of the December review, piece by piece</h3>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Piece</th><th>State</th></tr></thead>
+    <tbody>
+      <tr><td>Labels made from argument names</td><td>Done: SDK <code class="p">_text.py:63</code>, <code class="p">declare/params.py:214</code></td></tr>
+      <tr><td>Translations in one table per plugin</td><td>Done: <code class="p">strings.toml</code>, SDK <code class="p">tooling/strings.py</code></td></tr>
+      <tr><td>Analyses linked by id</td><td>Done: SDK <code class="p">tooling/manifest.py:100-134</code>, core <code class="p">plugins.py:207-243</code></td></tr>
+      <tr><td>An analysis takes its units from the experiment's columns</td><td>Not done, and left out: an analysis is often in another plugin and cannot import the experiment. Inside one plugin it would save a few letters and add a second way to write the same thing.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
+  <ol class="list-decimal pl-6 space-y-2 max-w-4xl">
+    <li>Every requirement above passes, on Windows, macOS and Linux (<code class="p">full.yml</code>).</li>
+    <li><b>The stand-in for the physicist.</b> A fresh agent gets only the built guide and the installed <code class="p">nanoapp</code> command, in an empty folder with an empty settings folder. It has no access to the repository and gets no help. It is asked for:
+      <ul class="list-disc pl-5">
+        <li>an experiment not in the guide: sweep a voltage up and back down, wait at each point, record voltage, current and direction;</li>
+        <li>a driver for a pretend instrument described in half a page (its commands, its two channels, its current limit).</li>
+      </ul>
+      A script the agent never sees then checks both: <code class="p">check</code> passes; the experiment gives the expected columns and rows on simulated instruments and ends at 0 V; the driver sets, measures and respects the limit, and <code class="p">connect</code> changes no output.</li>
+    <li>Where the agent gets stuck or guesses, the guide is corrected and a <b>new</b> agent starts from nothing. It is done when one succeeds without help.</li>
+    <li><b>The real check stays Giulio's:</b> a physicist who has never seen the code follows the guide. The stand-in does not replace it, and the roadmap's box is ticked only after it.</li>
+  </ol>
+</section>
+
+<section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>An editor inside the app, or a button that opens the <code class="p">.py</code> file: on Windows opening one may run it.</li>
+    <li>Sharing a plugin with others beyond what exists (a folder, Git, the index).</li>
+    <li>Changing the code of a run, an analysis or a connected driver while it is going.</li>
+    <li>Reading again plugins from Git, from a checkout or shipped with NanoApp.</li>
+    <li>More examples. The first-party plugins are longer ones, and the guide already quotes them.</li>
+    <li>Units taken from the experiment's columns (P10, above).</li>
+    <li>New things to import from the SDK. R18 and R20 are corrections: SDK 0.13.1.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decided for Giulio</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>Question</th><th>Choice</th><th>Why</th><th>Cost to change</th></tr></thead>
+    <tbody>
+      <tr><td>D1</td><td>Are templates, gallery and guide samples three things?</td><td>One: three examples in one dialog.</td><td>One copy cannot disagree with itself, and CI runs it.</td><td>Low. An example is a folder.</td></tr>
+      <tr><td>D2</td><td>Where is a new plugin put?</td><td>Always in the user's plugins folder; the dialog has no "where". Elsewhere: <code class="p">nanoapp new --to</code>, then Add from a folder….</td><td>It is already searched. Documents is often synced to a cloud, which copes badly with an environment's thousands of files.</td><td>Low. One field.</td></tr>
+      <tr><td>D3</td><td>Where does a new plugin get the SDK?</td><td>From the file attached to the app's own release.</td><td>No <code class="p">git</code>, a fixed version, works for a colleague. The Git line moves with <code class="p">master</code>. No SDK release tag exists yet, so PyPI cannot be counted on.</td><td>Low for new plugins: one line. Those already made keep theirs.</td></tr>
+      <tr><td>D4</td><td>May the app write in an author's folder added "in place"?</td><td>Yes, but only the generated part, <code class="p">uv.lock</code> and <code class="p">.venv</code>, and only when they must change. Until now the app promised never to change such a folder.</td><td>Otherwise every edit of the form still needs a terminal, for exactly the people who edit.</td><td>Low. Limit it to the user's plugins folder.</td></tr>
+      <tr><td>D5</td><td>How is a save noticed?</td><td>By looking once a second.</td><td>The systems' own notices differ, are lost when an editor saves by renaming, and are missing on many network drives.</td><td>Low. One part of the core.</td></tr>
+      <tr><td>D6</td><td>May a queued run start with code edited since?</td><td>No: the queue waits until Continue.</td><td>A run left for the night should be the one that was queued. It costs a press; the other way costs a wrong measurement.</td><td>Low. Remove one check.</td></tr>
+      <tr><td>D7</td><td>What does Continue mean after a change?</td><td>"I accept what you showed me", also for a changed summary (R14).</td><td>Today it waits again with the same words.</td><td>Low.</td></tr>
+      <tr><td>D8</td><td>What if a connected driver is edited?</td><td>Nothing until Reconnect, which brings <b>all</b> instruments to 0 V and opens them again.</td><td>It is the path that exists and is tested. Changing one instrument alone would need a second, new path through the most delicate code.</td><td>Medium. A reload of one instrument, with its own safety tests.</td></tr>
+      <tr><td>D9</td><td>Is the driver example a real or a simulated instrument?</td><td>Declared simulated.</td><td>Made-up numbers must never look like data. The author removes the word when a real cable is behind it.</td><td>Low.</td></tr>
+      <tr><td>D10</td><td>Under which licence is a copied example?</td><td>MIT, like the SDK, stated in the examples' folder and in the guide.</td><td>The core is GPL. Without this, every plugin made from an example would inherit it.</td><td>Hard to take back once people have copied them. <b>Please confirm.</b></td></tr>
+      <tr><td>D11</td><td>Does <code class="p">nanoapp</code> gain the core's commands?</td><td>Yes, all of them.</td><td>An installed user has no other way to <code class="p">new</code>, <code class="p">run</code> or <code class="p">export</code>.</td><td>Low before 1.0; the names are a promise afterwards.</td></tr>
+      <tr><td>D12</td><td>Does the run record name the exact code?</td><td>Yes, a fingerprint (R17). It identifies the code but does not store it.</td><td>An author keeps 0.1.0 for weeks. Two runs of different code must be told apart.</td><td>Low. One field of the record.</td></tr>
+      <tr><td>D13</td><td>Can an author's plugin be removed from the app?</td><td>Yes, to the trash, after a question.</td><td>Trying an example must be easy to undo.</td><td>Low.</td></tr>
+      <tr><td>D14</td><td>May a saved file run by itself?</td><td>Yes, that is what reading is. A plugin with a driver waits for every run to end, and older SDKs are not read by themselves.</td><td>Without it the author must press a button after every save. The risk is code outside a function that talks to an instrument.</td><td>Low. "Read again" stays as the only way.</td></tr>
+      <tr><td>D15</td><td>May Reconnect empty the queue?</td><td>No. It is refused while runs wait.</td><td>Losing a night's queue to save one press is a bad trade.</td><td>Medium. The queue would have to survive the reload.</td></tr>
+      <tr><td>D16</td><td>The missing piece of P10?</td><td>Left out.</td><td>See the table above.</td><td>Low. It can be added later without changing plugins.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
+    <tbody>
+      <tr><td>0.1</td><td>2026-12-22</td><td>First draft, from the roadmap's M10 and a reading of the code at 0.3.1.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+</main>
+</body>
+</html>

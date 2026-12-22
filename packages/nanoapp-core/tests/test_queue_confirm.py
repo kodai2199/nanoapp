@@ -109,3 +109,52 @@ def test_a_queued_run_whose_summary_changed_is_refused_at_its_turn():
         assert len(queue.view().entries) == 1  # it waits, not dropped
     finally:
         queue.close()
+
+
+def _held_as_changed(control, runs: int = 1):
+    queue = _queue(control)
+    for _ in range(runs):
+        queue.add(queue_requests.request("fixed"))
+    control.lines = ("Sources go to 2 V",)
+    queue.run()
+    assert control.started == []
+    return queue
+
+
+def test_continue_accepts_the_summary_it_showed():
+    control = Turn()
+    queue = _held_as_changed(control)
+    try:
+        queue.proceed()
+        assert [r.confirmation for r in control.started] == [("Sources go to 2 V",)]
+    finally:
+        queue.close()
+
+
+def test_a_summary_that_changes_again_before_continue_holds_again():
+    control = Turn()
+    queue = _held_as_changed(control)
+    try:
+        control.lines = ("Sources go to 3 V",)
+        queue.proceed()
+        assert control.started == []
+        held = queue.view().held.facts["problems"][""]["facts"]
+        assert list(held["shown"]) == ["Sources go to 2 V"]
+        assert list(held["now"]) == ["Sources go to 3 V"]
+        queue.proceed()
+        assert [r.confirmation for r in control.started] == [("Sources go to 3 V",)]
+    finally:
+        queue.close()
+
+
+def test_continue_accepts_only_the_run_it_showed():
+    control = Turn()
+    queue = _held_as_changed(control, runs=2)
+    try:
+        second = queue.view().entries[1]
+        queue.proceed()
+        assert [r.confirmation for r in control.started] == [("Sources go to 2 V",)]
+        (waiting,) = queue.view().entries
+        assert waiting.confirmation == second.confirmation == ("Sources go to 1 V",)
+    finally:
+        queue.close()

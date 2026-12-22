@@ -155,6 +155,8 @@ class QRun(Event):
 @dataclass(frozen=True)
 class QProceed(Event):
     settle: bool = True  # False: only clear the hold (then `QSettle`)
+    # `(item id, request)`: what that entry asks from here on
+    accepted: tuple[int, object] | None = None
     ticket: object = None  # answered with a `Next`
 
 
@@ -525,6 +527,12 @@ def _q_proceed(queue: QueueState, event: QProceed) -> Out:
     if queue.closed or queue.held is None:
         return quiet(queue, event, Next())
     queue = replace(_drop_top_hold(queue), held=None, on=True)
+    if event.accepted is not None:
+        key, request = event.accepted
+        items = tuple(
+            replace(x, request=request) if x.id == key else x for x in queue.items
+        )
+        queue = replace(queue, items=items)
     return _q_go(queue, event)
 
 

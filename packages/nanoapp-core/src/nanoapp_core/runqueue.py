@@ -172,6 +172,8 @@ class RunQueue:
         keep_awake=awake.keep_awake,
     ) -> None:
         self._control = control
+        # `(item id, lines)` of the last entry refused as `confirm-changed`
+        self._offered: tuple[int, tuple] | None = None
         self._on_change = on_change
         self._specs: dict[str, tuple[str, tuple[Mapping, ...], tuple[str, ...]]] = {}
         self._series_ids: set[str] = set()  # the ids this queue gave, one per series
@@ -652,9 +654,24 @@ class RunQueue:
         the next entry if nothing is going. The instruments are looked at again: not safe holds
         it again."""
         before = self._actor.snapshot()
-        self._ask(QProceed(settle=False))
+        self._ask(QProceed(settle=False, accepted=self._accepted(before)))
         self._moved(before)
         self._feed(self._ask(QSettle()))
+
+    def _accepted(self, queue: QueueState) -> tuple[int, Request] | None:
+        """Held because what an entry would run changed: "Continue" accepts, for that entry
+        only, the lines the hold showed."""
+        held = queue.held
+        if held is None or self._offered is None:
+            return None
+        said = held.facts.get("problems", {}).get("", {})
+        if said.get("code") != "confirm-changed":
+            return None
+        key, lines = self._offered
+        for item in queue.items:
+            if item.id == key:
+                return key, replace(item.request, confirmation=lines)
+        return None
 
     @property
     def starting(self) -> bool:
@@ -811,6 +828,7 @@ class RunQueue:
             if request.confirmation:  # the summary the user saw must still hold
                 lines = self._confirm(request)
                 if lines != request.confirmation:
+                    self._offered = (item.id, lines)  # what `proceed` may accept
                     return _refusal(
                         (),
                         {

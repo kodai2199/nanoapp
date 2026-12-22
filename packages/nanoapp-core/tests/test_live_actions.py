@@ -667,7 +667,5 @@ def test_a_connect_asked_right_after_a_disconnect_wins(make_rig, tmp_path):
     for _ in range(5):
         rig.live.connections.disconnect("m1")
         rig.live.connections.connect("m1")  # most likely before the first one is done
-        rig.wait_until(
-            lambda v: rig.live.walks.agents["m1"].ops == 0, what="both done"
-        )
+        rig.wait_until(lambda v: rig.live.walks.agents["m1"].ops == 0, what="both done")
         rig.connected("m1")

@@ -82,7 +82,9 @@ def test_reading_state_blocks_start(run_set: RunSet, tmp_path: Path) -> None:
     assert run_set.run.reading == "" and not run_set.run.hidden
 
 
-def test_reading_a_second_file_holds_the_queue_at_once(run_set: RunSet, tmp_path: Path) -> None:
+def test_reading_a_second_file_holds_the_queue_at_once(
+    run_set: RunSet, tmp_path: Path
+) -> None:
     gate = threading.Event()
     gate.set()
     opened(

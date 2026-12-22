@@ -1229,6 +1229,8 @@ def test_a_key_pressed_as_the_cards_are_made_again_still_moves_down(
     shown.settle()
     # the list arrives again (a refresh): new cards, not yet placed by their layout
     grid.setProperty("model", [{"n": str(i)} for i in range(7)])
-    press = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier)
+    press = QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier
+    )
     QGuiApplication.sendEvent(shown.window, press)
     assert grid.property("currentIndex") == 2

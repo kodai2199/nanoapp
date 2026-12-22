@@ -20,7 +20,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent.parent
 GUIDE = REPO / "guide"
-EXAMPLE = GUIDE / "code" / "first-experiment"
+EXAMPLE = REPO / "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve"
 FULLER = REPO / "plugins" / "fet-sweeps"
 LANGUAGES = ("en", "it")
 FENCE = re.compile(r"^```(\w+)\n(.*?)^```$", re.S | re.M)

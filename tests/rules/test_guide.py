@@ -218,21 +218,25 @@ def test_an_example_range_that_drifted_from_the_sdk_fails(
         assert ">=0.8,<0.9" in problems[0]
 
 
-def test_the_example_plugin_passes_its_own_tests_and_its_manifest_matches() -> None:
-    # The plugin the first-experiment page shows, in the app's environment (the SDK is installed there).
-    example = REPO / "guide" / "code" / "first-experiment"
-    for args in (
-        ["-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(example)],
-        ["-m", "nanoapp_sdk", "check"],
-    ):
-        done = subprocess.run(
-            [sys.executable, *args],
-            cwd=example,
-            capture_output=True,
-            text=True,
-            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+def test_the_sample_has_one_copy() -> None:
+    """The guide's IV curve is the example in the core package: there is no second copy of it."""
+    examples = REPO / "packages" / "nanoapp-core" / "src" / "nanoapp_core" / "examples"
+    ignore = {".venv", "old", "examples", "node_modules"}
+    copies = [
+        path
+        for path in REPO.rglob("iv_curve.py")
+        if not ignore & set(path.relative_to(REPO).parts[:1])
+    ]
+    assert copies == [examples / "iv-curve" / "iv_curve.py"]
+    assert not (REPO / "guide" / "code").exists()
+    for lang in ("en", "it"):
+        page = (REPO / "guide" / lang / "write" / "first-experiment.md").read_text(
+            encoding="utf-8"
         )
-        assert done.returncode == 0, done.stdout[-1500:] + done.stderr[-500:]
+        included = re.findall(r'--8<-- "([^":]+)', page)
+        assert included and all(
+            path.startswith(examples.relative_to(REPO).as_posix()) for path in included
+        ), included
 
 
 @pytest.fixture(scope="module")

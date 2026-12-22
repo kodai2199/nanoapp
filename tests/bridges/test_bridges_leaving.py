@@ -669,7 +669,9 @@ def test_reload_is_refused_in_run_while_a_run_goes_or_the_queue_is_on(
 
 
 @pytest.mark.parametrize("on", [False, True])
-def test_nothing_reopens_the_instruments_while_runs_wait(leave: Leave, on: bool) -> None:
+def test_nothing_reopens_the_instruments_while_runs_wait(
+    leave: Leave, on: bool
+) -> None:
     base = leave.qs.rs.base
     instruments = base.instruments
     refused = collect_codes(instruments.refusedProblem)

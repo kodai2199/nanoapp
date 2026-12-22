@@ -661,9 +661,7 @@ def test_set_address_to_its_own_address_is_still_nothing(make_rig, tmp_path):
     assert files(rig) == before
 
 
-def test_a_connect_asked_right_after_a_disconnect_wins(
-    make_rig, tmp_path, monkeypatch
-):
+def test_a_connect_asked_right_after_a_disconnect_wins(make_rig, tmp_path, monkeypatch):
     rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a"))
     rig.connected("m1")
     agent = rig.live.walks.agents["m1"]
@@ -764,4 +762,3 @@ def test_a_reconnect_does_not_keep_the_old_instruments_run(
         reconnecting.wait(2)  # it may not come before this lock is free
     assert reconnecting.wait(support.WAIT)
     assert runs == [None]
-

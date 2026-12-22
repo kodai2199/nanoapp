@@ -244,6 +244,8 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         assert queue.entries == []
     finally:
         pids |= set(instruments._life.live.pids())
+        # runs still waiting (a failure above) would make leaving ask, and nothing answers
+        shown.bridges.queue.clear()
         shown.bridges.shell.leaveProject()
         until(lambda: not instruments.active, what="left")
         assert gone(sorted(pids)), f"workers left: {sorted(pids)}"

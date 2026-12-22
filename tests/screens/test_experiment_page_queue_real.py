@@ -196,7 +196,8 @@ def add_the_series(keys: Keys, values: str = VALUES, wait: bool = False) -> None
         )
     keys.key(Qt.Key.Key_Return)
     keys.wait(
-        lambda: not dialog_prop(keys, "dialogs.seriesDialog", "opened"),
+        # gone, not only closing: its focus comes back to the page when the fade ends
+        lambda: not dialog_prop(keys, "dialogs.seriesDialog", "visible"),
         "the dialog closed",
     )
 

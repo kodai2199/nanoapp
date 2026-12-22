@@ -1178,3 +1178,40 @@ def test_a_menu_with_a_long_note_fits_the_window_and_scrolls(
     assert menu.property("currentIndex") == 2
     flick = shown.find("menu").property("contentItem")
     assert flick.property("contentY") > 0
+
+
+TAKEN_OVER = """
+Item {
+    anchors.fill: parent
+    AppButton { objectName: "opener"; x: 40; y: 40; text: "Open"; onClicked: dialog.open() }
+    AppDialog {
+        id: dialog; objectName: "dialog"; title: "Sure?"
+        buttons: [AppButton { text: "Yes"; onClicked: dialog.close() }]
+        AppLabel { text: "Body" }
+    }
+    Popup {
+        objectName: "later"; focus: true; x: 300; y: 300
+        // as the queue's list does: its first item takes the focus before the fade ends
+        onAboutToShow: Qt.callLater(() => inLater.forceActiveFocus(Qt.TabFocusReason))
+        AppButton { id: inLater; objectName: "inLater"; text: "Here" }
+    }
+}
+"""
+
+
+def test_a_dialog_that_fades_out_leaves_the_focus_to_a_popup_opened_since(
+    show_window: Callable[..., Any],
+) -> None:
+    from PySide6.QtCore import QMetaObject, Qt
+
+    shown = show_window(TAKEN_OVER, height=600)
+    dialog, later = shown.find("dialog"), shown.find("later")
+    shown.tab()
+    shown.key(Qt.Key.Key_Return)
+    shown.wait_until(lambda: bool(dialog.property("opened")), "the dialog")
+    QMetaObject.invokeMethod(dialog, "close")
+    QMetaObject.invokeMethod(later, "open")  # before the dialog's fade ends
+    assert dialog.property("visible"), "the dialog was still fading"
+    shown.wait_until(lambda: not dialog.property("visible"), "the dialog gone")
+    shown.settle()
+    assert shown.focus_name() == "inLater"

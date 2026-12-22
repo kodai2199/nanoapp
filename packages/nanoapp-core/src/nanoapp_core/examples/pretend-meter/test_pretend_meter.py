@@ -78,6 +78,20 @@ def test_reading_or_asking_for_0_v_never_switches_the_output_on(experiment, para
 
 
 @pretend
+def test_an_output_switched_by_hand_is_believed():
+    meter = PretendMeter()
+    meter.connect(Link.ADDRESS)
+    meter.set_current_limit("main", 1e-6)
+    meter.link.volts, meter.link.on = 5.0, True  # at the front panel
+    assert meter.measure_voltage("main") == 5.0
+    meter.set_voltage("main", 1.0)
+    meter.link.on = False
+    meter.set_voltage("main", 2.0)
+    assert not meter.link.on  # switched off by hand: it stays off
+    assert meter.measure_voltage("main") == 0.0
+
+
+@pretend
 def test_a_live_current_source_is_left_alone():
     link = Spy(on=True, function="CURR")
     result = start(one_point, link, volts=1.0)

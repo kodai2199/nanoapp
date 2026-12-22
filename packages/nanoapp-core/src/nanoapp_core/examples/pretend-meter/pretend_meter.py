@@ -102,9 +102,10 @@ class PretendMeter(kinds.SourceMeter):
         return self._measure(":MEAS:CURR?")
 
     def _measure(self, command):
-        # A reading never switches the output on. Off reads 0 V and 0 A, also at a 0 V
-        # point before the first other level.
-        return float(self.link.query(command)) if self.on else 0.0
+        # A reading never switches the output on: off reads 0 V and 0 A. The instrument is
+        # asked each time, because someone may have pressed its output button.
+        on = self.link.query(":OUTP:STAT?") == "1"
+        return float(self.link.query(command)) if on else 0.0
 
     def disconnect(self):
         self.link.close()

@@ -62,17 +62,19 @@ def test_voltage_is_selected_and_limited_before_the_output_comes_on():
 
 
 @pretend
-def test_a_run_that_only_reads_leaves_the_output_off():
+@pytest.mark.parametrize(
+    "experiment, params", [(read, {}), (one_point, {"volts": 0.0})]
+)
+def test_reading_or_asking_for_0_v_never_switches_the_output_on(experiment, params):
     link = Spy()
-    assert start(read, link).points == [{"v": 0.0, "i": 0.0}]
-    assert not link.on and ":OUTP ON" not in link.sent
-
-
-@pretend
-def test_a_point_at_zero_volts_is_measured_with_the_output_on():
-    link = Spy()
-    assert start(one_point, link, volts=0.0).state == "done"
-    assert link.on
+    meter = PretendMeter()
+    meter.connect(Link.ADDRESS)
+    meter.link = link
+    roles = {"smu": (meter, "main")}
+    result = testing.start(experiment, roles=roles, params=params).wait()
+    assert result.points == [{"v": 0.0, "i": 0.0}]
+    assert meter.measure_voltage("main") == 0.0  # a reading between runs, too
+    assert ":OUTP ON" not in link.sent
 
 
 @pretend

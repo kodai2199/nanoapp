@@ -73,14 +73,14 @@ class PretendMeter(kinds.SourceMeter):
     def connect(self, address):
         # Open the link and nothing else: connecting never changes an output.
         self.link = Link(address)
-        self.on, self.level = False, None
+        self.on = False
 
     def identify(self):
         return self.link.query("*IDN?")
 
     def set_current_limit(self, channel, amps):
         # The first call of a run: see how the instrument was left before touching it.
-        self.on, self.level = self.link.query(":OUTP:STAT?") == "1", None
+        self.on = self.link.query(":OUTP:STAT?") == "1"
         if not self.on:
             self.link.write(":SOUR:FUNC VOLT")
         elif self.link.query(":SOUR:FUNC?") != "VOLT":
@@ -88,12 +88,12 @@ class PretendMeter(kinds.SourceMeter):
         self.link.write(f":SENS:CURR:PROT {amps}")
 
     def set_voltage(self, channel, volts):
-        # The level first, then the output: it never comes on at an old level. 0 V alone
-        # does not switch it on: a run that only reads ends by asking for 0 V.
+        # The level first, then the output: it never comes on at an old level. 0 V does not
+        # switch it on, because a run that only reads also ends by asking for 0 V.
         self.link.write(f":SOUR:VOLT {volts}")
-        self.level = volts
-        if volts != 0.0:
-            self._switch_on()
+        if volts != 0.0 and not self.on:
+            self.link.write(":OUTP ON")
+            self.on = True
 
     def measure_voltage(self, channel):
         return self._measure(":MEAS:VOLT?")
@@ -102,16 +102,9 @@ class PretendMeter(kinds.SourceMeter):
         return self._measure(":MEAS:CURR?")
 
     def _measure(self, command):
-        if not self.on:
-            if self.level is None:
-                return 0.0  # no voltage set in this run: an off output gives 0 V, 0 A
-            self._switch_on()  # 0 V was asked for, and is measured with the output on
-        return float(self.link.query(command))
-
-    def _switch_on(self):
-        if not self.on:
-            self.link.write(":OUTP ON")
-            self.on = True
+        # A reading never switches the output on. Off reads 0 V and 0 A, also at a 0 V
+        # point before the first other level.
+        return float(self.link.query(command)) if self.on else 0.0
 
     def disconnect(self):
         self.link.close()

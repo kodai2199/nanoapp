@@ -65,7 +65,7 @@ def source_in(core: Path, env: dict) -> dict:
     return tomllib.loads(f"sdk = {value}")["sdk"]
 
 
-@pytest.mark.xdist_group("install")
+@pytest.mark.xdist_group("sdk-address")
 def test_address_has_the_release_tag(release):
     out, copy, core = release
     assert (out / WHEEL).is_file()
@@ -114,7 +114,7 @@ def lock_sync_and_test(folder: Path) -> str:
     return (folder / "uv.lock").read_text(encoding="utf-8")
 
 
-@pytest.mark.xdist_group("install")
+@pytest.mark.xdist_group("sdk-address")
 @pytest.mark.parametrize("example", [e.id for e in create.EXAMPLES])
 def test_a_created_plugin_locks_against_a_built_release(tmp_path, release, example):
     out, _copy, core = release

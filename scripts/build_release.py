@@ -79,9 +79,11 @@ def build(
     )["project"]["version"]
     sdk_wheel = f"nanoapp_sdk-{sdk}-py3-none-any.whl"
     address = root / SDK_ADDRESS
-    address.write_text(
-        f"{(sdk_base or base).rstrip('/')}/{sdk_wheel}\n", encoding="utf-8"
-    )
+    # CI's update check also builds an older base commit, which may have no examples to name it in
+    if address.parent.is_dir():
+        address.write_text(
+            f"{(sdk_base or base).rstrip('/')}/{sdk_wheel}\n", encoding="utf-8"
+        )
     try:
         _run(
             [uv, "build", "--all-packages", "--wheel", "--out-dir", str(out)],
@@ -89,7 +91,7 @@ def build(
             "uv build",
         )
     finally:
-        address.unlink()
+        address.unlink(missing_ok=True)
     if not (out / sdk_wheel).is_file():
         raise SystemExit(f"the SDK wheel is not {sdk_wheel}, the name in its address")
     lines = []

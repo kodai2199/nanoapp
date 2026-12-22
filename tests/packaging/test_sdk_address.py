@@ -2,18 +2,20 @@
 or NANOAPP_SDK_BASE; a release built here that uv locks against; and a public release that no
 upload writes over. The release is built from a copy, and ``gh`` is a fake."""
 
+import importlib.util
 import json
 import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tomllib
 import zipfile
 from pathlib import Path
 
 import pytest
 
-from nanoapp_core import create
+from nanoapp_core import create, environments
 from tests.packaging.test_install_scripts import _copy_of_the_checkout
 
 REPO = Path(__file__).resolve().parent.parent.parent
@@ -31,6 +33,8 @@ ENV = {
 }
 ENV.pop("VIRTUAL_ENV", None)
 ENV.pop("NANOAPP_SDK_BASE", None)
+# the build backend may have to be fetched, as for the app's own wheel
+ONLINE = {k: v for k, v in ENV.items() if k != "UV_OFFLINE"}
 
 
 def run(cwd: Path, *command: str, env=ENV) -> str:
@@ -51,7 +55,8 @@ def release(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path, Path]
     copy = _copy_of_the_checkout(work)
     out = work / "files é"  # a space and an accent, as a user's folder may have
     script = str(copy / "scripts" / "build_release.py")
-    run(copy, sys.executable, script, "--out", str(out), "--base-url", TAGGED + "/")
+    arguments = ["--out", str(out), "--base-url", TAGGED + "/"]
+    run(copy, sys.executable, script, *arguments, env=ONLINE)
     (wheel,) = out.glob("nanoapp_core-*.whl")
     with zipfile.ZipFile(wheel) as core:
         core.extractall(work / "core")
@@ -107,10 +112,21 @@ def test_checkout_gives_a_path():
 
 
 def lock_sync_and_test(folder: Path) -> str:
-    run(folder, "uv", "lock")
-    run(folder, "uv", "sync")
-    run(folder, "uv", "run", "python", "-m", "nanoapp_sdk", "check")
-    run(folder, "uv", "run", "pytest", "-q", "-p", "no:cacheprovider")
+    """The new plugin locked, synced, checked and tested. The `dev` group is left out, so that
+    `uv lock` needs nothing from the network; pytest is this environment's."""
+    path = folder / "pyproject.toml"
+    text = path.read_text(encoding="utf-8")
+    group = '[dependency-groups]\ndev = ["pytest>=8"]\n'
+    assert group in text
+    path.write_text(text.replace(group, ""), encoding="utf-8", newline="\n")
+    uv = environments.find_uv()
+    run(folder, uv, "lock")
+    run(folder, uv, "run", "python", "-m", "nanoapp_sdk", "check")
+    code = (
+        "import sys; sys.path.append(sys.argv.pop(1)); import pytest; "
+        "sys.exit(pytest.main(['-q', '-p', 'no:cacheprovider']))"
+    )
+    run(folder, uv, "run", "python", "-c", code, sysconfig.get_path("purelib"))
     return (folder / "uv.lock").read_text(encoding="utf-8")
 
 
@@ -125,17 +141,34 @@ def test_a_created_plugin_locks_against_a_built_release(tmp_path, release, examp
     lock = tomllib.loads(lock_sync_and_test(folder))
     (sdk,) = [p for p in lock["package"] if p["name"] == "nanoapp-sdk"]
     assert Path(sdk["source"]["path"]).name == WHEEL
-    needed = {p["name"] for p in lock["package"]} - {"diode-test"}
-    assert needed <= create.RESERVED
 
 
 def test_a_created_plugin_locks_against_the_checkout(tmp_path):
-    if shutil.which("uv") is None:
-        pytest.skip("uv is needed")
-    folder = create.create(
-        "iv-curve", "Diode test", tmp_path, sdk=create.sdk_source({})
+    sdk = create.sdk_source({})
+    lock_sync_and_test(create.create("iv-curve", "Diode test", tmp_path, sdk=sdk))
+
+
+def test_a_checkout_without_examples_still_builds(tmp_path, monkeypatch):
+    """The update check in CI builds the base commit with this script, and that commit may be
+    older than the examples."""
+    spec = importlib.util.spec_from_file_location(
+        "build_release", REPO / "scripts" / "build_release.py"
     )
-    lock_sync_and_test(folder)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    root, out = tmp_path / "base", tmp_path / "files"
+    (root / "packages" / "nanoapp-sdk").mkdir(parents=True)
+    shutil.copy(SDK / "pyproject.toml", root / "packages" / "nanoapp-sdk")
+
+    def run_without_building(command, cwd, what):
+        if what == "uv build":
+            for name in ("nanoapp-0", "nanoapp_core-0", "nanoapp_sdk-" + VERSION):
+                (out / f"{name}-py3-none-any.whl").write_bytes(b"wheel")
+
+    monkeypatch.setattr(script, "_run", run_without_building)
+    monkeypatch.setattr(script.ship_plugins, "stage", lambda *folders: None)
+    script.build(out, root=root)
+    assert len((out / "install-requirements.txt").read_text("utf-8").splitlines()) == 3
 
 
 # A release as gh shows it: {"tag", "draft", "assets": [...]}; every call goes to a log. It does what

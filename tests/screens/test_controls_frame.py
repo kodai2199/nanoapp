@@ -1215,3 +1215,20 @@ def test_a_dialog_that_fades_out_leaves_the_focus_to_a_popup_opened_since(
     shown.wait_until(lambda: not dialog.property("visible"), "the dialog gone")
     shown.settle()
     assert shown.focus_name() == "inLater"
+
+
+def test_a_key_pressed_as_the_cards_are_made_again_still_moves_down(
+    show_window: Callable[..., Any],
+) -> None:
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QGuiApplication, QKeyEvent
+
+    shown = show_window(GRID.format(width=grid_width(2), height=600))
+    grid = shown.find("grid")
+    grid.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    shown.settle()
+    # the list arrives again (a refresh): new cards, not yet placed by their layout
+    grid.setProperty("model", [{"n": str(i)} for i in range(7)])
+    press = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier)
+    QGuiApplication.sendEvent(shown.window, press)
+    assert grid.property("currentIndex") == 2

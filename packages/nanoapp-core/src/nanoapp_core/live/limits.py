@@ -5,6 +5,7 @@ import re
 from collections.abc import Mapping
 from decimal import Decimal
 
+from nanoapp_core.numbers import finite
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.spec import KindSpec
 from nanoapp_sdk.values import parse_number
@@ -86,9 +87,7 @@ def _limit_error(name: str, value: float | None) -> str | None:
 
 def _number(value: object) -> float | None:
     """`value` if it is a finite number (not a bool), else None."""
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    return float(value) if math.isfinite(value) else None
+    return float(value) if finite(value) else None
 
 
 def _beyond(kind: KindSpec, limits: Mapping[str, float], value: float) -> float | None:

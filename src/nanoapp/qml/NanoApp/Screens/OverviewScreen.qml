@@ -38,7 +38,7 @@ FocusScope {
         .filter(item => item && item.visible && item.enabled)
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     // The card the focus is in (null: elsewhere).
-    readonly property Item cardFocused: root.cards.find(card => card.activeFocus || root.within(card, root.focused)) ?? null
+    readonly property Item cardFocused: root.cards.find(card => card.activeFocus || Tree.holds(card, root.focused)) ?? null
     // What the status line says: Esc and the sections are the window's keys, the cards' arrows and Enter their own.
     readonly property var hints: root.keys.hints
     // What Enter does on the focused card, in words.
@@ -71,14 +71,6 @@ FocusScope {
     signal runAgainAsked(string ref)
     // The run going is to be shown (its page).
     signal showRunAsked
-
-    function within(ancestor, item) {
-        for (let found = item; found; found = found.parent) {
-            if (found === ancestor)
-                return true
-        }
-        return false
-    }
 
     // The main action of the header, and of the card of the next step: see `step`.
     function mainAction() {
@@ -136,7 +128,7 @@ FocusScope {
 
     // Scroll the page so `item` is in view.
     function reveal(item) {
-        if (!item || !root.within(scroller.contentItem, item))
+        if (!item || !Tree.holds(scroller.contentItem, item))
             return
         const top = item.mapToItem(scroller.contentItem, 0, 0).y
         const bottom = top + item.height

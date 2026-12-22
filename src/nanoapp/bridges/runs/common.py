@@ -8,6 +8,8 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
+from nanoapp_core.store import resolved
+
 from nanoapp.bridges.context import AnyFolder, AppContext
 
 log = logging.getLogger("nanoapp.runs")
@@ -42,15 +44,8 @@ LATEST = 3  # the runs the Overview shows
 _WORD = re.compile(r"[\s=,;:()\[\]]+")
 
 
-def _resolved(folder: Path) -> Path:
-    try:
-        return folder.resolve()
-    except OSError:
-        return folder
-
-
 def _is_active(folder: Path, active: Collection[Path]) -> bool:
-    return bool(active) and _resolved(folder) in active
+    return bool(active) and resolved(folder) in active
 
 
 def active_runs(context: AppContext) -> Collection[Path]:
@@ -58,7 +53,7 @@ def active_runs(context: AppContext) -> Collection[Path]:
     found = context.active_runs()
     if isinstance(found, AnyFolder):
         return found
-    return {_resolved(Path(one)) for one in found}
+    return {resolved(Path(one)) for one in found}
 
 
 def active_read(context: AppContext, going: set[Path]) -> Collection[Path]:

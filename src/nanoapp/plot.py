@@ -40,6 +40,7 @@ from nanoapp_core.plotmodel import (
 
 from nanoapp.mapfeed import MapFeed
 from nanoapp.mapitem import register as register_map_types
+from nanoapp import plotmath
 from nanoapp.plotmath import Thinner, nearest
 
 URI = "NanoApp.Bridge"
@@ -511,8 +512,12 @@ class PlotFeed(QObject):
         xr, yr = self._xrange(), self._yrange()
         return {
             "index": index,
-            "xText": _say(self._names["x"], reading_parts(x, self._names["xu"])),
-            "yText": _say(self._names["y"], reading_parts(y, self._names["yu"])),
+            "xText": plotmath.say(
+                self._names["x"], reading_parts(x, self._names["xu"])
+            ),
+            "yText": plotmath.say(
+                self._names["y"], reading_parts(y, self._names["yu"])
+            ),
             "xAt": _fraction(self._tx[index], xr)
             if math.isfinite(self._tx[index])
             else 0.0,
@@ -533,11 +538,6 @@ class PlotFeed(QObject):
 def _fraction(value: float, span: tuple[float, float]) -> float:
     lo, hi = span
     return (value - lo) / ((hi - lo) or 1.0)
-
-
-def _say(name: str, parts: tuple[str, str]) -> str:
-    number, unit = parts
-    return " ".join(p for p in (name, number, unit) if p)
 
 
 # --- several curves on one pair of axes (M6.4, D9) ---------------------------------------------------

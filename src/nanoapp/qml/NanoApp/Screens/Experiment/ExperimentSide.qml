@@ -70,7 +70,6 @@ ColumnLayout {
     // which way the swept role goes and which leg of its path this is ("gate going up · leg 1 of 2")
     readonly property string legText: ExperimentWords.legText(Run.plan, Run.view.points, root.experiment)
     readonly property alias liveCard: liveCard
-    readonly property alias liveNumber: liveCard.numberLabel
     property int number: 3
     // The window's height, and what the page's scrolling area shows of it. The plot's card aims at `Theme.plotShare` of the
     // first, less when the Live card would not fit the second: its title and padding, a line of readings and a margin under it.

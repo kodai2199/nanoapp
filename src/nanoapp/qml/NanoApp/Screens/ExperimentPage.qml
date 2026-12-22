@@ -85,14 +85,6 @@ FocusScope {
     signal goTo(string section)
     signal enterSidebar
 
-    function holds(ancestor, item) {
-        for (let found = item; found; found = found.parent) {
-            if (found === ancestor)
-                return true
-        }
-        return false
-    }
-
     function named(item, name) {
         if (item.objectName === name && item.visible)
             return item
@@ -182,7 +174,7 @@ FocusScope {
         if (!root.focusPending || !root.startItem.visible || !root.startItem.enabled)
             return
         const now = root.focused
-        const inOverlay = now !== null && root.holds(Overlay.overlay, now) // the queue's list: the user is there
+        const inOverlay = now !== null && Tree.holds(Overlay.overlay, now) // the queue's list: the user is there
         if (!inOverlay && (now === root.parkedOn || !now || now === root || !now.visible || !now.enabled))
             root.focusStill(root.startItem)
         root.focusPending = false
@@ -196,7 +188,7 @@ FocusScope {
     // it is on the page itself or on something dead (where Tab does not move), so it goes to Stop, the
     // button a run always has.
     function keepFocusInRun(atStart) {
-        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || root.holds(form.paramsCard, root.focused) || root.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
+        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
             header.stopButton.forceActiveFocus(Qt.TabFocusReason)
     }
 
@@ -260,7 +252,7 @@ FocusScope {
 
     // body shows the focused control: the page scrolls to it.
     function reveal(item) {
-        if (!item || root.settling || !item.visible || !root.holds(column, item))
+        if (!item || root.settling || !item.visible || !Tree.holds(column, item))
             return
         const top = item.mapToItem(column, 0, 0).y + column.y
         const bottom = top + item.height
@@ -371,7 +363,7 @@ FocusScope {
             // the form opened for the next run is the form again
             Run.setNext(false)
             // decided once, while Pause and Stop are still shown
-            const had = root.holds(header.goingRow, root.focused)
+            const had = Tree.holds(header.goingRow, root.focused)
             root.showGoing = false
             if (had) {
                 root.focusPending = true
@@ -446,14 +438,14 @@ FocusScope {
 
     Keys.onTabPressed: event => {
         const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
-        if (root.nextItem && next && !root.holds(root, next)) {
+        if (root.nextItem && next && !Tree.holds(root, next)) {
             root.nextItem.forceActiveFocus(Qt.TabFocusReason)
             event.accepted = true
         }
     }
     Keys.onBacktabPressed: event => {
         const before = root.focused ? root.focused.nextItemInFocusChain(false) : null
-        if (root.prevItem && before && !root.holds(root, before)) {
+        if (root.prevItem && before && !Tree.holds(root, before)) {
             root.prevItem.forceActiveFocus(Qt.TabFocusReason)
             event.accepted = true
         }

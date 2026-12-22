@@ -2049,23 +2049,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add instrument</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose channel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose experiment</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2325,24 +2309,6 @@
     <message>
         <source>NanoApp</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No runs yet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n run(s) · %1</source>
-        <translation>
-            <numerusform>%n run · %1</numerusform>
-            <numerusform>%n runs · %1</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n run(s)</source>
-        <translation>
-            <numerusform>%n run</numerusform>
-            <numerusform>%n runs</numerusform>
-        </translation>
     </message>
     <message>
         <source>New user</source>
@@ -3338,6 +3304,17 @@
     <message>
         <source>%1 of %2 points</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No runs yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n run(s) · %1</source>
+        <translation type="unfinished">
+            <numerusform>%n run · %1</numerusform>
+            <numerusform>%n runs · %1</numerusform>
+        </translation>
     </message>
     <message>
         <source>open the run</source>
@@ -4547,17 +4524,6 @@
 <context>
     <name>StartScreen</name>
     <message>
-        <source>No runs yet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n run(s)</source>
-        <translation>
-            <numerusform>%n run</numerusform>
-            <numerusform>%n runs</numerusform>
-        </translation>
-    </message>
-    <message>
         <source>Welcome to NanoApp</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4743,24 +4709,6 @@
 </context>
 <context>
     <name>UserSelectScreen</name>
-    <message>
-        <source>No runs yet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n run(s) · %1</source>
-        <translation>
-            <numerusform>%n run · %1</numerusform>
-            <numerusform>%n runs · %1</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n run(s)</source>
-        <translation>
-            <numerusform>%n run</numerusform>
-            <numerusform>%n runs</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Who is measuring?</source>
         <translation type="unfinished"></translation>

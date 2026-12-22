@@ -7,11 +7,25 @@ import time
 import pytest
 
 import nanoapp_core.store as store_module
-from nanoapp_core.store import Store, StoreRefused, read_json, rename
+from nanoapp_core.store import Store, StoreRefused, read_json, rename, resolved
 
 
 def _names(folder):
     return sorted(p.name for p in folder.iterdir())
+
+
+def test_resolved_gives_a_path_and_falls_back_to_the_input_when_it_cannot_resolve(
+    tmp_path, monkeypatch
+):
+    assert resolved(str(tmp_path)) == tmp_path.resolve()
+    assert resolved(tmp_path / "x" / "..") == tmp_path.resolve()
+
+    def refuse(self, strict=False):
+        raise OSError("loop")
+
+    monkeypatch.setattr(type(tmp_path), "resolve", refuse)
+    assert resolved(str(tmp_path)) == tmp_path
+    assert resolved(tmp_path) == tmp_path
 
 
 # -- reading -----------------------------------------------------------------------------

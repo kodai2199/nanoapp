@@ -59,12 +59,6 @@ AppSidebar {
     readonly property Item firstFoot: settingsRow
     readonly property Item lastFoot: schemeSwitch
 
-    function runsText(runs, last) {
-        if (runs === 0)
-            return qsTr("No runs yet")
-        return last !== "" ? qsTr("%n run(s) · %1", "", runs).arg(Format.day(last, false, Language.language))
-                           : qsTr("%n run(s)", "", runs)
-    }
 
     // Rows of one zone that can take the focus, top to bottom.
     function zone(names) {
@@ -169,7 +163,7 @@ AppSidebar {
 
             objectName: "userRow"
             title: modelData.name
-            subtitle: root.runsText(modelData.runs, modelData.lastRun)
+            subtitle: RunWords.runsLine(modelData.runs, modelData.lastRun)
             initials: modelData.initials
             selected: modelData.folder === Shell.user
             hasMenu: true

@@ -47,9 +47,6 @@ FocusScope {
     // What the screen shows changed (welcome, no projects, nothing found, the grid, the main button).
     signal viewChanged
 
-    function runsText(runs) {
-        return runs === 0 ? qsTr("No runs yet") : qsTr("%n run(s)", "", runs)
-    }
 
     readonly property string subtitle: {
         if (root.welcome)
@@ -393,7 +390,7 @@ FocusScope {
                 objectName: "projectCard"
                 title: modelData.name
                 tag: modelData.last ? qsTr("Last opened") : ""
-                leftText: root.runsText(modelData.runs)
+                leftText: RunWords.runsLine(modelData.runs, "")
                 rightText: modelData.lastRun !== "" ? Format.day(modelData.lastRun, true, Language.language) : ""
                 hasMenu: true
                 menuLabel: qsTr("Project menu")

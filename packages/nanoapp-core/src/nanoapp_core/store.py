@@ -58,6 +58,14 @@ def _again(move, old: Path, new: Path) -> None:
             time.sleep(_REPLACE_PAUSE)
 
 
+def resolved(path: Path | str) -> Path:
+    """`path` made absolute with links followed; as given when the system cannot."""
+    try:
+        return Path(path).resolve()
+    except OSError:
+        return Path(path)
+
+
 def rename(old: Path, new: Path) -> None:
     """``os.rename`` of a file or folder, tried again for a moment when Windows refuses it."""
     _again(os.rename, old, new)

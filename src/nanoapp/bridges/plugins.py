@@ -28,6 +28,7 @@ from nanoapp_core.errors import Refused
 from nanoapp_core.plugins import environment_problem
 from nanoapp_core.problems import Problem
 from nanoapp_core.sources import Source, SourceError, git_command
+from nanoapp_core.store import resolved
 from PySide6.QtCore import QObject, Signal
 
 from nanoapp import __version__
@@ -88,13 +89,6 @@ def _label(name: str) -> str:
     """A plugin's name as words: separators become spaces, the first letter a capital."""
     words = re.sub(r"[-_]+", " ", name).strip()
     return words[:1].upper() + words[1:]
-
-
-def _resolved(path: Path) -> Path:
-    try:
-        return Path(path).resolve()
-    except OSError:
-        return Path(path)
 
 
 def newest_tag(tags: list[str]) -> str:
@@ -177,9 +171,7 @@ class Plugins(Bridge):
         folders = plugin_folders(
             settings, self._context.app_root, shipped=shipped, include_hidden=True
         )
-        records = [
-            (_resolved(record.path), record) for record in sources.read(settings)
-        ]
+        records = [(resolved(record.path), record) for record in sources.read(settings)]
         found = [self._item(p, records, shipped) for p in plugins.find(folders)]
         found.sort(key=lambda item: (item["label"].casefold(), item["path"]))
         return found
@@ -190,7 +182,7 @@ class Plugins(Bridge):
         records: list[tuple[Path, Source]],
         shipped: Path | None,
     ) -> dict[str, Any]:
-        folder = _resolved(plugin.folder)
+        folder = resolved(plugin.folder)
         path = str(plugin.folder)
         record = next((r for where, r in records if where == folder), None)
         if record is not None and record.kind in ("folder", "git"):
@@ -229,12 +221,12 @@ class Plugins(Bridge):
         }
 
     def _kind_of(self, folder: Path, shipped: Path | None) -> str:
-        if shipped is not None and folder.is_relative_to(_resolved(shipped)):
+        if shipped is not None and folder.is_relative_to(resolved(shipped)):
             return "shipped"
         root = self._context.app_root
-        if root is not None and folder.is_relative_to(_resolved(root / "plugins")):
+        if root is not None and folder.is_relative_to(resolved(root / "plugins")):
             return "checkout"
-        if folder.is_relative_to(_resolved(self._context.folders.settings / "plugins")):
+        if folder.is_relative_to(resolved(self._context.folders.settings / "plugins")):
             return "user"
         return "folder"
 
@@ -299,9 +291,9 @@ class Plugins(Bridge):
             self._reload()
 
     def _item_at(self, path: str) -> dict[str, Any] | None:
-        where = _resolved(Path(path))
+        where = resolved(Path(path))
         return next(
-            (item for item in self.items if _resolved(Path(item["path"])) == where),
+            (item for item in self.items if resolved(Path(item["path"])) == where),
             None,
         )
 
@@ -330,9 +322,9 @@ class Plugins(Bridge):
 
     def _record(self, path: str, kind: str) -> Source:
         """The record of `path`, or a stand-in of `kind` that the core refuses (not on record)."""
-        where = _resolved(Path(path))
+        where = resolved(Path(path))
         for record in sources.read(self._context.folders.settings):
-            if _resolved(record.path) == where:
+            if resolved(record.path) == where:
                 return record
         return Source(kind, Path(path))
 

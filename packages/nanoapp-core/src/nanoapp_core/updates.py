@@ -156,7 +156,7 @@ def write_state(state_file: Path, state: dict) -> None:
         pass
 
 
-def _text(state: dict, key: str) -> str:
+def state_text(state: dict, key: str) -> str:
     value = state.get(key)
     return value if isinstance(value, str) else ""
 
@@ -174,7 +174,7 @@ def check(
     start); any failure keeps the last answer and raises nothing.
     """
     state = read_state(state_file)
-    if _text(state, "day") != today.isoformat():
+    if state_text(state, "day") != today.isoformat():
         try:
             found = newest(fetch())
         except (
@@ -190,14 +190,14 @@ def check(
             state["tag"] = found.tag if found else ""
             state["url"] = found.url if found else ""
             write_state(state_file, state)
-    version = _text(state, "version")
+    version = state_text(state, "version")
     latest, mine = parse_version(version), parse_version(current)
     if latest is None or mine is None or _key(latest) <= _key(mine):
         return None
-    dismissed = parse_version(_text(state, "dismissed"))
+    dismissed = parse_version(state_text(state, "dismissed"))
     if dismissed is not None and _key(latest) <= _key(dismissed):
         return None
-    return Release(version, _text(state, "tag"), _text(state, "url"))
+    return Release(version, state_text(state, "tag"), state_text(state, "url"))
 
 
 def dismiss(state_file: Path, version: str) -> None:

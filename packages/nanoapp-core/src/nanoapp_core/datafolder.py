@@ -29,7 +29,7 @@ from nanoapp_core.settings import (
     read_settings,
     write_settings,
 )
-from nanoapp_core.store import Store, read_json
+from nanoapp_core.store import Store, read_json, resolved
 
 __all__ = [
     "RunStats",
@@ -489,7 +489,7 @@ def set_notes(run_folder: Path, notes: str, *, active: Collection[Path] = ()) ->
     """
     folder = Path(run_folder)
     path = folder / RUN_FILE
-    if _resolved(folder) in {_resolved(Path(one)) for one in active}:
+    if resolved(folder) in {resolved(Path(one)) for one in active}:
         raise ValueError(
             f"{folder} is a run going now: change its notes through its writer"
         )
@@ -516,10 +516,3 @@ def set_notes(run_folder: Path, notes: str, *, active: Collection[Path] = ()) ->
             ) from None
     record["notes"] = str(notes)
     Store(path, None).write(record)
-
-
-def _resolved(folder: Path) -> Path:
-    try:
-        return folder.resolve()
-    except OSError:
-        return folder

@@ -102,14 +102,9 @@ def parse(text: str) -> tuple[Entry, ...]:
     return tuple(entries)
 
 
-def _text(state: dict, key: str) -> str:
-    value = state.get(key)
-    return value if isinstance(value, str) else ""
-
-
 def _cached(state: dict) -> tuple[Entry, ...] | None:
     try:
-        return parse(_text(state, "text"))
+        return parse(updates.state_text(state, "text"))
     except ValueError:
         return None
 
@@ -126,7 +121,7 @@ def load(
     ``release`` (the copy the release carries). Raises nothing but ``release``'s own faults."""
     state = updates.read_state(cache)
     kept = _cached(state)
-    day = _text(state, "day")
+    day = updates.state_text(state, "day")
     if kept is not None and day == today.isoformat():
         return Listing(kept, "web", day)
     try:

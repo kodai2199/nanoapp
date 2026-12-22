@@ -48,14 +48,6 @@ FocusScope {
         return true
     }
 
-    function holds(ancestor, item) {
-        for (let found = item; found; found = found.parent) {
-            if (found === ancestor)
-                return true
-        }
-        return false
-    }
-
     function open() {
         root.told = null
         root.exported = false
@@ -76,14 +68,14 @@ FocusScope {
     }
     Keys.onTabPressed: event => {
         const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
-        if (root.nextItem && next && !root.holds(root, next)) {
+        if (root.nextItem && next && !Tree.holds(root, next)) {
             root.nextItem.forceActiveFocus(Qt.TabFocusReason)
             event.accepted = true
         }
     }
     Keys.onBacktabPressed: event => {
         const before = root.focused ? root.focused.nextItemInFocusChain(false) : null
-        if (root.prevItem && before && !root.holds(root, before)) {
+        if (root.prevItem && before && !Tree.holds(root, before)) {
             root.prevItem.forceActiveFocus(Qt.TabFocusReason)
             event.accepted = true
         }

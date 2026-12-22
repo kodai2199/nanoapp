@@ -125,15 +125,6 @@ class Walks(Part):
         agent.ops += 1
         return agent
 
-    def forget_errors(self, role: str) -> None:
-        """Drop what the agents remember went wrong on the channels of the list `role`
-        (their numbers just changed). Caller holds the lock."""
-        for agent in self.agents.values():
-            with agent.plock:
-                for table in (agent.walk_errors, agent.zero_failed):
-                    for key in [k for k in table if k.startswith(f"{role}[")]:
-                        del table[key]
-
     def stand_down(self) -> list[_Agent]:
         """No agent wants its instrument connected any more; returns the agents."""
         agents = list(self.agents.values())

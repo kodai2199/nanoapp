@@ -10,7 +10,6 @@ problem as `said` gives it (`code`, `facts`, `words`, `short`).
 from __future__ import annotations
 
 import logging
-import math
 import time
 from pathlib import Path
 from collections.abc import Callable, Mapping
@@ -834,9 +833,3 @@ class Run(Bridge):
 
 def _never() -> bool:
     return False
-
-
-def _number(value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return math.nan
-    return float(value)

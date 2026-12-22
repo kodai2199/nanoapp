@@ -28,6 +28,8 @@ from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
 from nanoapp_core.plotmodel import SCALES, log_ticks
+
+from nanoapp.plotmath import say
 from nanoapp_core.numbers import (
     DASH,
     axis_scale,
@@ -102,16 +104,12 @@ def _nice(value: float, unit: str) -> tuple[str, str]:
     return reading_parts(value, unit, fixed_volts=not below_a_volt)
 
 
-def _say(name: str, parts: tuple[str, str]) -> str:
-    return " ".join(p for p in (name, *parts) if p)
-
-
 def _reading(value: float, unit: str) -> str:
     """ "4.20 µV", or "0" for zero."""
     if value == 0:
         return "0"
     parts = _nice(value, unit)
-    return DASH if parts[0] == DASH else _say("", parts)
+    return DASH if parts[0] == DASH else say("", parts)
 
 
 def _decimals(values: Sequence[float]) -> int:
@@ -492,7 +490,7 @@ class MapItem(QQuickPaintedItem):
             "z": z,
             "xText": cell["xText"],
             "yText": cell["yText"],
-            "zText": "" if z is None else _say(feed.zName, _nice(z, feed.zUnit)),
+            "zText": "" if z is None else say(feed.zName, _nice(z, feed.zUnit)),
         }
 
     @Slot(int, int, result="QVariantMap")

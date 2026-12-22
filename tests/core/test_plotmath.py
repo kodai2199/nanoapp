@@ -6,7 +6,7 @@ import math
 import time
 
 
-from nanoapp.plotmath import Thinner, nearest
+from nanoapp.plotmath import Thinner, nearest, say
 
 # --- thinner -----------------------------------------------------------------------------------------
 
@@ -92,3 +92,9 @@ def test_nearest_skips_points_that_are_not_finite() -> None:
     xs = [0.0, math.nan, 2.0, math.inf, 4.0]
     assert nearest(xs, 3.4) == 4
     assert nearest([math.nan], 1.0) == -1
+
+
+def test_say_joins_the_name_and_the_reading_and_skips_what_is_empty():
+    assert say("x", ("1.0", "V")) == "x 1.0 V"
+    assert say("", ("1.0", "")) == "1.0"
+    assert say("y", ("", "")) == "y"

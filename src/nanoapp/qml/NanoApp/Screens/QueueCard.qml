@@ -61,14 +61,6 @@ AppCard {
     // Focus the row of entry at `index` (its slot does it).
     signal focusRowAsked(int index)
 
-    function within(outer, inner) {
-        for (let found = inner; found; found = found.parent) {
-            if (found === outer)
-                return true
-        }
-        return false
-    }
-
     // "Clear the queue": asks first when more than one entry waits.
     function askClear() {
         if (Queue.waiting > 1)
@@ -203,9 +195,9 @@ AppCard {
         const item = root.focused
         if (item === null)
             return
-        if (root.within(rows, item))
+        if (Tree.holds(rows, item))
             root.inside = true
-        else if (!root.within(item, rows))
+        else if (!Tree.holds(item, rows))
             root.inside = false
     }
 

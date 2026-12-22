@@ -338,3 +338,30 @@ def test_an_answer_dropped_under_a_run_does_not_leave_the_next_run_shut_off(
     assert run_set.run.owed()  # still unread: nothing is queued from it
     run_set.run.setNext(True)  # the copy for the next run asks again
     until(lambda: not run_set.run.owed(), what="the file read")
+
+
+def test_a_check_after_the_dropped_answer_does_not_shut_the_button_again(
+    run_set: RunSet, tmp_path: Path
+) -> None:
+    gate = threading.Event()
+    control = opened(
+        run_set,
+        lambda request, file, new: (gate.wait(5), answer(request, mode={}, skip={}))[1],
+    )
+    pick(run_set, tmp_path)
+    until(lambda: not run_set.run.ownBlocker == {}, what="the file unread")
+    control.show(busy=True, state="running", title="T", started=1.0, run="r1")
+    until(lambda: run_set.run.locked, what="the form locked")
+    gate.set()
+    until(lambda: not run_set.run.ownBlocker, what="the answer dropped")
+    real, checked = control.check, threading.Event()
+
+    def check(request: Any) -> Any:
+        checked.set()
+        return real(request)
+
+    control.check = check
+    run_set.run._check.recheck()
+    assert checked.wait(5)
+    until(lambda: not run_set.run.launching(), what="its answer")
+    assert run_set.run.ownBlocker.get("code") != "checks-running"

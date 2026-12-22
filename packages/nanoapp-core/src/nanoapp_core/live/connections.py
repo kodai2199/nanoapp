@@ -305,8 +305,8 @@ class Connections(Part):
             self.instruments.disconnect(agent.iname)
         except Exception:
             pass
-        with agent.lock:  # its run ended with the worker: a new one must not get it
-            self._walks.drop_run(agent, polite=False)
+        with agent.lock:  # end the run: one on the next worker must not be this one
+            self._walks.drop_run(agent, polite=True)
         self._walks.parted(agent)
         if agent.want:  # a connect was asked while this one was on its way
             self._connect_op(agent)

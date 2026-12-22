@@ -106,6 +106,18 @@ def test_the_list_opened_as_the_sheet_fades_keeps_the_focus(
     assert in_the_list(), window.activeFocusItem().objectName()
 
 
+def test_a_closed_sheet_does_not_leave_the_focus_on_something_hidden(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    page.screen.shown.key(Qt.Key.Key_Escape)
+    until(lambda: not sheet(page).property("visible"), what="the sheet gone")
+    page.screen.shown.settle()
+    item = page.screen.shown.window.activeFocusItem()
+    assert item.isVisible(), item.objectName()
+
+
 def field_labels(card: Any) -> list[str]:
     """The labels of the parameter fields a card shows, loose ones first, then each heading's."""
     return [str(f.part("label").property("text")) for f in fields_of(card) if f.shown()]

@@ -198,6 +198,7 @@ class Run(Bridge):
             locked_for=self._locked_for,
             record_notes=self._record_notes,
             problems=lambda: self.problems,
+            own_blocker=lambda: self.ownBlocker,
             refused=self._refuse,
             launch=self.launch,
             launching=self.launching,

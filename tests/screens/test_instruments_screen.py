@@ -488,3 +488,16 @@ def test_the_preparing_timer_runs_only_while_preparing_and_the_screen_is_shown(
     screen.show(instruments_fake.view())  # nothing is preparing
     assert timer.property("running") is False
     assert screen.shown.warnings == []
+
+
+def test_a_refused_show_simulated_button_says_why_on_the_window(
+    instruments_screen: Make,
+) -> None:
+    screen = ready(
+        instruments_screen, instruments_fake.nodriver_view(), simulated=False
+    )
+    bridges = screen.shown.bridges
+    bridges.settings.reopen_loses = lambda: True
+    screen.shown.click(screen.handle("banners.showSimulated"))
+    screen.shown.settle()
+    assert "Runs are waiting" in str(screen.shown.window.property("message"))

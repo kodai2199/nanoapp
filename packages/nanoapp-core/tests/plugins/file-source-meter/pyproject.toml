@@ -23,11 +23,12 @@ format = 4
 name = "File source meter"
 kinds = [
   { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, field_labels = { current_limit = { en = "Current limit (compliance)", it = "Limite di corrente (compliance)" }, max_edge = { en = "Largest direct edge", it = "Salto diretto massimo" } }, methods = ["set_voltage", "measure_voltage", "measure_current", "set_current_limit"], limits = ["max_voltage", "max_step", "step_delay", "current_limit", "max_edge"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s", current_limit = "A", max_edge = "V" }, default_limits = { current_limit = 1e-06, max_voltage = 200.0 }, optional_limits = ["max_edge"], readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
+  { name = "DCMeter", methods = ["meter_voltage", "end_meter", "set_voltage", "measure_voltage"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, safe = "end_meter", at_end = ["zero"] },
   { name = "Raw", label = { en = "Raw", it = "Grezzo" }, methods = ["write", "query"], zero = 0.0, at_end = ["keep"], whole_instrument = true, by_methods = true },
 ]
 channels = [
-  { name = "a", kinds = ["SourceMeter", "Raw"] },
-  { name = "b", kinds = ["SourceMeter", "Raw"] },
+  { name = "a", kinds = ["SourceMeter", "DCMeter", "Raw"] },
+  { name = "b", kinds = ["SourceMeter", "DCMeter", "Raw"] },
 ]
-switches = { spare = { label = "A test switch", help = "Does nothing; a test reads it.", default = false } }
+switches = { spare = { default = false, label = "A test switch", help = "Does nothing; a test reads it." } }
 # <<< nanoapp

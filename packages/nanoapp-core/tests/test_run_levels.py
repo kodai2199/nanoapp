@@ -4,8 +4,10 @@ is shown of it."""
 import dataclasses
 
 import pytest
+from nanoapp_core.errors import Refused
 from nanoapp_core.runner import Pick
 from nanoapp_sdk.spec import RoleSpec
+from nanoapp_sdk.wire import Safe
 
 from core_support import filemeter
 from core_support import live as support
@@ -18,36 +20,182 @@ from core_support.runcontrol_rig import Request
 pytestmark = pytest.mark.usefixtures("short_waits")
 
 
-@pytest.mark.parametrize("then", ["zero", "set"])
-def test_after_a_failed_hand_set_no_step_is_larger_than_max_step(
-    make_rig, tmp_path, then
-):
-    rig = two_rig(make_rig, tmp_path, limits=FULL)
-    live, folder = rig.live, tmp_path / "m"
-    filemeter.set_flags(folder, clamp=2.0)  # in compliance: reads low
+def still(live):
+    until(lambda: not live.walks.walking("m:a"), "the walk")
 
-    def still():
-        until(lambda: not live.walks.walking("m:a"), "the walk")
 
-    live.walks.set("m:a", "6")
-    until(lambda: filemeter.last(folder)["a"] == 6.0, "6 V")
-    still()
-    filemeter.set_flags(folder, clamp=2.0, fail_after=["set_voltage"])
-    live.walks.set("m:a", "6.5")
-    until(lambda: live.channels.is_lost("m:a"), "the failure")
-    still()
-    filemeter.set_flags(folder, clamp=2.0)
-    before = len(filemeter.voltages(folder))
-    if then == "zero":
+def set_to(live, folder, volts):
+    live.walks.set("m:a", str(volts))
+    until(lambda: filemeter.last(folder)["a"] == volts, f"{volts} V")
+    still(live)
+
+
+def act(rig, then):
+    """A person's action on m:a: a hand set to 2, Stop or Zero; returns its target."""
+    live = rig.live
+    if then == "set":
+        live.walks.set("m:a", "2")
+    elif then == "stop":
+        live.walks.stop("m:a")
+    else:
         live.zeroing.zero()
         until(lambda: rig.view().zero.state != "running", "zero")
-        assert filemeter.last(folder)["a"] == 0.0
-        assert not live.channels.is_lost("m:a")
+    still(live)
+    return 2.0 if then == "set" else 0.0
+
+
+def judge(rig, folder, then, before, register, clamp=None):
+    """`then`, judged on the voltage at the terminals of m:a: no step over `max_step`,
+    none away from the target; the register ends there and the row says so."""
+
+    def terminals(volts):
+        return volts if clamp is None else min(volts, clamp)
+
+    target = act(rig, then)
+    sent = [v for c, v in filemeter.voltages(folder)[before:] if c == "a"]
+    trace = [terminals(v) for v in [register, *sent]]
+    assert all(abs(b - a) <= 0.5 + 1e-9 for a, b in zip(trace, trace[1:])), trace
+    away = [abs(v - target) for v in trace]
+    assert all(b <= a + 1e-9 for a, b in zip(away, away[1:])), trace
+    assert filemeter.last(folder)["a"] == target, trace
+    channels = rig.live.channels
+    assert not channels.is_lost("m:a")
+    assert clamp is not None or channels.out_of("m:a") == target
+
+
+def refusal(rig, kind="SourceMeter"):
+    """What a Start using m:a is refused for, or None."""
+    rig.live.channels.bind_scope("y#run", {"gate": "m:a"}, [RoleSpec("gate", kind, ())])
+    try:
+        loan = rig.live.loans.lend(["m:a"], scope="y#run")
+    except Refused as error:
+        return error.problem.code
+    loan.give_back(None)
+    until(lambda: not rig.view().lent, "the loan to end")
+    return None
+
+
+THEN = ["set", "stop", "zero"]
+
+
+@pytest.mark.parametrize("then", THEN)
+@pytest.mark.parametrize(
+    "before", ["applied", "not_applied", "short", "power_cycle", "unreadable"]
+)
+def test_a_persons_walk_starts_where_the_output_is(make_rig, tmp_path, before, then):
+    rig = two_rig(make_rig, tmp_path, limits=FULL)
+    live, folder = rig.live, tmp_path / "m"
+    set_to(live, folder, 5.0)
+    register, clamp = 5.0, None
+    if before in ("applied", "not_applied", "short"):
+        fail = "fail" if before == "not_applied" else "fail_after"
+        filemeter.set_flags(folder, **{fail: ["set_voltage"]})
+        live.walks.set("m:a", "5.5")
+        until(lambda: live.channels.is_lost("m:a"), "the failure")
+        still(live)
+        register = 5.0 if before == "not_applied" else 5.5
+    if before == "short":
+        clamp = 0.0
+        filemeter.set_flags(folder, clamp=clamp)
+    elif before == "unreadable":
+        filemeter.set_flags(folder, fail=["measure_voltage"])
     else:
-        live.walks.set("m:a", "1")
-        until(lambda: filemeter.last(folder)["a"] == 1.0, "1 V")
-    trace = [6.5] + [v for c, v in filemeter.voltages(folder)[before:] if c == "a"]
-    assert max(abs(b - a) for a, b in zip(trace, trace[1:])) <= 0.5 + 1e-9, trace
+        filemeter.set_flags(folder)
+    if before == "power_cycle":  # the instrument's own 0 V, not a command of the app
+        with open(folder / "voltages.jsonl", "a", encoding="utf-8") as file:
+            file.write('{"channel": "a", "volts": 0.0}\n')
+        register = 0.0
+    judge(rig, folder, then, len(filemeter.voltages(folder)), register, clamp)
+    if then == "zero":
+        assert refusal(rig) is None
+
+
+@pytest.mark.parametrize("then", THEN)
+def test_a_kept_channel_after_a_run_on_a_dead_bus(control, make_rig, tmp_path, then):
+    bundle = control(two_rig(make_rig, tmp_path, limits=FULL))
+    bundle.rig.live.channels.unbind_scope("")
+    kept_at_half(bundle)
+    folder = tmp_path / "m"
+    filemeter.set_flags(folder, fail=["set_voltage", "measure_voltage"])
+    pick = {"gate": Pick("m:a", at_end="keep"), "drain": Pick("n:a")}
+    run(bundle, Request("keeps:keeps:keeps_gate", {"level": 1.0}, roles=pick))
+    rig = bundle.rig
+    assert rig.live.channels.is_lost("m:a")
+    filemeter.set_flags(folder)
+    rig.live.channels.bind_scope(
+        "", {"gate": "m:a"}, [RoleSpec("gate", "SourceMeter", ())]
+    )
+    connected(rig, "m")
+    register = filemeter.last(folder)["a"]
+    assert register == 0.5
+    judge(rig, folder, then, len(filemeter.voltages(folder)), register)
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_a_refused_first_touch_sends_nothing_and_loses_nothing(
+    make_rig, tmp_path, known
+):
+    rig = two_rig(make_rig, tmp_path, limits={**FULL, "current_limit": 0.01})
+    live, folder = rig.live, tmp_path / "m"
+    if known:
+        set_to(live, folder, 5.0)
+    filemeter.set_flags(folder, fail=["set_current_limit"])
+    before = filemeter.voltages(folder)
+    live.walks.set("m:a", "2")
+    still(live)
+    until(lambda: rig.view().problems, "the refusal")
+    assert filemeter.voltages(folder) == before
+    assert not live.channels.is_lost("m:a")
+    assert live.channels.out_of("m:a") == (5.0 if known else None)
+
+
+@pytest.mark.parametrize(
+    "kind, left, listed, refused",
+    [
+        ("SourceMeter", 0.0, None, None),
+        ("SourceMeter", 0.1, None, "output-not-zero"),
+        ("SourceMeter", None, "level-unknown", "output-not-zero"),
+        ("SineOutput", 0.1, None, None),
+        ("SineOutput", None, None, None),
+        ("DCMeter", 0.0, None, None),
+    ],
+)
+def test_what_a_run_leaves_is_what_is_believed(control, kind, left, listed, refused):
+    bundle = control()
+    rig = bundle.rig
+    rig.live.channels.unbind_scope("")
+    for _ in range(2):  # a queue: the second run finds what the first left
+        rig.live.channels.bind_scope(
+            "x#run", {"gate": "m:a"}, [RoleSpec("gate", kind, ())]
+        )
+        loan = rig.live.loans.lend(["m:a"], scope="x#run")
+        loan.give_back(result({}, left={"gate": left}))
+        until(lambda: not rig.view().lent, "the loan to end")
+        not_safe = [entry.reason.code for entry in rig.view().zero.not_safe]
+        assert not_safe == ([listed] if listed else [])
+        assert refusal(rig, kind) == refused
+        if refused:
+            return
+
+
+@pytest.mark.parametrize("told", [False, True])
+def test_zero_is_believed_only_when_safe_says_so(make_rig, tmp_path, monkeypatch, told):
+    rig = two_rig(make_rig, tmp_path, limits=FULL)
+    live = rig.live
+    set_to(live, tmp_path / "m", 1.0)
+    instruments = live.connections.instruments
+    ask = instruments.ask
+
+    def silent(name, message, **kwargs):
+        reply = ask(name, message, **kwargs)
+        if isinstance(message, Safe) and not told:
+            del reply["left"]
+        return reply
+
+    monkeypatch.setattr(instruments, "ask", silent)
+    act(rig, "zero")
+    codes = {entry.role: entry.reason.code for entry in rig.view().zero.not_safe}
+    assert codes.get("m:a") == (None if told else "level-unknown")
 
 
 def run(bundle, request):
@@ -90,21 +238,29 @@ def shown(bundle):
 
 @pytest.mark.parametrize("fails", [False, True])
 @pytest.mark.parametrize("kept", [False, True])
-def test_a_set_through_a_kind_with_its_own_make_safe_is_not_known(control, fails, kept):
+def test_a_set_through_a_kind_with_its_own_make_safe(control, fails, kept):
     bundle = control()
-    bundle.rig.live.channels.unbind_scope("")
+    rig = bundle.rig
+    rig.live.channels.unbind_scope("")
     if kept:
         kept_at_half(bundle)
     if fails:
         filemeter.set_flags(bundle.tmp_path / "m", fail_after=["set_voltage"])
     pokes(bundle, 0.1)
-    said, volts = shown(bundle)
-    assert said is None and volts != 0.0  # on: the first step from what it was at
+    _, volts = shown(bundle)
+    assert volts != 0.0  # on: the first step from what it was at
+    channels = rig.live.channels
+    if fails:  # not known
+        assert channels.is_lost("m:a") and channels.out_of("m:a") is None
+    else:  # the set returned
+        assert not channels.is_lost("m:a") and channels.out_of("m:a") == volts
+    assert refusal(rig, "DCMeter") == "output-not-zero"
     filemeter.set_flags(bundle.tmp_path / "m")
-    bundle.rig.live.zeroing.zero()
-    until(lambda: bundle.rig.view().zero.state != "running", "zero")
+    rig.live.zeroing.zero()
+    until(lambda: rig.view().zero.state != "running", "zero")
     assert filemeter.last(bundle.tmp_path / "m")["a"] == 0.0
-    assert not bundle.rig.live.channels.is_lost("m:a")
+    assert not channels.is_lost("m:a")
+    assert refusal(rig, "DCMeter") is None
 
 
 def test_a_run_that_tries_no_set_changes_nothing_known(control):

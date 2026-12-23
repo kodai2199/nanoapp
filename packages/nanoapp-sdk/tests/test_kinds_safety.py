@@ -185,6 +185,7 @@ def test_an_unusable_read_back_sends_zero_directly_then_safe(read):
         Safe.make_safe(link)
     assert link.calls == [
         ("measure_voltage",),
+        ("measure_voltage",),  # asked again before the one direct zero
         ("set_voltage", 0.0),
         ("output_off",),
     ]
@@ -196,6 +197,7 @@ def test_a_read_back_that_raises_sends_zero_directly_then_safe_and_raises_it():
         Safe.make_safe(link)
     assert link.calls == [
         ("measure_voltage",),
+        ("measure_voltage",),  # asked again before the one direct zero
         ("set_voltage", 0.0),
         ("output_off",),
     ]

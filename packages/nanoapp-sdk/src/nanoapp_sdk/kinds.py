@@ -249,9 +249,9 @@ class Kind:
 
         A failed walk is tried again, from a new reading, one ``step_delay`` later, as
         long as it gets nearer ``zero``; two tries in a row that do not end it. ``zero``
-        is sent once, directly, only when no level was ever known, or when the walk is
-        given up and the instrument cannot be read either: an output left on with
-        nobody there is worse than one edge. Ctrl+C sends that one zero and goes on up.
+        is sent once, directly, only when the instrument cannot be read and there is no
+        level to walk from, or the walk is given up: an output left on with nobody there
+        is worse than one edge. Ctrl+C sends that one zero and goes on up.
         A walk refused for needing more than ``MAX_STEPS`` steps is never sent as one
         jump. The first error is raised, after everything has been tried.
         """
@@ -277,10 +277,13 @@ class Kind:
         """The walk of ``make_safe`` and its retries; raises the first failure."""
         zero, delay = float(cls.zero), pace(link.limits)[1]
         failed, idle, last, returned = None, 0, None, []
+        try:
+            cls._first_touch(link)
+        except Exception as error:  # nearer zero is safer with or without it
+            failed = error
         while True:
             start = None
             try:
-                cls._first_touch(link)
                 start, blind = cls._start(link, zero, bounded=False)
                 # the last try got somewhere: a command returned and this start is nearer
                 if last is not None:
@@ -295,13 +298,11 @@ class Kind:
                 raise failed or error  # as one command it would be the jump refused
             except Exception as error:
                 failed = failed or error
-                if start is None:  # the first touch was refused, or no level is near
+                if start is None:  # not read, and no level to go by
                     idle += 1
-                    never = link.state.get(cls.setting[0]) is None
-                    if never or idle >= 2 or cls._near(link, zero) is None:
-                        at_once = never or not cls._answers(link)
-                        if at_once or idle >= 2:
-                            break
+                    at_once = not cls._answers(link)
+                    if at_once or idle >= 2:
+                        break
             if delay > 0:
                 link.sleep(delay)
         if at_once:

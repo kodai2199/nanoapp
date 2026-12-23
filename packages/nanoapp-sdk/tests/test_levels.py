@@ -354,8 +354,9 @@ def released(state, read, op, limits):
         return KNOWN[op][free]
     if op == "keep":
         return "R"
-    if read in ("raises", "nan"):  # no level: nothing but the blind zero of make_safe
-        return "L R 0" if op == "safe" else "L R"
+    # no level: nothing but the blind zero of make_safe, which asks once more than released
+    if read in ("raises", "nan"):
+        return "L R R 0" if op == "safe" else "L R"
     if free:
         sent = "" if op == "jump_out" else f"{TARGETS[op]:g}"
     else:
@@ -634,9 +635,10 @@ def test_ctrl_c_in_make_safe_sends_one_zero_and_goes_on_up():
 @pytest.mark.parametrize("readable", [True, False])
 @pytest.mark.parametrize("held", [None, 5.0, (-5.0, 5.0)], ids=["never", "set", "wide"])
 def test_a_refused_current_limit_and_make_safe(held, readable):
-    """Never set: zero is sent, as released. A level held: zero is sent blind only when
-    the instrument cannot be read either, as when its replies stop."""
+    """It walks to zero without it. Zero is sent directly only when there is no level to
+    walk from and the instrument cannot be read either."""
     inst = Instrument()
+    inst.register = 5.0
     link = linked(kinds.SourceMeter, inst, LIMITS["stepped"], inst.log)
     if held is not None:
         link.state["voltage"] = held  # what the worker leaves before a look
@@ -648,8 +650,28 @@ def test_a_refused_current_limit_and_make_safe(held, readable):
     inst.set_current_limit = refuse
     with pytest.raises(RuntimeError):
         kinds.SourceMeter.make_safe(link)
-    blind = held is None or not readable
-    assert [entry[1] for entry in commands(inst.log)] == ([0.0] if blind else [])
+    walks = readable or held == 5.0
+    down = [4.5, 4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.0, 0.5, 0.0]
+    assert [entry[1] for entry in commands(inst.log)] == (down if walks else [0.0])
+
+
+def test_one_lost_reading_of_a_channel_never_set_is_not_a_jump_to_zero():
+    inst = Instrument()
+    inst.register = 5.0
+    link = linked(kinds.SourceMeter, inst, LIMITS["stepped"], inst.log)
+    read, lost = inst.measure_voltage, []
+
+    def lose_one(channel):
+        if not lost:
+            lost.append(True)
+            raise OSError("no reply")
+        return read(channel)
+
+    inst.measure_voltage = lose_one
+    with pytest.raises(OSError):
+        kinds.SourceMeter.make_safe(link)
+    assert inst.register == 0.0
+    assert all(abs(e[3] - e[2]) <= STEP for e in commands(inst.log))
 
 
 def test_a_current_limit_refused_once_does_not_end_make_safe_in_doubt():

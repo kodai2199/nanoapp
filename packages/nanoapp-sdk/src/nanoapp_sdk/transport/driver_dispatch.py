@@ -52,7 +52,9 @@ from nanoapp_sdk.transport.supervision import (
 
 READINGS_EVERY = 0.25  # fewest seconds between two ``run.readings`` notices
 _QUIET_WAIT = 10  # most seconds the end of input waits for a call that was stopped
-_LAST_RESORT = 30  # seconds after which the end of input leaves whatever is stuck
+# Seconds after which the end of input leaves whatever is stuck: two channels of an instrument that
+# obeys and never answers take about 20 each.
+_LAST_RESORT = 60
 
 
 class _LogSink:

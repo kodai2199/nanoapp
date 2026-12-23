@@ -203,10 +203,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with: { python: "3.14", qt: true, utf8: true, sync: true }
+      # On a tag this zip is released: new plugins made by it take their SDK from that release.
       - name: Build the zip
         shell: bash
+        env:
+          SDK_BASE: ${{ startsWith(github.ref, 'refs/tags/v') && format('https://github.com/kodai2199/nanoapp/releases/download/{0}', github.ref_name) || '' }}
         run: |
-          uv run python scripts/build_zip.py --out zip-out
+          uv run python scripts/build_zip.py --out zip-out ${SDK_BASE:+--sdk-base "$SDK_BASE"}
           ls -l zip-out/*.zip
       - name: Keep the zip
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -367,6 +370,9 @@ jobs:
       # package managers download too), the installers and the Linux AppImage.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: ship-*, path: release-files, merge-multiple: true }
+      # Does nothing but on a re-run of a published tag.
+      - name: The public files of a release already published
+        run: bash scripts/ci_release_public.sh
       - name: Package manager files
         run: bash scripts/ci_package_files.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

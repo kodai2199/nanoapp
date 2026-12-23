@@ -1568,3 +1568,27 @@ it = "scegliere una colonna"
 [not-a-column]
 en = "not a column of these runs"
 it = "non è una colonna di queste misure"
+
+[name-no-letter]
+en = "Use at least one letter from a to z, or a digit."
+it = "Serve almeno una lettera dalla a alla z, o una cifra."
+
+[name-reserved]
+en = "“{name}” is a reserved name. Choose another."
+it = "“{name}” è un nome riservato. Sceglierne un altro."
+
+[name-taken]
+en = "There is already a plugin named “{name}”. Choose another name."
+it = "Esiste già un plugin di nome “{name}”. Scegliere un altro nome."
+
+[folder-exists]
+en = "The folder {folder} already exists. Nothing was written. Choose another name."
+it = "La cartella {folder} esiste già. Non è stato scritto nulla. Scegliere un altro nome."
+
+[disk-full]
+en = "The disk is full. Nothing was created. Free some space and try again."
+it = "Il disco è pieno. Non è stato creato nulla. Liberare spazio e riprovare."
+
+[cannot-create]
+en = "{folder} cannot be written: {detail}. Nothing was created."
+it = "Non si può scrivere in {folder}: {detail}. Non è stato creato nulla."

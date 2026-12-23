@@ -44,7 +44,7 @@ def sweep(run, device: kinds.SourceMeter, highest: float = Param(2.0, unit="V"))
 SUPPLY = """from nanoapp_sdk import driver, kinds
 from pretend_instrument import PretendLink
 
-@driver(name="Bench supply", channels=("a", "b"))
+@driver(name="Lab supply", channels=("a", "b"))
 class Supply(kinds.SourceMeter):
     def connect(self, address):
         self.link = PretendLink(address)
@@ -62,15 +62,19 @@ class Supply(kinds.SourceMeter):
     def measure_current(self, channel):
         return float(self.link.query(f"CURR? {channel}"))
 """
+# the experiment leaves its own output as it is; fine as long as it ends at 0 V
+HELD = SWEEP.replace(
+    "kinds.SourceMeter):", 'kinds.SourceMeter = Role(at_end=("keep",))):'
+)
 # one change each, and the check that has to notice it
 FAULTS = {
     "no way back": (SWEEP, ', ("down", up[-2::-1])', ",", "goes up and back down"),
     "no wait": (SWEEP, "time.sleep(0.2)", "pass", "waits at each point"),
     "wrong directions": (SWEEP, '("down",', '("up",', "says the direction"),
     "output left on": (
-        SWEEP,
-        "smu: kinds.SourceMeter):",
-        'smu: kinds.SourceMeter = Role(at_end=("keep",))):\n    smu.set_voltage(0.0)',
+        HELD,
+        "direction=direction)\n",
+        "direction=direction)\n    smu.set_voltage(1.0)\n",
         "ends at 0 V",
     ),
     "limit ignored": (
@@ -118,7 +122,7 @@ def plugin(work: Path, name: str, code: str) -> None:
 def check(folder: Path, sweep: str = SWEEP, supply: str = SUPPLY) -> tuple[int, str]:
     stand_in.write_env(folder, {"UV_OFFLINE": "1", "UV_PYTHON": sys.executable})
     plugin(folder / "work", "up-and-down", sweep)
-    plugin(folder / "work", "bench-supply", supply)
+    plugin(folder / "work", "lab-supply", supply)
     done = subprocess.run(
         [sys.executable, str(REPO / "scripts" / "stand_in.py"), "check", str(folder)],
         capture_output=True,
@@ -139,7 +143,7 @@ def test_check_fails_each_planted_fault(fault: str, tmp_path: Path) -> None:
     good, before, after, line = FAULTS[fault]
     assert good.count(before) == 1
     bad = good.replace(before, after)
-    which = {"sweep": bad} if good is SWEEP else {"supply": bad}
+    which = {"supply": bad} if good is SUPPLY else {"sweep": bad}
     code, out = check(tmp_path, **which)
     failed = [x for x in out.splitlines() if x.startswith("FAIL")]
     assert code == 1 and any(line in x for x in failed), out

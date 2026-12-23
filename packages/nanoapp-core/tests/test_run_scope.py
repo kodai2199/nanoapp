@@ -2,6 +2,7 @@
 the run's kind, until what it left on them is recorded, whatever the page does."""
 
 import os
+import threading
 
 import pytest
 from nanoapp_core.errors import Refused
@@ -45,6 +46,26 @@ def channels_shown(rig):
     return {r.name for r in rig.view().roles}
 
 
+def close_pages(rig):
+    """No page holds anything: only the run's own scope is left to."""
+    rig.live.channels.unbind_scope(SWEEP)
+    rig.live.channels.unbind_scope("")
+    rig.view()
+
+
+def zero_all_reaches(rig, tmp_path):
+    """Every meter channel away from zero is listed, and zeroing walks it to zero."""
+    listed = channels_shown(rig)
+    for name in ("m", "n"):
+        for channel, volts in filemeter.last(tmp_path / name).items():
+            assert not volts or f"{name}:{channel}" in listed, (name, channel, listed)
+        filemeter.set_flags(tmp_path / name)
+    rig.live.zeroing.start()
+    rig.wait_until(lambda v: v.zero.state != "running", what="the zero")
+    for name in ("m", "n"):
+        assert not any(filemeter.last(tmp_path / name).values()), rig.view().zero
+
+
 def test_page_closed_during_a_run_not_safe_is_recorded(control):
     bundle = control()
     rig = bundle.rig
@@ -63,6 +84,8 @@ def test_page_closed_during_a_run_not_safe_is_recorded(control):
     until(lambda: not rig.view().lent, "the loan to end")
     assert "n:a" in channels_shown(rig), rig.view()
     assert rig.live.channels.is_lost("n:a")
+    assert filemeter.last(bundle.tmp_path / "n")["a"] == 0.1
+    zero_all_reaches(rig, bundle.tmp_path)
 
 
 HEAT = [RoleSpec(name, "TemperatureController", ()) for name in CHANNELS]
@@ -187,6 +210,37 @@ def raised_before_the_run(bundle, monkeypatch):
         bundle.rc.start(long_run())
 
 
+def lend_timed_out(bundle, monkeypatch):
+    """The real lend gives up: an instrument's run is still beginning."""
+    rig, lend = bundle.rig, bundle.spy.lend
+    held, release = threading.Event(), threading.Event()
+
+    def seam(kind, name):
+        if kind == "begun":
+            held.set()
+            assert release.wait(support.WAIT)
+
+    def slow(roles, **kwargs):
+        assert held.wait(support.WAIT)
+        return lend(roles, timeout=0.2, **kwargs)
+
+    rig.live.walks.seam, bundle.spy.lend = seam, slow
+    close_pages(rig)
+    picks = {"gate": Pick("m:b"), "drain": Pick("n:b")}  # channels no run begun has
+    try:
+        with pytest.raises(RunRefused):
+            bundle.rc.start(Request(SWEEP, {}, roles=picks))
+    finally:
+        rig.live.walks.seam = None
+        release.set()
+
+
+def left_anyway(bundle, monkeypatch):
+    bundle.rc.start(long_run())
+    bundle.voltage("m")
+    assert bundle.rc.abandon()
+
+
 def abandoned(bundle, monkeypatch):
     bundle.rc.start(long_run())
     bundle.voltage("m")
@@ -214,7 +268,9 @@ def kept_output(bundle, monkeypatch):
         pytest.param(driver_killed, marks=linux_only),
         pytest.param(experiment_killed, marks=linux_only),
         refused_lend,
+        lend_timed_out,
         raised_before_the_run,
+        left_anyway,
         abandoned,
         closed,
         kept_output,
@@ -225,17 +281,15 @@ def test_run_scope_let_go_on_every_ending(control, token, monkeypatch, ending):
     bundle = control()
     bundle.token = token
     rig = bundle.rig
+    page(rig)
+    if ending is not lend_timed_out:
+        after_lend(bundle, lambda: close_pages(rig))  # the run's scope alone holds
     ending(bundle, monkeypatch)
     until(lambda: not rig.view().lent, "the loan to end")
     until(lambda: run_scopes(rig) == [], "the run's scope to be let go")
     rig.live.channels.release_scope(f"{SWEEP}#run")  # again: harmless
-    # whatever is not known to be at zero stays listed
-    rig.live.channels.unbind_scope("")
-    listed = channels_shown(rig)
-    live = rig.live.channels
-    assert set(live.lost_roles()) <= listed
-    assert {r for r, value in live.outs().items() if value} <= listed
-    assert {k.role for k in live.kept()} <= listed
+    close_pages(rig)
+    zero_all_reaches(rig, bundle.tmp_path)
 
 
 def test_refused_lend_leaves_no_scope(control):
@@ -250,3 +304,24 @@ def test_refused_lend_leaves_no_scope(control):
     assert rig.live.channels.scopes == {}
     assert channels_shown(rig) <= {"m:a", "n:a"}  # nothing held but by the limits
     assert rig.view().roles == ()
+
+
+def test_a_third_kind_on_the_pages_does_not_reach_the_runs_channels(control):
+    bundle = control()
+    rig = bundle.rig
+    rig.live.channels.unbind_scope("")
+    rig.live.channels.bind_scope("other", CHANNELS, HEAT)
+    raw = [RoleSpec(name, "Raw", ()) for name in CHANNELS]
+    rig.live.channels.bind_scope(SWEEP, CHANNELS, raw)
+
+    def check():
+        assert kinds_shown(rig)["m:a"] == kinds_shown(rig)["n:a"] == "SourceMeter"
+
+    picks = {"gate": Pick("m:a"), "drain": Pick("n:a")}
+    after_lend(bundle, check)
+    bundle.rc._live.peek(f"{SWEEP}#run", CHANNELS, DECLS)
+    bundle.rc.start(Request(SWEEP, {"stop": "1", "step": "0.5"}, roles=picks))
+    assert bundle.rc.wait(support.WAIT).safe
+    until(lambda: not rig.view().lent, "the loan to end")
+    assert kinds_shown(rig)["m:a"] == "TemperatureController"  # the first page's again
+    assert run_scopes(rig) == []

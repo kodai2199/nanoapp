@@ -373,6 +373,36 @@ def test_the_lent_roles_follow_the_picks_and_single_and_optional_roles_are_uncha
     assert lent(one) == ["lockin1:ref", "lockin1:aux2"]
 
 
+@pytest.mark.parametrize("at_end", ["zero", "keep"])
+def test_a_list_keeps_its_channels_when_the_page_closes_mid_run(
+    make_rig, control, at_end
+):
+    b = control(lock_rig(make_rig))
+    channels = b.rig.live.channels
+    lend = b.spy.lend
+
+    def close_after(roles, **kwargs):
+        loan = lend(roles, **kwargs)
+        channels.unbind_scope("")
+        shown = {r.name for r in b.rig.view().roles}
+        assert {"lockin1:ref", "lockin1:aux3", "lockin1:aux1"} <= shown
+        return loan
+
+    b.spy.lend = close_after
+    picks = tuple(Pick(f"lockin1:aux{n}", at_end=at_end) for n in (3, 1))
+    b.rc.start(sweep({"lockin": Pick("lockin1:ref"), "sources": picks}))
+    result = b.rc.wait(WAIT)
+    assert result.state is RunState.DONE and result.safe
+    lent = b.spy.lent[-1].instrument_set.roles  # numbered in pick order
+    assert lent["sources[0]"] == ("lockin1", "aux3")
+    assert lent["sources[1]"] == ("lockin1", "aux1")
+    until(lambda: not b.rig.view().lent, "the loan to end")
+    assert [s for s in channels.scopes if s.endswith("#run")] == []
+    kept = {k.role for k in channels.kept()}
+    assert kept == ({"lockin1:aux3", "lockin1:aux1"} if at_end == "keep" else set())
+    assert kept <= {r.name for r in b.rig.view().roles}
+
+
 # 2: one lock order, `_lock` before `plock`
 
 

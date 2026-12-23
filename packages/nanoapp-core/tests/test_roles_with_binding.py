@@ -11,6 +11,7 @@ from core_support import filemeter
 from core_support import live as support
 from core_support.lend import until
 from core_support.runcontrol_rig import Request
+from test_live_actions import hold_disconnect
 
 GATE = RoleSpec("gate", "SourceMeter", ("set_voltage",), label="Gate")
 HEAT = RoleSpec("gate", "TemperatureController", ())
@@ -99,13 +100,48 @@ def test_a_bind_that_raises_half_way_keeps_what_there_was(
     assert (channels.scopes, channels.roles) == before
 
 
-def test_channel_away_from_zero_keeps_its_kind(make_rig, tmp_path):
+def limited_gate(make_rig, tmp_path, step_delay="0"):
     rig = bare(make_rig, tmp_path)
-    channels = rig.live.channels
-    channels.bind_scope("page", {"gate": "m:a"}, [GATE])
-    for name, text in {"max_voltage": "10", "max_step": "1", "step_delay": "0"}.items():
-        channels.set_limit("m:a", name, text)
+    rig.live.channels.bind_scope("page", {"gate": "m:a"}, [GATE])
+    limits = {"max_voltage": "10", "max_step": "1", "step_delay": step_delay}
+    for name, text in limits.items():
+        rig.live.channels.set_limit("m:a", name, text)
     until(lambda: held(rig, "m:a").can_set, "the run of the instruments")
+    return rig
+
+
+def test_a_rebind_in_the_middle_of_a_walk_leaves_it_its_kind(make_rig, tmp_path):
+    rig = limited_gate(make_rig, tmp_path, step_delay="0.0123")
+    channels = rig.live.channels
+    rig.waits.hold(rig.waits.steps + 2)
+    rig.live.walks.set("m:a", "3")
+    rig.waits.wait_for_steps(rig.waits.hold_at)
+    channels.bind_scope("page", {"gate": "m:a"}, [HEAT])
+    assert held(rig, "m:a").kind == "SourceMeter"
+    rig.waits.release()
+    rig.wait_until(lambda v: not held(rig, "m:a").walk, what="the walk")
+    assert filemeter.last(tmp_path / "m")["a"] == 3.0
+    assert held(rig, "m:a").kind == "SourceMeter"
+
+
+def test_a_rebind_while_the_instrument_is_parting_does_not_bring_it_back(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = limited_gate(make_rig, tmp_path)
+    entered, let_go = hold_disconnect(rig, monkeypatch)
+    rig.live.connections.disconnect("m")
+    assert entered.wait(support.WAIT)
+    rig.live.channels.bind_scope("page", {"gate": "m:a"}, [HEAT])
+    let_go.set()
+    agent = rig.live.walks.agents["m"]
+    rig.wait_until(lambda v: not agent.ops and not agent.parting, what="parted")
+    assert not agent.want
+    assert rig.instrument_view("m").state == "not connected"
+
+
+def test_channel_away_from_zero_keeps_its_kind(make_rig, tmp_path):
+    rig = limited_gate(make_rig, tmp_path)
+    channels = rig.live.channels
     rig.live.walks.set("m:a", "1")
     rig.wait_until(
         lambda v: held(rig, "m:a").output == 1.0 and not held(rig, "m:a").walk

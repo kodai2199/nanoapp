@@ -163,7 +163,9 @@ def test_no_set_point_is_sent_under_a_disconnect_on_its_way(rig, monkeypatch):
     monkeypatch.setattr(instruments, "disconnect", held)
     rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=FAST)
     before = rig.level()
+    assert rig.instruments.role("controller").can_set
     rig.instruments.live.connections.disconnect("cryo")
+    assert not rig.instruments.role("controller").can_set  # said at once
     assert entered.wait(WAIT)
     rig.queue.run()
     held = rig.held()

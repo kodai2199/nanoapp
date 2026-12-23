@@ -126,6 +126,47 @@ def test_too_many_files_refused_without_reading_them(app, home, monkeypatch):
         assert refused.value.problem.code == "folder-too-big"
 
 
+def test_empty_folders_count_towards_the_limit(app, home):
+    for number in range(2000):
+        (home / str(number)).mkdir()
+    for call in (app.look, app.take):
+        with pytest.raises(Refused):
+            call(home)
+
+
+def test_egg_info_is_left_out(app, home):
+    first = app.look(home)
+    write(home, {"src/a.egg-info/PKG-INFO": "1"})
+    assert [name for name, *_ in app.look(home) if ".egg-info" in name] == []
+    assert len(app.look(home)) == len(first) + 1  # src/
+    assert files_of(app.take(home).folder) == {"a.py", "d/table.csv"}
+    assert (home / "src/a.egg-info/PKG-INFO").is_file()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no execute bit there")
+def test_the_execute_bit_stays(app, home):
+    first, seen = app.take(home), app.look(home)
+    (home / "a.py").chmod(0o755)
+    assert app.look(home) != seen
+    second = app.take(home)
+    assert second.code != first.code
+    assert os.access(second.folder / "a.py", os.X_OK)
+    assert not os.access(second.folder / "d" / "table.csv", os.X_OK)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege")
+def test_looping_link_skipped(app, home):
+    os.symlink("me", home / "me")
+    assert files_of(app.take(home).folder) == {"a.py", "d/table.csv"}
+
+
+def test_a_plugin_at_a_drive_root_is_taken(app, monkeypatch):
+    monkeypatch.setattr(copies, "_files", lambda _: iter(()))
+    root = Path(Path.cwd().anchor)
+    copy = app.take(root)
+    assert copy.folder.is_dir() and copy.folder.parent.name == copy.code
+
+
 def test_too_many_bytes_refused(app, home):
     with open(home / "big", "wb") as big:
         big.truncate(20 * 1024 * 1024 + 1)

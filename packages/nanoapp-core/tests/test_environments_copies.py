@@ -2,6 +2,7 @@
 R16, R21)."""
 
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -10,8 +11,10 @@ from pathlib import Path
 import pytest
 from nanoapp_core import copies, environments, formcheck
 from nanoapp_core.copies import Copies
+from nanoapp_core.problems import words
 from nanoapp_core.environments import (
     ChangedMeanwhile,
+    Copy,
     EnvironmentProblem,
     ensure,
     env_path,
@@ -21,6 +24,7 @@ from nanoapp_core.environments import (
     needs,
     prepare,
 )
+from nanoapp_core.plugins import environment_problem
 from nanoapp_core.store import lock_file, unlock
 
 from core_support.copies import files_of, fresh, script, write  # noqa: F401
@@ -303,3 +307,183 @@ def test_lock_makes_a_missing_or_outdated_lock_file(tmp_path):
     with pytest.raises(EnvironmentProblem) as problem:
         lock("plug", home, **HOW)
     assert problem.value.cause in ("build-failed", "no-connection")
+
+
+def plugin(root: Path, tail: str = "") -> Path:
+    """A plugin's folder that needs nothing, written by hand."""
+    return write(root, {"pyproject.toml": project("") + tail, "uv.lock": ""})
+
+
+def refused(tmp_path: Path, home: Path) -> str | None:
+    """The cause for which neither `lock` nor `prepare` touches `home`; None: uv is run."""
+    causes = []
+    before = files_of(tmp_path)
+    for call, what in ((lock, home), (prepare, Copy(home, home, "0" * 12))):
+        with pytest.raises(EnvironmentProblem) as problem:
+            call("plug", what, uv=str(tmp_path / "no-uv"))
+        causes.append(problem.value.cause)
+        if problem.value.cause != "uv-missing":
+            said = words(environment_problem(problem.value))
+            detail = problem.value.detail
+            assert said["en"] != said["it"]
+            assert all(
+                detail in text and "could not" not in text for text in said.values()
+            )
+            assert files_of(tmp_path) == before and not (tmp_path / "data").exists()
+    assert causes[0] == causes[1]
+    return None if causes[0] == "uv-missing" else causes[0]
+
+
+@pytest.mark.parametrize(
+    "source, cause",
+    [
+        ('thing = { path = "lib" }', "source-inside"),
+        ('thing = { path = "./lib", editable = true }', "source-inside"),
+        ('thing = { path = "../plug/lib" }', "source-inside"),
+        ('thing = [{ path = "lib", marker = "os_name == \'nt\'" }]', "source-inside"),
+        ("thing = { workspace = true }", "workspace-source"),
+        ('thing = { path = "../lib" }', None),
+        ('thing = { path = "vendor/thing.whl" }', None),
+        ('thing = { git = "https://example.invalid/thing" }', None),
+    ],
+)
+def test_a_source_a_copy_cannot_hold_is_refused(tmp_path, source, cause):
+    home = plugin(tmp_path / "plug", source + "\n")
+    write(tmp_path, {"lib/x": "", "plug/lib/x": "", "plug/vendor/thing.whl": ""})
+    assert refused(tmp_path, home) == cause
+
+
+def test_an_own_workspace_is_refused(tmp_path):
+    home = plugin(tmp_path / "plug", "[tool.uv.workspace]\n")
+    assert refused(tmp_path, home) == "own-workspace"
+
+
+# as uv 0.14 decides where the lock file goes
+@pytest.mark.parametrize(
+    "parents, at, member",
+    [
+        ({"": 'members = ["plugins/*"]'}, "plugins/p", True),
+        ({"": 'members = ["./plugins/*/"]'}, "plugins/p", True),
+        ({"": 'members = ["**/p"]'}, "plugins/x/p", True),
+        ({"": 'members = ["plugins/*"]\nexclude = ["plugins"]'}, "plugins/p", True),
+        ({"": 'members = ["plugins/*"]\nexclude = ["plugins/p"]'}, "plugins/p", False),
+        (
+            {"": 'members = ["plugins/*"]\nexclude = ["./plugins/p/"]'},
+            "plugins/p",
+            False,
+        ),
+        ({"": 'members = ["plugins/*"]\nexclude = ["*"]'}, "plugins/p", False),
+        ({"": 'members = ["plugins/*"]'}, "plugins/x/p", False),
+        ({"": 'members = ["other/*"]'}, "plugins/p", False),
+        ({"": 'members = 3\nexclude = "x"'}, "plugins/p", False),
+        # the nearest pyproject.toml above decides
+        ({"": 'members = ["mid/p"]', "mid": None}, "mid/p", False),
+        ({"": 'members = ["mid/p"]', "mid": "members = []"}, "mid/p", False),
+    ],
+)
+def test_a_member_of_a_parent_workspace_is_refused(tmp_path, parents, at, member):
+    for where, table in parents.items():
+        text = "[tool.ruff]\n" if table is None else f"[tool.uv.workspace]\n{table}\n"
+        write(tmp_path / where, {"pyproject.toml": text})
+    home = plugin(tmp_path / at)
+    assert refused(tmp_path, home) == ("workspace-member" if member else None)
+
+
+def by_hand(app: Copies, tmp_path: Path):
+    return app.take(plugin(tmp_path / "mine" / "plug"))
+
+
+def test_prepare_copies_the_packages_into_the_environment(app, tmp_path, monkeypatch):
+    ran = []
+
+    def run(command, *args, **kwargs):
+        ran.extend(command)
+        raise FileNotFoundError
+
+    monkeypatch.setattr(environments, "_run", run)
+    with pytest.raises(EnvironmentProblem):
+        prepare("plug", by_hand(app, tmp_path))
+    assert "--link-mode=copy" in ran  # no edit in the author's .venv reaches ours
+
+
+def test_a_full_disk_at_the_stamp_is_told(app, tmp_path, monkeypatch):
+    copy = by_hand(app, tmp_path)
+
+    def full(*_):
+        env_path(copy.folder).mkdir(parents=True)
+        (env_path(copy.folder) / "nanoapp-stamp").mkdir()  # nothing can be written
+
+    monkeypatch.setattr(environments, "_sync", full)
+    with pytest.raises(EnvironmentProblem) as problem:
+        prepare("plug", copy)
+    assert problem.value.cause == "not-written" and problem.value.detail
+
+
+# a uv that says it runs, and leaves a child that holds what it inherited
+FAKE_UV = """#!{python}
+import os, socket
+link = socket.create_connection(("127.0.0.1", {port}))
+if os.fork() == 0:
+    os.close(1), os.close(2)
+link.recv(1)
+"""
+
+
+def fake_uv(tmp_path: Path):
+    server = socket.create_server(("127.0.0.1", 0))
+    server.settimeout(30)
+    uv = tmp_path / "uv"
+    text = FAKE_UV.format(python=sys.executable, port=server.getsockname()[1])
+    uv.write_text(text, encoding="utf-8")
+    uv.chmod(0o755)
+    return server, uv
+
+
+PREPARE_WITH = """
+import sys
+from pathlib import Path
+from nanoapp_core.copies import Copies
+from nanoapp_core.environments import env_path, prepare
+app = Copies(Path(sys.argv[1]))
+copy = app.take(Path(sys.argv[2]))
+print(env_path(copy.folder), flush=True)
+prepare("plug", copy, uv=sys.argv[3])
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="nothing is inherited there")
+def test_uv_outliving_its_app_keeps_the_environment_locked(tmp_path):
+    server, uv = fake_uv(tmp_path)
+    other = script(PREPARE_WITH, tmp_path / "data", plugin(tmp_path / "plug"), uv)
+    env = Path(other.stdout.readline().strip())
+    link = server.accept()[0]
+    other.kill()
+    other.wait()
+    assert lock_file(Path(f"{env}.lock")) is None
+    link.close()  # uv and its child end
+    server.close()
+    unlock(lock_file(Path(f"{env}.lock"), wait=True))
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="nothing is inherited there")
+def test_a_cancelled_build_frees_the_environment(app, tmp_path):
+    server, uv = fake_uv(tmp_path)
+    copy = by_hand(app, tmp_path)
+    stop, links = threading.Event(), []
+
+    def cancel() -> None:
+        links.append(server.accept()[0])
+        stop.set()
+
+    other = threading.Thread(target=cancel)
+    other.start()
+    with pytest.raises(EnvironmentProblem) as problem:
+        prepare("plug", copy, uv=str(uv), stop=stop)
+    assert problem.value.cause == "cancelled"
+    # uv's child still has the descriptor, and the environment is free all the same
+    fd = lock_file(Path(f"{env_path(copy.folder)}.lock"))
+    links[0].close()
+    server.close()
+    other.join()
+    assert fd is not None
+    unlock(fd)

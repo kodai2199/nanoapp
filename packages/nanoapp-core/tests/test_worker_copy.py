@@ -1,11 +1,13 @@
 """A worker started in a copy: it runs the copy's code and names the author's files (R9, R10)."""
 
+import io
 import sys
 from pathlib import Path, PureWindowsPath
+from urllib.parse import quote
 
 import pytest
 from nanoapp_core.copies import Copies, Copy, author_text, worker_env
-from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused
+from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused, _AuthorLines
 from nanoapp_sdk.wire import RemoteError
 
 from core_support.copies import fresh, write  # noqa: F401
@@ -150,8 +152,29 @@ def test_windows_path_replaced_in_json(shape):
         )
 
 
-def test_a_path_that_only_starts_alike_is_left_alone():
-    copy = Copy(Path("/c/iv"), Path("/h/iv"), "0" * 12)
-    assert author_text("/c/iv-2/a /c/ivy /c/iv.bak /c/iv. /c/iv", copy) == (
-        "/c/iv-2/a /c/ivy /c/iv.bak /h/iv. /h/iv"
-    )
+@pytest.mark.parametrize(
+    "shape",
+    [
+        lambda p: p,
+        lambda p: p + "-out",
+        lambda p: p + ".log",
+        lambda p: p.rsplit("/", 1)[0] + "/other",  # the hash folder, as in sys.path
+        lambda p: Path(p).as_uri(),
+        lambda p: quote(p),
+        lambda p: ascii(p),
+    ],
+)
+def test_every_way_of_writing_the_copy_is_replaced(shape):
+    folder, home = "/data dir é/copies/1a2b/abcabcabcabc/my plug", "/lab ü/my plug"
+    copy = Copy(Path(folder), Path(home), "abcabcabcabc")
+    wanted = shape(home)
+    if wanted.startswith("/lab") and wanted.endswith("/other"):
+        wanted = "/lab ü/other"
+    assert author_text(shape(folder), copy) == wanted
+
+
+@pytest.mark.parametrize("depth", [1000, 100_000])
+def test_a_frame_too_deep_to_rewrite_is_passed_on(depth):
+    copy = Copy(Path("/c/abc/iv"), Path("/h/iv"), "abcabcabcabc")
+    frame = b'{"a":' * depth + b'"abcabcabcabc"' + b"}" * depth + b"\n"
+    assert _AuthorLines(io.BytesIO(frame), copy).readline() == frame

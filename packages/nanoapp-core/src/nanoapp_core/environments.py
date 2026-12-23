@@ -46,7 +46,7 @@ class EnvironmentProblem(Exception):
     `cause` is "uv-missing", "lock-outdated", "lock-missing", "build-failed",
     "not-prepared" (a copy whose environment is not built), "not-written" (the disk refused the
     stamp), "cancelled" (the caller asked to stop) or what a copy cannot hold: "own-workspace",
-    "workspace-source", "source-inside", "workspace-member". `message` is the English sentence (command line,
+    "workspace-source", "source-inside", "source-left-out", "workspace-member". `message` is the English sentence (command line,
     logs); a window words the `cause` itself. `detail` is what the tool said, uv's own last
     lines ("" when it said nothing or was not run), kept apart from our words so it can be shown
     as the tool's; `timeout` is the seconds a build was given when it ran out of them; `network` is
@@ -161,6 +161,34 @@ def _path_sources(folder: Path) -> Iterator[tuple[str, str]]:
             yield name, source["path"]
 
 
+def _inside_files(folder: Path) -> Iterator[tuple[str, str, Path]]:
+    """`(package, path, file)` of each source that is a file inside the plugin's folder."""
+    folder = resolved(folder)
+    for name, path in _path_sources(folder):
+        file = Path(os.path.normpath(folder / path))
+        if file.is_relative_to(folder) and file.is_file():
+            yield name, path, file
+
+
+def _file_hash(file: Path) -> str:
+    """As uv.lock records it."""
+    with open(file, "rb") as opened:
+        return hashlib.file_digest(opened, "sha256").hexdigest()
+
+
+def _left_out(home: Path, file: Path) -> bool:
+    """Whether a copy of `home` lacks `file` (see `copies`)."""
+    parts = file.relative_to(home).parts
+    folders = [home.joinpath(*parts[:end]) for end in range(1, len(parts))]
+    return any(p.startswith(".") or p == "__pycache__" for p in parts) or any(
+        folder.name.endswith(".egg-info")
+        or folder.is_symlink()
+        or os.path.isjunction(folder)
+        or (folder / "pyvenv.cfg").exists()
+        for folder in folders
+    )
+
+
 def _workspace_of(home: Path) -> Path | None:
     """The parent folder whose uv workspace `home` is a member of, by uv's rules: the nearest
     pyproject.toml above decides; `*` stops at "/" in `members`, not in `exclude`."""
@@ -200,6 +228,10 @@ def _refuse_outside_copy(plugin: str, home: Path) -> None:
             target = resolved(home / source["path"])
             if target.is_dir() and target.is_relative_to(home):
                 raise refused("source-inside", source["path"])
+    # the copy must hold the file, and be where uv looks for it
+    for _, path, file in _inside_files(home):
+        if os.path.isabs(path) or _left_out(home, file):
+            raise refused("source-left-out", path)
     # after the sources, so a package taken from the plugin's own workspace is named
     if "workspace" in _table(_project(home), "tool", "uv"):
         raise refused("own-workspace", str(home))
@@ -289,7 +321,8 @@ def _project(folder: Path) -> dict:
 
 def needs(folder: Path) -> str | None:
     """Hash of what the environment is built from: pyproject.toml without [tool.nanoapp] (the
-    manifest changes with every new parameter and needs no build) and uv.lock. None when either
+    manifest changes with every new parameter and needs no build), uv.lock and the source files
+    inside the folder: one rebuilt under the same name leaves both as they were. None when any
     cannot be read."""
     project = _project(Path(folder))
     try:
@@ -304,7 +337,13 @@ def needs(folder: Path) -> str | None:
         if not tool:
             del project["tool"]
     text = json.dumps(project, sort_keys=True, default=str)
-    return hashlib.sha256(text.encode() + b"\0" + lock_file_bytes).hexdigest()
+    digest = hashlib.sha256(text.encode() + b"\0" + lock_file_bytes)
+    try:
+        for *_, file in _inside_files(folder):
+            digest.update(_file_hash(file).encode())
+    except OSError:
+        return None
+    return digest.hexdigest()
 
 
 def is_current(folder: Path) -> bool:
@@ -480,6 +519,15 @@ def lock(
     command = [uv or find_uv(), "lock", "--color", "never", "--project", str(home)]
     command += ["--python", python] if python is not None else []
     command += ["--offline"] if offline else []
+    try:
+        locked = (home / "uv.lock").read_bytes()
+    except OSError:
+        locked = b""
+    # uv keeps the old hash of a file rebuilt under the same name unless told to upgrade it,
+    # and upgrading needs the other packages' metadata: only for a file that did change
+    for name, _, file in _inside_files(home):
+        if _file_hash(file).encode() not in locked:
+            command += ["--upgrade-package", name]
     with _build_lock(home, plugin, stop):
         _uv(plugin, command, home, _clean_environ(), timeout, stop, None)
 

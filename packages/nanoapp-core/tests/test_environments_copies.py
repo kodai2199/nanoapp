@@ -344,12 +344,16 @@ def refused(tmp_path: Path, home: Path) -> str | None:
         ("thing = { workspace = true }", "workspace-source"),
         ('thing = { path = "../lib" }', None),
         ('thing = { path = "vendor/thing.whl" }', None),
+        ('thing = { path = ".wheels/thing.whl" }', "source-left-out"),
+        ('thing = { path = "a.egg-info/thing.whl" }', "source-left-out"),
         ('thing = { git = "https://example.invalid/thing" }', None),
     ],
 )
 def test_a_source_a_copy_cannot_hold_is_refused(tmp_path, source, cause):
     home = plugin(tmp_path / "plug", source + "\n")
-    write(tmp_path, {"lib/x": "", "plug/lib/x": "", "plug/vendor/thing.whl": ""})
+    files = ["lib/x", "plug/lib/x", "plug/vendor/thing.whl"]
+    files += ["plug/.wheels/thing.whl", "plug/a.egg-info/thing.whl"]
+    write(tmp_path, dict.fromkeys(files, ""))
     assert refused(tmp_path, home) == cause
 
 
@@ -490,3 +494,41 @@ def test_a_cancelled_build_frees_the_environment(app, tmp_path):
     other.join()
     assert fd is not None
     unlock(fd)
+
+
+def build_wheel(tmp_path: Path, home: Path, code: str) -> None:
+    """`home/vendor/thing-1.0.0-...whl`, always under that name, holding VERSION = `code`."""
+    source = make_thing(tmp_path / f"build-{code}", "thing", "1.0.0")
+    init = source / "src" / "thing" / "__init__.py"
+    init.write_text(f'VERSION = "{code}"\n', encoding="utf-8")
+    subprocess.run(
+        ["uv", "build", "--wheel", "--offline", "--out-dir", home / "vendor", source],
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_a_wheel_rebuilt_under_the_same_name_is_what_runs(app, tmp_path, monkeypatch):
+    home = tmp_path / "plug"
+    build_wheel(tmp_path, home, "old")
+    wheel = "vendor/thing-1.0.0-py3-none-any.whl"
+    write(home, {"pyproject.toml": project('"thing"', f'thing={{path="{wheel}"}}\n')})
+    ran, real = [], environments._run
+
+    def run(command, *args, **kwargs):
+        ran.append(command)
+        return real(command, *args, **kwargs)
+
+    monkeypatch.setattr(environments, "_run", run)
+
+    def read() -> str:
+        lock("plug", home, **HOW)
+        return version_in(prepare("plug", app.take(home), **HOW))
+
+    assert read() == "old"
+    before = needs(home)
+    lock("plug", home, **HOW)  # nothing rebuilt: the plain `uv lock`, as before
+    assert "--upgrade-package" not in ran[-1] and needs(home) == before
+    build_wheel(tmp_path, home, "new")
+    assert needs(home) != before  # what tells a reading to lock and build again
+    assert read() == "new"

@@ -162,7 +162,10 @@ class FakeLive:
         self.problems: list[str] = []
 
     def peek(self, scope, roles, decls):
-        return self.view()
+        view = self.view()
+        for role in view.roles:
+            role.uses = ((scope, role.name, None),)
+        return view
 
     def view(self):
         """The instruments as a start reads it: two roles on one fake instrument, so a start

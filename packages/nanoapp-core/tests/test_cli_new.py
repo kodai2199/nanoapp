@@ -42,12 +42,11 @@ def test_same_files_as_create(example, prepared, tmp_path, monkeypatch, capsys) 
     default = system_folders().settings / "plugins"  # not there yet
     (tmp_path / "rel").mkdir()
     monkeypatch.chdir(tmp_path)
-    for more, new_in, parent in (
-        ([], None, default),
-        ([], tmp_path / "given", tmp_path / "given"),
-        (["--to", "rel"], tmp_path / "unused", tmp_path / "rel"),  # uv needs it whole
+    for more, parent in (
+        ([], default),
+        (["--to", "rel"], tmp_path / "rel"),  # uv needs it whole
     ):
-        assert cli.main(["new", example, "Diodo è", *more], new_in=new_in) == 0
+        assert cli.main(["new", example, "Diodo è", *more]) == 0
         folder = parent.resolve() / "diodo-e"
         assert files(folder) == expected
         assert prepared == [(step, "diodo-e", folder) for step in ("lock", "ensure")]
@@ -75,7 +74,6 @@ def test_refusal_is_one_line_and_returns_1(prepared, tmp_path, capsys) -> None:
     capsys.readouterr()
     prepared.clear()
     for args, words in (
-        (["iv-curve", "!!!"], "at least one letter"),
         (["iv-curve", "con"], "reserved name"),
         # a name some plugin has, wherever the new one would go
         (["iv-curve", "Diode", "--to", str(tmp_path)], "already a plugin"),

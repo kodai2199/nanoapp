@@ -615,6 +615,13 @@ def _shortcuts(rest: list[str]) -> int:
     return 0
 
 
+_ALONE = (
+    "Without a command, NanoApp opens its window. Options without a command: --version; "
+    "--check (load the window and end); --self-test (a simulated run, from start to end); "
+    "--shortcuts (make the shortcuts of the app), --shortcuts remove."
+)
+
+
 def _commands(args: list[str]) -> int | None:
     """The commands that need no window, run before any is made; None when `args` has none."""
     # A first word is a command of the core, or a mistake it names. A system adds options and
@@ -625,7 +632,7 @@ def _commands(args: list[str]) -> int | None:
 
         cli.utf8_streams()
         folders = app_plugin_folders(system_folders().settings)
-        return cli.main(args, plugins=folders, program="nanoapp")
+        return cli.main(args, plugins=folders, program="nanoapp", epilog=_ALONE)
     if "--version" in args:
         from nanoapp import __version__
 

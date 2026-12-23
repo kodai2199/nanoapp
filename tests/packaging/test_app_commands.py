@@ -1,7 +1,6 @@
 """The installed `nanoapp` passes every core command on (M10 R26): run from the app's wheel, in an
 empty folder, with Qt unimportable, on the example plugins as the shipped ones."""
 
-import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -82,20 +81,9 @@ def test_every_core_command_passes(installed, tmp_path) -> None:
     assert "run folder: " in does("analyse", "peak-current", curve)
     parser = cli._parser()
     assert used == set(parser._subparsers._group_actions[0].choices)
-
-
-def test_no_qt_is_imported(installed, tmp_path) -> None:
-    done = subprocess.run(
-        [sys.executable, "-c", NANOAPP, "no-such-command"],
-        cwd=tmp_path,
-        env=installed,
-        capture_output=True,
-        encoding="utf-8",
-        timeout=60,
-    )
-    assert done.returncode == 1 and done.stdout == ""
-    assert done.stderr.startswith("error: ") and done.stderr.count("\n") == 1
-    assert "no-such-command" in done.stderr
+    # the shipped plugins' environments are made outside the install
+    site = Path(installed["PYTHONPATH"])
+    assert not list(site.glob("nanoapp/plugins/*/.venv"))
 
 
 def test_todays_options_stay(tmp_path, monkeypatch, capsys) -> None:
@@ -110,8 +98,15 @@ def test_todays_options_stay(tmp_path, monkeypatch, capsys) -> None:
     assert app.main(["--version"]) == 0
     assert capsys.readouterr().out == f"NanoApp {__version__}\n"
     assert app.main(["--help"]) == 0
-    assert capsys.readouterr().out.startswith("usage: nanoapp ")
+    told = capsys.readouterr().out
+    assert told.startswith("usage: nanoapp ") and "--self-test" in told
+    assert app.main(["plugins", "--help"]) == 0
+    assert "folders the app looks in" in " ".join(capsys.readouterr().out.split())
+    assert app.main(["no-such-command"]) == 1
+    out, err = capsys.readouterr()
+    assert out == "" and err.startswith("error: ") and err.count("\n") == 1
     # a windowed program on Windows, started without a console, has no streams
     monkeypatch.setattr(sys, "stdout", None)
     monkeypatch.setattr(sys, "stderr", None)
     assert app.main(["new"]) == 0
+    assert sys.stdout is not None and sys.stderr is not None  # `run` asks them

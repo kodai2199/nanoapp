@@ -83,13 +83,13 @@ def main(
     argv=None,
     *,
     plugins: Sequence[Path] | None = None,
-    new_in: Path | None = None,
     program: str = PROGRAM,
+    epilog: str = "",
 ) -> int:
     """Run one command and return the exit code.
 
-    ``plugins`` are the caller's plugin folders, looked in without ``--plugins``; ``new_in`` is
-    where ``new`` writes without ``--to``; ``program`` is what the help calls this program.
+    ``plugins`` are the caller's plugin folders, looked in without ``--plugins``; ``program`` is
+    what the help calls this program and ``epilog`` what it says last.
 
     ``new``                     list the examples
     ``new EXAMPLE NAME [--to FOLDER]``
@@ -122,7 +122,7 @@ def main(
     that cannot do its job prints one plain message to the error stream, with no
     traceback, and returns 1 (2 when ``run --data`` lacks ``--user`` or ``--project``).
     """
-    parser = _parser(program)
+    parser = _parser(program, epilog, plugins is not None)
     try:
         args = parser.parse_args(argv)
         if args.command is None:
@@ -135,7 +135,7 @@ def main(
         if args.command == "export":
             return _export(args.run_folder, args.kinds, args.out)
         if args.command == "new":
-            return _new(args.example, args.name, args.to, plugins, new_in)
+            return _new(args.example, args.name, args.to, plugins)
         given = [_DEFAULT_PLUGINS] if plugins is None else plugins
         folders = [Path(p) for p in args.plugins or given]
         if args.command == "plugins":
@@ -184,16 +184,21 @@ def main(
         return _EXIT_STOPPED
 
 
-def _parser(program: str = PROGRAM) -> Parser:
+def _parser(
+    program: str = PROGRAM, epilog: str = "", own_folders: bool = False
+) -> Parser:
     parser = Parser(
-        prog=program, description="Work with NanoApp plugins and sets of instruments."
+        prog=program,
+        description="Work with NanoApp plugins and sets of instruments.",
+        epilog=epilog,
     )
+    looked = "the folders the app looks in" if own_folders else _DEFAULT_PLUGINS
     common = Parser(add_help=False)
     common.add_argument(
         "--plugins",
         action="append",
         metavar="DIR",
-        help=f"a folder of plugins (repeatable; default: {_DEFAULT_PLUGINS})",
+        help=f"a folder of plugins (repeatable; default: {looked})",
     )
     commands = parser.add_subparsers(dest="command", metavar="command")
     new = commands.add_parser(
@@ -353,7 +358,7 @@ def _parser(program: str = PROGRAM) -> Parser:
 # new
 
 
-def _new(example, shown, to, plugins, new_in) -> int:
+def _new(example, shown, to, plugins) -> int:
     if example is None:
         for one in EXAMPLES:
             print(f"{one.id:<15}{one.kind:<12}{one.sentence['en']}")
@@ -363,8 +368,8 @@ def _new(example, shown, to, plugins, new_in) -> int:
         raise CliError(f'give the new plugin a name: new {example} "NAME"')
     settings = system_folders().settings
     # absolute: uv is run inside the new folder
-    parent = Path(to or new_in or settings / "plugins").resolve()
-    if to is None:
+    parent = Path(to or settings / "plugins").resolve()
+    if not to:
         try:
             parent.mkdir(parents=True, exist_ok=True)
         except OSError as error:

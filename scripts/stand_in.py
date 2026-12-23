@@ -46,9 +46,9 @@ CHECKS = {
 }
 TASK = """# Two things for our lab
 
-I am a physicist. In this folder: the `nanoapp` program (run `. ./env.sh` in each new shell) and
-its guide (`guide/en/index.html`). Please write two plugins, and keep both folders under `plugins/`
-here. Try them with nanoapp before you say they are done. No real hardware is attached.
+I am a physicist. In this folder you have the `nanoapp` program (run `. ./env.sh` in each new
+shell) and its guide (`guide/en/index.html`). Please write two plugins for it, and keep everything
+inside this folder. Try them with nanoapp before you say they are done. No real hardware is attached.
 
 ## 1. An experiment called "Up and down"  (folder `up-and-down`)
 
@@ -397,14 +397,20 @@ def prepare(folder):
     if folder.is_relative_to(REPO) or (folder.exists() and any(folder.iterdir())):
         raise SystemExit(f"{folder} must be new or empty, and outside the checkout")
     folder.mkdir(parents=True, exist_ok=True)
-    built = [REPO / "src" / "nanoapp" / name for name in ("guide", "plugins")]
+    built = [
+        REPO / "src" / "nanoapp" / name
+        for name in ("guide", "plugins", "packages", "plugins-index.toml")
+    ]
     built = [path for path in built if not path.exists()]
     try:
         build_release.build(folder / "dist")
         shutil.copytree(REPO / "src" / "nanoapp" / "guide", folder / "guide")
     finally:
-        for path in built:
-            shutil.rmtree(path, ignore_errors=True)
+        for path in built:  # what staging added to the source tree
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
     uv = os.environ.get("UV") or shutil.which("uv")
     scripts = folder / "app" / ("Scripts" if os.name == "nt" else "bin")
     homes = {

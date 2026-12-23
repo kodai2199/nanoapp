@@ -108,9 +108,15 @@ def test_many_threads_driving_every_part_neither_deadlock_nor_fail(make_rig, tmp
     walking.set()
     walker.join(30.0)
     closed = []
-    closer = threading.Thread(
-        target=lambda: closed.append(rig.close(timeout=5.0)), daemon=True
-    )
+
+    def close():
+        while not closed:
+            try:
+                closed.append(rig.close(timeout=5.0))
+            except Refused as refusal:  # `lend` has the gate just now: a run is going
+                assert refusal.problem.code == "in-run"
+
+    closer = threading.Thread(target=close, daemon=True)
     closer.start()
     closer.join(15.0)
     stop.set()

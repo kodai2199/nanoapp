@@ -1,6 +1,7 @@
 """Start one worker process, talk to it over its pipes, and notice when it ends."""
 
 import collections
+import json
 import os
 import subprocess
 import sys
@@ -23,6 +24,7 @@ from nanoapp_sdk.wire import (
 )
 from nanoapp_sdk.spec import ManifestError, Spec, spec_from_data
 
+from nanoapp_core.copies import Copy, author_text, copy_of, held_by, worker_env
 from nanoapp_core.errors import ProblemError
 from nanoapp_core.service import Service
 from nanoapp_sdk.problem import Problem
@@ -71,6 +73,35 @@ def _differing_fields(expected: object, found: object) -> list[str]:
     return ["(the whole answer)"]
 
 
+class _AuthorLines:
+    """What a worker in a copy sends, with the author's paths, string by string: a frame stays
+    a frame, whatever the path holds."""
+
+    def __init__(self, stream, copy: Copy):
+        self._stream = stream
+        self._copy = copy
+        self._mark = copy.code.encode()
+
+    def readline(self) -> bytes:
+        line = self._stream.readline()
+        if self._mark not in line:
+            return line
+        try:
+            return _protocol.encode(self._named(json.loads(line.decode("utf-8"))))
+        # not a frame, text UTF-8 cannot hold, or nested too deep: as it came
+        except ValueError, RecursionError:
+            return line
+
+    def _named(self, value):
+        if isinstance(value, str):
+            return author_text(value, self._copy)
+        if isinstance(value, list):
+            return [self._named(item) for item in value]
+        if isinstance(value, dict):
+            return {self._named(k): self._named(v) for k, v in value.items()}
+        return value
+
+
 class WorkerProcess:
     """One worker process and the channel to it.
 
@@ -93,6 +124,7 @@ class WorkerProcess:
         self.name = name
         self._command = list(command)
         self._cwd = Path(cwd)
+        self._copy = copy_of(self._cwd)  # None: the folder is used as it is
         self._on_notice = on_notice
         self._on_request = on_request
         self._on_exit = on_exit
@@ -158,6 +190,9 @@ class WorkerProcess:
         env["PYTHONUTF8"] = "1"
         env["PYTHONUNBUFFERED"] = "1"
         extra = {}
+        if self._copy is not None:
+            env.update(worker_env(self._copy))
+            extra["pass_fds"] = held_by(self._copy)
         if sys.platform == "win32":
             extra["creationflags"] = subprocess.CREATE_NO_WINDOW
         with self._launch_lock:
@@ -177,13 +212,19 @@ class WorkerProcess:
                 )
             except OSError as exc:
                 raise WorkerDied(
-                    Problem("cannot-start", {"name": self.name, "detail": str(exc)})
+                    Problem(
+                        "cannot-start",
+                        {"name": self.name, "detail": self._named(str(exc))},
+                    )
                 ) from exc
             self._proc = proc
         assert proc.stdin is not None and proc.stdout is not None
         assert proc.stderr is not None
+        sent = proc.stdout
+        if self._copy is not None:
+            sent = _AuthorLines(sent, self._copy)
         self._channel = Channel(
-            proc.stdout,
+            sent,
             proc.stdin,
             on_request=self._on_request,
             on_notice=self._notice,
@@ -275,7 +316,7 @@ class WorkerProcess:
                 {
                     "name": self.name,
                     "fields": _differing_fields(expected, found),
-                    "folder": str(self._cwd),
+                    "folder": str(self._copy.home if self._copy else self._cwd),
                 },
             )
         )
@@ -422,6 +463,9 @@ class WorkerProcess:
 
     # internals
 
+    def _named(self, text: str) -> str:
+        return author_text(text, self._copy) if self._copy else text
+
     def _notice(self, method: str, params: dict) -> None:
         if method == "hello" and self._hello_params is None:
             self._hello_params = params
@@ -433,6 +477,7 @@ class WorkerProcess:
         try:
             for raw in iter(stream.readline, b""):
                 line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+                line = self._named(line)
                 with self._tail_lock:
                     self._tail.append(line)
                 if self._on_stderr is not None:

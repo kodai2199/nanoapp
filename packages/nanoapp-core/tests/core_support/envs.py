@@ -10,7 +10,7 @@ needs_uv = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not inst
 
 BUILD_SYSTEM = """
 [build-system]
-requires = ["uv_build>=0.9,<0.14"]
+requires = ["uv_build>=0.9"]
 build-backend = "uv_build"
 """
 

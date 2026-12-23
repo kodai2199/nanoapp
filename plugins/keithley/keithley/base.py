@@ -101,6 +101,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
             raise RuntimeError(
                 f"channel {channel} is a meter in this run: a channel is a source or a meter"
             )
+        self._limit.pop(channel, None)  # refused below, an older one no longer counts
         on, sourcing_current = self._state(channel)
         if on and sourcing_current:
             raise LiveOutputError(
@@ -124,7 +125,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
     # --8<-- [start:check_level]
     def check_level(self, channel, volts):
         """Refuse a level outside the model's envelope with the channel's current limit.
-        No limit set (it was refused): the instrument judges, so a walk to 0 V can pass."""
+        With no limit set the instrument judges: a walk to 0 V passes when it was refused."""
         self._model.check_level(volts, self._limit.get(channel, 0.0))
 
     # --8<-- [end:check_level]

@@ -6,7 +6,8 @@ import pytest
 
 from nanoapp_core import instrument_files
 from nanoapp_sdk.problem import Problem
-from core_support.lend import refused
+from nanoapp_sdk.wire import RemoteError, RunBegin
+from core_support.lend import refused, until
 from core_support.live import finished, project
 
 COLD = {"max_temperature": 400.0, "max_rate": 60.0}  # 60 K/min: 1 K every second
@@ -85,29 +86,52 @@ def test_after_a_failed_set_point_the_walk_goes_on_from_the_last_one(rig, monkey
     assert sent[0] < sent[2] <= sent[0] + 1.0 and sent[-1] == 303.0
 
 
-def test_after_a_limit_is_edited_the_walk_goes_on_from_the_last_set_point(
-    rig, monkeypatch
-):
-    walks, driver = rig.live.walks, []
+@pytest.mark.parametrize("after", ["limit", "busy", "pause", "failed_set_and_pause"])
+def test_a_new_instruments_run_is_told_the_set_point(rig, monkeypatch, after):
+    """Its walk would start from the sample's temperature."""
+    live, walks = rig.live, rig.live.walks
+    agent, call, asked, fail = walks.agents["cryo"], walks.call, [], []
     walks.set("controller", "303")
     finished(rig, "controller")
-    first = walks.agents["cryo"].run_id
-    rig.live.channels.set_limit("controller", "max_temperature", "350")
-    rig.wait_until(
-        lambda v: walks.agents["cryo"].run_id not in (None, first), what="a new run"
-    )
-    call = walks.call
 
     def noting(a, role, method, *args):
-        value = call(a, role, method, *args)
-        driver.append((method, *args))
-        return value
+        if method == "set_temperature" and fail:
+            fail.clear()
+            raise OSError("no reply")
+        if method in ("_look", "set_temperature"):
+            asked.append((method, *args))
+        return call(a, role, method, *args)
 
     monkeypatch.setattr(walks, "call", noting)
+    if after == "failed_set_and_pause":
+        fail.append(True)
+        walks.set("controller", "304")
+        rig.wait_until(
+            lambda v: not fail and not walks.walking("controller"), what="the failure"
+        )
+    instruments = live.connections.instruments
+    ask, refusals = instruments.ask, []
+
+    def refusing(name, message, *args, **kwargs):
+        if after == "busy" and isinstance(message, RunBegin) and not refusals:
+            refusals.append(name)
+            raise RemoteError("Busy", "run 'x' has not ended; one run at a time")
+        return ask(name, message, *args, **kwargs)
+
+    monkeypatch.setattr(instruments, "ask", refusing)
+    first = agent.run_id
+    if after in ("limit", "busy"):
+        live.channels.set_limit("controller", "max_temperature", "350")
+    else:
+        assert live.loans.pause_live().wait(10)
+        live.loans.resume_live()
+
+    def begun():
+        rig.waits.tick()  # a refused run is begun again at the next reading
+        return agent.run_id not in (None, first)
+
+    until(begun, "a new run")
+    asked.clear()
     walks.set("controller", "302")
     finished(rig, "controller")
-    # the worker is told the set point: its new run would start from the sample
-    assert [c for c in driver if c[0] != "temperature" and "read" not in c[0]][:2] == [
-        ("_look", 303.0),
-        ("set_temperature", 302.0),
-    ]
+    assert asked[:2] == [("_look", 303.0), ("set_temperature", 302.0)]

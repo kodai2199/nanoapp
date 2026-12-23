@@ -6,6 +6,7 @@ on an event or a queue; the only sleeps are the ones where the assertion is that
 more arrives.
 """
 
+import contextlib
 import io
 import queue
 import threading
@@ -73,13 +74,20 @@ class Dummy:
         return 1e-9
 
 
-def noting(readings, name="gate", channel="a", kind=kinds.SourceMeter, driver=None):
+def noting(
+    readings,
+    name="gate",
+    channel="a",
+    kind=kinds.SourceMeter,
+    driver=None,
+    alive=lambda: None,
+):
     driver = driver or Dummy()
     bound = binding(kind, channel, name)
     bound.driver = driver
     control = SimpleNamespace(sleep=lambda s: None, checkpoint=lambda: None)
     return _NotingLink(
-        bound, control, SimpleNamespace(log=print), readings, lambda: None
+        bound, control, SimpleNamespace(log=print), readings, alive
     ), driver
 
 
@@ -368,3 +376,12 @@ def test_a_failing_flush_at_safe_changes_neither_the_reply_nor_the_results():
         "left": {"gate": 0.0},
     }
     worker._end(RunEnd.from_json({"run": 1}))
+
+
+@pytest.mark.parametrize("fail", [None, "no reply"])
+def test_a_call_that_ended_is_a_sign_of_life(fail):
+    signs, driver = [], Dummy(fail)
+    link, _ = noting(make()[0], driver=driver, alive=lambda: signs.append(1))
+    with contextlib.suppress(RuntimeError):
+        link.send("set_voltage", 0.5)
+    assert driver.calls and signs == [1]

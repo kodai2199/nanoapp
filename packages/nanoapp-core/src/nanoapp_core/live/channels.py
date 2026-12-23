@@ -37,6 +37,8 @@ class Channels(Part):
         self._warning_seconds = warning_seconds
         self._readings: dict[str, dict[str, tuple[float | None, float]]] = {}
         self._out: dict[str, float] = {}  # role -> the last voltage the instruments set
+        # role -> (kind, the last value set): what a walk of a set point starts from
+        self._points: dict[str, tuple[str | None, float]] = {}
         self._lost: dict[
             str, float | None
         ] = {}  # role -> its value when the instrument was lost (None: not known)
@@ -448,6 +450,7 @@ class Channels(Part):
             return {moves.get(key, key): value for key, value in table.items()}
 
         self._out = carried(self._out)
+        self._points = carried(self._points)
         self._lost = carried(self._lost)
         self._lost_why = carried(self._lost_why)
         self._readings = carried(self._readings)
@@ -613,6 +616,11 @@ class Channels(Part):
         """The last voltage the instruments set on the role, if it knows."""
         return self._out.get(role)
 
+    def point_of(self, role: str, kind: str) -> float | None:
+        """The last value set on the role as a `kind`: a failed set does not end it."""
+        named, value = self._points.get(role, (None, None))
+        return value if named == kind else None
+
     def outs(self) -> dict[str, float]:
         """A copy of every role's last voltage set."""
         return dict(self._out)
@@ -684,10 +692,14 @@ class Channels(Part):
             _Kept(role, target.instrument, target.channel, None, unit, run, False)
         )
         self._out.pop(role, None)
+        self._points.pop(role, None)
 
     def reconnected(self, name: str) -> None:
         """Instrument `name` is back. No zero walks a kind that only keeps, so what was
-        lost on one is from now on kept, at a level not known."""
+        lost on one is from now on kept, at a level not known. It may have started again
+        meanwhile: no set point from before is trusted."""
+        for role in [r for r in self._points if r.partition(":")[0] == name]:
+            del self._points[role]
         for role in self.roles_on(name):
             if role in self._lost and self.keep_only(role):
                 del self._lost[role]
@@ -745,6 +757,8 @@ class Channels(Part):
         with self._lock:
             self._note_kind(role)
             self._out[role] = value
+            kind = next((i.kind for i in self.roles if i.name == role), None)
+            self._points[role] = (kind, value)
             if value == self.zero_of(role):
                 self._lost.pop(role, None)
                 self._lost_why.pop(role, None)
@@ -810,6 +824,7 @@ class Channels(Part):
             self._warned.pop(role, None)
             self._readings.pop(role, None)
             self._out.pop(role, None)
+            self._points.pop(role, None)
             self._known_as.pop(role, None)
             for key in [k for k, h in self._kept.items() if h.role == role]:
                 del self._kept[key]

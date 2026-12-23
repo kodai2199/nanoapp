@@ -520,14 +520,15 @@ class _DriverWorker(_Worker):
     def _end_of_input(self) -> None:
         run = self._active or self._last
         began = time.monotonic()
+        leave, limit = _exit, _LAST_RESORT
 
         def last_resort():
             """A slow walk to zero is let finish; a driver call that never ends is not."""
             while True:
                 last = max(began, run.alive.last if run is not None else began)
-                left = last + _LAST_RESORT - time.monotonic()
+                left = last + limit - time.monotonic()
                 if left <= 0:
-                    _exit(0)
+                    leave(0)
                     return
                 time.sleep(left)
 

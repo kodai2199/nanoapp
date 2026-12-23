@@ -645,6 +645,8 @@ class Walks(Part):
         except Exception as error:
             reason = _why(error)
             with a.plock:
+                if a.walks.get(role) is not walk:
+                    return False  # a Stop or a zero took over: its own walk says how it went
                 a.walk_errors[role] = reason
                 if isinstance(error, BeyondBound):
                     a.beyond.add(role)
@@ -662,7 +664,10 @@ class Walks(Part):
                 raise RuntimeError(f"{kind.name} declares no level to start from")
             if kind.level is not None:
                 # read as a new run would; a set point once known is told (`level`: the sample)
-                told = () if known is None or kind.zeroable else (known,)
+                told = ()
+                if not kind.zeroable:
+                    known = self._channels.point_of(role, kind.name)
+                    told = () if known is None else (known,)
                 value = self.call(a, role, "_look", *told)  # refused: nothing is lost
                 stop = walk.state == "stopping" and not walk.zero  # it goes down anyway
                 try:
@@ -726,12 +731,9 @@ class Walks(Part):
     def lose_unknown(self, a: _Agent, role: str, why: Problem) -> None:
         """A set or `safe` failed: the channel's level is not known, so it is not safe and is not
         believed where it was. A zero that reaches it clears it (`_set_out`)."""
-        binding = a.bindings.get(role)
         with self._lock:
             self._channels.lose_unknown(role, why)
-        # a set point keeps its last value: it does not restart from the sample
-        if not binding or self._channels.kind_for(role, binding["kind"]).zeroable:
-            a.last_set.pop(role, None)
+        a.last_set.pop(role, None)
         self._notify.mark("roles", "zero", "ready")
 
     def set(self, role: str, text: str) -> None:

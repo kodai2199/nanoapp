@@ -457,11 +457,11 @@ def test_the_end_of_input_lets_a_slow_walk_finish_but_not_a_stuck_call(
     monkeypatch, stuck
 ):
     left = threading.Event()
-    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 0.4)
+    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 1.0)
     monkeypatch.setattr(driver_dispatch, "_exit", lambda code: left.set())
-    limits = {"max_step": 0.25, "step_delay": 0.1, "max_voltage": 20.0}
+    limits = {"max_step": 0.25, "step_delay": 0.2, "max_voltage": 20.0}
     made, sim, _asked = meter(limits=limits)
-    sim.voltages["a"] = 2.0  # eight steps: twice the last resort
+    sim.voltages["a"] = 2.0  # eight steps: longer than the last resort
     if stuck:
         sim.set_voltage = lambda *args: left.wait(5)
     made._end_of_input()

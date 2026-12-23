@@ -354,6 +354,49 @@ def test_a_press_while_the_walk_looks_is_the_last_word(
     assert set(sent) == {0.0}
 
 
+@pytest.mark.parametrize("press", ["stop", "zero"])
+def test_a_look_that_fails_after_the_press_is_not_a_problem(
+    make_rig, tmp_path, monkeypatch, press
+):
+    rig = two_rig(make_rig, tmp_path, limits=FULL)
+    live, folder = rig.live, tmp_path / "m"
+    set_to(live, folder, 1.0)
+    call, pressed = live.walks.call, []
+
+    def pressing(a, role, method, *args):
+        value = call(a, role, method, *args)
+        if method == "_look" and not pressed:
+            pressed.append(press)
+            live.walks.stop("m:a") if press == "stop" else live.zeroing.zero()
+            raise OSError("no reply")
+        return value
+
+    monkeypatch.setattr(live.walks, "call", pressing)
+    live.walks.set("m:a", "2")
+    until(lambda: pressed and filemeter.last(folder)["a"] == 0.0, "zero")
+    still(live)
+    until(lambda: rig.view().zero.state != "running", "the zero to end")
+    assert not live.walks.agents["m"].walk_errors
+    assert not rig.view().zero.not_safe
+
+
+@pytest.mark.parametrize("ends", ["kept_unknown", "reconnected", "unbound"])
+def test_a_set_point_is_of_one_kind_and_ends_when_it_may_have_moved(
+    make_rig, tmp_path, ends
+):
+    channels = two_rig(make_rig, tmp_path, limits=FULL).live.channels
+    channels.set_out("m:a", 1.0)
+    assert channels.point_of("m:a", "SourceMeter") == 1.0
+    assert channels.point_of("m:a", "FrequencySource") is None
+    if ends == "kept_unknown":
+        channels.keep_unknown("m:a", "V", "a run")
+    elif ends == "reconnected":
+        channels.reconnected("m")
+    else:
+        channels.forget(["m:a"])
+    assert channels.point_of("m:a", "SourceMeter") is None
+
+
 def test_a_run_refused_because_another_had_not_ended_is_begun_again(
     make_rig, tmp_path, monkeypatch
 ):

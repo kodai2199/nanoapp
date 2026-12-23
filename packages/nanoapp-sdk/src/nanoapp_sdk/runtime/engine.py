@@ -100,6 +100,11 @@ class Link:
 
     def send(self, method, *args):
         driver = getattr(self._binding.driver, method)
+        setting = self._binding.kind.setting
+        sets = setting and method == setting[2] and len(args) == 1
+        if sets:  # a setter that raises may have applied it: not known until it returns
+            self.state.pop(setting[0], None)
+            self.sent.pop(setting[0], None)
         try:
             if self._binding.kind.whole_instrument:
                 value = driver(*args)
@@ -109,8 +114,7 @@ class Link:
             raise OutputOff(
                 f"The {self.name}'s output was switched off during the run"
             ) from None
-        setting = self._binding.kind.setting
-        if setting and method == setting[2] and len(args) == 1:
+        if sets:
             number = _number(args[0])
             if number is not None:
                 self.sent[setting[0]] = number

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.formcheck import FileFieldsResult
+from nanoapp_sdk.problem import Problem
 from tests.bridges.test_bridges_run_file import REF, write
 from tests.bridges_support import until
 from tests.queue_support import QueueSet
@@ -80,6 +81,29 @@ def test_reading_state_blocks_start(run_set: RunSet, tmp_path: Path) -> None:
     gate.set()
     until(lambda: run_set.run.canStart, what="Start on")
     assert run_set.run.reading == "" and not run_set.run.hidden
+
+
+def test_reading_a_second_file_holds_the_queue_at_once(
+    run_set: RunSet, tmp_path: Path
+) -> None:
+    gate = threading.Event()
+    gate.set()
+    opened(
+        run_set,
+        lambda request, file, new: (gate.wait(5), answer(request, mode={}, skip={}))[1],
+    )
+    pick(run_set, tmp_path)
+    until(lambda: run_set.run.canStart, what="Start on")
+    assert not run_set.run.ownBlocker.get("code")
+    seen: list[str | None] = []  # the queue's blocker at the moment the reading is said
+    run_set.run.readingChanged.connect(
+        lambda: run_set.run.reading and seen.append(run_set.run.ownBlocker.get("code"))
+    )
+    gate.clear()
+    pick(run_set, tmp_path, "b\n", "u.csv")
+    until(lambda: seen, what="reading")
+    gate.set()
+    assert seen[0] is not None
 
 
 def test_detected_values_applied_on_new(run_set: RunSet, tmp_path: Path) -> None:
@@ -272,3 +296,19 @@ def test_an_answer_to_an_older_request_is_not_taken(
     old = (files._key(form, "table")[0], "an older request")
     files._hooked(ref, "table", old, True, answer(None, mode={}, skip={}))
     assert "table" not in form.answers and form.keys["table"] == ("", "")
+
+
+def test_an_unread_file_holds_the_queue_while_a_run_goes(
+    run_set: RunSet, tmp_path: Path
+) -> None:
+    gate = threading.Event()
+    control = opened(
+        run_set,
+        lambda request, file, new: (gate.wait(5), answer(request, mode={}, skip={}))[1],
+    )
+    control.blockers = (Problem("run-active", {"experiment": ""}),)
+    pick(run_set, tmp_path)
+    until(lambda: run_set.run.blocker.get("code") == "run-active", what="the check")
+    own = run_set.run.ownBlocker.get("code")
+    gate.set()
+    assert own == "checks-running"

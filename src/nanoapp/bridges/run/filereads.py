@@ -157,7 +157,9 @@ class RunFiles:
                     FileFieldsResult(error={"message": one_line(error)})
                 ),
             )
-        self._set(reading=reading)
+        # a file not read yet: nothing waits on the form until a check says what it holds
+        own = {"ownBlocker": said(Problem("checks-running"))} if reading else {}
+        self._set(**own, reading=reading)
 
     def _hooked(self, ref: str, file: str, key: tuple, new: bool, result: Any) -> None:
         """A hook answered: its fields go in, or the file is refused and the fields stay as they were."""

@@ -467,7 +467,11 @@ def _compose(datafolder, found, project, settings, folders=(), entry=None) -> Co
             entry.spec.roles, instruments, find(folders), saved, last
         )
         roles = {name: choice.channel for name, choice in chosen.items()}
-        roles.update({k: v for k, v in saved.items() if isinstance(v, list)})  # lists
+        # a saved list counts only for a role that is still a list, under this name
+        lists = {r.name for r in entry.spec.roles if r.shape == "list"}
+        roles.update(
+            {k: v for k, v in saved.items() if k in lists and isinstance(v, list)}
+        )
     return compose(instruments, roles)
 
 

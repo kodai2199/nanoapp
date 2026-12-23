@@ -8,6 +8,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from nanoapp_sdk.spec import KindSpec, RoleSpec
 
 from nanoapp_core import instrument_files
+from nanoapp_core.instrument_files import known_limits
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
@@ -398,7 +399,7 @@ class Channels(Part):
                 kind = self.kind_for(role)
                 limits = {}
                 if target.channel is not None:
-                    limits = self.limits_as(role)
+                    limits = known_limits(kind, self.entry(role).limits)
                 if any(_limit_error(key, value) for key, value in limits.items()):
                     continue  # a limit the instruments refuse: never sent to a driver
                 found[role] = {
@@ -408,12 +409,6 @@ class Channels(Part):
                     "limits": limits,
                 }
             return found
-
-    def limits_as(self, role: str) -> dict[str, float]:
-        """The channel's limits that the role's kind knows: what a driver is sent. A
-        channel may carry another kind's too, and one of those would refuse the run."""
-        known = dict(self.kind_for(role).limit_pairs)
-        return {k: v for k, v in self.entry(role).limits.items() if k in known}
 
     @staticmethod
     def signature(bindings: Mapping[str, dict]) -> tuple:

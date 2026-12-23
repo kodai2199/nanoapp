@@ -962,3 +962,27 @@ def test_run_with_data_refuses_a_value_beyond_the_limit_the_project_saved(
     assert code != 0
     assert "max_voltage" in err
     assert max([abs(v) for _, v in filemeter.voltages(tmp_path / "m")] or [0]) <= 10
+
+
+def test_run_is_not_refused_for_a_limit_of_another_kind(env, tmp_path):
+    path = write_instruments(tmp_path, {**LIMITS, "max_edge": 1.0})
+    path.write_text(path.read_text() + 'meter = "m:a"\n', encoding="utf-8")
+    argv = ("run", "keeps:keeps:meter_pokes", *common(path))
+    code, _, err = cli_run(env, *argv)
+    assert code == 0, err
+
+
+def test_a_limit_of_another_kind_is_not_having_limits(env, tmp_path):
+    path = write_instruments(tmp_path, {"max_frequency": 1.0})
+    code, _, err = cli_run(env, "run", "scenarios:scenarios:sweep", *common(path))
+    assert code == 1 and "limit" in err, err
+
+
+def test_run_with_data_leaves_a_stale_saved_list_out(env, tmp_path):
+    cfg = write_files(tmp_path)  # saved under a name the experiment no longer has
+    folder = tmp_path / "data" / "Giulio" / "FETs"
+    folder.mkdir(parents=True, exist_ok=True)
+    text = f'format = 1\n[experiments."{SWEEP}"]\ngate = "m:a"\ndrain = "m:b"\n'
+    (folder / "connections.toml").write_text(text + 'old = ["m:a"]\n', "utf-8")
+    code, _, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
+    assert code == 0, err

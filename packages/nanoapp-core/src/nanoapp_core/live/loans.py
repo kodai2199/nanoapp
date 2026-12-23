@@ -12,6 +12,7 @@ from nanoapp_core import instrument_files
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
+from nanoapp_core.instrument_files import known_limits
 from nanoapp_core.live.limits import (
     _limit_error,
     _number,
@@ -296,7 +297,7 @@ class Loans(Part):
             saved = self._channels.entry(role)
             info = self._channels.role_info(role)
             state = self._viewing.limits_state(info)[1]
-            kept = self._channels.limits_as(role)
+            kept = known_limits(self._channels.kind_for(role), saved.limits)
             if state == "incomplete":
                 if self._channels.is_accepted(role):
                     kept = {

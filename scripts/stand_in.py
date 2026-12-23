@@ -4,7 +4,7 @@
     uv run python scripts/stand_in.py check DIR     # judge the two plugins made in DIR
 
 prepare needs the network and some minutes. Then you: start a fresh agent with no project notes or
-memory of this repository, in DIR, with a clean environment
+memory of this repository (nor leave to open it on GitHub), in DIR, with a clean environment
 (`env -i TERM=xterm bash --norc`, then `. ./env.sh`), give it only the text of TASK.md, and let it
 read nothing outside DIR. Keep this file from it. When it says it is done, run check.
 """
@@ -48,7 +48,8 @@ TASK = """# Two things for our lab
 
 I am a physicist. In this folder you have the `nanoapp` program (run `. ./env.sh` in each new
 shell) and its guide (`guide/en/index.html`). Please write two plugins for it, and keep everything
-inside this folder. Try them with nanoapp before you say they are done. No real hardware is attached.
+inside this folder, with one copy of each plugin. Try them with nanoapp before you say they are done.
+No real hardware is attached.
 
 ## 1. An experiment called "Up and down"  (folder `up-and-down`)
 
@@ -233,11 +234,11 @@ def probe_driver(cls, declared, results):
         for now in pretend.STATE.values():
             now.update({"volts": 0.0, "limit": 0.1, "on": False, **changes})
 
-    meter = cls()
-
     def measure(channel, volts, limit):
         wanted[0] = limit
         power_on()
+        meter = cls()  # not one that remembers what it left on before the power went
+        meter.connect("SUPPLY::1")
         roles, limits = {"out": (meter, channel)}, {"current_limit": limit}
         result = testing.start(
             point, roles=roles, limits=limits, params={"volts": volts}
@@ -247,7 +248,7 @@ def probe_driver(cls, declared, results):
 
     def runs():
         need(links, "the driver does not use PretendLink")
-        meter.connect("SUPPLY::1")
+        cls().connect("SUPPLY::1")
 
     def channels():
         got = [one["name"] for one in declared["channels"]]
@@ -347,7 +348,8 @@ def check_plugin(folder, name, env, work):
         p.parent
         for p in folder.rglob("pyproject.toml")
         if p.parent.name == name
-        and not {"app", ".venv", "uv-cache"} & set(p.relative_to(folder).parts)
+        and not {"app", ".venv", "uv-cache", "copies"}
+        & set(p.relative_to(folder).parts)
     ]
     if len(found) != 1:
         return [(one, f"{len(found)} folders named {name}") for one in wanted]
@@ -367,7 +369,7 @@ def check_plugin(folder, name, env, work):
         results[check] = "" if code == 0 else f"exit {code}: {tail}"
         return code == 0
 
-    sync = [uv, "sync", "--frozen", "--no-dev", "--no-install-project"]
+    sync = [uv, "sync", "--locked", "--no-dev", "--no-install-project"]
     if step(wanted[0], sync, 600):
         step(wanted[1], [str(python), "-m", "nanoapp_sdk", "check"], 60)
         command = [str(python), __file__, "probe", kind, str(copy), str(out)]
@@ -375,6 +377,8 @@ def check_plugin(folder, name, env, work):
         if out.is_file():
             results.update(json.loads(out.read_text("utf-8")))
     missing = f"did not run {results.get('probe', '')}".strip()
+    if results.get("probe"):  # it failed or hung, whatever it had written
+        results["it runs"] = results["probe"]
     return [(one, results.get(one, missing)) for one in wanted]
 
 

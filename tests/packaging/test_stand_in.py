@@ -66,6 +66,14 @@ class Supply(kinds.SourceMeter):
 HELD = SWEEP.replace(
     "kinds.SourceMeter):", 'kinds.SourceMeter = Role(at_end=("keep",))):'
 )
+# and a driver that switches an output on only once, as far as it remembers
+ONCE = SUPPLY.replace(
+    "PretendLink(address)\n", "PretendLink(address)\n        self.on = set()\n"
+).replace(
+    'self.link.write(f"OUTP {channel} ON")',
+    'if channel not in self.on:\n            self.link.write(f"OUTP {channel} ON")\n'
+    "            self.on.add(channel)",
+)
 # one change each, and the check that has to notice it
 FAULTS = {
     "no way back": (SWEEP, ', ("down", up[-2::-1])', ",", "goes up and back down"),
@@ -132,9 +140,11 @@ def check(folder: Path, sweep: str = SWEEP, supply: str = SUPPLY) -> tuple[int, 
     return done.returncode, done.stdout + done.stderr
 
 
-@pytest.mark.parametrize("sweep", [SWEEP, OTHER], ids=["plain", "another way"])
-def test_check_passes_two_good_plugins(sweep: str, tmp_path: Path) -> None:
-    code, out = check(tmp_path, sweep)
+@pytest.mark.parametrize(
+    "sweep, supply", [(SWEEP, SUPPLY), (OTHER, ONCE)], ids=["plain", "another way"]
+)
+def test_check_passes_two_good_plugins(sweep: str, supply: str, tmp_path: Path) -> None:
+    code, out = check(tmp_path, sweep, supply)
     assert code == 0 and "FAIL" not in out, out
 
 

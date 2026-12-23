@@ -286,12 +286,10 @@ class Kind:
                 if last is not None:
                     nearer = returned and abs(start - zero) < abs(last - zero)
                     idle = 0 if nearer else idle + 1
-                if idle >= 2:
-                    at_once = blind
-                    break
-                last, returned = start, []
-                cls._drive(link, start, zero, blind, returned)
-                at_once = False
+                if idle < 2:
+                    last, returned = start, []
+                    cls._drive(link, start, zero, blind, returned)
+                at_once = blind and idle >= 2
                 break
             except _TooManySteps as error:
                 raise failed or error  # as one command it would be the jump refused
@@ -392,13 +390,8 @@ class Kind:
         """Walk from ``start`` to ``value``; ``blind`` as ``_start`` says. ``returned``
         gets each level whose command returned."""
         name, _unit, setter = cls.setting
-        sent = False
 
         def send(level):
-            nonlocal sent
-            if not blind and not sent:
-                link.state[name] = start  # where it was, should this raise
-            sent = True
             link.send(setter, level)
             link.state[name] = level
             if returned is not None:
@@ -459,13 +452,7 @@ class Kind:
         """
 
         def walk(start, target, send):
-            sent = False
-
             def noting(level):
-                nonlocal sent
-                if not sent:
-                    link.state[cls.setting[0]] = float(start)
-                sent = True
                 with link.setting(level):
                     send(level)
 
@@ -474,9 +461,9 @@ class Kind:
         return walk
 
     @classmethod
-    def _steps(cls, link, start, value, send, first=False):
+    def _steps(cls, link, start, value, send, blind=False):
         """``send`` each level of the walk from ``start`` to ``value`` under the link's
-        limits; with ``first``, ``start`` itself before them."""
+        limits; a ``blind`` start is sent itself before them."""
         largest, delay = pace(link.limits)
         steps = Stepper(
             start,
@@ -486,7 +473,9 @@ class Kind:
             unit=cls.setting[1],
             limit=paced_by(link.limits),
         )
-        first = first and start != value
+        if not blind:  # read or set: held from the first command, should one raise
+            link.state[cls.setting[0]] = float(start)
+        first = blind and start != value
         if first:
             send(start)
         while steps.left:

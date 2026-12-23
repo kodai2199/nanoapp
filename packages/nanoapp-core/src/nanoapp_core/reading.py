@@ -29,9 +29,7 @@ from nanoapp_core.copies import Copies, Copy, Shown, author_text
 from nanoapp_core.errors import Refused
 from nanoapp_core.plugins import environment_problem
 from nanoapp_core.store import resolved
-from nanoapp_sdk.manifest import Manifest
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.spec import ManifestError
 from nanoapp_sdk.wire import PROTOCOL
 
 log = logging.getLogger(__name__)
@@ -40,7 +38,11 @@ _POLL = 0.1  # how often a running sync is checked for `stop` and for the time l
 _TRIES = 3  # dependencies edited again while their environment is made
 _TAIL = 4000  # bytes of stderr kept: a plugin may print without end
 _LINE = 100_000
-_TYPED_DRIVER = re.compile(rb"@[ \t]*(\w+\.)*driver\b|\bimport\b[^\n#]*\bdriver\b")
+_SLOWEST = 60  # looks between two tries of a folder that cannot be read
+_TYPED_DRIVER = re.compile(  # at the start of a line: a comment about one is none
+    rb"^[ \t]*(@[ \t]*(\w+\.)*driver\b|(from\b[^\n#]*)?\bimport\b[^\n#]*\bdriver\b)",
+    re.M,
+)
 
 # by copy folder: what reading it gave (None: it was read well). A copy never changes, so it
 # is not read twice; `Reader.again` forgets a failure.
@@ -54,15 +56,21 @@ def has_driver(home: Path) -> bool:
     return _has_driver(home, home)
 
 
-def _has_driver(home: Path, files: Path) -> bool:
+def _has_driver(home: Path, files: Path, described: bool = False) -> bool:
+    """`described`: what the last description said, also one that nothing shows."""
     found = copying.shown(home)
     last = found.copy.folder if found and found.copy else files
-    return _declares_driver(last) or _names_driver(files)
+    return described or _declares_driver(last) or _names_driver(files)
 
 
 def _project(folder: Path) -> dict:
     """pyproject.toml; raises OSError, or ValueError (which names the line)."""
-    return tomllib.loads((folder / "pyproject.toml").read_bytes().decode("utf-8"))
+    data = (folder / "pyproject.toml").read_bytes()
+    try:
+        return tomllib.loads(data.decode("utf-8"))
+    except UnicodeDecodeError as error:
+        line = data.count(b"\n", 0, error.start) + 1
+        raise ValueError(f"not UTF-8 (at line {line})") from None
 
 
 def _declared(folder: Path) -> list[dict]:
@@ -92,8 +100,9 @@ def _names_driver(folder: Path) -> bool:
 
 
 def _file_names_driver(path: Path) -> bool:
-    """`driver` imported from anywhere, called, or taken from another object: a re-export or
-    another name must not hide it."""
+    """The source names the SDK's own: `driver` imported absolutely (a re-export or another
+    name must not hide it), the bare name called or decorating, or `x.driver` where x came
+    from nanoapp_sdk by an import."""
     try:
         if not path.is_file():  # reading a pipe would never end
             return False
@@ -104,14 +113,24 @@ def _file_names_driver(path: Path) -> bool:
     except SyntaxError, ValueError, RecursionError, MemoryError:
         # none of it can run; but a driver being typed is still one
         return _TYPED_DRIVER.search(data) is not None
-    for node in ast.walk(tree):
+    nodes, sdk = list(ast.walk(tree)), set()
+    for node in nodes:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for one in node.names:
+                module = getattr(node, "module", one.name) or ""
+                if module.split(".")[0] == "nanoapp_sdk" and not getattr(
+                    node, "level", 0
+                ):
+                    sdk.add(one.asname or one.name.split(".")[0])
+    for node in nodes:
         if isinstance(node, ast.ImportFrom):
             # a relative one names a file of the plugin, which is looked at itself
             found = not node.level and any(a.name == "driver" for a in node.names)
         elif isinstance(node, ast.Attribute):
-            own = isinstance(node.value, ast.Name) and node.value.id == "self"
-            found = node.attr == "driver" and not own
-            found = found and isinstance(node.ctx, ast.Load)
+            root = node.value
+            while isinstance(root, ast.Attribute):
+                root = root.value
+            found = node.attr == "driver" and getattr(root, "id", None) in sdk
         elif isinstance(node, ast.Call):
             found = _is_driver(node.func)
         else:
@@ -192,17 +211,25 @@ def _sync(
         while code is None and not stop.is_set() and time.monotonic() < deadline:
             with contextlib.suppress(subprocess.TimeoutExpired):
                 code = process.wait(_POLL)
+        if (
+            code is None and not stop.is_set()
+        ):  # too long: it says where it is, and ends
+            with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                process.stdin.write(b"?")
+                process.stdin.flush()
+                process.wait(2.0)
     finally:
         _end_tree(process)
-        for reader in readers:
-            reader.join(5.0)
+        for reader, seconds in zip(readers, (5.0, 0.5), strict=True):
+            reader.join(seconds)  # a child of its own may keep stderr open
         with contextlib.suppress(OSError):
             process.stdin.close()
     return said, code, bytes(tail).decode("utf-8", errors="replace")
 
 
 def _sdk_lines(folder: Path) -> str:
-    """The two lines that bring the plugin of `folder` to this app's SDK."""
+    """The two lines that bring the plugin of `folder` to this app's SDK, each ending in the
+    table it goes under, as a comment."""
     major, minor = version("nanoapp-sdk").split(".")[:2]
     wanted = f"nanoapp-sdk>={major}.{minor},<{major}.{int(minor) + 1}"
     old = _project(folder).get("project", {}).get("dependencies", [])
@@ -213,8 +240,8 @@ def _sdk_lines(folder: Path) -> str:
         != "nanoapp-sdk"
     ]
     return (
-        f"dependencies = {json.dumps([wanted, *others], ensure_ascii=False)}\n"
-        f"nanoapp-sdk = {create.sdk_source()}"
+        f"dependencies = {json.dumps([wanted, *others], ensure_ascii=False)}  # [project]\n"
+        f"nanoapp-sdk = {create.sdk_source()}  # [tool.uv.sources]"
     )
 
 
@@ -227,14 +254,16 @@ def _describe(
     def mistake(text: str) -> Problem:
         return Problem("plugin-mistake", {"text": author_text(text, copy)})
 
-    where = _file_of(copy, said.get("loading", ""))
-    if said.get("protocol", PROTOCOL) != PROTOCOL or (
+    where = said.get("stuck") or _file_of(copy, said.get("loading", ""))
+    if said.get("protocol", PROTOCOL) > PROTOCOL:
+        return Problem("sdk-new", {})
+    if said.get("protocol", PROTOCOL) < PROTOCOL or (
         # an SDK from before `--report` refuses it before any code of the plugin
         "protocol" not in said and "unrecognized arguments: --report" in tail
     ):
         return Problem("sdk-old", {"lines": _sdk_lines(copy.folder)})
     if "done" in said:
-        return _refuse_copy_path(copy) or _unreadable(copy)
+        return _refuse_copy_path(copy)
     if missing := said.get("missing"):
         return Problem("entry-missing", missing)
     if "mistake" in said:
@@ -242,8 +271,8 @@ def _describe(
     if code is None:
         return Problem("plugin-endless", {"file": where, "seconds": round(timeout)})
     lines = tail.strip().splitlines()
-    last = lines[-1].strip() if lines else ""
-    return mistake(f"{where}: the program ended while loading (exit {code}) {last}")
+    last = author_text(lines[-1].strip(), copy) if lines else ""
+    return Problem("program-ended", {"file": where, "code": code, "detail": last})
 
 
 def _file_of(copy: Copy, module: str) -> str:
@@ -255,14 +284,6 @@ def _file_of(copy: Copy, module: str) -> str:
         f"{at}{stem}{end}" for at in ("", "src/") for end in (".py", "/__init__.py")
     ]
     return next((n for n in names if (copy.folder / n).is_file()), names[0])
-
-
-def _unreadable(copy: Copy) -> Problem | None:
-    try:
-        Manifest.read(copy.folder)
-    except ManifestError as error:
-        return Problem("plugin-mistake", {"text": author_text(str(error), copy)})
-    return None
 
 
 def _refuse_copy_path(copy: Copy) -> Problem | None:
@@ -294,8 +315,20 @@ def _refuse_copy_path(copy: Copy) -> Problem | None:
 class _Reading:
     copy: Copy | None = None  # the newest one taken
     driver: bool = False
+    described: bool | None = (
+        None  # what describing said of a driver; None: it did not say
+    )
     locked: bool = False  # `uv lock` ran: it may have written in the author's folder
     problem: Problem | None = None
+
+
+def _take(copies: Copies, home: Path) -> Copy:
+    try:
+        return copies.take(home)
+    except OSError as error:  # the folder's trouble, not the environment's
+        name = Path(error.filename).name + ": " if error.filename else ""
+        facts = {"detail": f"{name}{error.strerror or error}"}
+        raise Refused(Problem("folder-unread", facts)) from None
 
 
 def _attempt(
@@ -307,16 +340,17 @@ def _attempt(
     timeout: float,
     env: Mapping,
     watched: bool,
+    described: bool,
 ) -> None:
     plugin = environments.folder_name(home)
     for _ in range(_TRIES):
-        copy = result.copy = copies.take(home)
+        copy = result.copy = _take(copies, home)
         try:
             _project(copy.folder)
         except ValueError as error:
             result.problem = Problem("manifest", {"detail": f"pyproject.toml: {error}"})
             return
-        result.driver = _has_driver(home, copy.folder)
+        result.driver = _has_driver(home, copy.folder, described)
         if (failed := _outcomes.get(copy.folder)) is not None:
             result.problem = failed
             return
@@ -324,8 +358,8 @@ def _attempt(
             if not environments.is_current(copy.folder):
                 result.locked = True
                 environments.lock(plugin, home, stop=stop, **env)
-                copy = result.copy = copies.take(home)  # with its uv.lock
-                result.driver = _has_driver(home, copy.folder)
+                copy = result.copy = _take(copies, home)  # with its uv.lock
+                result.driver = _has_driver(home, copy.folder, described)
                 environments.prepare(plugin, copy, stop=stop, progress=progress, **env)
         except environments.ChangedMeanwhile:
             continue
@@ -336,10 +370,12 @@ def _attempt(
                 if stop.is_set():
                     return
                 _outcomes[copy.folder] = result.problem
-            else:
-                result.problem = _outcomes[copy.folder]
-            # a driver the look at the files missed
-            result.driver = result.driver or _declares_driver(copy.folder)
+            result.problem = _outcomes[copy.folder]
+            # a driver the look at the files missed, and remembered; a failure says nothing
+            has = _declares_driver(copy.folder)
+            if has or result.problem is None:
+                result.described = has
+            result.driver = result.driver or has
         return
     result.problem = Problem("plugin-reading", {"plugin": plugin})
 
@@ -352,12 +388,13 @@ def _reading(
     timeout: float,
     env: Mapping,
     watched: bool,
+    described: bool = False,
 ) -> _Reading:
     """One reading of `home`. Every failure is its `problem`; "plugin-reading": read again."""
     result = _Reading()
     plugin = environments.folder_name(home)
     try:
-        _attempt(result, copies, home, stop, progress, timeout, env, watched)
+        _attempt(result, copies, home, stop, progress, timeout, env, watched, described)
     except environments.EnvironmentProblem as error:
         if error.cause == "cancelled":
             result.problem = Problem("plugin-reading", {"plugin": plugin})
@@ -417,6 +454,8 @@ class _Plugin:
         self.busy = ""  # "reading" or "preparing"
         self.newest: Path | None = None  # the folder of the last copy taken
         self.driver = False
+        self.described = False  # the last description had a driver
+        self.wait = self.due = 0  # looks before an unreadable folder is tried again
         self.reading = threading.Lock()
         self.thread: threading.Thread | None = None
         self.stop = threading.Event()  # set when the plugin goes, and on close
@@ -428,6 +467,9 @@ class Reader:
     One thread looks; each reading has its own thread. `on_change(home)` is called on those
     threads. `progress(home, Progress)` hears what uv says while an environment is made; the
     other `options` are `read`'s. Join with `close` before `Copies.close`.
+
+    A listener returns soon and does not call `close` (it would join its own thread) nor, from
+    the "preparing" call, `read_drivers` of that plugin (it holds the lock that waits for).
     """
 
     def __init__(
@@ -512,7 +554,8 @@ class Reader:
         self, homes: Iterable[Path], stop: threading.Event
     ) -> dict[Path, Shown]:
         """Read these driver plugins, running their code, and show nothing. A plugin that
-        failed is tried again. When `stop` is set, the rest says "plugin-reading"."""
+        failed is tried again, a removed one is left out. When `stop` is set, the rest says
+        "plugin-reading"."""
         results = {}
         with self._lock:
             self._stops.add(stop)
@@ -520,19 +563,21 @@ class Reader:
                 stop.set()
         try:
             for home in map(resolved, homes):
+                if home not in map(resolved, self._homes()):
+                    continue
                 with self._lock:
                     plugin = self._plugins.setdefault(home, _Plugin())
                 # the watcher may be in a long download of this plugin
-                while not (got := plugin.reading.acquire(timeout=_POLL)):
-                    if stop.is_set():
-                        break
+                got = False
+                while not (got or stop.is_set()):
+                    got = plugin.reading.acquire(timeout=_POLL)
                 if not got:
                     again = Problem("plugin-reading", {"plugin": home.name})
                     results[home] = _as_shown(home, _Reading(problem=again))
                     continue
                 try:
                     if _outcomes.get(plugin.newest) is not None:
-                        del _outcomes[plugin.newest]
+                        _outcomes.pop(plugin.newest, None)
                     result = self._one(home, plugin, stop, watched=False)
                     results[home] = _as_shown(home, result)
                 finally:
@@ -579,6 +624,10 @@ class Reader:
                 plugin.gone = 0
                 # two looks alike: a file still being written is not read
                 settled, plugin.look = look == plugin.look, look
+                if plugin.due:
+                    plugin.due -= 1
+                    if not plugin.due:
+                        plugin.read = None
                 if (
                     not settled
                     or (look == plugin.read and not plugin.again)
@@ -588,7 +637,7 @@ class Reader:
                     continue
                 if plugin.again:  # here: a reading going on would store it again
                     _outcomes.pop(plugin.newest, None)
-                plugin.read, plugin.again = look, False
+                plugin.read, plugin.again, plugin.due = look, False, 0
                 plugin.busy = "reading"
                 plugin.thread = threading.Thread(
                     target=self._run, args=(home, plugin), name=f"read-{home.name}"
@@ -596,7 +645,9 @@ class Reader:
                 plugin.thread.start()
                 self._threads = [t for t in self._threads if t.is_alive()]
                 self._threads.append(plugin.thread)
-        for home in [known for known in self._plugins if known not in homes]:
+        with self._lock:
+            missing = [known for known in self._plugins if known not in homes]
+        for home in missing:
             with self._lock:
                 plugin = self._plugins[home]
                 plugin.gone += 1
@@ -618,7 +669,13 @@ class Reader:
                 plugin.busy = ""
                 if self._plugins.get(home) is not plugin or plugin.stop.is_set():
                     return
-                if result.problem and result.problem.code == "plugin-reading":
+                code = result.problem.code if result.problem else ""
+                if code != "folder-unread":
+                    plugin.wait = 0
+                else:  # nothing may change when it can be read again: less and less often
+                    plugin.wait = min(2 * plugin.wait or 1, _SLOWEST)
+                    plugin.due = plugin.wait
+                if code == "plugin-reading":
                     plugin.read = None  # the files moved under us: once more
                 elif result.driver and result.problem is None:
                     # prepared only: the instruments go on with what is shown, and an
@@ -651,8 +708,18 @@ class Reader:
                 self._progress(home, event)
 
         result = _reading(
-            self._copies, home, stop, progress, self._timeout, self._env, watched
+            self._copies,
+            home,
+            stop,
+            progress,
+            self._timeout,
+            self._env,
+            watched,
+            plugin.described,
         )
-        if result.copy is not None:
-            plugin.newest, plugin.driver = result.copy.folder, result.driver
+        with self._lock:
+            if result.copy is not None:
+                plugin.newest, plugin.driver = result.copy.folder, result.driver
+            if result.described is not None:
+                plugin.described = result.described
         return result

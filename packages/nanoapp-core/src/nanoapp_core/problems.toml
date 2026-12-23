@@ -1638,9 +1638,28 @@ en = "pyproject.toml, line {line}: “{entry}” is not in the plugin. If you re
 it = "pyproject.toml, riga {line}: “{entry}” non è nel plugin. Se è stato rinominato, scrivere lì il nome nuovo."
 
 [sdk-old]
-en = "This plugin uses an SDK older than this NanoApp. Put these two lines in its pyproject.toml and save: {lines}"
-it = "Questo plugin usa un SDK più vecchio di questo NanoApp. Mettere queste due righe nel suo pyproject.toml e salvare: {lines}"
+en = "This plugin uses an SDK older than this NanoApp. In its pyproject.toml, put each line under the table named after #, in place of the old one (add the table if it is missing), and save: {lines}"
+it = "Questo plugin usa un SDK più vecchio di questo NanoApp. Nel suo pyproject.toml, mettere ogni riga sotto la tabella indicata dopo #, al posto di quella vecchia (aggiungere la tabella se manca), e salvare: {lines}"
 
 [copy-path]
 en = "“{name}” holds the path of a file beside the code, which is right on one computer only. Read the file from the code, beside it, instead of putting its path in the form."
 it = "“{name}” contiene il percorso di un file accanto al codice, che vale su un solo computer. Leggere il file dal codice, accanto ad esso, invece di mettere il percorso nel modulo."
+
+[folder-unread]
+en = "This plugin’s folder could not be read or copied: {detail}. NanoApp tries again."
+it = "Non è stato possibile leggere o copiare la cartella del plugin: {detail}. NanoApp riprova."
+
+[program-ended]
+by = "detail"
+
+[program-ended.en]
+none = "{file}: the program ended while loading (exit {code})."
+some = "{file}: the program ended while loading (exit {code}). {detail}"
+
+[program-ended.it]
+none = "{file}: il programma è terminato durante il caricamento (uscita {code})."
+some = "{file}: il programma è terminato durante il caricamento (uscita {code}). {detail}"
+
+[sdk-new]
+en = "This plugin uses an SDK newer than this NanoApp. Update NanoApp, then use “Read again”."
+it = "Questo plugin usa un SDK più nuovo di questo NanoApp. Aggiornare NanoApp, poi usare “Rileggi”."

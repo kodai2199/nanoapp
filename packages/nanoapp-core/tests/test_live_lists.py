@@ -1,7 +1,6 @@
 """List roles on the instruments (M6.4 D1): add, remove and move a channel, each saved at once
 in the project's instruments.toml; a limit per channel; the kinds each channel plays."""
 
-import dataclasses
 import threading
 
 import pytest
@@ -11,7 +10,6 @@ from nanoapp_sdk.problem import Problem
 
 from core_support.lend import until
 from core_support.live_kept import lock_rig
-from core_support.roles import lockin, lockin_plugins
 from nanoapp_core.errors import Refused
 
 
@@ -77,60 +75,6 @@ def test_an_instrument_view_names_the_kinds_each_channel_plays(make_rig):
 
 
 # review fixes (step 6, batch B)
-
-
-def variant(**changes):
-    """The sweep plugin plus one more experiment that asks `sources` differently."""
-    base, *rest = lockin_plugins()
-    entry = base.entries[0]
-    roles = tuple(
-        dataclasses.replace(role, **changes) if role.name == "sources" else role
-        for role in entry.spec.roles
-    )
-    other = dataclasses.replace(
-        entry,
-        ref="odd",
-        spec=dataclasses.replace(entry.spec, entry="odd", name="Odd", roles=roles),
-    )
-    return [base, dataclasses.replace(base, name="zzz", entries=(other,)), *rest]
-
-
-def problems(rig, code):
-    return [p for p in rig.view().problems if p.code == code]
-
-
-def test_b3_a_minimum_above_another_experiments_maximum_is_a_problem(make_rig):
-    rig = make_rig(
-        instruments=[lockin()],
-        roles=None,
-        simulated=True,
-        plugins_=variant(min=8, max=None),
-    ).open()
-    (found,) = problems(rig, "list-shape-conflict")
-    assert found.facts == {"role": "sources", "low": 8, "high": 6}
-
-
-def test_b3_shapes_that_agree_are_no_problem(make_rig):
-    rig = make_rig(
-        instruments=[lockin()],
-        roles=None,
-        simulated=True,
-        plugins_=variant(min=2),
-    ).open()
-    assert problems(rig, "list-shape-conflict") == []
-    assert rig.live.channels.shapes["sources"] == (2, 6)
-
-
-def test_b3_a_role_asked_as_one_channel_and_as_a_list_is_a_problem(make_rig):
-    changes = {"shape": "one"}
-    rig = make_rig(
-        instruments=[lockin()],
-        roles=None,
-        simulated=True,
-        plugins_=variant(**changes),
-    ).open()
-    (found,) = problems(rig, "role-shape-conflict")
-    assert found.facts == {"role": "sources"}
 
 
 class Counting:

@@ -438,7 +438,7 @@ class Walks(Part):
         for role, old in a.bindings.items():
             now = wanted.get(role)
             if now is not None and now["channel"] == old["channel"]:
-                if role in a.last_set:
+                if now["kind"] == old["kind"] and role in a.last_set:
                     keep[role] = a.last_set[role]
             else:
                 a.due.pop(role, None)

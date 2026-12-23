@@ -202,7 +202,9 @@ class ExperimentConnections(Bridge):
         """What the page chose is what the live instruments hold for it."""
         roles: dict[str, Any] = {n: c.channel for n, c in self._choices.items()}
         roles.update(self._lists)
-        failure = self._instruments.attempt("channels.bind_scope", self._scope, roles)
+        failure = self._instruments.attempt(
+            "channels.bind_scope", self._scope, roles, self._decls
+        )
         if failure is not None:
             raise Refused(failure)
 

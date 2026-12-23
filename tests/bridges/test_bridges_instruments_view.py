@@ -117,7 +117,6 @@ def role(**changes: Any) -> RoleView:
     base = RoleView(
         name="gate",
         kind="SourceMeter",
-        needed_by=("fet-sweeps",),
         channel="smu1:a",
         choices=(
             Choice("smu1:a", "smu1", "a", "gate"),
@@ -226,9 +225,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
         instruments=(instrument(),),
         problems=(
             Problem("damaged-instruments", {"moved": "/x/instruments.toml.damaged"}),
-            Problem(
-                "role-kind-conflict", {"role": "gate", "kinds": ["SourceMeter", "Raw"]}
-            ),
+            Problem("below-output", {"value": 2.0}),
         ),
         zero=ZeroView(
             "failed",
@@ -254,7 +251,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
     ]
     assert [(p["code"], p["facts"]) for p in shown["problems"]] == [
         ("damaged-instruments", {"moved": "/x/instruments.toml.damaged"}),
-        ("role-kind-conflict", {"role": "gate", "kinds": ["SourceMeter", "Raw"]}),
+        ("below-output", {"value": 2.0}),
     ]
     assert shown["zeroing"] is False
     assert [

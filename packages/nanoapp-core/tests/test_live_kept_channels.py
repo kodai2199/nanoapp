@@ -355,24 +355,22 @@ def test_the_lent_roles_follow_the_picks_and_single_and_optional_roles_are_uncha
     make_rig, control
 ):
     b = control(lock_rig(make_rig))
-    _, entry = b.rc._find(SWEEP)
+    plugin, entry = b.rc._find(SWEEP)
+
+    def lent(roles):
+        request = sweep(roles)
+        held = b.rc._run_roles(plugin, entry, request)
+        return b.rc._lend_names(entry, held, request)
+
     picked = (Pick("lockin1:aux3"), Pick("lockin1:aux1"))
-    names = b.rc._lend_names(
-        f"{entry.plugin}:{entry.ref}", entry, sweep({"sources": picked})
-    )
+    names = lent({"sources": picked})
     assert names == ["lockin1:ref", "lockin1:aux3", "lockin1:aux1"]  # pick order
     more = {"lockin": Pick("lockin1:ref"), "sources": picked, "meter": None}
-    assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(more)) == names
-    assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(None)) == [
-        "lockin1:ref",
-        "lockin1:aux3",
-        "lockin1:aux1",
-    ]  # no picks: what the experiment has bound, as the last picks left it
+    assert lent(more) == names
+    saved = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
+    assert lent(None) == ["lockin1:ref", *saved]  # no picks: what the page has bound
     one = {"sources": (Pick("lockin1:aux2"),)}
-    assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(one)) == [
-        "lockin1:ref",
-        "lockin1:aux2",
-    ]
+    assert lent(one) == ["lockin1:ref", "lockin1:aux2"]
 
 
 # 2: one lock order, `_lock` before `plock`

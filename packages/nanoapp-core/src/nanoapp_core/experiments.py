@@ -202,6 +202,7 @@ def blockers(
     running: str | None = None,
     prepared: Callable[[str], bool] | None = None,
     roles: Mapping[str, object] | None = None,
+    scope: str | None = None,
 ) -> tuple[Problem, ...]:
     """Everything in the way of starting `entry`, the first reason first.
 
@@ -209,7 +210,8 @@ def blockers(
     (a `PluginEntry` does not know its folder; `offers` supplies it). `roles` is the request's
     `roles` (role -> None, a pick or a tuple of picks, read by their `.channel`): a kept
     channel blocks unless the request would use it; `None`, or a role it does not name,
-    means every instruments channel of the role.
+    means every instruments channel of the role. `scope` is whose bindings are read
+    (default: the experiment's page).
     """
     found: list[Problem] = []
     if running is not None or getattr(view, "lent", False):
@@ -221,7 +223,7 @@ def blockers(
             )
     if prepared is not None and not prepared(entry.plugin):
         found.append(Problem("preparing", {"plugin": entry.plugin}))
-    scope = f"{entry.plugin}:{entry.ref}"
+    scope = scope or f"{entry.plugin}:{entry.ref}"
     seen: dict[str, list] = {}
     for item in scoped_roles(view, scope):
         seen.setdefault(item.role, []).append(item)
@@ -266,7 +268,8 @@ def scoped_roles(view: InstrumentsView | None, scope: str) -> list:
         else SimpleNamespace(**{**vars(item), "role": role, "index": place})
         for item in (view.roles if view is not None else ())
         for use, role, place in item.uses
-        if use in (scope, "")
+        # a run's scope holds all it uses
+        if use == scope or (use == "" and not scope.endswith("#run"))
     ]
 
 

@@ -24,7 +24,7 @@ INNER = {"use": "inner", "start": 0.0, "stop": 1.0, "points": 3}
 
 
 def offered_of(table):
-    return lambda: table
+    return lambda entry: table
 
 
 @pytest.fixture

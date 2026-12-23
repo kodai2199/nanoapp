@@ -67,6 +67,9 @@ class Spy:
     def view(self):
         return self.live.view()
 
+    def peek(self, scope, roles, decls):
+        return self.live.peek(scope, roles, decls)
+
     def lend(self, roles, **kwargs):
         if self.refuse is not None:
             raise self.refuse

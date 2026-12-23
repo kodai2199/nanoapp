@@ -7,6 +7,7 @@ from typing import Any
 
 from nanoapp_core.live.views import ReadingView, RoleView
 from nanoapp_core.problems import Problem
+from nanoapp_sdk.spec import RoleSpec
 
 
 def bind(bridge: Any, role: str, channel: str) -> None:
@@ -14,7 +15,8 @@ def bind(bridge: Any, role: str, channel: str) -> None:
     then names it by its text."""
     held = bridge.__dict__.setdefault("_held_in_tests", {})
     held[role] = channel
-    failure = bridge.attempt("channels.bind_scope", "", dict(held))
+    decls = [RoleSpec(name, "SourceMeter", ()) for name in held]
+    failure = bridge.attempt("channels.bind_scope", "", dict(held), decls)
     assert failure is None, failure
 
 

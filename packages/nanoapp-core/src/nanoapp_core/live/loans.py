@@ -202,6 +202,7 @@ class Loans(Part):
             self._lend_instruments(loan)
             try:
                 self.loan = loan
+                self._channels.refresh()
                 self._channels.drop_readings()  # the run's come in their place
                 self._declare_pause(event)
             except BaseException:
@@ -518,7 +519,11 @@ class Loans(Part):
             with self._lock:
                 if self.loan is loan:
                     self.loan = None
-                    self._resume()
+                    try:  # the run's own scope ends with its loan, however it ended
+                        if loan.scope and loan.scope.endswith("#run"):
+                            self._channels.release_scope(loan.scope)
+                    finally:
+                        self._resume()
         finally:
             with self._lock:
                 lent, loan.lent_names = loan.lent_names, []

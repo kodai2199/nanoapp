@@ -90,7 +90,7 @@ def plugin_name(shown: str) -> str:
     >>> plugin_name("Diodo è 2")
     'diodo-e-2'
     """
-    plain = unicodedata.normalize("NFKD", shown)
+    plain = unicodedata.normalize("NFKD", _shown_name(shown))
     plain = "".join(c for c in plain if not unicodedata.combining(c)).lower()
     return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:40].rstrip("-")
 
@@ -105,7 +105,7 @@ def _shown_name(typed: str) -> str:
 
 def check_name(shown: str, parent: Path, taken: Collection[str]) -> Problem | None:
     """Why `shown` cannot be a new plugin in `parent`; `taken` are the names plugins have."""
-    name = plugin_name(_shown_name(shown))
+    name = plugin_name(shown)
     if not name:
         return Problem("name-no-letter", {})
     if name in RESERVED:
@@ -157,41 +157,22 @@ def create(
     if problem:
         raise Refused(problem)
     name = _shown_name(shown)
-    target = parent / plugin_name(name)
+    target = parent / plugin_name(shown)
     files = _files(example, name, target.name, sdk or sdk_source())
     temporary = parent / f".new-{secrets.token_hex(4)}"
     try:
         os.mkdir(temporary)
         for file, text in files.items():
             (temporary / file).write_text(text, encoding="utf-8", newline="\n")
-        _take_name(temporary, target)
+        # refuses anything in the way; only, outside Windows, an empty folder made since
+        # check_name is replaced, and nothing is lost with it
+        store.rename(temporary, target)
     except BaseException as error:
         shutil.rmtree(temporary, ignore_errors=True)
         if isinstance(error, OSError):
             raise Refused(_write_problem(error, parent, target)) from error
         raise
     return target
-
-
-def _take_name(temporary: Path, target: Path) -> None:
-    """Rename `temporary` to `target`, never into or over a folder that is there.
-
-    Windows refuses such a rename itself (and, for a moment, one of files a scanner holds
-    open: `store.rename` tries again). Elsewhere a rename replaces an empty folder, so the
-    name is claimed first with a folder that is ours to replace.
-    """
-    if os.name == "nt":
-        store.rename(temporary, target)
-        return
-    os.mkdir(target)
-    try:
-        os.rename(temporary, target)
-    except BaseException:
-        try:
-            os.rmdir(target)  # only if still empty
-        except OSError:
-            pass  # the error to tell is the rename's
-        raise
 
 
 def _write_problem(error: OSError, parent: Path, target: Path) -> Problem:

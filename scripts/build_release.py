@@ -79,12 +79,12 @@ def build(
     )["project"]["version"]
     sdk_wheel = f"nanoapp_sdk-{sdk}-py3-none-any.whl"
     address = root / SDK_ADDRESS
-    # CI's update check also builds an older base commit, which may have no examples to name it in
-    if address.parent.is_dir():
-        address.write_text(
-            f"{(sdk_base or base).rstrip('/')}/{sdk_wheel}\n", encoding="utf-8"
-        )
     try:
+        # CI's update check also builds an older base commit, which may have no examples
+        if address.parent.is_dir():
+            address.write_text(
+                f"{(sdk_base or base).rstrip('/')}/{sdk_wheel}\n", encoding="utf-8"
+            )
         _run(
             [uv, "build", "--all-packages", "--wheel", "--out-dir", str(out)],
             root,

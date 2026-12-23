@@ -99,19 +99,15 @@ class Channels(Part):
         """Hold what `scopes` bind. All is worked out before any is kept, so an exception
         leaves what there was. What was known of a channel at rest ends with its kind."""
         roles, kinds = self._expanded(scopes)
-        changed = self._changed_kind(roles)
-        self.scopes, self.roles, self.kinds = scopes, roles, kinds
-        self.forget(changed)
-
-    def _changed_kind(self, roles: Sequence[_RoleInfo]) -> list[str]:
-        """The channels of `roles` at rest whose kind is not the one they were last known as."""
         before = {info.name: info.kind for info in self.roles}
-        return [
+        changed = [
             i.name
             for i in roles
             if self._known_as.get(i.name, before.get(i.name, i.kind)) != i.kind
             and not (i.name in before and self._unsettled(i.name))
         ]
+        self.scopes, self.roles, self.kinds = scopes, roles, kinds
+        self.forget(changed)
 
     def refresh(self) -> None:
         """A loan was just declared: the lent channels take the run's kind."""
@@ -163,7 +159,9 @@ class Channels(Part):
             held = _held_of(roles, decls)
             if held == self.scopes.get(scope, {}):
                 return
-            self._check_not_lent(scope)
+            loan = self._loans.loan  # a run keeps what it was lent with to its end
+            if loan is not None and loan.scope == scope and scope.endswith("#run"):
+                raise Refused(Problem("lent"))
             self._replace(scope, held)
             bound = self.bound()
             for text in _channels_of(held):
@@ -173,12 +171,6 @@ class Channels(Part):
                     self._connections.state_of(target.instrument) is not State.CONNECTED
                 ):
                     self._connections.want_connected(agent)
-
-    def _check_not_lent(self, scope: str) -> None:
-        """A run's scope keeps what it was lent with until its loan ends."""
-        loan = self._loans.loan
-        if loan is not None and loan.scope == scope and scope.endswith("#run"):
-            raise Refused(Problem("lent"))
 
     def _replace(self, scope: str, held: dict[str, _Held]) -> None:
         """`scope` binds `held` from here (nothing: it is let go). Caller holds the lock."""
@@ -203,21 +195,17 @@ class Channels(Part):
         scope: as if lent too); nothing is woken or connected, and what it held before comes
         back at the end."""
         with self._lock:
-            before = self.scopes, self.roles, self.kinds, self._accepted, self._out
+            before = self.scopes, self.roles, self.kinds
             held = _held_of(roles, decls)
             scopes = {**self.scopes, scope: held} if held else self.scopes
-            trial_run = scope if scope.endswith("#run") else None
             try:
-                found, kinds = self._expanded(scopes, trial_run)
-                changed = set(
-                    self._changed_kind(found)
-                )  # read as a bind would leave them
-                self._accepted = self._accepted - changed
-                self._out = {k: v for k, v in self._out.items() if k not in changed}
-                self.scopes, self.roles, self.kinds = scopes, found, kinds
+                self.roles, self.kinds = self._expanded(
+                    scopes, scope if scope.endswith("#run") else None
+                )
+                self.scopes = scopes
                 yield
             finally:
-                self.scopes, self.roles, self.kinds, self._accepted, self._out = before
+                self.scopes, self.roles, self.kinds = before
 
     def unbind_scope(self, scope: str) -> None:
         """The roles of `scope` are no longer bound (its page closed)."""

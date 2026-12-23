@@ -657,31 +657,33 @@ class Walks(Part):
         setting, _, method = kind.setting
         limits = walk.limits
         if walk.plan is None:
-            start = a.last_set.get(role)
-            read = start is None
-            if read:
-                if kind.level is None:
-                    raise RuntimeError(f"{kind.name} declares no level to start from")
-                # a walk to zero goes down wherever the channel is; any other keeps the bound
-                bound = None if walk.state == "stopping" else limits.get(kind.bound)
-                words = dict(
-                    who=f"{kind.level}() ",
-                    unit=kind.setting[1],
-                    name=setting,
-                    bound=kind.bound or "",
-                )
-                try:
-                    raw = self.call(a, role, kind.level)
-                    start = usable_level(raw, bound, **words)
+            known = a.last_set.get(role)
+            read = known is None
+            if read and kind.level is None:
+                raise RuntimeError(f"{kind.name} declares no level to start from")
+            # a walk to zero goes down wherever the channel is; any other keeps the bound
+            bound = None if walk.state == "stopping" else limits.get(kind.bound)
+            words = dict(
+                who=f"{kind.level}() ",
+                unit=kind.setting[1],
+                name=setting,
+                bound=kind.bound or "",
+            )
+            try:
+                # the worker says where from: it knows what a set that raised may
+                # have left, and reads the level only when nothing was ever set
+                start = self.call(a, role, "_start", walk.target, known)
+                if read:
+                    raw, start = start, usable_level(start, bound, **words)
                     if walk.zero:
                         try:
                             usable_level(raw, limits.get(kind.bound), **words)
                         except LimitError as past:
                             raise _BeyondBound(*past.args) from None
-                except LimitError as error:
-                    # nothing sent: level unknown
-                    self.lose_unknown(a, role, _why(error))
-                    raise
+            except LimitError as error:
+                # nothing sent: level unknown
+                self.lose_unknown(a, role, _why(error))
+                raise
             try:
                 walk.plan = Stepper(
                     start,

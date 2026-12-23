@@ -448,7 +448,10 @@ def test_stop_inside_a_ramp_aborts_it_and_safe_walks_back(meter):
     assert caught.value.type == "Aborted"
     stopped = volts(path)
     assert 2 <= len(stopped) < 50 and stopped[-1] < 5.0
-    assert core.request("safe", run=1) == {"results": {"out": None}}
+    assert core.request("safe", run=1) == {
+        "results": {"out": None},
+        "left": {"out": 0.0},
+    }
     sent = volts(path)
     assert sent[-1] == 0.0 and len(sent) > len(stopped)
     assert max(steps_of(sent)) <= 0.1 + 1e-9
@@ -514,7 +517,10 @@ def test_safe_reports_each_channel_on_its_own(meter, folder):
         json.dumps({"fail": {"set_voltage:a": "channel a is stuck"}}), encoding="utf-8"
     )
     reply = core.request("safe", run=1)
-    assert reply == {"results": {"ga": "channel a is stuck", "gb": None}}
+    assert reply == {
+        "results": {"ga": "channel a is stuck", "gb": None},
+        "left": {"gb": 0.0},
+    }
     assert volts(path, "b")[-1] == 0.0
     assert max(steps_of(volts(path, "b"))) <= 0.25 + 1e-9
 

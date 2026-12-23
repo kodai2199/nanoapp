@@ -73,6 +73,9 @@ class RunResult:
     folder: Path | None = None  # the run folder, when the run was saved
     # binding -> {"value", "unit"}: channels the run left on (its `safe` reply's `kept`)
     kept: Mapping[str, Mapping] = field(default_factory=dict)
+    # binding -> where `safe` left a channel it walked or saw a set tried on: its zero,
+    # or None when not known (its `safe` reply's `left`)
+    left: Mapping[str, float | None] = field(default_factory=dict)
     started_kept: tuple[str, ...] = ()  # bindings the run took over already kept
     # bindings that end "keep" the channel on, which the safe state brought to zero instead
     keep_zeroed: tuple[str, ...] = ()

@@ -8,7 +8,7 @@ from nanoapp_core import experiments, instrument_files
 from nanoapp_core.runcontrol import RunRefused
 from nanoapp_core.runner import Pick
 from nanoapp_sdk.spec import RoleSpec
-from nanoapp_sdk.wire import RunReadings, Safe
+from nanoapp_sdk.wire import Safe
 
 from core_support import filemeter
 from core_support import live as support
@@ -68,7 +68,7 @@ def test_a_run_that_cannot_zero_leaves_the_keep(control, kind):
     bundle = control()
     rig = bundle.rig
     kept_gate(bundle)
-    lend_as(rig, kind).give_back(result({}))
+    lend_as(rig, kind).give_back(result({}, left={}))
     over(rig)
     still_kept(rig)
     zeroed(rig)
@@ -80,26 +80,23 @@ def test_a_keep_survives_a_run_not_safe_on_another_instrument(control):
     bundle = control()
     rig = bundle.rig
     kept_gate(bundle)
-    outcome = result({}, safe=False)
+    outcome = result({}, safe=False, left={})
     object.__setattr__(outcome, "not_safe", ("n: did not answer",))
-    lend_as(rig, "Voltmeter", ("m:a", "n:a")).give_back(outcome)
+    channels = rig.live.channels
+    roles = {"gate": "m:a", "drain": "n:a"}
+    used = [RoleSpec("gate", "Voltmeter", ()), RoleSpec("drain", "SourceMeter", ())]
+    channels.bind_scope("x#run", roles, used)
+    rig.live.loans.lend(["m:a", "n:a"], scope="x#run").give_back(outcome)
     over(rig)
     still_kept(rig)
     assert rig.live.channels.is_lost("n:a")
 
 
-def test_a_zero_sent_after_safe_ends_the_keep(control):
+def test_a_safe_that_walked_the_channel_ends_the_keep(control):
     bundle = control()
     rig = bundle.rig
     kept_gate(bundle)
-    # a meter whose `safe` walks the channel itself, as its reading says
-    loan = lend_as(rig, "SourceMeter")
-    loan.expect("r1")
-    live = rig.live.loans
-    live._on_run_request("m", Safe.wire)
-    item = {"kind": "SourceMeter", "channel": "a", "set": {"voltage": 0.0}}
-    live._on_run_notice("m", RunReadings.wire, {"run": "r1", "readings": [item]})
-    loan.give_back(result({}))
+    lend_as(rig, "SourceMeter").give_back(result({}, left={"gate": 0.0}))
     over(rig)
     assert rig.live.channels.kept() == []
 
@@ -128,7 +125,7 @@ def test_a_meter_whose_safe_puts_nothing_back_leaves_the_keep(make_rig, tmp_path
     loan.give_back(result({"gate": {"value": 0.5, "unit": "V"}}))
     over(rig)
     channels.bind_scope("x#run", {"gate": "sim:a"}, decls("DCMeter"))
-    rig.live.loans.lend(["sim:a"], scope="x#run").give_back(result({}))
+    rig.live.loans.lend(["sim:a"], scope="x#run").give_back(result({}, left={}))
     over(rig)
     assert [(k.channel, k.value) for k in channels.kept()] == [("a", 0.5)]
 

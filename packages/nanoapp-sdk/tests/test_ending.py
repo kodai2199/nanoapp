@@ -224,6 +224,7 @@ def test_safe_keeps_what_the_binding_says_and_reports_it():
     assert reply == {
         "results": {"a": None, "b": None},
         "kept": {"b": {"value": 2.0, "unit": "V"}},
+        "left": {"a": 0.0},
     }
     assert rack.levels == {"c1": 0.0, "c2": 2.0} and rack.parked == ["c1"]
 
@@ -231,7 +232,10 @@ def test_safe_keeps_what_the_binding_says_and_reports_it():
 def test_a_reply_without_a_keep_has_no_kept_key():
     made = worker(Rack)
     made._begin(RunBegin.from_json({"run": 1, "bindings": [item("a")]}))
-    assert made._safe(Safe.from_json({"run": 1})) == {"results": {"a": None}}
+    assert made._safe(Safe.from_json({"run": 1})) == {
+        "results": {"a": None},
+        "left": {"a": 0.0},
+    }
 
 
 def test_the_end_of_input_makes_a_kept_channel_safe_too(monkeypatch, capsys):

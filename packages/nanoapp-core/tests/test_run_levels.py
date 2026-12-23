@@ -71,7 +71,9 @@ def kept_at_half(bundle):
 def pokes(bundle, volts):
     run(
         bundle,
-        Request("keeps:keeps:meter_pokes", {"volts": volts}, roles={"meter": Pick("m:a")}),
+        Request(
+            "keeps:keeps:meter_pokes", {"volts": volts}, roles={"meter": Pick("m:a")}
+        ),
     )
 
 
@@ -88,9 +90,7 @@ def shown(bundle):
 
 @pytest.mark.parametrize("fails", [False, True])
 @pytest.mark.parametrize("kept", [False, True])
-def test_a_set_through_a_kind_with_its_own_make_safe_is_not_known(
-    control, fails, kept
-):
+def test_a_set_through_a_kind_with_its_own_make_safe_is_not_known(control, fails, kept):
     bundle = control()
     bundle.rig.live.channels.unbind_scope("")
     if kept:
@@ -99,7 +99,7 @@ def test_a_set_through_a_kind_with_its_own_make_safe_is_not_known(
         filemeter.set_flags(bundle.tmp_path / "m", fail_after=["set_voltage"])
     pokes(bundle, 0.1)
     said, volts = shown(bundle)
-    assert said is None and volts == 0.1
+    assert said is None and volts != 0.0  # on: the first step from what it was at
     filemeter.set_flags(bundle.tmp_path / "m")
     bundle.rig.live.zeroing.zero()
     until(lambda: bundle.rig.view().zero.state != "running", "zero")
@@ -135,7 +135,8 @@ def test_a_kind_with_no_setting_is_never_not_safe(control):
 def test_a_keep_only_channel_lost_in_a_run_is_cleared_by_connecting_again(control):
     bundle = control()
     rig = bundle.rig
-    lost_in_a_run(bundle, "Raw")
+    lost_in_a_run(bundle, "TemperatureController")
+    assert bundle.rig.view().zero.not_safe  # lost, while the instrument may be gone
     rig.live.connections.disconnect("m")
     until(lambda: rig.live.walks.agents["m"].ops == 0, "disconnected")
     rig.live.connections.connect("m")

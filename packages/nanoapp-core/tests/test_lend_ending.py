@@ -5,6 +5,8 @@ never won by luck."""
 
 from __future__ import annotations
 
+
+import dataclasses
 import threading
 import pytest
 from nanoapp_core.errors import Refused
@@ -24,6 +26,8 @@ pytestmark = pytest.mark.usefixtures("short_waits")
 
 
 OK = RunResult("r", RunState.DONE, None, None, True, ())
+# as `safe` answers for two source meters it walked
+ZEROED = dataclasses.replace(OK, left={"gate": 0.0, "drain": 0.0})
 
 
 class Boom(BaseException):
@@ -369,27 +373,21 @@ def test_a_safe_result_with_no_final_notice_leaves_every_lent_role_at_zero(
     loan.expect("r1")
     tell(rig, notice(set={"voltage": 5.0}))
     assert rig.role("gate").output == 5.0
-    loan.give_back(OK)  # the last notice (zero) never came
+    loan.give_back(ZEROED)  # the last notice (zero) never came
     assert rig.role("gate").output == 0.0 and rig.role("drain").output == 0.0
     assert rig.view().zero.not_safe == ()
     rig.live.loans.lend(BOTH).give_back(None)  # not blocked by the stale 5 V
     rig.live.connections.disconnect("m")
 
 
-def test_a_safe_result_keeps_the_value_of_the_last_notice_after_safe(
-    make_rig, tmp_path
-):
+def test_a_safe_result_leaves_each_role_where_it_says(make_rig, tmp_path):
     rig = instruments_rig(make_rig, tmp_path)
     loan = rig.live.loans.lend(BOTH)
     loan.expect("r1")
-    ins = rig.live.instruments
     tell(rig, notice(set={"voltage": 5.0}))
-    ins._asked("m", "safe")  # the run asks safe of the driver
-    tell(rig, notice(set={"voltage": 0.25}))  # what it was left at
-    tell(rig, notice(set={"voltage": 0.0}, channel="b"))
-    loan.give_back(OK)
-    assert rig.role("gate").output == 0.25 and rig.role("drain").output == 0.0
-    assert refusal(rig.live.loans.lend, BOTH) == "output-not-zero"
+    loan.give_back(dataclasses.replace(OK, left={"gate": None, "drain": 0.0}))
+    assert rig.live.channels.is_lost("m:a") and rig.role("drain").output == 0.0
+    assert [r for r, _, _ in not_safe(rig)] == ["m:a"]
 
 
 def test_a_notice_after_give_back_decides_nothing(make_rig, tmp_path):
@@ -397,10 +395,8 @@ def test_a_notice_after_give_back_decides_nothing(make_rig, tmp_path):
     loan = rig.live.loans.lend(BOTH)
     loan.expect("r1")
     tell(rig, notice(set={"voltage": 5.0}))
-    rig.live.instruments._asked("m", "safe")
-    loan.give_back(OK)
+    loan.give_back(ZEROED)
     tell(rig, notice(set={"voltage": 5.0}))  # late
-    rig.live.instruments._asked("m", "safe")
     assert rig.role("gate").output == 0.0 and rig.view().zero.not_safe == ()
     loan = rig.live.loans.lend(BOTH)
     loan.expect("r1")

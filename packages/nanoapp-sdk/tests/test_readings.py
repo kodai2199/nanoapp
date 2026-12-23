@@ -361,5 +361,8 @@ def test_a_failing_flush_at_safe_changes_neither_the_reply_nor_the_results():
     )
     worker._active.readings._every = 3600  # the walk's notice is held for the flush
     failing.append(True)
-    assert worker._safe(Safe.from_json({"run": 1})) == {"results": {"gate": None}}
+    assert worker._safe(Safe.from_json({"run": 1})) == {
+        "results": {"gate": None},
+        "left": {"gate": 0.0},
+    }
     worker._end(RunEnd.from_json({"run": 1}))

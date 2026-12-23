@@ -389,6 +389,7 @@ class Connections(Part):
             ):
                 for agent in agents:
                     agent.link += 1
+                    self._channels.reconnected(agent.name)
             if status.state in (State.NOT_RESPONDING, State.NOT_REACHABLE):
                 self.note_lost(status.name)
         for agent in agents:

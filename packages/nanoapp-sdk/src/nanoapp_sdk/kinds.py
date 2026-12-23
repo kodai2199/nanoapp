@@ -118,6 +118,15 @@ class Stepper:
         self.done += 1
 
 
+def possible(link, name) -> tuple:
+    """The levels the setting ``name`` may be at: one after a set that returned, several after
+    one that raised (None among them: a level from before that is not known), none before."""
+    value = link.state.get(name)
+    if value is None:
+        return ()
+    return value if isinstance(value, tuple) else (value,)
+
+
 class Kind:
     """The base of every kind. A new kind is a class on ``Kind``.
 
@@ -171,7 +180,8 @@ class Kind:
     ``link.send(method, *args)``  one call of the driver's own method
     ``link.limits``               the limits of this run, as a dict (``default_limits`` filled in); a missing key is no limit
     ``link.name``                 the experiment's argument name, for messages
-    ``link.state``                a dict the kind may use; empty at the start of each run
+    ``link.state``                a dict the kind may use; empty at the start of each run. The key
+                                  named like the setting is the SDK's: the levels it may be at
     ``link.sleep(seconds)``       a wait between two instructions
     ``link.checkpoint()``         lets Stop and Pause act in the middle of a long call
     ``link.log(message)``         a line in the run log
@@ -332,15 +342,36 @@ class Kind:
                 f"({cls.bound})"
             )
         cls._first_touch(link)
-        start = link.state.get(name)
+        start = cls._start(link, value)
         if start is None:
             start = cls._read_back(link, bounded)
 
         def send(level):
+            if not possible(link, name):
+                link.state[name] = start  # where it was, should this raise
             link.send(setter, level)
             link.state[name] = level
 
-        cls._steps(link, start, value, send)
+        if len(possible(link, name)) > 1 and start == value:  # may not be there: again
+            send(value)
+        else:
+            cls._steps(link, start, value, send)
+
+    @classmethod
+    def _start(cls, link, target):
+        """Where a walk to ``target`` starts, from what the link was told; None: never set.
+
+        Levels within one step of each other: the farthest from ``target``, so that no step
+        is larger than allowed whichever is true. Farther apart (a jump that raised): the
+        nearest ``zero``, so that the output is at worst moved as far as was asked already.
+        """
+        known = [v for v in possible(link, cls.setting[0]) if v is not None]
+        if not known:
+            return None
+        step = pace(link.limits)[0]
+        if step is not None and max(known) - min(known) > step * (1 + 1e-9):
+            return min(known, key=lambda level: abs(level - cls.zero))
+        return max(known, key=lambda level: abs(level - target))
 
     @classmethod
     def walker(cls, link):
@@ -351,7 +382,17 @@ class Kind:
         and calls ``send(level)`` once per step. The kind hands it to the driver
         before a call that moves the setting itself, so that move keeps the channel's steps.
         """
-        return lambda start, target, send: cls._steps(link, start, target, send)
+
+        def walk(start, target, send):
+            def noting(level):
+                if not possible(link, cls.setting[0]):
+                    link.state[cls.setting[0]] = start
+                with link.setting(level):
+                    send(level)
+
+            cls._steps(link, start, target, noting)
+
+        return walk
 
     @classmethod
     def _steps(cls, link, start, value, send):
@@ -706,10 +747,15 @@ class SourceMeter(Kind):
         if largest is not None and abs(volts) > largest:
             raise LimitError(f"{link.name}: {volts} V beyond limit {largest} V")
         cls._first_touch(link)
-        start = link.state.get("voltage")
-        change = abs(volts - (cls._read_back(link) if start is None else start))
+        levels = possible(link, "voltage")
+        known = [level for level in levels if level is not None]
+        if len(known) < max(1, len(levels)):  # some level it may be at is not known
+            known.append(cls._read_back(link))
+        change = max(abs(volts - level) for level in known)
         if change > edge * (1 + 1e-9):
             raise LimitError(f"a {change:g} V jump; the {link.name} allows {edge:g} V")
+        if not levels:
+            link.state["voltage"] = known[0]
         link.send("set_voltage", volts)
         link.state["voltage"] = volts
 

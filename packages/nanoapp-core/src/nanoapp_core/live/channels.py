@@ -658,6 +658,8 @@ class Channels(Part):
 
     def lose(self, role: str, why: Problem | None = None) -> None:
         """The role's channel is not known to be at zero (it was `out`, if the instruments set it)."""
+        if not self._drives(role):
+            return
         self._note_kind(role)
         self._lost[role] = self._out.get(role)
         if why is not None:
@@ -665,10 +667,37 @@ class Channels(Part):
 
     def lose_unknown(self, role: str, reason: Problem) -> None:
         """A set raised: the level is not known, so it is not believed where it was."""
+        if not self._drives(role):
+            return
         self._note_kind(role)
         self._lost[role] = None
         self._lost_why[role] = reason
         self._out.pop(role, None)
+
+    def _drives(self, role: str) -> bool:
+        """The role's kind has a setting: one that only measures has driven nothing."""
+        try:
+            return self.kind_for(role).setting is not None
+        except Refused:
+            return True
+
+    def keep_unknown(self, role: str, unit: str, run: str) -> None:
+        """A channel only kept, at a level not known: listed, and in nobody's way."""
+        target = self.target(role)
+        self.keep(
+            _Kept(role, target.instrument, target.channel, None, unit, run, False)
+        )
+        self._out.pop(role, None)
+
+    def reconnected(self, name: str) -> None:
+        """Instrument `name` is back. No zero walks a kind that only keeps, so what was
+        lost on one is from now on kept, at a level not known."""
+        for role in self.roles_on(name):
+            if role in self._lost and not self.kind_for(role).zeroable:
+                del self._lost[role]
+                self._lost_why.pop(role, None)
+                self._zeroing.drop_not_safe(role)
+                self.keep_unknown(role, self.kind_for(role).setting[1], "")
 
     def keep(self, kept: _Kept) -> None:
         """A run left the channel on: remember it."""

@@ -393,6 +393,8 @@ class _Run:
         self.kinds: dict[str, str] = {}  # binding name -> its kind
         # binding name -> {"value", "unit"} of a channel a driver left as it is at the end
         self.kept_channels: dict[str, dict] = {}
+        # binding name -> where `safe` left a channel: its zero, or None when not known
+        self.left_channels: dict[str, float | None] = {}
         self.started_kept: tuple[str, ...] = ()  # bindings taken over already kept
         self.problems: tuple[
             Mapping, ...
@@ -2151,6 +2153,7 @@ class Runner:
                 not_safe=unsafe,
                 folder=run.folder,
                 kept=dict(run.kept_channels),
+                left=dict(run.left_channels),
                 keep_zeroed=tuple(
                     argument
                     for argument, _decl, at_end in _brought_to_zero(run)
@@ -2308,6 +2311,7 @@ class Runner:
         results = reply.get("results") if isinstance(reply, dict) else None
         if isinstance(reply, dict):  # channels the driver left as they are (step 3b-2)
             run.kept_channels.update(reply.get("kept") or {})
+            run.left_channels.update(reply.get("left") or {})
         texts = []
         for argument, message in (results or {}).items():
             if message is None:

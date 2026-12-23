@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core.datafolder import DataFolder
+from nanoapp_core.store import read_json
 
 from tests.harness.items import Handle
 from tests.harness.screen import Screen
@@ -87,6 +88,15 @@ class RunsScreen(Screen):
 
 
 Make = Callable[..., RunsScreen]
+
+
+def record_of(folder: Path) -> dict[str, Any]:
+    """A run's record, for a wait's predicate; {} while the app replaces the file (Windows
+    refuses the open then): not yet."""
+    try:
+        return read_json(folder / "run.json")
+    except PermissionError:
+        return {}
 
 
 def warm_up_parquet(scratch: Path) -> None:

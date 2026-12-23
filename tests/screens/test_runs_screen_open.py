@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -20,7 +22,7 @@ from tests.harness.page import card_fields, shown_in_order
 from tests.harness.screen import overflows
 from tests.bridges_support import until
 from tests.harness.items import address_of, checked, walk
-from tests.harness.runs import Make, RunsScreen
+from tests.harness.runs import Make, RunsScreen, record_of
 from tools.fakes.run import make_offer
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_runs_screen import choose
@@ -390,10 +392,8 @@ def retype_notes(screen: RunsScreen, text: str) -> None:
     screen.shown.type(text)
 
 
-def saved_notes(screen: RunsScreen, folder: str = "r-done") -> str:
-    return json.loads(
-        (screen.project / folder / "run.json").read_text(encoding="utf-8")
-    )["notes"]
+def saved_notes(screen: RunsScreen, folder: str = "r-done") -> str | None:
+    return record_of(screen.project / folder).get("notes")
 
 
 def test_notes_are_saved_when_the_field_loses_the_focus_and_saying_so_quietly(
@@ -937,3 +937,16 @@ def test_a_finished_runs_plot_card_takes_the_plot_share_of_the_window(
     plot = screen.visible("view.runPlot")
     box = plot.rect_in(card)
     assert 0 <= box.top() and box.bottom() <= card.item().height() + 0.5
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="chmod does not stop a read there")
+def test_a_record_that_cannot_be_opened_reads_as_not_yet(tmp_path: Path) -> None:
+    """As Windows refuses the open while the app replaces the file."""
+    record = tmp_path / "r" / "run.json"
+    record.parent.mkdir()
+    record.write_text('{"notes": "x"}', encoding="utf-8")
+    record.chmod(0)
+    try:
+        assert saved_notes(SimpleNamespace(project=tmp_path), "r") is None
+    finally:
+        record.chmod(0o600)

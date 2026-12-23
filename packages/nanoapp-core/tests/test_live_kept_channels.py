@@ -393,9 +393,8 @@ def test_a_list_keeps_its_channels_when_the_page_closes_mid_run(
     b.rc.start(sweep({"lockin": Pick("lockin1:ref"), "sources": picks}))
     result = b.rc.wait(WAIT)
     assert result.state is RunState.DONE and result.safe
-    lent = b.spy.lent[-1].instrument_set.roles  # numbered in pick order
-    assert lent["sources[0]"] == ("lockin1", "aux3")
-    assert lent["sources[1]"] == ("lockin1", "aux1")
+    lent = b.spy.lent[-1].instrument_set.lists["sources"]  # in pick order
+    assert lent == (("lockin1", "aux3"), ("lockin1", "aux1"))
     until(lambda: not b.rig.view().lent, "the loan to end")
     assert [s for s in channels.scopes if s.endswith("#run")] == []
     kept = {k.role for k in channels.kept()}

@@ -252,21 +252,36 @@ AppCard {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
         }
-        // What a changed summary differs by, line by line (only for `confirm-changed`).
-        Repeater {
-            id: heldLines
-            model: root.held ? ExperimentWords.changedLines(Queue.held) : []
+        // What a changed summary differs by, line by line (only for `confirm-changed`); a long list scrolls.
+        AppScroller {
+            id: heldScroller
+            visible: heldLines.count > 0
+            contentHeight: heldColumn.implicitHeight
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredHeight: Math.min(heldColumn.implicitHeight, Theme.cardHeight)
 
-            AppLabel {
-                required property string modelData
-                id: heldLine
-                objectName: "queueHeldLine"
-                quantity: modelData // plugin's words: never markup
-                role: "detail"
-                color: Theme.textSecondary
-                wrap: true
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
+            ColumnLayout {
+                id: heldColumn
+                width: heldScroller.width
+                spacing: Theme.space2
+
+                Repeater {
+                    id: heldLines
+                    model: root.held ? ExperimentWords.changedLines(Queue.held) : []
+
+                    AppLabel {
+                        required property string modelData
+                        id: heldLine
+                        objectName: "queueHeldLine"
+                        quantity: modelData // plugin's words: never markup
+                        role: "detail"
+                        color: Theme.textSecondary
+                        wrap: true
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                    }
+                }
             }
         }
         Flow {

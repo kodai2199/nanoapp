@@ -1,7 +1,7 @@
 """A queue held for its summary at the turn (M6.4 review fixes): the hold's `confirm` {code,
 detail} is worded from its code, before the core's sentence, and a `confirm-changed` hold also
-lists the lines that differ ("Was: ..." / "Now: ...", at most 6, then "and n more"). Fake queue
-(`core_says`), Italian included."""
+lists the lines that differ, place by place ("Was: ..." / "Now: ..."), all of them: "Continue"
+accepts only what can be read. Fake queue (`core_says`), Italian included."""
 
 from __future__ import annotations
 
@@ -74,3 +74,38 @@ def test_a_summary_that_changed_says_so_and_lists_what_differs(
     )
     # only the lines one list has and the other lacks, a pair at a time
     assert lines_of(page) == ["Was: 81 points", "Now: 161 points", "Now: A new line"]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "shown"),
+    [
+        (
+            ("Up", "Down"),
+            ("Down", "Up"),
+            ["Was: Up", "Now: Down", "Was: Down", "Now: Up"],
+        ),
+        (
+            ("40 V", "1 V"),
+            ("40 V", "40 V", "1 V"),
+            ["Was: 1 V", "Now: 40 V", "Now: 1 V"],
+        ),
+        (
+            tuple(f"ch{i}: 1 V" for i in range(30)),
+            tuple(f"ch{i}: 2 V" for i in range(30)),
+            [f"{when}: ch{i}: {v} V" for i in range(30) for when, v in (("Was", 1), ("Now", 2))],
+        ),
+    ],
+    ids=["reordered", "repeated", "long"],
+)
+def test_every_change_is_listed_and_continue_stays_in_reach(
+    experiments_screen: Make, old: tuple, new: tuple, shown: list
+) -> None:
+    page = form_page(experiments_screen, "queue")
+    core_says(page, held=held_for("confirm-changed", {"shown": old, "now": new}))
+    # a unit is kept with its number
+    assert [line.replace("\xa0", " ") for line in lines_of(page)] == shown
+    window = page.screen.shown.window
+    page.screen.shown.settle()
+    button = page.screen.find("queueList").part("card.continueButton").item()
+    bottom = button.mapToScene(button.boundingRect().bottomLeft()).y()
+    assert bottom <= window.height()

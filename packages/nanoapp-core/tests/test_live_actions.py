@@ -677,6 +677,9 @@ def test_a_connect_asked_right_after_a_disconnect_wins(make_rig, tmp_path, monke
 
 def hold_disconnect(rig, monkeypatch):
     """Make the next disconnects wait: (set once one is asked, set it to let them go)."""
+    # not the first connect, which parts too if a disconnect is asked before it has ended
+    agents = rig.live.walks.agents.values()
+    rig.wait_until(lambda v: not any(a.ops for a in agents), what="connected")
     instruments = rig.live.connections.instruments
     real = instruments.disconnect
     entered, let_go = threading.Event(), threading.Event()

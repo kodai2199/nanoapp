@@ -177,15 +177,21 @@ def test_an_error_while_a_zero_is_cut_short_still_ends_it(make_rig, tmp_path):
     rig = instruments_rig(make_rig, tmp_path)
     live = rig.live
 
-    def off(role, value):
-        raise RuntimeError("a bug")
+    real, raised = live.channels.off, threading.Event()
+
+    def off(role, value):  # once: the zero's own look, or whoever looks first
+        if threading.current_thread().name.startswith("liveinstruments-agent"):
+            if not raised.is_set():
+                raised.set()
+                raise RuntimeError("a bug")
+        return real(role, value)
 
     with live.walks.agents["m"].lock:
         live.zeroing.zero()
         live.channels.off = off
         live.connections.instruments.disconnect("m")
     until(lambda: not live.zeroing.running, "the zero to end")
-    del live.channels.off
+    assert raised.is_set()
     assert rig.view().zero.not_safe  # not a clean ending
 
 

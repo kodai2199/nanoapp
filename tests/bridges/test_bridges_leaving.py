@@ -668,6 +668,27 @@ def test_reload_is_refused_in_run_while_a_run_goes_or_the_queue_is_on(
     assert leave.run.leaving == ""  # and no question took the place of the person's own
 
 
+@pytest.mark.parametrize("on", [False, True])
+def test_nothing_reopens_the_instruments_while_runs_wait(
+    leave: Leave, on: bool
+) -> None:
+    base = leave.qs.rs.base
+    instruments = base.instruments
+    refused = collect_codes(instruments.refusedProblem)
+    leave.waiting()
+    leave.fake.show(entries=leave.fake.view().entries, on=on)
+    before = base.settings.showSimulated
+    instruments.reload()
+    base.settings.setShowSimulated(not before)
+    settle()
+    reload = "in-run" if on else "runs-waiting"
+    assert refused == [("reload", reload), ("setShowSimulated", "runs-waiting")]
+    assert base.settings.showSimulated == before
+    assert leave.live.called("zero") == [] and not instruments.closing
+    assert len(leave.qs.rs.live.made) == 1
+    assert leave.run.leaving == ""
+
+
 def test_quit_anyway_closes_and_a_job_that_ends_first_lets_it_through(
     leave: Leave,
 ) -> None:

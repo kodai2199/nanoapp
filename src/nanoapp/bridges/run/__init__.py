@@ -198,6 +198,7 @@ class Run(Bridge):
             locked_for=self._locked_for,
             record_notes=self._record_notes,
             problems=lambda: self.problems,
+            own_blocker=lambda: self.ownBlocker,
             refused=self._refuse,
             launch=self.launch,
             launching=self.launching,
@@ -548,6 +549,8 @@ class Run(Bridge):
         """While a run goes, open its form for the next run (`on`) or shut it again: edits then
         reach the form, never the run, which went with the request it started from."""
         self.assign(nextOpen=bool(on))
+        if on and self.owed():  # an answer dropped while the form was locked
+            self._check.schedule()
 
     @action("setValue", str, "QVariant")
     def setValue(self, name: str, value: Any) -> None:

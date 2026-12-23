@@ -13,6 +13,7 @@ import re
 import weakref
 from collections import deque
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any
 
 from nanoapp_core.errors import RunRefused
@@ -229,6 +230,7 @@ class Queue(Bridge):
         )
         self._shut = False
         self._running = False
+        self._hold = 0  # `QueueView.hold` of the hold on screen
         self._place = (0, 0)  # the run and count the queue last said while on
         self._later: deque[tuple[str, Any, Callable[[], Any]]] = deque()
         self._feed = Feed(parent=self)
@@ -273,6 +275,7 @@ class Queue(Bridge):
     def _apply(self, view: Any) -> None:
         if view is None:
             self._place = (0, 0)
+            self._hold = 0
             self.assign(
                 entries=[],
                 waiting=0,
@@ -295,6 +298,7 @@ class Queue(Bridge):
             self._place = (0, 0)
         first = next((e.id for e in view.entries if e.kind == "run"), None)
         entries = [self._entry(entry, entry.id == first) for entry in view.entries]
+        self._hold = view.hold  # the hold on screen, which "Continue" answers
         self.assign(
             entries=entries,
             waiting=view.waiting,
@@ -800,10 +804,12 @@ class Queue(Bridge):
 
     @action("run")
     def run(self) -> None:
-        """Switch the queue on: it starts the first entry now, or when the going run ends."""
+        """Switch the queue on: it starts the first entry now, or when the going run ends.
+        After a hold it is "Continue"."""
+        seen = self._hold  # as pressed, as `proceed`'s
         queue = self._ready("run")
         if queue is not None and not self._changing("run"):
-            self._submit("run", None, queue.run)
+            self._submit("run", None, partial(queue.run, seen))
 
     @action("setHoldAfter", bool)
     def setHoldAfter(self, on: bool) -> None:
@@ -817,9 +823,10 @@ class Queue(Bridge):
     @action("proceed")
     def proceed(self) -> None:
         """After a hold: look at the instruments again and go on with the next entry."""
+        seen = self._hold  # as pressed: the job may wait its turn
         queue = self._ready("proceed")
         if queue is not None and not self._changing("proceed"):
-            self._submit("proceed", None, queue.proceed)
+            self._submit("proceed", None, partial(queue.proceed, seen))
 
     def _direct(
         self, action: str, entry_id: int | str, call: Callable[[Any], None]
@@ -847,6 +854,7 @@ class Queue(Bridge):
     def _sync_busy(self) -> None:
         """`busy` while a job is out or waits its turn."""
         self.busy = self._running or bool(self._later)
+        self._hub.lining_up = self.busy
 
     def _begin(self, kind: str, key: Any, work: Callable[[], Any]) -> None:
         """Start a job now. One that feeds the core is checked again here: leaving may have
@@ -875,6 +883,8 @@ class Queue(Bridge):
         if self._later and not self._running:
             self._begin(*self._later.popleft())
         self._sync_busy()
+        if not self.busy:
+            self._hub.idle()  # a plugin folder change may have waited on the job
 
     def _ended(
         self, action: str, key: Any, outcome: Any, error: BaseException | None

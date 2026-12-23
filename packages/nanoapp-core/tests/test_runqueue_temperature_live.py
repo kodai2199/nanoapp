@@ -3,15 +3,19 @@ cryostat and a test plugin whose run reads the temperature. Each step sets the c
 through the instruments and waits, no run is made for the wait, a timeout holds the queue and
 the controller stays where it was set through all of it. Events, never fixed sleeps."""
 
+import threading
+
 import pytest
 
 from nanoapp_core import instrument_files, environments, plugins, runcontrol, runqueue
 from nanoapp_core import runner as runner_module
+from nanoapp_core.errors import Refused
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
 
 from core_support.lend import until
+from core_support.live import kill
 from core_support.live import ENV, FOLDERS, WAIT, project
 from core_support.runcontrol_rig import Bundle, FakeAwake
 
@@ -140,3 +144,87 @@ def test_a_stop_during_the_wait_holds_the_queue_and_starts_nothing(rig):
     until(lambda: rig.queue.view().held is not None, "a hold", RUNS_WAIT)
     assert rig.queue.view().held.code == "held-stopped"
     assert rig.started == []
+
+
+def waits_still(rig):
+    return [e.request.series["step"] for e in rig.queue.view().entries] == [1]
+
+
+def test_no_set_point_is_sent_under_a_disconnect_on_its_way(rig, monkeypatch):
+    instruments = rig.instruments.live.connections.instruments
+    real = instruments.disconnect
+    entered, let_go = threading.Event(), threading.Event()
+
+    def held(name):
+        entered.set()
+        assert let_go.wait(WAIT)
+        real(name)
+
+    monkeypatch.setattr(instruments, "disconnect", held)
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=FAST)
+    before = rig.level()
+    rig.instruments.live.connections.disconnect("cryo")
+    assert entered.wait(WAIT)
+    rig.queue.run()
+    held = rig.held()
+    assert held.code == "held-refused"
+    assert held.facts["problems"][""]["code"] == "not-connected"
+    assert rig.started == [] and waits_still(rig)
+    assert rig.kept() is None
+    assert round(rig.level()) == round(before)  # the controller was not moved
+    let_go.set()
+
+
+@pytest.mark.parametrize("way", ["disconnect", "killed"])
+def test_a_controller_lost_during_the_dwell_holds_at_once_and_continue_goes_on(
+    rig, way
+):
+    # the dwell ends well before the timeout: only the loss can hold it
+    settle = {**FAST, "dwell": "3", "timeout": "600"}
+    connections = rig.instruments.live.connections
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.run()
+    rig.instruments.wait_until(
+        lambda v: (
+            rig.queue.view().settling is not None
+            and not rig.instruments.live.walks.walking("controller")
+            and round(rig.level()) == 100
+        ),
+        what="the set point reached",
+    )
+    if way == "disconnect":
+        connections.disconnect("cryo")
+    else:
+        kill(rig.instruments.live.pids()[0])
+    held = rig.held()
+    assert held.facts["problems"][""]["code"] == "temperature-lost"
+    assert rig.started == [] and waits_still(rig)
+    connections.connect("cryo")
+    rig.instruments.wait_until(
+        lambda v: rig.instruments.role("controller").can_set, what="the controller"
+    )
+    rig.queue.proceed(rig.queue.view().hold)
+    rig.over()
+    assert len(rig.started) == 1
+
+
+def test_the_controller_cannot_be_disconnected_while_it_walks_to_the_step(
+    make_rig, tmp_path, monkeypatch, token
+):
+    monkeypatch.setitem(COLD, "max_rate", 60.0)  # 1 K a second: still walking below
+    rig = Rig(make_rig, tmp_path, monkeypatch)
+    try:
+        rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=FAST)
+        rig.queue.run()
+        rig.instruments.wait_until(
+            lambda v: rig.instruments.live.walks.walking("controller"),
+            what="the walk",
+        )
+        with pytest.raises(Refused):
+            rig.instruments.live.connections.disconnect("cryo")
+        assert rig.queue.stop()
+        rig.held()
+        assert rig.started == [] and waits_still(rig)
+    finally:
+        rig.queue.close()
+        rig.control.rc.close()

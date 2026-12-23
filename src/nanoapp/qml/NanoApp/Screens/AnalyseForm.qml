@@ -67,7 +67,7 @@ AppDialog {
         root.recheck()
         root.open()
         if (back) {
-            root.previousFocus = back
+            root.focusReturn.previous = back
             root.keyboard = keyboard
         }
         return true

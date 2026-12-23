@@ -456,10 +456,11 @@ def test_a_comma_file_with_a_header_and_the_wrong_row_count_names_the_row():
         read_table(csv("vg,vds\n1,2\n3\n"), delimiter=",")
 
 
-def test_the_worst_ten_mb_file_is_read_inside_the_hook_limit():
+def test_the_worst_ten_mb_file_costs_little_more_than_parsing_it():
+    """The hook that reads it has a time limit: held against a calibration on the same
+    machine, not against seconds. The reader costs about 4 calibrations (7 before the
+    all-number pass)."""
     import time
-
-    from nanoapp_sdk.transport.run_dispatch import CHECK_LIMIT
 
     # headerless, one column of decimal commas, ending in an integer: two full splits
     body = "".join(
@@ -467,10 +468,21 @@ def test_the_worst_ten_mb_file_is_read_inside_the_hook_limit():
     )
     file = csv(body + "7\n")
     assert 9 * 2**20 < file.size < 10 * 2**20
-    start = time.perf_counter()
-    table = read_table(file)
-    assert time.perf_counter() - start < CHECK_LIMIT
-    assert table.values("1")[-1] == 7
+
+    def seconds(work):
+        start = time.perf_counter()
+        work()
+        return time.perf_counter() - start
+
+    def parse():
+        [float(x.replace(",", ".")) for x in body.split()]
+
+    calibrations, reads = [], []
+    for _ in range(3):  # interleaved, the best of each: one stall does not count
+        calibrations.append(seconds(parse))
+        reads.append(seconds(lambda: read_table(file)))
+    assert min(reads) < 5.5 * min(calibrations)
+    assert read_table(file).values("1")[-1] == 7
 
 
 def test_every_refusal_has_the_fields_its_word_needs():

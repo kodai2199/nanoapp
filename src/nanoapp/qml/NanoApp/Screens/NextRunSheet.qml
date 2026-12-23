@@ -29,7 +29,7 @@ Popup {
     readonly property alias host: host
     readonly property alias titleLabel: title
     readonly property alias errorLine: errorLine
-    property Item previousFocus
+    readonly property FocusReturn focusReturn: FocusReturn { popup: root }
     // The values of a form that was locked, as they were when the sheet opened it; none otherwise.
     property var was: null
 
@@ -62,19 +62,17 @@ Popup {
 
     onAboutToShow: {
         root.error = ""
-        root.previousFocus = root.parent.Window.activeFocusItem
+        focusReturn.save()
         if (Run.locked) {
             root.was = Object.assign({}, Run.values)
             Run.setNext(true)
         }
     }
     onOpened: experimentBox.forceActiveFocus(Qt.TabFocusReason)
+    onAboutToHide: focusReturn.closing()
     onClosed: {
         root.putBack()
-        const back = root.previousFocus
-        root.previousFocus = null
-        if (back && back.visible)
-            back.forceActiveFocus(Qt.TabFocusReason)
+        focusReturn.restore(Qt.TabFocusReason)
     }
 
     Connections {

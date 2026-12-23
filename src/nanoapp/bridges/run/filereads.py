@@ -51,6 +51,7 @@ class RunFiles:
         fail: Callable[[], None],
         hidden: Callable[[Offer, _Form], list[str]],
         problems: Callable[[], Mapping[str, Any]],
+        own_blocker: Callable[[], Mapping[str, Any]],
         not_locked: Callable[..., None],
         locked_for: Callable[[str], bool],
         touch: Callable[[], None],
@@ -73,6 +74,7 @@ class RunFiles:
         self._fail = fail
         self._hidden = hidden
         self._problems = problems
+        self._own_blocker = own_blocker
         self._not_locked = not_locked
         self._locked_for = locked_for
         self._touch = touch
@@ -132,6 +134,13 @@ class RunFiles:
             if _is_file(form.values.get(f)) and form.keys.get(f, ("", ""))[1] != self._key(form, f)[1]
         ]  # fmt: skip
 
+    def dropped(self, form: _Form, offer: Offer) -> bool:
+        """The form is locked and no hook is out: what is owed stays so until it opens again."""
+        return self._locked_for(offer.ref) and not any(
+            self._launching(f"fields:{offer.ref}:{file}")
+            for file in self.owed(form, offer)
+        )
+
     def ask(self, control: Any, request: Any) -> None:
         """Ask the hook of every file whose answer is owed (`new` for a file not read before); the
         latest answer wins, and `reading` names a file being read the first time."""
@@ -164,7 +173,14 @@ class RunFiles:
     def _hooked(self, ref: str, file: str, key: tuple, new: bool, result: Any) -> None:
         """A hook answered: its fields go in, or the file is refused and the fields stay as they were."""
         form, offer = self._forms().get(ref), self._offer()
-        if form is None or offer is None or offer.ref != ref or self._locked_for(ref):
+        if form is None or offer is None or offer.ref != ref:
+            return
+        if self._locked_for(ref):
+            # dropped, so still owed (`owed` refuses the queue); the form's own blocker would
+            # keep the way to the next run's copy shut with no reason until the run ends
+            own = self._own_blocker()
+            if own.get("code") == "checks-running":
+                self._set(ownBlocker={}, reading="")
             return
         self._asking.pop((ref, file), None)
         if not _is_file(form.values.get(file)) or self._key(form, file) != key:

@@ -173,7 +173,9 @@ def test_a_refused_entry_goes_back_to_the_top_and_holds_the_queue():
     queue, answer, _ = step(queue, qs.EntryOutcome(first.item.id, "held", detail))
     assert answer == qs.Next() and queue.held == detail and not queue.on
     assert [i.ref for i in queue.items] == ["e0", "e1"] and queue.started == 0
-    queue, answer, _ = step(queue, qs.QProceed())  # Continue: the same entry again
+    queue, answer, _ = step(
+        queue, qs.QProceed(seen=queue.hold)
+    )  # Continue: the same entry again
     assert answer.item.ref == "e0" and queue.held is None
 
 
@@ -275,7 +277,7 @@ def _events(rng: random.Random, queue: QueueState):
         lambda: qs.QRun(),
         lambda: qs.QRun(settle=False),
         lambda: qs.QSettle(),
-        lambda: qs.QProceed(),
+        lambda: qs.QProceed(seen=queue.hold),
         lambda: qs.QStop(),
         lambda: qs.QFreed(),
         lambda: qs.QEnded(
@@ -325,3 +327,12 @@ def test_unfed_holds_while_no_entry_is_in_hand():
     assert not qs.holds(qs.QueueCond.UNFED, queue)
     queue, _, _ = step(queue, qs.EntryOutcome(first.item.id, "started"))
     assert qs.holds(qs.QueueCond.UNFED, queue)
+
+
+def test_a_continue_that_names_another_hold_clears_nothing():
+    """The model's own check, the atomic one: the queue may hold again between the look and it."""
+    queue, _, _ = step(filled(2), qs.QRun())
+    queue, _, _ = step(queue, qs.EntryOutcome(queue.feeding.id, "started"))
+    held, _, _ = step(queue, qs.QStop())
+    after, answer, _ = step(held, qs.QProceed(seen=held.hold - 1))
+    assert answer == qs.Next() and after.held == held.held and not after.on

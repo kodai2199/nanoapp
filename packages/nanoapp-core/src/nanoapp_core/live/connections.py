@@ -166,13 +166,13 @@ class Connections(Part):
             )  # another address, another instrument
             agent = self._walks.agents[name]
             self._walks.count_op(agent)
+            self._walks.count_parting(agent)
         self._walks.spawn_op(agent, self._replace_op, agent, item, True, counted=True)
         self._notify.mark("instruments", "roles", "ready")
 
     def _replace_op(self, agent: _Agent, item: Instrument, reconnect: bool) -> None:
         """Give the live instrument its new settings; connect again if it was wanted."""
         with agent.lock:
-            was = self._walks.status_state(agent) is State.CONNECTED
             if reconnect:
                 self._walks.drop_run(agent, polite=True)
             try:
@@ -180,8 +180,12 @@ class Connections(Part):
                 self._walks.instrument_renamed(agent, item.name)
             except Exception:
                 return
-        if reconnect and (was or agent.want):
-            self.want_connected(agent)
+            finally:
+                if reconnect:
+                    self._walks.parted(agent)
+        # not `want_connected`: a Disconnect asked meanwhile would be undone by its wish
+        if reconnect and agent.want:
+            self._connect_op(agent)
 
     def remove_instrument(self, name: str) -> None:
         """Take an instrument off this PC's file; refused while a role on it is away from zero."""
@@ -246,11 +250,11 @@ class Connections(Part):
             except Exception:
                 return
             break
-        if not agent.want:
-            try:
-                self.instruments.disconnect(agent.iname)
-            except Exception:
-                pass
+        with self._lock:  # counted like any disconnect: nothing is raised under it
+            if agent.want:
+                return
+            self._walks.count_parting(agent)
+        self._part(agent)
 
     def connect(self, name: str | None = None) -> None:
         """Connect one instrument, or every instrument of the instruments; returns at once."""
@@ -292,14 +296,24 @@ class Connections(Part):
             ) in agents:  # with the check: `lend` sees the wish and the op, or neither
                 self._walks.wish_not_connected(agent)
                 self._walks.count_op(agent)
+                self._walks.count_parting(agent)
         for agent in agents:
             self._walks.spawn_op(agent, self._disconnect_op, agent, counted=True)
 
     def _disconnect_op(self, agent: _Agent) -> None:
+        self._part(agent)
+
+    def _part(self, agent: _Agent) -> None:
+        """Make a disconnect counted in `parting`; connect again if wanted meanwhile."""
         try:
             self.instruments.disconnect(agent.iname)
         except Exception:
             pass
+        try:
+            with agent.lock:  # end the run: one on the next worker must not be this one
+                self._walks.drop_run(agent, polite=True)
+        finally:
+            self._walks.parted(agent)
         if agent.want:  # a connect was asked while this one was on its way
             self._connect_op(agent)
 
@@ -367,8 +381,14 @@ class Connections(Part):
 
     def on_status(self, status: Status) -> None:
         with self._lock:
+            before = self.status.get(status.name)
             self.status[status.name] = status
             agents = [a for a in self._walks.agents.values() if a.iname == status.name]
+            if status.state is State.CONNECTED and (
+                before is None or before.state is not State.CONNECTED
+            ):
+                for agent in agents:
+                    agent.link += 1
             if status.state in (State.NOT_RESPONDING, State.NOT_REACHABLE):
                 self.note_lost(status.name)
         for agent in agents:

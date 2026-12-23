@@ -109,7 +109,7 @@ class QueueOverControlRig:
             lambda: self.b.rc.view().busy or not self.b.rc._active,
             "the run's ending listeners to return",
         )
-        self.q.proceed()
+        self.q.proceed(self.q.view().hold)
 
     def held(self, reason):
         view = self.wait(

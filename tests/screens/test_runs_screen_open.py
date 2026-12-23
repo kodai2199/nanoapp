@@ -20,7 +20,7 @@ from tests.harness.page import card_fields, shown_in_order
 from tests.harness.screen import overflows
 from tests.bridges_support import until
 from tests.harness.items import address_of, checked, walk
-from tests.harness.runs import Make, RunsScreen
+from tests.harness.runs import Make, RunsScreen, record_of
 from tools.fakes.run import make_offer
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_runs_screen import choose
@@ -390,10 +390,8 @@ def retype_notes(screen: RunsScreen, text: str) -> None:
     screen.shown.type(text)
 
 
-def saved_notes(screen: RunsScreen, folder: str = "r-done") -> str:
-    return json.loads(
-        (screen.project / folder / "run.json").read_text(encoding="utf-8")
-    )["notes"]
+def saved_notes(screen: RunsScreen, folder: str = "r-done") -> str | None:
+    return record_of(screen.project / folder).get("notes")
 
 
 def test_notes_are_saved_when_the_field_loses_the_focus_and_saying_so_quietly(

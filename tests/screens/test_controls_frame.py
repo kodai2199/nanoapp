@@ -1199,6 +1199,24 @@ Item {
 """
 
 
+TWO_DIALOGS = """
+Item {
+    anchors.fill: parent
+    AppButton { objectName: "opener"; x: 40; y: 40; text: "Open"; onClicked: dialog.open() }
+    AppDialog {
+        id: dialog; objectName: "dialog"; title: "Sure?"
+        buttons: [AppButton { text: "Yes"; onClicked: dialog.close() }]
+        AppLabel { text: "Body" }
+    }
+    AppDialog {
+        objectName: "second"; title: "Really?"
+        buttons: [AppButton { text: "Yes" }]
+        AppLabel { text: "Body" }
+    }
+}
+"""
+
+
 def test_a_dialog_that_fades_out_leaves_the_focus_to_a_popup_opened_since(
     show_window: Callable[..., Any],
 ) -> None:
@@ -1215,6 +1233,28 @@ def test_a_dialog_that_fades_out_leaves_the_focus_to_a_popup_opened_since(
     shown.wait_until(lambda: not dialog.property("visible"), "the dialog gone")
     shown.settle()
     assert shown.focus_name() == "inLater"
+
+
+def test_a_dialog_opened_and_shut_inside_anothers_fade_gives_the_focus_back(
+    show_window: Callable[..., Any],
+) -> None:
+    from PySide6.QtCore import QMetaObject, Qt
+
+    shown = show_window(TWO_DIALOGS, height=600)
+    first, second = shown.find("dialog"), shown.find("second")
+    shown.tab()
+    shown.key(Qt.Key.Key_Return)
+    shown.wait_until(lambda: bool(first.property("opened")), "the dialog")
+    QMetaObject.invokeMethod(first, "close")
+    QMetaObject.invokeMethod(second, "open")
+    assert first.property("visible"), "the first dialog was still fading"
+    QMetaObject.invokeMethod(second, "close")
+    shown.wait_until(
+        lambda: not first.property("visible") and not second.property("visible"),
+        "both gone",
+    )
+    shown.settle()
+    assert shown.focus_name() == "opener"
 
 
 def test_a_key_pressed_as_the_cards_are_made_again_still_moves_down(

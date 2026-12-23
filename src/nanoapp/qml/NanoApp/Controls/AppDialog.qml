@@ -28,7 +28,7 @@ Popup {
     property real bodyShare: 0.6
     // The item that gets focus when the dialog opens; the first one in Tab order if empty.
     property Item initialFocus
-    property Item previousFocus
+    readonly property FocusReturn focusReturn: FocusReturn { popup: root }
     // The ring comes back to the opener if the keyboard opened the dialog or is how it is left.
     property bool keyboard: false
 
@@ -60,15 +60,15 @@ Popup {
     }
 
     onAboutToShow: {
-        previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
-        keyboard = hasRing(previousFocus)
+        focusReturn.save()
+        keyboard = hasRing(focusReturn.previous)
         lastInside = null
-        claimed = null
     }
     onAboutToHide: {
         const inside = root.parent ? root.parent.Window.activeFocusItem : null
         if (hasRing(inside))
             keyboard = true
+        focusReturn.closing()
     }
     onOpened: {
         const first = initialFocus ? initialFocus : contentItem.nextItemInFocusChain(true)
@@ -83,18 +83,6 @@ Popup {
     // then goes back to where it was in the dialog.
     property Item lastInside
 
-    // An item of a popup opened while this one fades out (the queue's list, over the series
-    // dialog): the focus stays its own when the fade ends.
-    property Item claimed
-
-    // the popup `item` is in, as its child of the overlay; null for an item on the page
-    function popupOf(item: var): var {
-        for (let p = item; p; p = p.parent) {
-            if (p.parent === Overlay.overlay)
-                return p
-        }
-        return null
-    }
     function holds(item: var): bool {
         for (let p = item; p; p = p.parent) {
             if (p === root.contentItem)
@@ -118,30 +106,15 @@ Popup {
         target: root.parent ? root.parent.Window.window : null
         function onActiveFocusItemChanged() {
             const item = root.parent.Window.activeFocusItem
-            if (!root.opened) {
-                const popup = root.popupOf(item)
-                if (root.visible && popup && popup !== root.popupOf(root.contentItem)
-                        && popup !== root.popupOf(root.previousFocus))
-                    root.claimed = item
+            if (!root.opened)
                 return
-            }
             if (root.holds(item))
                 root.lastInside = item
             else if (!root.inAPopup(item))
                 Qt.callLater(root.keepFocus)
         }
     }
-    onClosed: {
-        const back = root.previousFocus
-        root.previousFocus = null
-        if (root.claimed && root.popupOf(root.claimed)) {
-            root.claimed.forceActiveFocus(Qt.TabFocusReason)
-        } else if (back) {
-            // Qt may have given the focus back already, with its own reason: take it and give it again.
-            back.focus = false
-            back.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
-        }
-    }
+    onClosed: focusReturn.restore(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
 
     enter: Transition {
         NumberAnimation {

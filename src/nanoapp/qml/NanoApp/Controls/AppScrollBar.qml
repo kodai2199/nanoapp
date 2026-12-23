@@ -11,7 +11,7 @@ ScrollBar {
         implicitWidth: Theme.space1 + Theme.borderWidth
         radius: Theme.radiusFull
         color: bar.pressed ? Theme.textMuted : bar.hovered ? Theme.outline : Theme.dividerStrong
-        opacity: bar.active ? 1 : 0
+        opacity: bar.active || bar.policy === ScrollBar.AlwaysOn ? 1 : 0
         Behavior on opacity {
             NumberAnimation {
                 duration: Theme.durationNormal

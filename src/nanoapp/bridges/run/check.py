@@ -240,6 +240,9 @@ class RunCheck:
         form, offer = self._form(), self._offer()
         return bool(form and offer and self._files().owed(form, offer))
 
+    def _dropped(self) -> bool:
+        return self._files().dropped(self._form(), self._offer())
+
     def show(self, outcome: Any, error: BaseException | None) -> None:
         if error is not None:
             log.error("The form was not checked: %s", error)
@@ -283,7 +286,7 @@ class RunCheck:
             )
         # a file's hook is still to answer
         # (also under a run going, where the form's own blocker is the one the queue reads)
-        if not own and self.owed():
+        if not own and self.owed() and not self._dropped():
             own = said(Problem("checks-running"))
             blocker = blocker or own
         error = result.error

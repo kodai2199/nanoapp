@@ -1974,7 +1974,7 @@ class FakeQueue:
         self._put([], held=None, on=False, position=None, total=None)
         self._changed()
 
-    def run(self) -> None:
+    def run(self, seen: int = 0) -> None:
         self._do("run")
         if self.gate is not None:
             assert self.gate.wait(30)
@@ -1991,7 +1991,7 @@ class FakeQueue:
         self._put(self._entries(), hold_after=on)
         self._changed()
 
-    def proceed(self) -> None:
+    def proceed(self, seen: int = 0) -> None:
         self._do("proceed")
         self._put(self._entries(), held=None, on=True)
         self._changed()
@@ -2119,7 +2119,7 @@ class StillQueue:
     def clear(self) -> None:
         self._record("clear")
 
-    def run(self) -> None:
+    def run(self, seen: int = 0) -> None:
         self._record("run")
 
     def stop(self) -> bool:
@@ -2129,7 +2129,7 @@ class StillQueue:
     def hold_after(self, on: bool) -> None:
         self._record("hold_after", on)
 
-    def proceed(self) -> None:
+    def proceed(self, seen: int = 0) -> None:
         self._record("proceed")
 
     def close(self) -> None:

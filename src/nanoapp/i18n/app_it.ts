@@ -2718,6 +2718,10 @@
         <translation>Serie %1 · passo %2 di %3, %4</translation>
     </message>
     <message>
+        <source>What changed</source>
+        <translation>Cosa è cambiato</translation>
+    </message>
+    <message>
         <source>Continue</source>
         <translation>Continua</translation>
     </message>

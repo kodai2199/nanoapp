@@ -120,6 +120,7 @@ class QueueView:
     hold_after: bool
     waiting: int = 0
     settling: Problem | None = None
+    hold: int = 0  # which hold `held` is, for `proceed`
 
 
 class _Awake(LaneEffectors):
@@ -618,12 +619,14 @@ class RunQueue:
 
     # going
 
-    def run(self) -> None:
+    def run(self, seen: int = 0) -> None:
         """Switch on: start the first entry now when nothing is going, else when the
         going run ends "done". After a hold, the same as `proceed`. When the queue is off, a
-        hold point at the top goes first (pressing Run is Continue); while it is on,
+        hold point at the top goes first (pressing Run is Continue, on the hold `seen`); while it is on,
         a hold at the top is "Hold after this run" and stays."""
         before = self._actor.snapshot()
+        if before.held is not None:
+            return self.proceed(seen)
         self._ask(QRun(settle=False))
         self._moved(before)
         self._feed(self._ask(QSettle()))
@@ -647,12 +650,20 @@ class RunQueue:
         self._ask(QHoldAfter(on))
         self._moved(before)
 
-    def proceed(self) -> None:
-        """ "Continue" after a hold: clear it, remove the hold point at the top, and start
-        the next entry if nothing is going. The instruments are looked at again: not safe holds
-        it again."""
+    def proceed(self, seen: int) -> None:
+        """ "Continue" on the hold `seen` (`QueueView.hold`): clear it, remove the hold point
+        at the top, and start the next entry if nothing is going. The instruments are looked at
+        again: not safe holds it again. Another hold than `seen` stays as it is."""
         before = self._actor.snapshot()
-        self._ask(QProceed(settle=False))
+        if before.held is None or seen != before.hold:
+            return
+        accepted = None
+        if (changed := _changed_lines(before.held)) is not None:
+            key, lines = changed  # shown on this hold, so they are what is accepted
+            for item in before.items:
+                if item.id == key:
+                    accepted = key, replace(item.request, confirmation=lines)
+        self._ask(QProceed(seen=seen, settle=False, accepted=accepted))
         self._moved(before)
         self._feed(self._ask(QSettle()))
 
@@ -677,6 +688,7 @@ class RunQueue:
             queue.on and bool(items) and items[0].kind == "hold",
             waiting,
             self._settling,
+            queue.hold,
         )
 
     def close(self) -> None:
@@ -786,6 +798,10 @@ class RunQueue:
             queue = self._actor.snapshot()
             if queue.stop_asked or queue.dropped or queue.closed:
                 return None
+            gone = self._control.unconnected(settle["channel"])
+            if gone is not None:  # before the dwell: a last reading could finish it
+                lost = Problem("temperature-lost", {"instrument": gone})
+                return _refusal((), {"": lost})
             if within is not None and now - within >= settle["dwell"]:
                 return None
             if now - began >= settle["timeout"]:
@@ -816,7 +832,11 @@ class RunQueue:
                         {
                             "": Problem(
                                 "confirm-changed",
-                                {"shown": request.confirmation, "now": lines},
+                                {
+                                    "entry": item.id,
+                                    "shown": request.confirmation,
+                                    "now": lines,
+                                },
                             )
                         },
                     )
@@ -1203,6 +1223,14 @@ def _refusal(blockers, problems) -> Problem:
     if code == "held-not-safe":  # the sentence names who may still be live
         facts["names"] = [b.facts["role"] for b in blockers if b.code == "not-safe"]
     return Problem(code, facts)
+
+
+def _changed_lines(held: Problem) -> tuple[int, tuple] | None:
+    """`(entry id, lines)` of a hold that shows a changed summary, else None."""
+    said = held.to_json()["facts"].get("problems", {}).get("")
+    if said is None or said["code"] != "confirm-changed":
+        return None
+    return said["facts"]["entry"], tuple(said["facts"]["now"])
 
 
 def _closed() -> RunRefused:

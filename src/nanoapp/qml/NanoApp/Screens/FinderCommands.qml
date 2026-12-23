@@ -65,7 +65,11 @@ QtObject {
             root.win.changed()
             root.win.shell.need("experimentPage").addToQueue()  // lint-ok: a screen name, not shown
         } else if (id === "queue-run") {
-            Queue.run()
+            // a held queue is let go only where what it says can be read
+            if (Queue.held.code !== undefined)
+                Navigator.open("queue", {})  // lint-ok: a name or a code, not shown
+            else
+                Queue.run()
         } else if (id.startsWith("export-")) {
             root.runsOpened ? Runs.export(id.substring(7)) : Run.export(id.substring(7))
         } else {

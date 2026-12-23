@@ -489,26 +489,35 @@ QtObject {
         return say(Messages.said(held))
     }
 
-    // The lines a `confirm-changed` hold differs by, to tell it in full: "Was: <line>" and "Now: <line>" for the
-    // lines only one of the two summaries has, in pairs, at most 6, then "and %n more". `held` is `Queue.held`;
+    // The lines a `confirm-changed` hold differs by, to tell it in full: the two summaries read place by place
+    // (a line moved or said once more is a change), "Was: <line>" and "Now: <line>" where they differ. Lines that
+    // read the same in this language all the same are listed as they are now. `held` is `Queue.held`;
     // nothing for any other hold.
     function changedLines(held) {
         const detail = held.changed ?? []
         if (detail.length < 2)
             return []
-        const was = detail[0].filter(line => !detail[1].includes(line))
-        const now = detail[1].filter(line => !detail[0].includes(line))
+        const was = detail[0]
+        const now = detail[1]
         const all = []
         for (let i = 0; i < Math.max(was.length, now.length); i++) {
+            if (was[i] === now[i])
+                continue
             if (i < was.length)
                 all.push(qsTr("Was: %1").arg(was[i]))
             if (i < now.length)
                 all.push(qsTr("Now: %1").arg(now[i]))
         }
-        const shown = all.slice(0, 6)
-        if (all.length > shown.length)
-            shown.push(qsTr("and %n more", "", all.length - shown.length))
-        return shown
+        return all.length > 0 ? all : now.map(line => qsTr("Now: %1").arg(line))
+    }
+
+    // As many of them as a notification holds.
+    function toldLines(held) {
+        const all = changedLines(held)
+        const told = all.slice(0, 6)
+        if (all.length > told.length)
+            told.push(qsTr("and %n more", "", all.length - told.length))
+        return told
     }
 
     // Leaving the project while a run goes or entries wait (`Run.leaveFacts`, `Run.leaveReason`).

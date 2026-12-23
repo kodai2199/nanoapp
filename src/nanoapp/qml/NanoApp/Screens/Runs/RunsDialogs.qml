@@ -209,7 +209,7 @@ Item {
         id: analyseSheet
         // the form of the analysis chosen; the sheet stays, with the reason, when it is refused.
         onChosen: item => {
-            const back = analyseSheet.previousFocus
+            const back = analyseSheet.focusReturn.previous
             const keyboard = analyseSheet.keyboard
             if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard, {}))
                 analyseSheet.close()

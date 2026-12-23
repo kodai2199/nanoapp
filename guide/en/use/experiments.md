@@ -53,12 +53,16 @@ To go back to the instruments, use step 1 in the sidebar (or <kbd>1</kbd>).
     since the list was read: put it back and open the list again), **The project is closing** (nothing to do; the project is being
     left) and **… changed in Settings; try again when it is done** (the experiment's plugin is being changed there: wait).
 
-### Filter the list {#filter}
+### Filter and order the list {#filter}
 
 With many experiments, type in **Filter experiments**{.ui} or press <kbd>F3</kbd>. Each word typed must start a word of the experiment's
 name, its plugin or (for a damaged plugin) its file name, so "trans" finds "Transfer curve". The subtitle becomes "1 of 2
 experiments". The first <kbd>Esc</kbd> clears the filter and puts focus on the list; a further <kbd>Esc</kbd> goes to the
 **Overview**{.ui}. When nothing matches, **Clear the filter**{.ui} shows every card again.
+
+**Order by**{.ui}, on the same line, sorts the cards. **Last used**{.ui}, the usual order, starts with the experiments run most
+recently in this project; the others follow by name, and those that cannot be opened come last. **Name**{.ui} sorts all of them
+alphabetically. The choice is kept for each user.
 
 ### Prepare a plugin the first time {#prepare}
 

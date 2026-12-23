@@ -57,13 +57,17 @@ laterale (o <kbd>1</kbd>).
     c’è nulla da fare: il progetto si sta lasciando) e **… è in modifica nelle Impostazioni; riprovare quando ha finito** (il
     plugin dell’esperimento è in modifica lì: attendere).
 
-### Filtrare l’elenco {#filter}
+### Filtrare e ordinare l’elenco {#filter}
 
 Quando gli esperimenti sono molti conviene scrivere in **Filtra gli esperimenti**{.ui}, cui si arriva anche con <kbd>F3</kbd>.
 Ogni parola scritta deve essere l’inizio di una parola del nome dell’esperimento, del plugin o (se il plugin è danneggiato) del
 nome del file: "trans", ad esempio, trova "Curva di trasferimento". Il sottotitolo diventa "1 su 2 esperimenti". Il primo
 <kbd>Esc</kbd> cancella il filtro e porta la selezione sull’elenco; un altro <kbd>Esc</kbd> porta alla **Panoramica**{.ui}. Se
 nessuna scheda corrisponde, **Svuota il filtro**{.ui} le fa ricomparire tutte.
+
+**Ordina per**{.ui}, sulla stessa riga, stabilisce l’ordine delle schede. Con **Ultimo uso**{.ui}, l’ordine predefinito, vengono
+prima gli esperimenti eseguiti più di recente nel progetto, poi gli altri per nome e infine quelli che non si possono aprire. Con
+**Nome**{.ui} l’ordine è alfabetico per tutti. La scelta resta memorizzata per ciascun utente.
 
 ### Preparare un plugin la prima volta {#prepare}
 

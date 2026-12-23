@@ -574,7 +574,9 @@ Module {
         Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 5; isReadonly: true }
         Property { name: "pluginFolders"; type: "QVariantList"; index: 6; isReadonly: true; isConstant: true }
         Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 7 }
+        Property { name: "order"; type: "QString"; notify: "orderChanged"; index: 8; isReadonly: true }
         Signal { name: "filterChanged" }
+        Signal { name: "orderChanged" }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -591,6 +593,10 @@ Module {
         Signal { name: "latestChanged" }
         Signal { name: "prepareProgressChanged" }
         Signal { name: "loadingChanged" }
+        Method {
+            name: "setOrder"
+            Parameter { name: "value"; type: "QString" }
+        }
         Method { name: "refresh" }
         Method { name: "reload" }
         Method {

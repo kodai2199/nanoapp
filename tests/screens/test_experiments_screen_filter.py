@@ -131,6 +131,37 @@ def test_enter_and_down_in_the_field_go_to_the_first_match(
     assert names(screen)[0] in screen.main_text()
 
 
+def test_the_order_is_chosen_by_mouse_or_keys_and_the_selection_follows_its_card(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(FEW, last="Transfer curve")
+    by_use = [
+        "Transfer curve",
+        "Output characteristic",
+        "Resistance over time",
+        "old-tools",
+    ]
+    screen.wait(lambda: names(screen) == by_use, "the last used first")
+    assert screen.visible("orderSwitch").property("currentValue") == "last-used"
+    assert screen.current() == 0
+    # Tab: the filter, the order, the list
+    screen.key(Qt.Key.Key_F3)
+    screen.key(Qt.Key.Key_Tab)
+    assert screen.focus_name() == "experimentsOrder"
+    screen.key(Qt.Key.Key_Right)
+    by_name = sorted(by_use, key=str.casefold)
+    screen.wait(lambda: names(screen) == by_name, "by name")
+    screen.wait(lambda: screen.current() == 3, "still the last used experiment")
+    assert screen.card_texts("nameLabel") == by_name
+    assert screen.main_text() == "Open Transfer curve"
+    screen.key(Qt.Key.Key_Tab)
+    assert screen.focus_name() == "experimentGrid"
+    screen.key(Qt.Key.Key_Backtab)
+    assert screen.focus_name() == "experimentsOrder"
+    screen.key(Qt.Key.Key_Left)
+    screen.wait(lambda: names(screen) == by_use, "the last used first again")
+
+
 # --- 150 experiments -------------------------------------------------------------------------
 
 

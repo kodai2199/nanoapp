@@ -15,7 +15,7 @@ from nanoapp_core import environments, wiring
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, sdk_kind_label
 from nanoapp_core.names import plain_text
-from nanoapp_core.settings import plugin_folders
+from nanoapp_core.settings import EXPERIMENT_ORDERS, plugin_folders
 from nanoapp_core.plugins import ExperimentSpec
 from nanoapp_core.problems import LANGUAGES, Problem
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -27,12 +27,13 @@ from nanoapp.bridges.base import (
     action,
     problem_of,
     progress_map,
+    refuse,
     said,
     state,
 )
 from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.finder import fold_words
+from nanoapp.bridges.finder import fold, fold_words
 from nanoapp.bridges.runs.common import LATEST
 from nanoapp.bridges.shell import Shell
 
@@ -168,8 +169,10 @@ def _read(
 class Experiments(Bridge):
     """The experiments of the open project.
 
-    `shown` (the offers that match `filter`, in the same order: every word of the filter starts a word
+    `shown` (the offers that match `filter`, in `order`: every word of the filter starts a word
     of an offer's name or plugin; all of them when it is blank),
+    `order` ("last-used": the experiments of the project's newest runs first, then the rest by name, the damaged
+    ones last; "name": all by name; kept for each user, changed with `setOrder`),
     `offers` (maps: ref, name, plugin, version, roles, parameters (name, label), canStart, blocker, blockers, problem, file,
     preparing, since), `lastUsed` (the ref of the experiment of the project's newest run), `latest` (up to three
     `{ref, name, when}`: the experiments of its newest runs, each once, newest first; `ref` is "" for one that is not offered), `pluginFolders`
@@ -189,6 +192,7 @@ class Experiments(Bridge):
     prepareProgress = state("QVariantMap", {})
     loading = state(bool, False)
     filterChanged = Signal()
+    orderChanged = Signal()
     done = Signal(str, str)  # action, detail
     prepareFailed = Signal(
         str, "QVariantMap"
@@ -234,6 +238,7 @@ class Experiments(Bridge):
         instruments.readyChanged.connect(self.refresh)
         shell.projectChanged.connect(self._control_moved)
         shell.projectChanged.connect(self._clear_filter)
+        shell.userChanged.connect(self._order_moved)
 
     # Properties.
 
@@ -247,7 +252,7 @@ class Experiments(Bridge):
     def _set_filter(self, text: str) -> None:
         if text != self._filter:
             self._filter = text
-            self._apply_filter()
+            self._list()
             self.filterChanged.emit()
 
     filter = Property(str, _get_filter, _set_filter, notify=filterChanged)
@@ -255,20 +260,46 @@ class Experiments(Bridge):
     def _clear_filter(self) -> None:
         self._set_filter("")
 
-    def _apply_filter(self) -> None:
-        """Keep the offers in which every word of the filter starts a word."""
+    def _get_order(self) -> str:
+        user = self._shell.current_user()
+        return user.settings.experiment_order if user else EXPERIMENT_ORDERS[0]
+
+    order = Property(str, _get_order, notify=orderChanged)
+
+    @action("setOrder", str)
+    def setOrder(self, value: str) -> None:
+        """List the experiments by `value`, one of `EXPERIMENT_ORDERS`; kept in the user's settings."""
+        if value not in EXPERIMENT_ORDERS:
+            refuse("invalid-value", value=value)
+        if value != self.order:
+            self._context.write_setting("user", "experiment_order", value)
+            self._order_moved()
+
+    def _order_moved(self) -> None:
+        self._list()
+        self.orderChanged.emit()
+
+    def _list(self) -> None:
+        """Show the offers in which every word of the filter starts a word, in the order chosen."""
         words = fold_words(self._filter, _BLANKS)
-        if words:
-            shown = [
-                offer
-                for offer in self.offers
-                if all(
-                    any(one.startswith(word) for one in _haystack(offer))
-                    for word in words
-                )
-            ]
-        else:
-            shown = list(self.offers)
+        shown = [
+            offer
+            for offer in self.offers
+            if all(
+                any(one.startswith(word) for one in _haystack(offer)) for word in words
+            )
+        ]
+        shown.sort(key=lambda offer: fold(offer["name"]))
+        if self.order == "last-used":
+            used = {plain_text(name): i for i, (name, _) in enumerate(self._recent)}
+
+            def place(offer: Mapping[str, Any]) -> int:
+                if offer["file"]:  # damaged
+                    return len(used) + 1
+                name = plain_text(self._found[offer["ref"]].name)
+                return used.get(name, len(used))
+
+            shown.sort(key=place)
         self.shown = shown
 
     def _plugin_places(self) -> list[str]:
@@ -443,9 +474,9 @@ class Experiments(Bridge):
         if maps != self.offers or moved:
             forced = maps == self.offers  # only the rest of an offer moved
             self.offers = maps
-            self._apply_filter()
             if forced:
                 self.offersChanged.emit()
+        self._list()  # a run may have moved the order alone
         last = next(
             (o.ref for o in found if plain_text(o.name) == newest and not o.problem), ""
         )

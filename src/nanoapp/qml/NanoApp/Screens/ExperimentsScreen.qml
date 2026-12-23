@@ -19,6 +19,7 @@ FocusScope {
     readonly property alias grid: grid
     readonly property alias columnFrame: columnFrame
     readonly property alias findField: find
+    readonly property alias orderSwitch: orderSwitch
     // What the tests read, found by property (see tests/harness/screen.py).
     readonly property alias header: header
     readonly property alias mainButton: mainButton
@@ -47,7 +48,7 @@ FocusScope {
     readonly property Item firstItem: header.firstLink ?? (root.showList ? mainButton : root.hasOffers ? find.field : root.none ? emptyRefreshButton : null)
     readonly property Item lastItem: root.hasOffers ? refreshButton : root.none ? emptyRefreshButton : null
     // The last stop before the folder links (and Refresh).
-    readonly property Item listStop: root.showList ? grid : root.nothingFound ? clearButton : find.field
+    readonly property Item listStop: root.showList ? grid : root.nothingFound ? clearButton : orderSwitch
     readonly property bool preparingAny: root.offers.some(offer => offer.preparing)
     // What the status line says; F3 and the sections are the window's keys, D is this screen's.
     readonly property var hints: root.keys.hints
@@ -137,7 +138,8 @@ FocusScope {
         const after = n > 0 ? folderLinks.itemAt(0) : refreshButton
         grid.KeyNavigation.tab = after
         clearButton.KeyNavigation.tab = after
-        find.field.KeyNavigation.tab = root.showList ? grid : root.nothingFound ? clearButton : after
+        orderSwitch.KeyNavigation.tab = root.showList ? grid : root.nothingFound ? clearButton : after
+        find.field.KeyNavigation.tab = orderSwitch
         find.field.KeyNavigation.backtab = root.showList ? mainButton : (header.lastLink ?? root.prevItem)
         refreshButton.KeyNavigation.backtab = n > 0 ? folderLinks.itemAt(n - 1) : before
     }
@@ -288,25 +290,49 @@ FocusScope {
             }
         }
 
-        AppSearchField {
-            id: find
-                visible: root.hasOffers
-            field.objectName: "experimentsFindInput"
-            field.maximumLength: 80
-            placeholderText: qsTr("Filter experiments")
-            clearLabel: qsTr("Clear the filter")
-            keys: [KeyLabels.f3]
-            Layout.fillWidth: false
-            Layout.preferredWidth: Theme.findFieldWidth
+        RowLayout {
+            visible: root.hasOffers
+            spacing: Theme.space3
+            Layout.fillWidth: true
             Layout.bottomMargin: Theme.space4
-            onTextChanged: if (Experiments.filter !== text) Experiments.filter = text
-            onAccepted: {
-                if (root.showList) {
-                    grid.currentIndex = 0
-                    root.focusMain()
+
+            AppSearchField {
+                id: find
+                field.objectName: "experimentsFindInput"
+                field.maximumLength: 80
+                placeholderText: qsTr("Filter experiments")
+                clearLabel: qsTr("Clear the filter")
+                keys: [KeyLabels.f3]
+                Layout.fillWidth: false
+                Layout.preferredWidth: Theme.findFieldWidth
+                onTextChanged: if (Experiments.filter !== text) Experiments.filter = text
+                onAccepted: {
+                    if (root.showList) {
+                        grid.currentIndex = 0
+                        root.focusMain()
+                    }
                 }
+                Keys.onDownPressed: if (root.showList) grid.forceActiveFocus(Qt.TabFocusReason)
             }
-            Keys.onDownPressed: if (root.showList) grid.forceActiveFocus(Qt.TabFocusReason)
+            Item {
+                Layout.fillWidth: true
+            }
+            AppLabel {
+                text: qsTr("Order by")
+                role: "muted"
+            }
+            AppSegmented {
+                id: orderSwitch
+                objectName: "experimentsOrder"
+                label: qsTr("Order by")
+                model: [
+                    { value: "last-used", text: qsTr("Last used") }, // lint-ok: a code, not shown: last-used
+                    { value: "name", text: qsTr("Name") } // lint-ok: a code, not shown: name
+                ]
+                currentValue: Experiments.order
+                KeyNavigation.backtab: find.field
+                onActivated: value => Experiments.setOrder(value)
+            }
         }
 
         AppMessage {
@@ -397,7 +423,7 @@ FocusScope {
             Layout.leftMargin: -margin
             Layout.rightMargin: -margin
             Layout.topMargin: -margin
-            KeyNavigation.backtab: find.field
+            KeyNavigation.backtab: orderSwitch
             KeyNavigation.tab: refreshButton
             onCurrentIndexChanged: if (grid.activeFocus && !root.picking) root.chosen = true
             onActivated: index => root.enter(root.shown[index])

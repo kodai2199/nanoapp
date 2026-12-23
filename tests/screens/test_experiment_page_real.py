@@ -78,7 +78,7 @@ def ready_instruments(shown: ShownApp, ctx: AppContext) -> Any:
 
 def focus_card(keys: Keys, name: str) -> None:
     """Arrow over the grid from its first card to the one `name` is on: down by rows, then right."""
-    offers = keys.bridges.experiments.offers
+    offers = keys.bridges.experiments.shown
     target = next(i for i, o in enumerate(offers) if o["name"] == name)
 
     def index() -> Any:

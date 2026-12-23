@@ -1369,6 +1369,18 @@
         <translation>Svuota il filtro</translation>
     </message>
     <message>
+        <source>Order by</source>
+        <translation>Ordina per</translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation>Ultimo uso</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
         <source>No experiments installed yet</source>
         <translation>Nessun esperimento installato</translation>
     </message>

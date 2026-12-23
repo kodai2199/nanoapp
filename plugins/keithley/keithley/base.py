@@ -138,7 +138,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self.check_level(channel, volts)
         # not known until everything returned: a set that raised leaves it to be asked
         on = self._on.pop(channel, None)
-        if on is None:
+        if on is None and volts != 0.0:  # 0 V switches nothing on: it needs no answer
             on = self._output_is_on(channel)
         self._set_level(channel, volts)
         if volts == 0.0:
@@ -147,7 +147,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
             # 0 V on an output that is off is the walk back of a run that only measured
             self._output_on(channel)
             on = True
-        self._on[channel] = on
+        if on is not None:
+            self._on[channel] = on
 
     # --8<-- [start:checked]
     def _checked(self, channel):

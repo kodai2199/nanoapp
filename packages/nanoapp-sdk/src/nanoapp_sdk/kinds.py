@@ -249,8 +249,8 @@ class Kind:
 
         A failed walk is tried again, from a new reading, one ``step_delay`` later, as
         long as it gets nearer ``zero``; two tries in a row that do not end it. ``zero``
-        is sent once, directly, only when there is no level to start from, or when the
-        walk is given up and the instrument cannot be read either: an output left on with
+        is sent once, directly, only when no level was ever known, or when the walk is
+        given up and the instrument cannot be read either: an output left on with
         nobody there is worse than one edge. Ctrl+C sends that one zero and goes on up.
         A walk refused for needing more than ``MAX_STEPS`` steps is never sent as one
         jump. The first error is raised, after everything has been tried.
@@ -295,17 +295,27 @@ class Kind:
                 raise failed or error  # as one command it would be the jump refused
             except Exception as error:
                 failed = failed or error
-                if start is None:
+                if start is None:  # the first touch was refused, or no level is near
                     idle += 1
-                    at_once = cls._near(link, zero) is None
-                    if at_once or idle >= 2:
-                        break
+                    never = link.state.get(cls.setting[0]) is None
+                    if never or idle >= 2 or cls._near(link, zero) is None:
+                        at_once = never or not cls._answers(link)
+                        if at_once or idle >= 2:
+                            break
             if delay > 0:
                 link.sleep(delay)
         if at_once:
             cls._zero_at_once(link)
         if failed:
             raise failed
+
+    @classmethod
+    def _answers(cls, link) -> bool:
+        try:
+            cls._read_back(link, bounded=False)
+        except Exception:
+            return False
+        return True
 
     @classmethod
     def _zero_at_once(cls, link):

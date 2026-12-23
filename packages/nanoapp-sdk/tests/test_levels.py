@@ -631,19 +631,39 @@ def test_ctrl_c_in_make_safe_sends_one_zero_and_goes_on_up():
     assert sent == [4.5, 0.0]
 
 
-@pytest.mark.parametrize("set_before", [False, True])
-def test_a_refused_current_limit_and_make_safe(set_before):
-    """Never set: nothing is known, so zero is sent, as released. A level held: nobody said
-    the instrument cannot be read, so nothing is sent blind."""
+@pytest.mark.parametrize("readable", [True, False])
+@pytest.mark.parametrize("held", [None, 5.0, (-5.0, 5.0)], ids=["never", "set", "wide"])
+def test_a_refused_current_limit_and_make_safe(held, readable):
+    """Never set: zero is sent, as released. A level held: zero is sent blind only when
+    the instrument cannot be read either, as when its replies stop."""
     inst = Instrument()
     link = linked(kinds.SourceMeter, inst, LIMITS["stepped"], inst.log)
-    if set_before:
-        link.state["voltage"] = 5.0  # what the worker leaves before a look
+    if held is not None:
+        link.state["voltage"] = held  # what the worker leaves before a look
+    inst.read = "true" if readable else "raises"
 
     def refuse(channel, amps):
-        raise RuntimeError("output on and sourcing")
+        raise RuntimeError("no reply")
 
     inst.set_current_limit = refuse
-    with pytest.raises(RuntimeError, match="sourcing"):
+    with pytest.raises(RuntimeError):
         kinds.SourceMeter.make_safe(link)
-    assert [e[1] for e in commands(inst.log)] == ([] if set_before else [0.0])
+    blind = held is None or not readable
+    assert [entry[1] for entry in commands(inst.log)] == ([0.0] if blind else [])
+
+
+def test_a_current_limit_refused_once_does_not_end_make_safe_in_doubt():
+    inst = Instrument()
+    link = linked(kinds.SourceMeter, inst, LIMITS["stepped"], inst.log)
+    link.state["voltage"] = (-5.0, 5.0)
+    inst.register, refused = 5.0, []
+
+    def refuse_once(channel, amps):
+        if not refused:
+            refused.append(True)
+            raise RuntimeError("no reply")
+
+    inst.set_current_limit = refuse_once
+    with pytest.raises(RuntimeError):
+        kinds.SourceMeter.make_safe(link)
+    assert inst.register == 0.0

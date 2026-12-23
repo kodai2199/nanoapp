@@ -618,3 +618,62 @@ def test_a_reading_of_a_live_output_asks_nothing_else(connect, model):
         sent = fake.all_lines()[before:]
         assert len(sent) == (2 if fake.tsp else 1)
         assert not any("OUTP:STAT" in line or "source.output" in line for line in sent)
+
+
+# --- an instrument that obeys but does not answer is brought to zero -----------------------
+
+
+def stops_answering(fake):
+    def deaf(command):
+        raise OSError("no reply")
+
+    fake.query = deaf
+
+
+def lost_a_level_then_deaf(connect, model):
+    meter, fake = connect(model)
+    link_ = port(meter, CHANNEL[model])
+    kinds.SourceMeter.call(link_, "set_voltage", 5.0)
+    write = fake.write
+
+    def once(command):
+        fake.write = write
+        stops_answering(fake)
+        raise OSError("no reply")
+
+    fake.write = once
+    with pytest.raises(OSError):
+        kinds.SourceMeter.call(link_, "set_voltage", 4.5)
+    return fake, link_
+
+
+def deaf_from_the_start(connect, model):
+    meter, fake, link_ = live_never_looked(connect, model)
+    stops_answering(fake)
+    return fake, link_
+
+
+@pytest.mark.parametrize("state", [lost_a_level_then_deaf, deaf_from_the_start])
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_an_instrument_that_obeys_but_does_not_answer_is_zeroed(connect, model, state):
+    fake, link_ = state(connect, model)
+    assert fake.level[CHANNEL[model]] == 5.0
+    with pytest.raises(OSError):
+        kinds.SourceMeter.make_safe(link_)
+    assert fake.level[CHANNEL[model]] == 0.0
+
+
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_zero_written_unasked_does_not_record_the_output_as_off(connect, model):
+    meter, fake, link_ = live_never_looked(connect, model)
+    asked, real = [], fake.query
+
+    def query(command):
+        asked.append(command)
+        return real(command)
+
+    fake.query = query
+    meter.set_voltage(CHANNEL[model], 0.0)
+    assert not asked
+    meter.set_voltage(CHANNEL[model], 4.0)
+    assert asked  # still unknown: asked before writing

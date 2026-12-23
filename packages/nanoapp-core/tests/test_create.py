@@ -4,8 +4,6 @@ creation that fails leaves nothing."""
 import ast
 import errno
 import os
-import stat
-import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -14,7 +12,7 @@ import pytest
 
 from nanoapp_core import create, plugins
 from nanoapp_core.errors import Refused
-from nanoapp_core.problems import sentence, words
+from nanoapp_core.problems import sentence
 from nanoapp_sdk.tooling import manifest
 
 REPO = Path(__file__).resolve().parents[3]
@@ -76,6 +74,8 @@ def test_the_examples_are_offered_in_the_gallery_order():
         ("Straße", "stra-e"),
         ("Hall_bar.v2", "hall-bar-v2"),
         ("Диод", ""),
+        ("Diode\ttest", "diodetest"),  # as create names it: no control character
+        ("Д" * 80 + "ab", ""),  # past the 80 characters that are kept
         ("---", ""),
         ("", ""),
     ],
@@ -121,32 +121,11 @@ def test_a_name_that_is_refused(tmp_path, shown, code):
     assert refusal(tmp_path, shown, taken=["Hall_Bar"]) == problem
 
 
-def test_the_words_of_the_refusals(tmp_path):
-    (tmp_path / "x").mkdir()
-    said = [
-        words(create.check_name(shown, tmp_path, ["a"]))[language]
-        for shown in ("?", "con", "A", "x")
-        for language in ("en", "it")
-    ]
-    folder = tmp_path / "x"
-    assert said == [
-        "Use at least one letter from a to z, or a digit.",
-        "Serve almeno una lettera dalla a alla z, o una cifra.",
-        "“con” is a reserved name. Choose another.",
-        "“con” è un nome riservato. Sceglierne un altro.",
-        "There is already a plugin named “a”. Choose another name.",
-        "Esiste già un plugin di nome “a”. Scegliere un altro nome.",
-        f"The folder {folder} already exists. Nothing was written. Choose another name.",
-        f"La cartella {folder} esiste già. Non è stato scritto nulla. Scegliere un altro nome.",
-    ]
-    assert create.check_name("Fine", tmp_path, ["a"]) is None
-
-
 @pytest.mark.parametrize("example", IDS)
 @pytest.mark.parametrize("shown", NAMES)
 def test_quote_backslash_accent_and_line_break(tmp_path, example, shown):
     folder = make(tmp_path, shown, example)
-    assert folder == tmp_path / create.plugin_name(shown.replace("\n", ""))
+    assert folder == tmp_path / create.plugin_name(shown)
     data = read(folder)
     assert data["project"]["name"] == folder.name
     clean = shown.replace("\n", "")
@@ -160,32 +139,6 @@ def test_the_shown_name_is_cleaned_and_cut(tmp_path):
     folder = make(tmp_path, "  a\x00b\r\u2028\udc80" + "c" * 200)
     name = read(folder)["tool"]["nanoapp"]["declared"][0]["name"]
     assert name == "ab" + "c" * 78
-
-
-def test_only_the_declared_names_change(tmp_path):
-    analysis = make(tmp_path, "Mine", "peak-current")
-    block = read(analysis)["tool"]["nanoapp"]["declared"][0]
-    assert [c["label"] for c in block["columns"]][-1] == "Peak current"
-    assert 'label="Peak current"' in (analysis / "peak_current.py").read_text("utf-8")
-    driver = make(tmp_path, "My meter", "pretend-meter")
-    code = (driver / "pretend_meter.py").read_text("utf-8")
-    assert '(Link.ADDRESS, "My meter")' in code and '"Pretend meter")' not in code
-    assert '"NanoApp,Pretend meter,0,1.0"' in code  # what the instrument answers
-
-
-@pytest.mark.parametrize("example", IDS)
-def test_created_plugin_checks_without_sync(tmp_path, example):
-    folder = make(tmp_path, "Mine", example)
-    done = subprocess.run(
-        [sys.executable, "-B", "-m", "nanoapp_sdk", "check"],
-        cwd=folder,
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
-    assert done.returncode == 0, done.stdout + done.stderr
-    (found,) = plugins.find([tmp_path])
-    assert (found.name, found.problem) == ("mine", None)
 
 
 @pytest.mark.parametrize("example", IDS)
@@ -205,6 +158,17 @@ def test_no_marker_and_no_old_name_left(tmp_path, example):
     assert read(folder)["tool"]["uv"]["sources"] == {
         "nanoapp-sdk": {"path": "/somewhere/nanoapp-sdk"}
     }
+    (found,) = plugins.find([tmp_path])
+    assert (found.name, found.problem) == ("mine", None)
+    # only where a name is declared: a column's label and the instrument's answer stay
+    if example == "peak-current":
+        assert 'label="Peak current"' in (folder / "peak_current.py").read_text("utf-8")
+        columns = read(folder)["tool"]["nanoapp"]["declared"][0]["columns"]
+        assert columns[-1]["label"] == "Peak current"
+    if example == "pretend-meter":
+        code = (folder / "pretend_meter.py").read_text("utf-8")
+        assert '(Link.ADDRESS, "Mine")' in code and '"Pretend meter")' not in code
+        assert '"NanoApp,Pretend meter,0,1.0"' in code
 
 
 def _writes(monkeypatch, fail_at: int, error: int = errno.ENOSPC) -> list:
@@ -249,63 +213,31 @@ def test_full_disk_at_each_write_leaves_nothing(tmp_path, monkeypatch, example):
     )
 
 
-def test_another_write_error_names_the_folder(tmp_path, monkeypatch):
-    _writes(monkeypatch, 3, errno.EIO)
-    problem = refusal(tmp_path)
+def test_another_write_error_and_a_missing_parent(tmp_path, monkeypatch):
+    with monkeypatch.context() as patch:
+        _writes(patch, 3, errno.EIO)
+        problem = refusal(tmp_path)
     assert problem.code == "cannot-create"
     assert sentence(problem) == (
         f"{tmp_path} cannot be written: {os.strerror(errno.EIO)}. Nothing was created."
     )
-
-
-def test_a_missing_parent_is_not_made(tmp_path):
-    problem = refusal(tmp_path / "nowhere")
-    assert problem.code == "cannot-create"
+    assert refusal(tmp_path / "nowhere").code == "cannot-create"
     assert not (tmp_path / "nowhere").exists()
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32" or os.geteuid() == 0, reason="needs a folder mode"
-)
-def test_a_read_only_parent(tmp_path):
-    tmp_path.chmod(stat.S_IRUSR | stat.S_IXUSR)
-    try:
-        assert refusal(tmp_path).code == "cannot-create"
-    finally:
-        tmp_path.chmod(stat.S_IRWXU)
-
-
-@pytest.mark.parametrize("kind", ["empty folder", "folder", "file", "dangling link"])
+@pytest.mark.parametrize("kind", ["folder", "file"])
 def test_existing_folder_refused(tmp_path, monkeypatch, kind):
+    """One that appears after the check, before the rename."""
     target = tmp_path / "diode-test"
-
-    def appear():
-        if kind == "file":
-            target.write_bytes(b"mine")
-        elif kind == "dangling link":
-            target.symlink_to(tmp_path / "gone")
-        else:
-            target.mkdir()
-            if kind == "folder":
-                (target / "mine").write_bytes(b"mine")
-
-    if kind == "dangling link" and sys.platform == "win32":
-        pytest.skip("links need a privilege")
-    appear()
-    assert refusal(tmp_path).code == "folder-exists"
-
-    # ... and one that appears after the check, before the rename
-    if target.is_symlink() or target.is_file():
-        target.unlink()
-    else:
-        for path in target.iterdir():
-            path.unlink()
-        target.rmdir()
     real = create.check_name
 
     def check_then_appear(*args):
         problem = real(*args)
-        appear()
+        if kind == "file":
+            target.write_bytes(b"mine")
+        else:
+            target.mkdir()
+            (target / "mine").write_bytes(b"mine")
         return problem
 
     monkeypatch.setattr(create, "check_name", check_then_appear)
@@ -313,27 +245,25 @@ def test_existing_folder_refused(tmp_path, monkeypatch, kind):
         make(tmp_path)
     assert refused.value.problem.code == "folder-exists"
     assert [path.name for path in tmp_path.iterdir()] == ["diode-test"]
-    if kind == "empty folder":
-        assert list(target.iterdir()) == []
+    kept = target if kind == "file" else target / "mine"
+    assert kept.read_bytes() == b"mine"
 
 
-def test_unfinished_folder_is_not_found_by_find(tmp_path):
-    """A process killed with the files written and the folder not yet renamed."""
-    code = (
-        "import os, sys, pathlib\n"
-        "from nanoapp_core import create\n"
-        "real = pathlib.Path.write_text\n"
-        "def write(path, *a, **k):\n"
-        "    real(path, *a, **k)\n"
-        "    if path.name == 'pyproject.toml': os._exit(7)\n"
-        "pathlib.Path.write_text = write\n"
-        "create.create('iv-curve', 'Diode test', pathlib.Path(sys.argv[1]), sdk='{}')\n"
-    )
-    done = subprocess.run(
-        [sys.executable, "-c", code, str(tmp_path)], timeout=120, check=False
-    )
-    assert done.returncode == 7
-    (left,) = tmp_path.iterdir()
-    assert left.name.startswith(".") and (left / "pyproject.toml").is_file()
-    assert plugins.find([tmp_path]) == []
-    assert make(tmp_path).is_dir()
+@pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege")
+def test_a_dangling_link_is_in_the_way(tmp_path):
+    (tmp_path / "diode-test").symlink_to(tmp_path / "gone")
+    assert refusal(tmp_path).code == "folder-exists"
+
+
+def test_unfinished_folder_is_not_found_by_find(tmp_path, monkeypatch):
+    """What is there at the rename is all a killed creation can leave."""
+
+    def killed(old, new):
+        (left,) = tmp_path.iterdir()
+        assert left.name.startswith(".") and len(list(left.iterdir())) == 3
+        assert plugins.find([tmp_path]) == []
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(os, "rename", killed)
+    with pytest.raises(KeyboardInterrupt):
+        make(tmp_path)

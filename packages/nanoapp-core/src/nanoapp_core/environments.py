@@ -648,6 +648,8 @@ def prepare(
                 if not (copy.folder / "uv.lock").is_file():
                     raise _lock_missing(plugin, copy.home)
                 wanted = _needs(copy.folder)
+                if wanted is None:  # an empty pyproject.toml
+                    raise _lock_missing(plugin, copy.home)
 
                 def fits() -> tuple:
                     with contextlib.suppress(OSError):

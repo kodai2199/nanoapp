@@ -271,9 +271,6 @@ class _DriverWorker(_Worker):
         self._closing = False
         self._active: _DriverRun | None = None
         self._last: _DriverRun | None = None
-        # (channel, setting) -> levels it may be at, from a set that raised: a read is
-        # not to be believed there, so the next run starts from these
-        self._doubt: dict = {}
         self._handlers.update(
             {
                 Connect: self._connect,
@@ -339,7 +336,6 @@ class _DriverWorker(_Worker):
             if self._has("disconnect"):
                 self._driver.disconnect()
             self._connected = False
-            self._doubt.clear()
             return {}
 
     def _before_leaving(self) -> None:
@@ -425,9 +421,6 @@ class _DriverWorker(_Worker):
             beat = _Beat(control, alive)
             for binding in bindings:
                 link = _NotingLink(binding, beat, sink, readings)
-                setting = binding.kind.setting
-                if setting and (binding.channel, setting[0]) in self._doubt:
-                    link.state[setting[0]] = self._doubt[binding.channel, setting[0]]
                 active.links[binding.argument] = (binding.kind, link)
             watcher.start()
             with self._state:
@@ -456,8 +449,8 @@ class _DriverWorker(_Worker):
             kind, link = active.links[name]
             method = message.method
             args = message.args
-            if method == "_start":
-                return {"value": _start(kind, link, *args)}
+            if method == "_look":
+                return {"value": _look(kind, link)}
             if method not in (*kind.methods, *kind.extra):
                 raise AttributeError(
                     f"{kind.__name__} has no method '{method}'; "
@@ -485,15 +478,8 @@ class _DriverWorker(_Worker):
                             kept[name] = state
                     else:
                         kind.make_safe(link)
-                        # at zero only when the SDK's own walk took it there
-                        if (
-                            kind.make_safe.__func__ is kinds.Kind.make_safe.__func__
-                            and kind._walks()
-                            and "zero" in kind.at_end
-                        ):
-                            left[name] = float(kind.zero)
-                        elif link.tried:
-                            left[name] = None
+                        if kind.setting and kind.setting[0] in link.state:
+                            left[name] = kept_state(kind, link)["value"]
                     results[name] = None
                 except Exception as exc:
                     results[name] = str(exc) or type(exc).__name__
@@ -508,14 +494,6 @@ class _DriverWorker(_Worker):
             active = self._the_run(message)
             with self._state:
                 self._active, self._last = None, active
-            for kind, link in active.links.values():
-                if kind.setting:
-                    key = link._binding.channel, kind.setting[0]
-                    levels = kinds.possible(link, kind.setting[0])
-                    if len(levels) > 1:
-                        self._doubt[key] = levels
-                    else:
-                        self._doubt.pop(key, None)
             active.watcher.end()
             active.readings.close()  # what waits, if the run was not made safe first
         return {}
@@ -567,19 +545,27 @@ class _DriverWorker(_Worker):
                 self._busy.release()
 
 
-def _start(kind, link, target, known):
-    """Where a walk of the setting to ``target`` starts: the core walks in steps of its
-    own, and asks here first. ``known``: the level the core knows from before this run."""
-    name, _unit, setter = kind.setting
-    if known is not None and not kinds.possible(link, name):
-        link.state[name] = known
-    start = kind._start(link, target)
-    if start is None:
-        return link.send(kind.level)
-    if len(kinds.possible(link, name)) > 1 and start == target:  # may not be there
-        link.send(setter, target)
-        link.state[name] = target
-    return start
+def _look(kind, link):
+    """The setting's level read as a new run would, for a walk the core takes: what
+    ``level`` answered, or the level held when it gives no level."""
+    name = kind.setting[0]
+    held = link.state.get(name)
+    link.state.clear()  # the current limit is sent again
+    if held is not None:
+        link.state[name] = held
+    kind._first_touch(link)  # refused: nothing is sent and nothing changes
+    known = None if isinstance(held, tuple) else held
+    try:
+        value = kind.call(link, kind.level)
+    except Exception:
+        if known is None:
+            raise
+        return known
+    try:
+        link.state[name] = level = kinds.usable_level(value)
+    except kinds.LimitError:  # the core judges what was read
+        return value if known is None else known
+    return level
 
 
 def _complain(message: str, trace: bool = False) -> None:

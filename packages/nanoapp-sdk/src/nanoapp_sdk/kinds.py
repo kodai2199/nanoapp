@@ -166,8 +166,8 @@ class Kind:
         The safe value of the setting (default 0.0).
     ``safe``
         A driver method (one of ``methods``) called to make the channel safe, after
-        the walk to ``zero``. A ``make_safe`` of your own that moves the output needs one;
-        a channel a run set is then shown as not known after it, never as zero.
+        the walk to ``zero``. A ``make_safe`` of your own must move the output with the
+        setter or ``walker``: what is shown after a run is the level they were last given.
     ``at_end``
         The values a run may give the channel, the first the default: ``"zero"``
         (walk to ``zero`` and call ``safe``) or ``"keep"`` (leave it). Never empty.
@@ -179,7 +179,9 @@ class Kind:
     ``link.name``                 the experiment's argument name, for messages
     ``link.state``                a dict the kind may use; empty at the start of each run. The key
                                   named like the setting is the SDK's: the level, or
-                                  ``(low, high)`` after a set that raised
+                                  ``(low, high)`` after a set that raised. It is empty at
+                                  the start of a run and, but for that level, of each walk
+                                  the app takes
     ``link.sleep(seconds)``       a wait between two instructions
     ``link.checkpoint()``         lets Stop and Pause act in the middle of a long call
     ``link.log(message)``         a line in the run log

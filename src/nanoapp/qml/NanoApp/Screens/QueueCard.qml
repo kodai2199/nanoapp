@@ -257,10 +257,16 @@ AppCard {
             id: heldScroller
             objectName: "queueHeldScroller"
             visible: heldLines.count > 0
+            keyboardName: qsTr("What changed")
             contentHeight: heldColumn.implicitHeight
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.preferredHeight: Math.min(heldColumn.implicitHeight, Theme.cardHeight)
+
+            Connections {
+                target: Queue
+                function onHeldChanged() { heldScroller.contentY = 0 }
+            }
 
             ColumnLayout {
                 id: heldColumn

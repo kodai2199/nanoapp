@@ -102,7 +102,11 @@ def test_a_queued_run_whose_summary_changed_is_refused_at_its_turn():
             problems={
                 "": Problem(
                     "confirm-changed",
-                    {"shown": ("Sources go to 1 V",), "now": ("Sources go to 2 V",)},
+                    {
+                        "entry": queue.view().entries[0].id,
+                        "shown": ("Sources go to 1 V",),
+                        "now": ("Sources go to 2 V",),
+                    },
                 )
             }
         )
@@ -121,55 +125,23 @@ def _held_as_changed(control, runs: int = 1):
     return queue
 
 
-def test_continue_accepts_the_summary_it_showed():
+@pytest.mark.parametrize("button", ["proceed", "run"])
+def test_continue_and_run_accept_only_the_summary_the_hold_showed(button):
     control = Turn()
-    queue = _held_as_changed(control)
+    queue = _held_as_changed(control, runs=2)
+    press = getattr(queue, button)
     try:
-        queue.proceed(queue.view().hold)
-        assert [r.confirmation for r in control.started] == [("Sources go to 2 V",)]
-    finally:
-        queue.close()
-
-
-def test_a_summary_that_changes_again_before_continue_holds_again():
-    control = Turn()
-    queue = _held_as_changed(control)
-    try:
+        first, second = queue.view().hold, queue.view().entries[1]
         control.lines = ("Sources go to 3 V",)
-        queue.proceed(queue.view().hold)
-        assert control.started == []
+        press(first)  # changed again: held again, on other lines
         held = queue.view().held.facts["problems"][""]["facts"]
         assert list(held["shown"]) == ["Sources go to 2 V"]
         assert list(held["now"]) == ["Sources go to 3 V"]
-        queue.proceed(queue.view().hold)
+        press(first)  # pressed on the card that is gone
+        assert control.started == []
+        press(queue.view().hold)
         assert [r.confirmation for r in control.started] == [("Sources go to 3 V",)]
-    finally:
-        queue.close()
-
-
-def test_continue_accepts_only_the_run_it_showed():
-    control = Turn()
-    queue = _held_as_changed(control, runs=2)
-    try:
-        second = queue.view().entries[1]
-        queue.proceed(queue.view().hold)
-        assert [r.confirmation for r in control.started] == [("Sources go to 2 V",)]
         (waiting,) = queue.view().entries
         assert waiting.confirmation == second.confirmation == ("Sources go to 1 V",)
-    finally:
-        queue.close()
-
-
-def test_a_continue_for_an_earlier_hold_clears_nothing():
-    control = Turn()
-    queue = _held_as_changed(control)
-    try:
-        seen = queue.view().hold
-        control.lines = ("Sources go to 3 V",)
-        queue.proceed(seen)  # held again, on other lines
-        now = queue.view()
-        assert now.hold != seen
-        queue.proceed(seen)
-        assert control.started == [] and queue.view().held == now.held
     finally:
         queue.close()

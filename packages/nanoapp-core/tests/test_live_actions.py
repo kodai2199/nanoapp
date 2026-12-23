@@ -693,48 +693,38 @@ def hold_disconnect(rig, monkeypatch):
     return entered, let_go
 
 
-@pytest.mark.parametrize("undone", [False, True])
-def test_no_output_is_raised_while_a_disconnect_is_on_its_way(
-    make_rig, tmp_path, monkeypatch, undone
+@pytest.mark.parametrize("way", ["disconnect", "address"])
+def test_no_output_is_raised_while_the_instrument_is_parting(
+    make_rig, tmp_path, monkeypatch, way
 ):
     rig = two_meters(make_rig, tmp_path, roles=project(gate=("m1:a", FULL)))
     rig.connected("m1")
-    agent = rig.live.walks.agents["m1"]
-    entered, let_go = hold_disconnect(rig, monkeypatch)
-    rig.live.connections.disconnect("m1")
-    assert entered.wait(support.WAIT)
-    if undone:  # wanted again, but the disconnect still comes first
-        rig.live.connections.connect("m1")
+    c, agent = rig.live.connections, rig.live.walks.agents["m1"]
+    if way == "disconnect":
+        entered, let_go = hold_disconnect(rig, monkeypatch)
+        c.disconnect("m1")
+        assert entered.wait(support.WAIT)
+        c.connect("m1")  # wanted again, but the disconnect still comes first
+    else:
+        real = c.instruments.replace
+        entered, let_go = threading.Event(), threading.Event()
+
+        def held(*args):
+            entered.set()
+            assert let_go.wait(support.WAIT)
+            real(*args)
+
+        monkeypatch.setattr(c.instruments, "replace", held)
+        c.set_address("m1", str(tmp_path / "other"))
+        assert entered.wait(support.WAIT)
     assert refused(rig.live.walks.set, "gate", "1") == Problem(
         "not-connected", {"instrument": "m1"}
     )
     let_go.set()
-    rig.wait_until(lambda v: agent.ops == 0, what="the disconnect to end")
-    if undone:
-        rig.connected("m1")
-        rig.wait_until(lambda v: agent.run_id is not None, what="the run")
-        rig.live.walks.set("gate", "1")
-
-
-def test_no_output_is_raised_while_an_address_change_is_on_its_way(
-    make_rig, tmp_path, monkeypatch
-):
-    rig = two_meters(make_rig, tmp_path, roles=project(gate=("m1:a", FULL)))
+    rig.wait_until(lambda v: agent.ops == 0, what="all done")
     rig.connected("m1")
-    instruments = rig.live.connections.instruments
-    real = instruments.replace
-    entered, let_go = threading.Event(), threading.Event()
-
-    def held(*args):
-        entered.set()
-        assert let_go.wait(support.WAIT)
-        real(*args)
-
-    monkeypatch.setattr(instruments, "replace", held)
-    rig.live.connections.set_address("m1", str(tmp_path / "other"))
-    assert entered.wait(support.WAIT)
-    assert refused(rig.live.walks.set, "gate", "1").code == "not-connected"
-    let_go.set()
+    rig.wait_until(lambda v: agent.run_id is not None, what="the run")
+    rig.live.walks.set("gate", "1")
 
 
 def test_a_reconnect_does_not_keep_the_old_instruments_run(

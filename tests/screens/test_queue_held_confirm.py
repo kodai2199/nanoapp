@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QPointF
+from PySide6.QtCore import QPointF, Qt
 from nanoapp_sdk.problem import Problem
 
 from tests.harness.experiments import Make
@@ -92,19 +92,10 @@ def test_a_summary_that_changed_says_so_and_lists_what_differs(
             ("40 V", "40 V", "1 V"),
             ["Was: 1 V", "Now: 40 V", "Now: 1 V"],
         ),
-        (
-            tuple(f"ch{i}: 1 V" for i in range(30)),
-            tuple(f"ch{i}: 2 V" for i in range(30)),
-            [
-                f"{when}: ch{i}: {v} V"
-                for i in range(30)
-                for when, v in (("Was", 1), ("Now", 2))
-            ],
-        ),
     ],
-    ids=["reordered", "repeated", "long"],
+    ids=["reordered", "repeated"],
 )
-def test_every_change_is_listed_and_continue_stays_in_reach(
+def test_every_change_is_listed(
     experiments_screen: Make, old: tuple, new: tuple, shown: list
 ) -> None:
     page = form_page(experiments_screen, "queue")
@@ -113,7 +104,7 @@ def test_every_change_is_listed_and_continue_stays_in_reach(
     assert [line.replace("\xa0", " ") for line in lines_of(page)] == shown
 
 
-def test_a_long_change_scrolls_to_its_end_in_the_smallest_window(
+def test_a_long_change_is_read_by_keyboard_in_the_smallest_window(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "queue", size=(1024, 768))
@@ -127,11 +118,38 @@ def test_a_long_change_scrolls_to_its_end_in_the_smallest_window(
     assert len(lines_of(page)) == 60
     page.screen.shown.settle()
     queue = page.screen.find("queueList")
-    scroller = page.screen.items("queueHeldScroller")[0]
-    scroller.setProperty(
-        "contentY", scroller.property("contentHeight") - scroller.height()
-    )
-    page.screen.shown.settle()
+    scroller = page.screen.find("queueHeldScroller").item()
+    shown = page.screen.shown
+    window = shown.window
+    queue.item().setProperty("focus", True)
+    for _ in range(20):
+        if window.activeFocusItem() == scroller:
+            break
+        shown.tab()
+    assert window.activeFocusItem() == scroller, "Tab does not reach the changes"
+    assert page.screen.items("scrollerFocus")[0].isVisible()
+
+    def pos() -> float:
+        return scroller.property("contentY")
+
+    end = scroller.property("contentHeight") - scroller.height()
+    steps = []
+    for key, move in (
+        (Qt.Key.Key_Down, "down"),
+        (Qt.Key.Key_PageDown, "page"),
+        (Qt.Key.Key_Up, "up"),
+        (Qt.Key.Key_PageUp, "page up"),
+        (Qt.Key.Key_End, "end"),
+        (Qt.Key.Key_Home, "home"),
+        (Qt.Key.Key_End, "end"),
+    ):
+        shown.key(key)
+        steps.append(pos())
+    down, page_down, up, page_up, at_end, home, last = steps
+    assert 0 < down < page_down <= down + scroller.height()  # no line is skipped
+    assert up < page_down and page_up < up
+    assert (at_end, home, last) == (end, 0, end)
+    shown.settle()
 
     def box(item: Any) -> tuple[float, float]:
         return tuple(item.mapToScene(QPointF(0, y)).y() for y in (0, item.height()))
@@ -150,3 +168,5 @@ def test_a_long_change_scrolls_to_its_end_in_the_smallest_window(
         )
         above, below = box(part)
         assert bottom <= above and below <= height, (name, above, below, height)
+    shown.tab()  # Tab goes on: it is no trap
+    assert window.activeFocusItem() == queue.part("card.continueButton").item()

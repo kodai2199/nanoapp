@@ -87,7 +87,9 @@ class _Agent:
         self.thread: Service | None = None
         self.run_id: str | None = None
         self.signature: tuple | None = None
-        self.failed: tuple | None = None  # a signature the driver refused
+        # `(signature, link)` the driver refused: of that link only, not of the next one
+        self.failed: tuple | None = None
+        self.link = 0  # how many times it has connected (the instruments' lock)
         self.bindings: dict[str, dict] = {}
         self.last_set: dict[str, float] = {}  # what this run knows of each channel
         self.due: dict[str, float] = {}  # earliest clock time of a role's next set
@@ -370,7 +372,7 @@ class Walks(Part):
                 return None
             wanted = self._channels.bindings(a.name)
             signature = self._channels.signature(wanted)
-            if signature != (a.signature or ()) and signature != a.failed:
+            if signature != (a.signature or ()) and (signature, a.link) != a.failed:
                 self._rebind(a, wanted, signature)
                 return 0.0
             if a.zero_requested:
@@ -383,6 +385,13 @@ class Walks(Part):
                 a.tick = False
                 self._read_all(a)
             return delay
+
+    def gone(self, name: str) -> bool:
+        """`name` cannot be read or set any more: not connected, lost, or going."""
+        agent = self.agents.get(name)
+        if agent is None or agent.parting:
+            return True
+        return self._connections.state_of(name) is not State.CONNECTED
 
     def status_state(self, a: _Agent) -> State:
         try:
@@ -398,6 +407,9 @@ class Walks(Part):
         self._clear_readings(a)
         self._zeroing.finish_early(a)
         self._loans.check_paused()
+        if a.run_error is not None:  # the link went: the refusal is no longer news
+            a.failed = a.run_error = None
+            self._notify.mark("problems", "roles", "ready")
 
     def _clear_readings(self, a: _Agent) -> None:
         with self._lock:
@@ -453,6 +465,7 @@ class Walks(Part):
             # `beginning` tells `_check_paused` that a run is on its way.
             paused = self._loans.paused
             a.beginning = not paused
+            link = a.link
         if paused:
             if self.seam is not None:
                 self.seam("instruments-paused", a.name)
@@ -472,7 +485,7 @@ class Walks(Part):
                         self._connections.instruments.release([a.iname])
                     except KeyError:
                         pass
-                a.failed = signature
+                a.failed = (signature, link)
                 a.run_error = (a.name, _why(error))
                 self._notify.mark("problems", "roles", "ready")
                 return
@@ -486,12 +499,6 @@ class Walks(Part):
             with self._lock:
                 a.beginning = False
             self._loans.check_paused()
-
-    def forget_refusal(self, a: _Agent) -> None:
-        """The link went: a run refused as it did is asked again of the next one."""
-        a.failed = None
-        a.run_error = None
-        self._notify.mark("problems", "roles", "ready")
 
     def drop_run(self, a: _Agent, *, polite: bool) -> None:
         if a.run_id is None:

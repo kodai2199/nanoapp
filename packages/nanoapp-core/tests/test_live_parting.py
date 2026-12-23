@@ -123,13 +123,13 @@ def test_close_with_a_disconnect_on_its_way(make_rig, tmp_path, monkeypatch, whi
     assert rig.live.pids() == []
 
 
-def test_a_run_refused_by_a_link_going_down_is_asked_again_once_reconnected(
-    make_rig, tmp_path, monkeypatch
+@pytest.mark.parametrize("way", ["disconnect", "address", "killed", "unseen"])
+def test_a_run_refused_as_the_link_went_is_asked_of_the_next(
+    make_rig, tmp_path, monkeypatch, way
 ):
     rig = two_meters(make_rig, tmp_path, roles=project(gate=GATE))
     rig.connected("m1")
     c, agent = rig.live.connections, rig.live.walks.agents["m1"]
-    rig.wait_until(lambda v: agent.run_id is not None, what="the run")
     c.disconnect("m1")
     rig.wait_until(lambda v: agent.ops == 0, what="off")
     real = c.instruments.ask
@@ -143,32 +143,19 @@ def test_a_run_refused_by_a_link_going_down_is_asked_again_once_reconnected(
     monkeypatch.setattr(c.instruments, "ask", refuse_once)
     c.connect("m1")
     rig.wait_until(lambda v: agent.failed is not None, what="refused")
-    c.disconnect("m1")
-    rig.wait_until(lambda v: agent.ops == 0, what="off again")
-    c.connect("m1")
+    if way == "disconnect":
+        c.disconnect("m1")
+        rig.wait_until(lambda v: agent.ops == 0, what="off again")
+        c.connect("m1")
+    elif way == "address":
+        c.set_address("m1", str(tmp_path / "other"))
+    elif way == "killed":
+        support.kill(rig.live.pids()[0])
+        rig.wait_until(lambda v: not v.problems, what="the refusal gone")
+        c.connect("m1")
+    else:  # down and up again before the instrument's thread has looked
+        with agent.lock:
+            c.instruments.disconnect(agent.iname)
+            c.instruments.connect(agent.iname)
     rig.wait_until(lambda v: agent.run_id is not None, what="a run")
-
-
-def test_a_refused_run_is_asked_again_after_an_address_change(
-    make_rig, tmp_path, monkeypatch
-):
-    rig = two_meters(make_rig, tmp_path, roles=project(gate=GATE))
-    rig.connected("m1")
-    c, agent = rig.live.connections, rig.live.walks.agents["m1"]
-    rig.wait_until(lambda v: agent.run_id is not None, what="the run")
-    c.disconnect("m1")
-    rig.wait_until(lambda v: agent.ops == 0, what="off")
-    real = c.instruments.ask
-
-    def refuse_once(name, call):
-        if isinstance(call, RunBegin):
-            monkeypatch.setattr(c.instruments, "ask", real)
-            raise RuntimeError("wrong box")
-        return real(name, call)
-
-    monkeypatch.setattr(c.instruments, "ask", refuse_once)
-    c.connect("m1")
-    rig.wait_until(lambda v: agent.failed is not None, what="refused")
-    c.set_address("m1", str(tmp_path / "other"))
-    rig.wait_until(lambda v: agent.run_id is not None, what="a run")
-    rig.wait_until(lambda v: not v.problems, what="the refusal gone")
+    rig.wait_until(lambda v: not v.problems, what="no refusal")

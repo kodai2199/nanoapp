@@ -38,6 +38,9 @@ class HeatControl(FakeControl):
     def temperature(self, channel):
         return self.reading
 
+    def unconnected(self, channel):
+        return None
+
 
 @pytest.fixture(autouse=True)
 def quick(monkeypatch):
@@ -221,6 +224,17 @@ def test_a_reading_that_leaves_the_band_starts_the_dwell_again(heat, queue):
     assert heat.started == []
     heat.reading = 80.0
     until(lambda: heat.started, "the run")
+
+
+def test_a_reading_that_is_gone_and_comes_back_by_itself_holds_nothing(heat, queue):
+    queue.add_series(sweep(), "temperature", "80", settle=FAST)
+    heat.reading = None  # the link is up: there is just no value for now
+    queue.run()
+    until(lambda: queue.view().settling is not None, "the wait")
+    assert queue.view().held is None and heat.started == []
+    heat.reading = 80.0
+    until(lambda: heat.started, "the run")
+    assert queue.view().held is None
 
 
 def test_a_timeout_holds_the_queue_with_the_sentence_and_the_run_waits(heat, queue):

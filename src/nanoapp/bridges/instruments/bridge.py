@@ -238,7 +238,7 @@ class Instruments(Bridge):
         """Read the plugin folders again: the instruments are reopened through the usual gate
         (outputs zeroed first). Nothing happens while a way out is waiting, the instruments close or a job
         (an open, say) is running: pressed twice, it reloads once.
-        A run going or the queue on: refused `in-run`; runs waiting: `queue-waiting`."""
+        A run going or the queue on: refused `in-run`; runs waiting: `runs-waiting`."""
         self._life.reload()
 
     @action("now", result=float, nothing=0.0)

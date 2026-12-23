@@ -512,6 +512,11 @@ class RunControl:
         does a set point (at its `max_rate`, refused above its `max_temperature`)."""
         self._live.walks.set(channel, repr(float(value)))
 
+    def unconnected(self, channel: str) -> str | None:
+        """The instrument of `channel` when it can no longer be read there, else None."""
+        name = channel.partition(":")[0]
+        return name if self._live.walks.gone(name) else None
+
     def temperature(self, channel: str) -> float | None:
         """The temperature the instruments read on `channel`, None when they read none."""
         for role in self._live.view().roles:

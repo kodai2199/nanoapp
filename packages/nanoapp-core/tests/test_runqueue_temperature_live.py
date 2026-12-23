@@ -15,6 +15,7 @@ from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
 
 from core_support.lend import until
+from core_support.live import kill
 from core_support.live import ENV, FOLDERS, WAIT, project
 from core_support.runcontrol_rig import Bundle, FakeAwake
 
@@ -174,9 +175,13 @@ def test_no_set_point_is_sent_under_a_disconnect_on_its_way(rig, monkeypatch):
     let_go.set()
 
 
-def test_a_disconnect_during_the_dwell_starts_no_run(rig):
-    # without the disconnect the run would start: the dwell ends before the timeout
-    settle = {**FAST, "dwell": "3", "timeout": "8"}
+@pytest.mark.parametrize("way", ["disconnect", "killed"])
+def test_a_controller_lost_during_the_dwell_holds_at_once_and_continue_goes_on(
+    rig, way
+):
+    # the dwell ends well before the timeout: only the loss can hold it
+    settle = {**FAST, "dwell": "3", "timeout": "600"}
+    connections = rig.instruments.live.connections
     rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
     rig.queue.run()
     rig.instruments.wait_until(
@@ -187,12 +192,20 @@ def test_a_disconnect_during_the_dwell_starts_no_run(rig):
         ),
         what="the set point reached",
     )
-    rig.instruments.live.connections.disconnect("cryo")
+    if way == "disconnect":
+        connections.disconnect("cryo")
+    else:
+        kill(rig.instruments.live.pids()[0])
     held = rig.held()
-    # no reading: the wait goes to its timeout
-    assert held.code == "held-failed"
-    assert held.facts["error"]["en"].startswith("? K, not within")
+    assert held.facts["problems"][""]["code"] == "temperature-lost"
     assert rig.started == [] and waits_still(rig)
+    connections.connect("cryo")
+    rig.instruments.wait_until(
+        lambda v: rig.instruments.role("controller").can_set, what="the controller"
+    )
+    rig.queue.proceed(rig.queue.view().hold)
+    rig.over()
+    assert len(rig.started) == 1
 
 
 def test_the_controller_cannot_be_disconnected_while_it_walks_to_the_step(

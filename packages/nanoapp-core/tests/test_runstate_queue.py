@@ -327,3 +327,12 @@ def test_unfed_holds_while_no_entry_is_in_hand():
     assert not qs.holds(qs.QueueCond.UNFED, queue)
     queue, _, _ = step(queue, qs.EntryOutcome(first.item.id, "started"))
     assert qs.holds(qs.QueueCond.UNFED, queue)
+
+
+def test_a_continue_that_names_another_hold_clears_nothing():
+    """The model's own check, the atomic one: the queue may hold again between the look and it."""
+    queue, _, _ = step(filled(2), qs.QRun())
+    queue, _, _ = step(queue, qs.EntryOutcome(queue.feeding.id, "started"))
+    held, _, _ = step(queue, qs.QStop())
+    after, answer, _ = step(held, qs.QProceed(seen=held.hold - 1))
+    assert answer == qs.Next() and after.held == held.held and not after.on

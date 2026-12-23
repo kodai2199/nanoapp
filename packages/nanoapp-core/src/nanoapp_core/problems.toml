@@ -1314,7 +1314,11 @@ it = "Formato non riconosciuto"
 en = "The project is being left"
 it = "Si sta lasciando il progetto"
 
-[queue-waiting]
+[temperature-lost]
+en = "The temperature can no longer be read: {instrument} is not connected. Connect it, then press Continue."
+it = "Non si legge più la temperatura: {instrument} non è collegato. Collegarlo, poi premere Continua."
+
+[runs-waiting]
 en = "Runs are waiting in the queue, and reconnecting would lose them. Run them or clear the queue first."
 it = "Ci sono misure in coda, e riconnettendo andrebbero perse. Prima eseguirle o svuotare la coda."
 

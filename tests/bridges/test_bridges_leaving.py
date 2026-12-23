@@ -681,8 +681,8 @@ def test_nothing_reopens_the_instruments_while_runs_wait(
     instruments.reload()
     base.settings.setShowSimulated(not before)
     settle()
-    reload = "in-run" if on else "queue-waiting"
-    assert refused == [("reload", reload), ("setShowSimulated", "queue-waiting")]
+    reload = "in-run" if on else "runs-waiting"
+    assert refused == [("reload", reload), ("setShowSimulated", "runs-waiting")]
     assert base.settings.showSimulated == before
     assert leave.live.called("zero") == [] and not instruments.closing
     assert len(leave.qs.rs.live.made) == 1

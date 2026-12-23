@@ -38,7 +38,7 @@ def test_an_add_in_flight_refuses_what_would_drop_it(
         base.settings.setShowSimulated(not before)
     settle()
     action = "reload" if way == "reload" else "setShowSimulated"
-    assert refused == [(action, "queue-waiting")]
+    assert refused == [(action, "runs-waiting")]
     assert base.settings.showSimulated == before
     gate.set()
     until(lambda: queue.waiting == 1 and not queue.busy, what="the run lined up")

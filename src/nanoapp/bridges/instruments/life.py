@@ -468,7 +468,7 @@ class Life:
         (outputs zeroed first). Nothing happens while a way out is waiting, the instruments close or a job
         (an open, say) is running: pressed twice, it reloads once.
         A run going or the queue on: refused `in-run`; runs waiting in a queue that is held
-        or off: refused `queue-waiting`."""
+        or off: refused `runs-waiting`."""
         if (
             self._shut
             or self._phase
@@ -480,7 +480,7 @@ class Life:
         if self._in_run():  # not a way out the run gate would ask about: refused
             refuse("in-run")
         if self.runs_waiting():
-            refuse("queue-waiting")
+            refuse("runs-waiting")
         self._parked = None
         self._problems.clear_open()
         if not self.request(lambda: None):

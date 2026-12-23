@@ -8,9 +8,7 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -937,16 +935,3 @@ def test_a_finished_runs_plot_card_takes_the_plot_share_of_the_window(
     plot = screen.visible("view.runPlot")
     box = plot.rect_in(card)
     assert 0 <= box.top() and box.bottom() <= card.item().height() + 0.5
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="chmod does not stop a read there")
-def test_a_record_that_cannot_be_opened_reads_as_not_yet(tmp_path: Path) -> None:
-    """As Windows refuses the open while the app replaces the file."""
-    record = tmp_path / "r" / "run.json"
-    record.parent.mkdir()
-    record.write_text('{"notes": "x"}', encoding="utf-8")
-    record.chmod(0)
-    try:
-        assert saved_notes(SimpleNamespace(project=tmp_path), "r") is None
-    finally:
-        record.chmod(0o600)

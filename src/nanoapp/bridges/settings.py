@@ -246,13 +246,13 @@ class Settings(Bridge):
 
         With a set of instruments open it closes first (see `Shell.gated`) and reopens with the new value.
         If the save fails nothing changes and it is reported as ``refused`` to the Instruments;
-        so is `queue-waiting`, while runs wait in the queue.
+        so is `runs-waiting`, while runs wait in the queue.
         """
         if value == self._context.settings.simulated:
             return
         if self.reopen_loses is not None and self.reopen_loses():
             if self.report is not None:  # set with `reopen_loses`
-                self.report("setShowSimulated", Problem("queue-waiting"))
+                self.report("setShowSimulated", Problem("runs-waiting"))
             return
         if self._shell.gated(lambda: self._save_simulated(value)):
             return

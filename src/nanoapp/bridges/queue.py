@@ -804,10 +804,12 @@ class Queue(Bridge):
 
     @action("run")
     def run(self) -> None:
-        """Switch the queue on: it starts the first entry now, or when the going run ends."""
+        """Switch the queue on: it starts the first entry now, or when the going run ends.
+        After a hold it is "Continue"."""
+        seen = self._hold  # as pressed, as `proceed`'s
         queue = self._ready("run")
         if queue is not None and not self._changing("run"):
-            self._submit("run", None, queue.run)
+            self._submit("run", None, partial(queue.run, seen))
 
     @action("setHoldAfter", bool)
     def setHoldAfter(self, on: bool) -> None:

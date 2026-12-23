@@ -175,7 +175,6 @@ class Connections(Part):
         with agent.lock:
             if reconnect:
                 self._walks.drop_run(agent, polite=True)
-                self._walks.forget_refusal(agent)
             try:
                 self.instruments.replace(agent.iname, item)
                 self._walks.instrument_renamed(agent, item.name)
@@ -313,7 +312,6 @@ class Connections(Part):
         try:
             with agent.lock:  # end the run: one on the next worker must not be this one
                 self._walks.drop_run(agent, polite=True)
-                self._walks.forget_refusal(agent)
         finally:
             self._walks.parted(agent)
         if agent.want:  # a connect was asked while this one was on its way
@@ -383,8 +381,14 @@ class Connections(Part):
 
     def on_status(self, status: Status) -> None:
         with self._lock:
+            before = self.status.get(status.name)
             self.status[status.name] = status
             agents = [a for a in self._walks.agents.values() if a.iname == status.name]
+            if status.state is State.CONNECTED and (
+                before is None or before.state is not State.CONNECTED
+            ):
+                for agent in agents:
+                    agent.link += 1
             if status.state in (State.NOT_RESPONDING, State.NOT_REACHABLE):
                 self.note_lost(status.name)
         for agent in agents:

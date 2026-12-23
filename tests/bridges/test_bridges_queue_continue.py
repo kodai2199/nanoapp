@@ -1,4 +1,4 @@
-"""What "Continue" accepts is what was on the screen when it was pressed."""
+"""What "Continue" and "Run the queue" accept is what was on the screen when pressed."""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ from tests.queue_support import QueueSet, ready
 pytest_plugins = ("tests.queue_support",)
 
 
-@pytest.mark.parametrize("behind_an_add", [True, False])
-def test_two_continues_start_nothing_that_was_never_on_screen(
-    real_queue_set: QueueSet, behind_an_add: bool
+@pytest.mark.parametrize("button", ["proceed", "run"])
+def test_two_presses_start_nothing_that_was_never_on_screen(
+    real_queue_set: QueueSet, button: str
 ) -> None:
     control = ready(real_queue_set)
     queue, run = real_queue_set.queue, real_queue_set.rs.run
@@ -37,15 +37,14 @@ def test_two_continues_start_nothing_that_was_never_on_screen(
     until(lambda: queue.held.get("code", "").startswith("held-"), what="a hold")
     control.blockers = ()  # the output is zeroed
     control.confirm_lines = ["gate up to 40 V"]  # what `a` would run has changed
-    if behind_an_add:  # its summary takes a while: the card still shows the old hold
-        control.confirm_gate = gate = threading.Event()
-        run.setName("b")
-        queue.add()
-    queue.proceed()
-    queue.proceed()
-    if behind_an_add:
-        control.confirm_gate = None
-        gate.set()
+    # its summary takes a while: the card still shows the old hold
+    control.confirm_gate = gate = threading.Event()
+    run.setName("b")
+    queue.add()
+    getattr(queue, button)()
+    getattr(queue, button)()
+    control.confirm_gate = None
+    gate.set()
     until(lambda: not queue.busy, what="the jobs")
     assert control.called("start") == []
     assert queue.held["changed"] == [["gate up to 1\xa0V"], ["gate up to 40\xa0V"]]

@@ -619,12 +619,14 @@ class RunQueue:
 
     # going
 
-    def run(self) -> None:
+    def run(self, seen: int = 0) -> None:
         """Switch on: start the first entry now when nothing is going, else when the
         going run ends "done". After a hold, the same as `proceed`. When the queue is off, a
-        hold point at the top goes first (pressing Run is Continue); while it is on,
+        hold point at the top goes first (pressing Run is Continue, on the hold `seen`); while it is on,
         a hold at the top is "Hold after this run" and stays."""
         before = self._actor.snapshot()
+        if before.held is not None:
+            return self.proceed(seen)
         self._ask(QRun(settle=False))
         self._moved(before)
         self._feed(self._ask(QSettle()))
@@ -656,10 +658,8 @@ class RunQueue:
         if before.held is None or seen != before.hold:
             return
         accepted = None
-        if (
-            before.offered is not None
-        ):  # its lines were shown: they are what is accepted
-            key, lines = before.offered
+        if (changed := _changed_lines(before.held)) is not None:
+            key, lines = changed  # shown on this hold, so they are what is accepted
             for item in before.items:
                 if item.id == key:
                     accepted = key, replace(item.request, confirmation=lines)
@@ -733,9 +733,8 @@ class RunQueue:
         raised = None
         while gave is not None and gave.item is not None:
             item = gave.item
-            offered: list[tuple] = []  # the changed summary of a hold, when it is one
             try:
-                outcome = self._try(item, offered)
+                outcome = self._try(item)
             except (
                 BaseException
             ) as error:  # an interrupt: the queue holds, then it goes on
@@ -744,18 +743,18 @@ class RunQueue:
                 outcome = _refusal((), {"": Problem("error", {"detail": sentence})})
             if outcome == _SETTLING:  # the wait's thread answers, and goes on
                 break
-            gave = self._answer(item, outcome, *offered)
+            gave = self._answer(item, outcome)
             if raised is not None:
                 self._shut()
                 raise raised
         self._shut()
 
-    def _answer(self, item: Item, outcome, lines: tuple = ()) -> Next | None:
+    def _answer(self, item: Item, outcome) -> Next | None:
         """Tell the model how `item`'s start went; what it hands over next."""
         if isinstance(outcome, str):
             event = EntryOutcome(item.id, outcome)
         else:
-            event = EntryOutcome(item.id, "held", outcome, lines)
+            event = EntryOutcome(item.id, "held", outcome)
         gave = self._ask(event)
         if gave is not None and gave.stop:
             try:  # a Stop came after the last look: the run just started is stopped
@@ -770,16 +769,15 @@ class RunQueue:
         within `tolerance` of the step's value for `dwell` seconds, then start the entry. The
         queue holds when `timeout` passes first; a Stop, a clear or a close ends the wait
         (the start then answers for it)."""
-        offered: list[tuple] = []
         try:
             outcome = self._hold_temperature(item.request.series)
             if outcome is None:
-                outcome = self._try(item, offered, settled=True)
+                outcome = self._try(item, settled=True)
         except Exception as error:
             sentence = f"{type(error).__name__}: {error}"
             outcome = _refusal((), {"": Problem("error", {"detail": sentence})})
         self._settling = None
-        self._feed(self._answer(item, outcome, *offered))
+        self._feed(self._answer(item, outcome))
 
     def _hold_temperature(self, series: Mapping[str, Any]) -> Problem | None:
         """None once the temperature has held (or the wait was ended); else the hold of a
@@ -800,6 +798,10 @@ class RunQueue:
             queue = self._actor.snapshot()
             if queue.stop_asked or queue.dropped or queue.closed:
                 return None
+            gone = self._control.unconnected(settle["channel"])
+            if gone is not None:  # before the dwell: a last reading could finish it
+                lost = Problem("temperature-lost", {"instrument": gone})
+                return _refusal((), {"": lost})
             if within is not None and now - within >= settle["dwell"]:
                 return None
             if now - began >= settle["timeout"]:
@@ -809,10 +811,10 @@ class RunQueue:
             self._wake.wait(_SETTLE_EVERY)
             self._wake.clear()
 
-    def _try(self, item: Item, offered: list, *, settled: bool = False):
+    def _try(self, item: Item, *, settled: bool = False):
         """Check the entry at its turn and start it: "started", "busy" (a run goes: its
         ending will call again), "settling" (a step sets the temperature and waits for it: a
-        thread answers) or a `held` pair. A changed summary's lines go into `offered`."""
+        thread answers) or a `held` pair."""
         request = item.request
         try:
             if getattr(self._control.view(), "busy", False):
@@ -825,13 +827,16 @@ class RunQueue:
             if request.confirmation:  # the summary the user saw must still hold
                 lines = self._confirm(request)
                 if lines != request.confirmation:
-                    offered.append(lines)
                     return _refusal(
                         (),
                         {
                             "": Problem(
                                 "confirm-changed",
-                                {"shown": request.confirmation, "now": lines},
+                                {
+                                    "entry": item.id,
+                                    "shown": request.confirmation,
+                                    "now": lines,
+                                },
                             )
                         },
                     )
@@ -1218,6 +1223,14 @@ def _refusal(blockers, problems) -> Problem:
     if code == "held-not-safe":  # the sentence names who may still be live
         facts["names"] = [b.facts["role"] for b in blockers if b.code == "not-safe"]
     return Problem(code, facts)
+
+
+def _changed_lines(held: Problem) -> tuple[int, tuple] | None:
+    """`(entry id, lines)` of a hold that shows a changed summary, else None."""
+    said = held.to_json()["facts"].get("problems", {}).get("")
+    if said is None or said["code"] != "confirm-changed":
+        return None
+    return said["facts"]["entry"], tuple(said["facts"]["now"])
 
 
 def _closed() -> RunRefused:

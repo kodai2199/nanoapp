@@ -67,8 +67,6 @@ class QueueState:
     on: bool = False
     held: Problem | None = None  # why it does not go on (a `held-…` problem)
     hold: int = 0  # the number of the last hold: a "Continue" names the one it saw
-    # `(item id, lines)`: what the hold showed an entry would run, to be accepted
-    offered: tuple[int, tuple] | None = None
     started: int = 0
     feeding: Item | None = None  # popped, its start not answered
     stop_asked: bool = False  # a Stop came while `feeding`
@@ -191,12 +189,11 @@ class QFreed(Event):
 @dataclass(frozen=True)
 class EntryOutcome(Event):
     """What came of starting the entry in hand: kind "started", "busy", "dropped", "stopped" or
-    "held" (`detail` is the `held-…` problem; `lines` the changed summary it shows)."""
+    "held" (`detail` is the `held-…` problem)."""
 
     id: int
     kind: str
     detail: object = ()
-    lines: tuple = ()
     ticket: object = None  # answered with a `Next`
 
 
@@ -304,8 +301,8 @@ def _q_sync(queue: QueueState) -> tuple[QueueState, tuple[Effect, ...]]:
     return replace(queue, awake=want), (KeepAwake(want),)
 
 
-def _hold(queue: QueueState, held: Problem, offered=None) -> QueueState:
-    return replace(queue, held=held, on=False, hold=queue.hold + 1, offered=offered)
+def _hold(queue: QueueState, held: Problem) -> QueueState:
+    return replace(queue, held=held, on=False, hold=queue.hold + 1)
 
 
 def _q_settle(
@@ -603,8 +600,7 @@ def _entry_outcome(queue: QueueState, event: EntryOutcome) -> Out:
             queue = replace(queue, busy=late is None and not freed)
         else:
             held = _HELD_KINDS.get(kind) or detail
-            offered = (item.id, event.lines) if event.lines else None
-            queue = _hold(queue, held, offered)
+            queue = _hold(queue, held)
     elif kind == "started":
         ended = None if closed else late
     effects: tuple[Effect, ...] = ()

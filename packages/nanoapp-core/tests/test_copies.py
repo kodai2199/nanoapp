@@ -281,6 +281,30 @@ def test_a_folder_that_cannot_be_moved_is_left_for_the_next_start(
     assert not folder.exists()
 
 
+def test_a_lock_that_cannot_be_opened_stops_nothing(tmp_path, app):
+    envs = tmp_path / "data" / "envs"
+    kept, stale = envs / f"a-{'a' * 16}", envs / f"b-{'b' * 16}"
+    for folder in (kept, stale):
+        folder.mkdir(parents=True)
+    Path(f"{kept}.lock").mkdir()  # no file can be opened there
+    app.tidy([])
+    assert kept.is_dir() and not stale.exists()
+
+
+def test_a_disk_that_cannot_lock_is_told_not_waited_for(tmp_path, monkeypatch):
+    if sys.platform == "win32":
+        pytest.skip("flock")
+    import errno
+    import fcntl
+
+    def cannot(*_):
+        raise OSError(errno.ENOLCK, "no locks available")
+
+    monkeypatch.setattr(fcntl, "flock", cannot)
+    with pytest.raises(OSError):
+        lock_file(tmp_path / "lock", wait=True)
+
+
 def test_environments_no_plugin_needs_are_removed(tmp_path, home, app):
     envs = tmp_path / "data" / "envs"
     write(home, {"pyproject.toml": "[project]\nname='x'\n", "uv.lock": ""})

@@ -185,7 +185,8 @@ class Copies:
         `Refused` (folder-too-big) or OSError."""
         home = resolved(home)
         for attempt in range(_TRIES):
-            temporary = self._mine / ("t" + secrets.token_hex(3))
+            # longer than the name it takes, so a path too long for Windows fails now
+            temporary = self._mine / ("t" + secrets.token_hex(7))
             try:
                 temporary.mkdir()  # no parents: a closed app's folder stays gone
                 code = self._write(home, temporary / home.name)
@@ -255,12 +256,6 @@ class Copies:
     def _unneeded(self, homes: list[Path]) -> list[Path]:
         """The environments of authors' plugins to delete, already moved aside."""
         wanted = {environments.author_env(home, home) for home in homes}
-        # and what this app's copies run in, whatever their folders say by now
-        wanted |= {
-            environments.env_path(copy.folder).name
-            for copy in list(_copies.values())
-            if copy.folder.is_relative_to(self._mine)
-        }
         # a plugin whose files cannot be read now keeps every environment of its name
         unreadable = {home.name for home in homes if environments.needs(home) is None}
         doomed = []
@@ -271,14 +266,31 @@ class Copies:
             if not found[2]:
                 if folder.name in wanted or found[1] in unreadable:
                     continue
-                fd = lock_file(folder.with_name(folder.name + ".lock"))
-                if fd is None:
-                    continue  # being built
-                folder = _move_aside(folder)
-                unlock(fd)
+                folder = self._take_env(folder)
             if folder is not None:
                 doomed.append(folder)
         return doomed
+
+    def _take_env(self, env: Path) -> Path | None:
+        """Move `env` aside unless it is being built or a copy of this app runs in it."""
+        try:
+            fd = lock_file(env.with_name(env.name + ".lock"))
+        except OSError:
+            return None
+        if fd is None:
+            return None  # being built
+        try:
+            # asked now, with no copy able to appear meanwhile: one taken and prepared
+            # since `tidy` began is here too
+            with self._lock:
+                own = {
+                    environments.env_path(copy.folder).name
+                    for copy in list(_copies.values())
+                    if copy.folder.is_relative_to(self._mine)
+                }
+                return None if env.name in own else _move_aside(env)
+        finally:
+            unlock(fd)
 
     def close(self) -> None:
         """Delete this app's copies. Call once its workers have ended."""

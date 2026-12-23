@@ -7,6 +7,7 @@ Standard library only.
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import os
 import sys
@@ -90,7 +91,12 @@ def lock_file(path: Path, *, wait: bool = False) -> int | None:
                     how = fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB)
                     fcntl.flock(fd, how)
                 return fd
-            except OSError:
+            except OSError as error:
+                # only "someone holds it" may be waited for: a disk that cannot lock at all
+                # must be told, not waited for ever
+                held = isinstance(error, (BlockingIOError, PermissionError))
+                if not held and error.errno != errno.EDEADLK:
+                    raise
                 if not wait:
                     os.close(fd)
                     return None

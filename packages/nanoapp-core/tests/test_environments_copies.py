@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 
 import pytest
-from nanoapp_core import environments, formcheck
+from nanoapp_core import copies, environments, formcheck
 from nanoapp_core.copies import Copies
 from nanoapp_core.environments import (
     ChangedMeanwhile,
@@ -195,6 +195,36 @@ def test_tidy_keeps_what_an_open_copy_runs_in_and_what_is_being_built(app, tmp_p
     unlock(held)
     app.tidy([home])
     assert python.is_file() and not building.exists()
+
+
+def test_tidy_keeps_an_environment_given_out_while_it_looks(app, tmp_path, monkeypatch):
+    home = make(tmp_path)
+    prepare("plug", app.take(home), **HOW)
+    make_thing(home.parent, "thing", "2.0.0")
+    newer = project('"thing"', 'thing = { path = "../thing-2.0.0" }\n')
+    saved = (home / "pyproject.toml").read_text(encoding="utf-8")
+    (home / "pyproject.toml").write_text(newer, encoding="utf-8")
+    lock("plug", home, **HOW)
+    old = app.take(home)
+    python = prepare("plug", old, **HOW)
+    env = env_path(old.folder)
+    app.close()
+    (home / "pyproject.toml").write_text(saved, encoding="utf-8")
+    lock("plug", home, **HOW)
+    again = Copies(tmp_path / "data")
+    real, given = copies.lock_file, []
+
+    def taken_meanwhile(path, **kwargs):
+        if path.name == f"{env.name}.lock" and not given:
+            (home / "pyproject.toml").write_text(newer, encoding="utf-8")
+            lock("plug", home, **HOW)
+            given.append(prepare("plug", again.take(home), **HOW))
+        return real(path, **kwargs)
+
+    monkeypatch.setattr(copies, "lock_file", taken_meanwhile)
+    again.tidy([home])
+    assert given == [python] and python.is_file()
+    again.close()
 
 
 @pytest.mark.parametrize("sources", ["1", '"x"', "{ a = 1 }"])

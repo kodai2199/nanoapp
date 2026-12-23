@@ -560,12 +560,17 @@ def ensure(
 
 
 @contextlib.contextmanager
-def _told(plugin: str) -> Iterator[None]:
-    """What the disk refuses (a file held by another program, unreadable, gone) is told."""
+def _told(plugin: str, copy: Copy | None = None) -> Iterator[None]:
+    """What the disk refuses (a file held by another program, unreadable, gone) is told, of the
+    author's file and not the copy's."""
     try:
         yield
     except OSError as error:
-        raise _refused(plugin, "not-written", str(error)) from None
+        said = str(error)
+        if copy is not None and isinstance(error.filename, str | Path):
+            said = str(error.filename).replace(str(copy.folder), str(copy.home))
+            said = f"{said}: {error.strerror}"
+        raise _refused(plugin, "not-written", said) from None
 
 
 def lock(
@@ -646,7 +651,7 @@ def prepare(
     back into it or beside it. Raises ChangedMeanwhile when the folder no longer fits the copy,
     else what `ensure` raises.
     """
-    with _told(plugin):
+    with _told(plugin, copy):
         _refuse_outside_copy(plugin, copy.home)
         _refuse_locked(plugin, copy.home)
         target = env_path(copy.folder)

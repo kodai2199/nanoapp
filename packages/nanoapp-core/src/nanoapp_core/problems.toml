@@ -1610,8 +1610,8 @@ en = "{folder} cannot be written: {detail}. Nothing was created."
 it = "Non si può scrivere in {folder}: {detail}. Non è stato creato nulla."
 
 [folder-too-big]
-en = "The folder has more than 2,000 files and folders, or 20 MB, too much to read. Move the data out of it, or give it to the experiment as a file."
-it = "La cartella ha più di 2.000 file e cartelle, o 20 MB, troppo per leggerla. Spostare altrove i dati, o darli all’esperimento come file."
+en = "The folder has more than 2,000 files and folders, or 20 MB, too much to read. Move the data out of it, or give it to the experiment as a file. A large package file may stay beside the folder instead of in it."
+it = "La cartella ha più di 2.000 file e cartelle, o 20 MB, troppo per leggerla. Spostare altrove i dati, o darli all’esperimento come file. Un pacchetto grande può stare accanto alla cartella anziché dentro."
 
 [plugin-reading]
 en = "{plugin} was just edited and is being read again. Try again in a moment."

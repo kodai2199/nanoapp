@@ -762,6 +762,18 @@ def test_what_the_disk_refuses_is_told(app, tmp_path, monkeypatch, call):
     assert all("locked by" in text for text in said.values())
 
 
+def test_a_deleted_wheel_is_told_with_the_authors_path(app, tmp_path):
+    home = write(tmp_path / "plug", {"pyproject.toml": find_links("vendor")})
+    build_dist(tmp_path, home / "vendor", "old")
+    lock("plug", home, **HOW)
+    (home / "vendor" / WHEEL).unlink()
+    copy = app.take(home)
+    with pytest.raises(EnvironmentProblem) as problem:
+        prepare("plug", copy, **HOW)
+    assert str(home / "vendor" / WHEEL) in str(problem.value)
+    assert copy.code not in str(problem.value)
+
+
 def test_the_wait_for_another_apps_build_ends_with_the_time(app, tmp_path):
     copy = by_hand(app, tmp_path)
     env_path(copy.folder).parent.mkdir(parents=True)

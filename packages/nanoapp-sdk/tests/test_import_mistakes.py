@@ -66,7 +66,7 @@ def test_broken_files(tmp_path, case):
     assert said(plugin(tmp_path, code)).startswith(wanted)
 
 
-@pytest.mark.parametrize("data", [b"x = 1\n# caf\xe9\n", b"x = 1\ny = '\x00'\n"])
+@pytest.mark.parametrize("data", [b"x = 1\ny = 'caf\xe9'\n", b"x = 1\ny = '\x00'\n"])
 def test_a_file_that_is_no_source_is_named(tmp_path, data):
     folder = plugin(tmp_path, "")
     (folder / "exp.py").write_bytes(data)

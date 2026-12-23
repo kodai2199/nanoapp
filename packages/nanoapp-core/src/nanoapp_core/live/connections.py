@@ -173,7 +173,6 @@ class Connections(Part):
     def _replace_op(self, agent: _Agent, item: Instrument, reconnect: bool) -> None:
         """Give the live instrument its new settings; connect again if it was wanted."""
         with agent.lock:
-            was = self._walks.status_state(agent) is State.CONNECTED
             if reconnect:
                 self._walks.drop_run(agent, polite=True)
             try:
@@ -184,8 +183,9 @@ class Connections(Part):
             finally:
                 if reconnect:
                     self._walks.parted(agent)
-        if reconnect and (was or agent.want):
-            self.want_connected(agent)
+        # not `want_connected`: a Disconnect asked meanwhile would be undone by its wish
+        if reconnect and agent.want:
+            self._connect_op(agent)
 
     def remove_instrument(self, name: str) -> None:
         """Take an instrument off this PC's file; refused while a role on it is away from zero."""
@@ -250,11 +250,11 @@ class Connections(Part):
             except Exception:
                 return
             break
-        if not agent.want:
-            try:
-                self.instruments.disconnect(agent.iname)
-            except Exception:
-                pass
+        with self._lock:  # counted like any disconnect: nothing is raised under it
+            if agent.want:
+                return
+            self._walks.count_parting(agent)
+        self._part(agent)
 
     def connect(self, name: str | None = None) -> None:
         """Connect one instrument, or every instrument of the instruments; returns at once."""
@@ -301,13 +301,19 @@ class Connections(Part):
             self._walks.spawn_op(agent, self._disconnect_op, agent, counted=True)
 
     def _disconnect_op(self, agent: _Agent) -> None:
+        self._part(agent)
+
+    def _part(self, agent: _Agent) -> None:
+        """Make a disconnect counted in `parting`; connect again if wanted meanwhile."""
         try:
             self.instruments.disconnect(agent.iname)
         except Exception:
             pass
-        with agent.lock:  # end the run: one on the next worker must not be this one
-            self._walks.drop_run(agent, polite=True)
-        self._walks.parted(agent)
+        try:
+            with agent.lock:  # end the run: one on the next worker must not be this one
+                self._walks.drop_run(agent, polite=True)
+        finally:
+            self._walks.parted(agent)
         if agent.want:  # a connect was asked while this one was on its way
             self._connect_op(agent)
 

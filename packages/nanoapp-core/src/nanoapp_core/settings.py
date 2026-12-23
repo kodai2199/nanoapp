@@ -36,6 +36,8 @@ FONTS = ("inter", "system")
 THEMES = ("system", "light", "dark")
 # Where a project opens: the overview, a section, or where the person left it ("last").
 LANDINGS = ("overview", "instruments", "experiments", "runs", "last")
+# How the experiments are listed: the last used first, or by name.
+EXPERIMENT_ORDERS = ("last-used", "name")
 
 # The narrowest share of the space beside the side bar a page's column may take.
 MIN_SHARE = 0.3
@@ -208,7 +210,8 @@ class UserSettings(_Scope):
     side bar's switch), ``theme`` (one of ``THEMES``), ``last_project``, ``export_after_run``
     (the kinds written after a run), ``landing`` (one of ``LANDINGS``) and ``last_channels``
     (per experiment id, the channel last chosen for each role: a new project starts from it) and ``column_share`` (the share of the space beside the
-    side bar that a page's column takes; 0 is the screen's default)."""
+    side bar that a page's column takes; 0 is the screen's default) and ``experiment_order`` (one of
+    ``EXPERIMENT_ORDERS``)."""
 
     name: str
     language: str = "en"
@@ -219,6 +222,7 @@ class UserSettings(_Scope):
     landing: str = "overview"
     last_channels: dict[str, dict[str, str]] = field(default_factory=dict)
     column_share: float = 0.0
+    experiment_order: str = "last-used"
 
     format: ClassVar[int] = USER_FORMAT
     checks: ClassVar[dict[str, Callable[[object], object]]] = {
@@ -231,6 +235,7 @@ class UserSettings(_Scope):
         "landing": _one_of(*LANDINGS),
         "last_channels": _last_channels,
         "column_share": _share,
+        "experiment_order": _one_of(*EXPERIMENT_ORDERS),
     }
 
 

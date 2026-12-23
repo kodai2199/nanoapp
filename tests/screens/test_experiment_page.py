@@ -48,8 +48,8 @@ def test_esc_goes_back_to_the_list_with_the_same_card_focused(
     screen.press(Qt.Key.Key_Right)  # the second card
     assert screen.current() == 1
     screen.press(Qt.Key.Key_Return)
-    assert screen.opened == [OTHER.ref]
-    open_page(screen, OTHER.ref)
+    assert screen.opened == [FORM.ref]
+    open_page(screen, FORM.ref)
     screen.shown.key(Qt.Key.Key_Escape)
     screen.shown.wait_until(lambda: screen.cards() == 2, "the list again")
     assert not PageScreen(screen).handle("").property("visible")

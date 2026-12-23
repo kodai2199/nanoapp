@@ -1369,6 +1369,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Order by</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No experiments installed yet</source>
         <translation type="unfinished"></translation>
     </message>

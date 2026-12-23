@@ -45,7 +45,7 @@ def listed(run_set: RunSet) -> RunSet:
         ("tra cur", ["Transfer curve"]),
         (
             "curve",
-            ["Transfer curve", "Output characteristic"],
+            ["Output characteristic", "Transfer curve"],
         ),  # by the plugin's words too
         ("time", ["Resistance over time"]),
         ("char", ["Output characteristic"]),

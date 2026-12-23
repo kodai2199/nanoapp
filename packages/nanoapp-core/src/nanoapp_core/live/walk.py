@@ -679,7 +679,7 @@ class Walks(Part):
                         except LimitError as past:
                             raise _BeyondBound(*past.args) from None
                 except LimitError as error:
-                    self._lose_unknown(a, role, error)  # nothing sent: level unknown
+                    self.lose_unknown(a, role, _why(error))  # nothing sent: level unknown
                     raise
             try:
                 walk.plan = Stepper(
@@ -691,7 +691,7 @@ class Walks(Part):
                 )
             except LimitError as error:  # never shortened into a jump
                 if read:
-                    self._lose_unknown(a, role, error)
+                    self.lose_unknown(a, role, _why(error))
                 raise
         plan = walk.plan
         if plan.delta == 0 and plan.done == 0:  # already there: nothing to send
@@ -706,7 +706,7 @@ class Walks(Part):
         except Exception as error:
             # the instrument may have applied it before the reply failed: the level is
             # not known, as for a channel lost
-            self._lose_unknown(a, role, error)
+            self.lose_unknown(a, role, _why(error))
             raise
         plan.advance()
         a.last_set[role] = value
@@ -722,11 +722,11 @@ class Walks(Part):
         self._read_role(a, role)
         return plan.left > 0
 
-    def _lose_unknown(self, a: _Agent, role: str, error: Exception) -> None:
-        """A set raised: the channel's level is not known, so it is not safe and is not
+    def lose_unknown(self, a: _Agent, role: str, why: Problem) -> None:
+        """A set or `safe` failed: the channel's level is not known, so it is not safe and is not
         believed where it was. A zero that reaches it clears it (`_set_out`)."""
         with self._lock:
-            self._channels.lose_unknown(role, _why(error))
+            self._channels.lose_unknown(role, why)
         a.last_set.pop(role, None)
         self._notify.mark("roles", "zero", "ready")
 

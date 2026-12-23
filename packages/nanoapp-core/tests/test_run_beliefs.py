@@ -303,3 +303,32 @@ def test_a_limit_of_another_kind_does_not_break_the_instrument(make_rig, tmp_pat
     loan = rig.live.loans.lend(["sim:a"], scope="P")
     assert "max_edge" not in loan.instrument_set.instruments["sim"].limits_for("a")
     loan.give_back(None)
+
+
+def test_a_channel_stays_listed_until_safe_is_answered(make_rig, tmp_path):
+    rig = instruments_rig(make_rig, tmp_path)
+    live = rig.live
+    channels = live.channels
+    ask = live.connections.instruments.ask
+    held, release = threading.Event(), threading.Event()
+
+    def failing(name, message, **kwargs):
+        if not isinstance(message, Safe):
+            return ask(name, message, **kwargs)
+        held.set()
+        assert release.wait(support.WAIT)
+        raise RuntimeError("no reply")
+
+    live.connections.instruments.ask = failing
+    live.zeroing.zero()
+    assert held.wait(support.WAIT)
+    channels.unbind_scope("")  # the page closes: at 0 V as far as the walk knows
+    assert {"m:a", "m:b"} <= {r.name for r in rig.view().roles}
+    release.set()
+    until(lambda: not live.zeroing.running, "the zero to end")
+    del live.connections.instruments.ask
+    # `safe` may have moved it either way: not known, and held until a zero reads it
+    assert {e.role for e in rig.view().zero.not_safe} == {"m:a", "m:b"}
+    assert channels.is_lost("m:a") and channels.out_of("m:a") is None
+    zeroed(rig)
+    assert not rig.view().zero.not_safe

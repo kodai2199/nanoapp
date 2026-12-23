@@ -132,8 +132,10 @@ class Channels(Part):
 
     def _unsettled(self, key: str) -> bool:
         """The channel is not known to be at rest: the instruments keep it in view."""
+        target = self.target(key)
         return (
-            key in self._lost
+            (target is not None and self._zeroing.holds(target.instrument))
+            or key in self._lost
             or self.off(key, self._out.get(key))
             or any(h.role == key and h.blocking for h in self._kept.values())
             or self._walks.walking(key)

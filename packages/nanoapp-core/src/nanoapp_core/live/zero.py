@@ -107,10 +107,8 @@ class Zeroing(Part):
                 for role, message in (results or {}).items():
                     binding = a.bindings.get(role)
                     if message:
-                        failed.setdefault(
-                            role,
-                            Problem("driver-said", {"detail": str(message)}),
-                        )
+                        why = Problem("driver-said", {"detail": str(message)})
+                        self._unmade(a, role, failed.setdefault(role, why))
                     elif binding is not None:
                         if self._channels.kind_for(role, binding["kind"]).zeroable:
                             if role not in failed:  # a failed walk stays flagged
@@ -131,7 +129,7 @@ class Zeroing(Part):
             except Exception as error:
                 text = _why(error)
                 for role in a.bindings:
-                    failed.setdefault(role, text)
+                    self._unmade(a, role, failed.setdefault(role, text))
         else:
             for role in self._channels.bindings(a.name):
                 failed.setdefault(role, Problem("no-run-begun"))
@@ -146,6 +144,17 @@ class Zeroing(Part):
             for role, reason in failed.items()
         ]
         self._zero_done(a.name, report)
+
+    def _unmade(self, a: _Agent, role: str, why: Problem) -> None:
+        """`safe` failed on the channel: it may have moved it either way, so its level
+        is not known, and the next zero reads it."""
+        binding = a.bindings.get(role)
+        if binding and self._channels.kind_for(role, binding["kind"]).zeroable:
+            self._walks.lose_unknown(a, role, why)
+
+    def holds(self, name: str) -> bool:
+        """The zero of instrument `name` is not over: `safe` may still be on its way."""
+        return name in self._open
 
     def _zero_read_back(self, a: _Agent, role: str) -> bool:
         """After `safe` on a channel the zero found past its bound: at its zero now, it is

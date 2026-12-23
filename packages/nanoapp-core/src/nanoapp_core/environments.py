@@ -559,8 +559,7 @@ def _told(plugin: str) -> Iterator[None]:
     try:
         yield
     except OSError as error:
-        said = f"The environment of plugin {plugin} could not be written."
-        raise EnvironmentProblem(plugin, "not-written", said, str(error)) from None
+        raise _refused(plugin, "not-written", str(error)) from None
 
 
 def lock(
@@ -614,7 +613,9 @@ def _upgrades(home: Path) -> tuple[list[str], list[str]]:
         elif one.kind == "registry":
             # two versions under markers: two pins would contradict each other
             single = len({o.version for o in local if o.name == one.name}) == 1
-            pin = f"{one.name}=={one.version}" if single else one.name
+            # a file replaced by a newer version: a pin would ask for the one that is gone
+            there = all((home / file).is_file() for file in one.files)
+            pin = f"{one.name}=={one.version}" if single and there else one.name
             pins += ["--upgrade-package", pin]
     return flags, pins
 

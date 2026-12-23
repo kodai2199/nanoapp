@@ -726,8 +726,9 @@ def test_what_the_disk_refuses_is_told(app, tmp_path, monkeypatch, call):
         else:
             prepare("plug", copy)
     assert problem.value.cause == "not-written"
-    assert "locked by" in problem.value.detail
-    assert words(environment_problem(problem.value))["it"]
+    said = words(environment_problem(problem.value))
+    assert said["en"] != said["it"]
+    assert all("locked by" in text for text in said.values())
 
 
 def test_the_wait_for_another_apps_build_ends_with_the_time(app, tmp_path):
@@ -779,3 +780,22 @@ def test_another_apps_tidy_never_takes_a_folder_being_made(app, tmp_path, monkey
     others[0].join(30)
     assert made.take(plugin(tmp_path / "mine" / "plug")).folder.is_dir()
     made.close()
+
+
+@pytest.mark.parametrize(
+    "pyproject", [find_links("vendor"), index("vendor")], ids=["find-links", "flat"]
+)
+def test_a_wheel_replaced_by_a_newer_one_is_what_runs(app, tmp_path, pyproject):
+    home = write(tmp_path / "plug", {"pyproject.toml": pyproject})
+    build_dist(tmp_path, home / "vendor", "old")
+    lock("plug", home, **HOW)
+    (home / "vendor" / WHEEL).unlink()
+    newer = make_thing(tmp_path, "thing", "1.0.1")
+    subprocess.run(
+        ["uv", "build", "--wheel", "--offline", "--out-dir", home / "vendor", newer],
+        check=True,
+        capture_output=True,
+    )
+    assert needs(home) is None  # what tells a reading to lock
+    lock("plug", home, **HOW)
+    assert version_in(prepare("plug", app.take(home), **HOW)) == "1.0.1"

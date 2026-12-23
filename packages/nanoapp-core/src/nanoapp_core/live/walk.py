@@ -679,9 +679,8 @@ class Walks(Part):
                         except LimitError as past:
                             raise _BeyondBound(*past.args) from None
                 except LimitError as error:
-                    self.lose_unknown(
-                        a, role, _why(error)
-                    )  # nothing sent: level unknown
+                    # nothing sent: level unknown
+                    self.lose_unknown(a, role, _why(error))
                     raise
             try:
                 walk.plan = Stepper(

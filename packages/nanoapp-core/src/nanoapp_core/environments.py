@@ -2,6 +2,7 @@
 
 import contextlib
 import fnmatch
+import functools
 import hashlib
 import json
 import logging
@@ -16,7 +17,7 @@ import tomllib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO
+from typing import IO, NamedTuple
 
 from nanoapp_core.problems import sentence
 from nanoapp_core.store import Store, lock_file, resolved, unlock
@@ -101,11 +102,12 @@ def _root_of(folder: Path):
     return next((known for known in _outside if folder.is_relative_to(known[0])), None)
 
 
-def env_path(folder: Path) -> Path:
+def env_path(folder: Path, wanted: str | None = None) -> Path:
     """The environment folder of ``folder``: its ``.venv``, or ``<envs>/<name>-<hash of needs>``.
 
     The second form for a plugin under a `keep_outside` root; the name changes with what the
-    plugin needs, so a new build never reuses an old environment.
+        needs, so a new build never reuses an old environment. `wanted` is `needs(folder)` when
+    the caller has it already: it reads the inside files.
     """
     folder = Path(folder).resolve()
     known = _root_of(folder)
@@ -113,24 +115,26 @@ def env_path(folder: Path) -> Path:
         return folder / ".venv"
     _, envs, home_of = known
     if home_of is None:
-        return envs / f"{folder.name}-{(needs(folder) or _NO_STAMP)[:12]}"
+        return envs / f"{folder.name}-{(wanted or needs(folder) or _NO_STAMP)[:12]}"
     home = home_of(folder) or folder
-    return envs / (author_env(folder, home) or f"{folder.name}-{_NO_STAMP}")
+    name = author_env(folder, home, wanted)
+    return envs / (name or f"{folder.name}-{_NO_STAMP}")
 
 
-def author_env(folder: Path, home: Path) -> str | None:
+def author_env(folder: Path, home: Path, wanted: str | None = None) -> str | None:
     """The name of the environment for the copy `folder` of the author's `home`, or None.
 
-    A relative source means another package from another place, so the places count too. 16 hex,
+    A relative local package means another package from another place, so the places count too. 16 hex,
     not 12: the two kinds may share one folder, and neither removes the other's.
     """
-    wanted = needs(folder)
+    wanted = wanted or needs(folder)
     if wanted is None:
         return None
     digest = hashlib.sha256(wanted.encode())
-    for _, path in _path_sources(Path(folder)):
-        if not os.path.isabs(path):
-            digest.update(os.path.normpath(Path(home) / path).encode() + b"\0")
+    for local in _local(Path(folder)):
+        if not os.path.isabs(local.place):
+            place = os.path.normpath(Path(home) / local.place)
+            digest.update(place.encode() + b"\0")
     return f"{folder_name(Path(home))}-{digest.hexdigest()[:16]}"
 
 
@@ -146,28 +150,52 @@ def _table(value: object, *keys: str) -> dict:
     return value if isinstance(value, dict) else {}
 
 
-def _sources(folder: Path) -> Iterator[tuple[str, dict]]:
-    """`(package, source)` of each entry of [tool.uv.sources]."""
-    for name, source in _table(_project(folder), "tool", "uv", "sources").items():
-        for one in source if isinstance(source, list) else [source]:
-            if isinstance(one, dict):
-                yield name, one
+class _Local(NamedTuple):
+    """A package uv.lock takes from this computer."""
+
+    name: str
+    version: str
+    kind: str  # "directory", "editable", "virtual", "path" or "registry"
+    place: str  # as uv.lock writes it: relative to the project, or absolute
+    files: tuple[
+        str, ...
+    ]  # what it installs from, the same way; () for a folder of code
 
 
-def _path_sources(folder: Path) -> Iterator[tuple[str, str]]:
-    """`(package, path)` of each source that is a folder or a file."""
-    for name, source in _sources(folder):
-        if isinstance(source.get("path"), str):
-            yield name, source["path"]
+def _local(folder: Path) -> tuple[_Local, ...]:
+    """The local packages of `folder`'s uv.lock, the plugin itself apart: every way a
+    pyproject.toml can name one ends here, forks and dependency groups too."""
+    try:
+        return _parse_lock((folder / "uv.lock").read_bytes())
+    except OSError:
+        return ()
 
 
-def _inside_files(folder: Path) -> Iterator[tuple[str, str, Path]]:
-    """`(package, path, file)` of each source that is a file inside the plugin's folder."""
-    folder = resolved(folder)
-    for name, path in _path_sources(folder):
-        file = Path(os.path.normpath(folder / path))
-        if file.is_relative_to(folder) and file.is_file():
-            yield name, path, file
+@functools.lru_cache(maxsize=64)  # asked at every look; a large lock is slow to parse
+def _parse_lock(data: bytes) -> tuple[_Local, ...]:
+    try:
+        packages = tomllib.loads(data.decode("utf-8")).get("package")
+    except ValueError:
+        return ()
+    found = []
+    for package in packages if isinstance(packages, list) else []:
+        for kind, place in _table(package, "source").items():
+            if kind not in ("directory", "editable", "virtual", "path", "registry"):
+                continue
+            # a registry with a URL is elsewhere; "." is the plugin's own entry
+            if "://" in place or os.path.normpath(place) == ".":
+                continue
+            files = (place,) if kind == "path" else ()
+            if kind == "registry":
+                dists = [package.get("sdist"), *package.get("wheels", [])]
+                files = tuple(
+                    os.path.join(place, dist["path"])
+                    for dist in dists
+                    if isinstance(dist, dict) and "path" in dist
+                )
+            name, version = package.get("name", ""), package.get("version", "")
+            found.append(_Local(name, version, kind, place, files))
+    return tuple(found)
 
 
 def _file_hash(file: Path) -> str:
@@ -176,16 +204,15 @@ def _file_hash(file: Path) -> str:
         return hashlib.file_digest(opened, "sha256").hexdigest()
 
 
-def _left_out(home: Path, file: Path) -> bool:
-    """Whether a copy of `home` lacks `file` (see `copies`)."""
-    parts = file.relative_to(home).parts
-    folders = [home.joinpath(*parts[:end]) for end in range(1, len(parts))]
-    return any(p.startswith(".") or p == "__pycache__" for p in parts) or any(
-        folder.name.endswith(".egg-info")
-        or folder.is_symlink()
-        or os.path.isjunction(folder)
-        or (folder / "pyvenv.cfg").exists()
-        for folder in folders
+def not_copied(entry: Path, is_dir: bool) -> bool:
+    """Whether a copy leaves `entry` of a plugin's folder out (see `copies`)."""
+    if entry.name.startswith(".") or entry.name == "__pycache__":
+        return True
+    return is_dir and (
+        entry.is_symlink()
+        or os.path.isjunction(entry)
+        or entry.name.endswith(".egg-info")  # what `uv lock` leaves for setuptools
+        or (entry / "pyvenv.cfg").exists()
     )
 
 
@@ -212,35 +239,54 @@ def _workspace_of(home: Path) -> Path | None:
     return None
 
 
+def _refused(plugin: str, cause: str, detail: str) -> EnvironmentProblem:
+    facts = {"plugin": plugin, "cause": cause, "detail": detail}
+    said = sentence(Problem("environment", facts))
+    return EnvironmentProblem(plugin, cause, said, detail)
+
+
+def _refuse_place(plugin: str, home: Path, place: str) -> None:
+    """Refuse a local package inside the plugin that a run would not take from its copy: a
+    folder of code, or a file the copy lacks or is not named relative to it."""
+    written = Path(os.path.normpath(home / place))
+    target = resolved(written)
+    if not (written.is_relative_to(home) or target.is_relative_to(home)):
+        return
+    if target.is_dir():
+        raise _refused(plugin, "source-inside", place)
+    if os.path.isabs(place) or not written.is_relative_to(home):
+        raise _refused(plugin, "source-left-out", place)
+    parts = [written, *written.parents][: len(written.relative_to(home).parts)]
+    if any(not_copied(part, part != written) for part in parts):
+        raise _refused(plugin, "source-left-out", place)
+
+
 def _refuse_outside_copy(plugin: str, home: Path) -> None:
     """A copy holds the plugin's folder and nothing else: refuse, before anything is written,
-    code a run would take from the folder itself and a lock file that would go elsewhere."""
-
-    def refused(cause: str, detail: str = "") -> EnvironmentProblem:
-        facts = {"plugin": plugin, "cause": cause, "detail": detail}
-        said = sentence(Problem("environment", facts))
-        return EnvironmentProblem(plugin, cause, said, detail)
-
-    for name, source in _sources(home):
-        if source.get("workspace") is True:
-            raise refused("workspace-source", name)
-        if isinstance(source.get("path"), str):
-            target = resolved(home / source["path"])
-            if target.is_dir() and target.is_relative_to(home):
-                raise refused("source-inside", source["path"])
-    # the copy must hold the file, and be where uv looks for it
-    for _, path, file in _inside_files(home):
-        if os.path.isabs(path) or _left_out(home, file):
-            raise refused("source-left-out", path)
+    what pyproject.toml shows of code a run would take from the folder itself, or of a lock
+    file that would go elsewhere. `_refuse_locked` sees the rest."""
+    for name, source in _table(_project(home), "tool", "uv", "sources").items():
+        for one in source if isinstance(source, list) else [source]:
+            if _table(one).get("workspace") is True:
+                raise _refused(plugin, "workspace-source", name)
+            if isinstance(_table(one).get("path"), str):
+                _refuse_place(plugin, home, one["path"])
     # after the sources, so a package taken from the plugin's own workspace is named
     if "workspace" in _table(_project(home), "tool", "uv"):
-        raise refused("own-workspace", str(home))
+        raise _refused(plugin, "own-workspace", str(home))
     if (root := _workspace_of(home)) is not None:
-        raise refused("workspace-member", str(root))
+        raise _refused(plugin, "workspace-member", str(root))
+
+
+def _refuse_locked(plugin: str, home: Path) -> None:
+    """The same for every local package of uv.lock, which must be up to date."""
+    for local in _local(home):
+        for place in local.files or (local.place,):
+            _refuse_place(plugin, home, place)
 
 
 def _is_outside(folder: Path) -> bool:
-    return env_path(folder).name != ".venv"
+    return _root_of(Path(folder).resolve()) is not None
 
 
 def _is_copy(folder: Path) -> bool:
@@ -307,10 +353,6 @@ def python_path(folder: Path) -> Path:
     return _interpreter(env_path(folder))
 
 
-def _stamp_path(folder: Path) -> Path:
-    return env_path(folder) / _STAMP
-
-
 def _project(folder: Path) -> dict:
     """The folder's pyproject.toml; {} when it cannot be read."""
     try:
@@ -321,14 +363,19 @@ def _project(folder: Path) -> dict:
 
 def needs(folder: Path) -> str | None:
     """Hash of what the environment is built from: pyproject.toml without [tool.nanoapp] (the
-    manifest changes with every new parameter and needs no build), uv.lock and the source files
-    inside the folder: one rebuilt under the same name leaves both as they were. None when any
-    cannot be read."""
-    project = _project(Path(folder))
+    manifest changes with every new parameter and needs no build), uv.lock and the files it
+    installs from inside the folder: one rebuilt under the same name may leave both as they
+    were. None when any cannot be read."""
     try:
-        lock_file_bytes = (Path(folder) / "uv.lock").read_bytes()
+        return _needs(Path(folder))
     except OSError:
         return None
+
+
+def _needs(folder: Path) -> str | None:
+    """`needs`, saying which file cannot be read."""
+    project = _project(folder)
+    lock_file_bytes = (folder / "uv.lock").read_bytes()
     if not project:
         return None
     tool = project.get("tool")
@@ -338,23 +385,26 @@ def needs(folder: Path) -> str | None:
             del project["tool"]
     text = json.dumps(project, sort_keys=True, default=str)
     digest = hashlib.sha256(text.encode() + b"\0" + lock_file_bytes)
-    try:
-        for *_, file in _inside_files(folder):
-            digest.update(_file_hash(file).encode())
-    except OSError:
-        return None
+    folder = resolved(folder)
+    for local in _local(folder):
+        for file in local.files:
+            inside = Path(os.path.normpath(folder / file))
+            if not os.path.isabs(file) and inside.is_relative_to(folder):
+                digest.update(_file_hash(inside).encode())
     return digest.hexdigest()
 
 
 def is_current(folder: Path) -> bool:
-    """True when the environment exists and was built from the present files."""
-    if not python_path(folder).exists():
-        return False
+    """True when the environment exists and was built from the present files. For an
+    author's plugin ask it of the copy: the folder's own `.venv` is not what the app uses."""
     wanted = needs(folder)
     if wanted is None:
         return False
+    env = env_path(folder, wanted)
+    if not _interpreter(env).exists():
+        return False
     try:
-        return _stamp_path(folder).read_text(encoding="utf-8").strip() == wanted
+        return (env / _STAMP).read_text(encoding="utf-8").strip() == wanted
     except OSError:
         return False
 
@@ -503,6 +553,16 @@ def ensure(
         return _ensure(plugin, folder, uv, python, offline, timeout, stop, progress)
 
 
+@contextlib.contextmanager
+def _told(plugin: str) -> Iterator[None]:
+    """What the disk refuses (a file held by another program, unreadable, gone) is told."""
+    try:
+        yield
+    except OSError as error:
+        said = f"The environment of plugin {plugin} could not be written."
+        raise EnvironmentProblem(plugin, "not-written", said, str(error)) from None
+
+
 def lock(
     plugin: str,
     home: Path,
@@ -515,21 +575,48 @@ def lock(
 ) -> None:
     """`uv lock` in the author's folder `home`: the one file the app writes there."""
     home = Path(home).resolve()
-    _refuse_outside_copy(plugin, home)
-    command = [uv or find_uv(), "lock", "--color", "never", "--project", str(home)]
-    command += ["--python", python] if python is not None else []
-    command += ["--offline"] if offline else []
-    try:
-        locked = (home / "uv.lock").read_bytes()
-    except OSError:
-        locked = b""
-    # uv keeps the old hash of a file rebuilt under the same name unless told to upgrade it,
-    # and upgrading needs the other packages' metadata: only for a file that did change
-    for name, _, file in _inside_files(home):
-        if _file_hash(file).encode() not in locked:
-            command += ["--upgrade-package", name]
-    with _build_lock(home, plugin, stop):
-        _uv(plugin, command, home, _clean_environ(), timeout, stop, None)
+    with _told(plugin):
+        _refuse_outside_copy(plugin, home)
+        command = [uv or find_uv(), "lock", "--color", "never", "--project", str(home)]
+        command += ["--python", python] if python is not None else []
+        command += ["--offline"] if offline else []
+        flags, pins = _upgrades(home)
+        with _build_lock(home, plugin, stop):
+
+            def run(*more: str) -> None:
+                env = _clean_environ()
+                _uv(plugin, [*command, *more], home, env, timeout, stop, None)
+
+            try:
+                run(*flags, *pins)
+            except EnvironmentProblem as error:
+                if not pins or error.cause != "build-failed" or error.timeout:
+                    raise
+                run(*flags)  # the pyproject.toml no longer takes the pinned version
+        _refuse_locked(plugin, home)
+
+
+def _upgrades(home: Path) -> tuple[list[str], list[str]]:
+    """What makes `uv lock` read again a file rebuilt under the same name: it keeps the old
+    hash and dependencies unless told to upgrade the package. For a file named by path, only
+    when uv.lock lacks its hash (upgrading needs the other packages' metadata). A local
+    registry records none, so its packages are upgraded at their version; those pins are
+    second, to be dropped when pyproject.toml now asks for another."""
+    local, flags, pins = _local(home), [], []
+    if not local:
+        return flags, pins
+    locked = (home / "uv.lock").read_bytes()
+    for one in local:
+        if one.kind == "path":
+            file = home / one.place
+            if file.is_file() and _file_hash(file).encode() not in locked:
+                flags += ["--upgrade-package", one.name]
+        elif one.kind == "registry":
+            # two versions under markers: two pins would contradict each other
+            single = len({o.version for o in local if o.name == one.name}) == 1
+            pin = f"{one.name}=={one.version}" if single else one.name
+            pins += ["--upgrade-package", pin]
+    return flags, pins
 
 
 def prepare(
@@ -549,65 +636,68 @@ def prepare(
     back into it or beside it. Raises ChangedMeanwhile when the folder no longer fits the copy,
     else what `ensure` raises.
     """
-    _refuse_outside_copy(plugin, copy.home)
-    target = env_path(copy.folder)
-    with (
-        _build_lock(target, plugin, stop),
-        _between_apps(target, plugin, stop) as held,
-    ):
-        if not is_current(copy.folder):
-            wanted = needs(copy.folder)
-            if wanted is None:
-                raise _lock_missing(plugin, copy.home)
+    with _told(plugin):
+        _refuse_outside_copy(plugin, copy.home)
+        _refuse_locked(plugin, copy.home)
+        target = env_path(copy.folder)
+        with (
+            _build_lock(target, plugin, stop),
+            _between_apps(target, plugin, stop, timeout) as held,
+        ):
+            if not is_current(copy.folder):
+                if not (copy.folder / "uv.lock").is_file():
+                    raise _lock_missing(plugin, copy.home)
+                wanted = _needs(copy.folder)
 
-            def fits() -> tuple:
-                with contextlib.suppress(OSError):
-                    info = (copy.home / "uv.lock").stat()
-                    return needs(copy.home) == wanted, info.st_mtime_ns, info.st_size
-                return (False,)
+                def fits() -> tuple:
+                    with contextlib.suppress(OSError):
+                        info = (copy.home / "uv.lock").stat()
+                        return (
+                            needs(copy.home) == wanted,
+                            info.st_mtime_ns,
+                            info.st_size,
+                        )
+                    return (False,)
 
-            before = fits()
-            if not before[0]:
-                raise ChangedMeanwhile(plugin)
-            # never stamped, so never given out: a build that was cut off, started over
-            if not (target / _STAMP).exists():
-                shutil.rmtree(target, onexc=make_writable)
-            # copied, not linked: an edit in the author's .venv would reach ours and uv's cache
-            flags = ["--no-install-project", "--no-editable", "--link-mode=copy"]
-            # or uv installs what it once built from that folder, edited since or not
-            for name, _ in _path_sources(copy.folder):
-                flags += ["--reinstall-package", name]
-            try:
-                _sync(
-                    plugin, copy.home, target, flags, uv, python, offline, timeout,
-                    stop, progress, held,
-                )  # fmt: skip
-            except EnvironmentProblem as error:
-                if error.cause != "cancelled" and fits() != before:
-                    raise ChangedMeanwhile(plugin) from None
-                raise
-            if fits() != before:
-                raise ChangedMeanwhile(plugin)
-            try:
+                before = fits()
+                if not before[0]:
+                    raise ChangedMeanwhile(plugin)
+                # never stamped, so never given out: a build that was cut off, started over
+                if not (target / _STAMP).exists():
+                    shutil.rmtree(target, onexc=make_writable)
+                # copied, not linked: an edit in the author's .venv would reach ours and uv's cache
+                flags = ["--no-install-project", "--no-editable", "--link-mode=copy"]
+                # or uv installs what it once built under that name, rebuilt since or not
+                for name in sorted({local.name for local in _local(copy.folder)}):
+                    flags += ["--reinstall-package", name]
+                try:
+                    _sync(
+                        plugin, copy.home, target, flags, uv, python, offline, timeout,
+                        stop, progress, held,
+                    )  # fmt: skip
+                except EnvironmentProblem as error:
+                    if error.cause != "cancelled" and fits() != before:
+                        raise ChangedMeanwhile(plugin) from None
+                    raise
+                if fits() != before:
+                    raise ChangedMeanwhile(plugin)
                 (target / _STAMP).write_text(wanted, encoding="utf-8")
-            except OSError as error:
-                said = f"The environment of plugin {plugin} could not be written."
-                raise EnvironmentProblem(
-                    plugin, "not-written", said, str(error)
-                ) from None
-        return _interpreter(target)
+            return _interpreter(target)
 
 
 @contextlib.contextmanager
 def _between_apps(
-    target: Path, plugin: str, stop: threading.Event | None
+    target: Path, plugin: str, stop: threading.Event | None, timeout: float
 ) -> Iterator[tuple[int, ...]]:
     """Hold environment ``target`` against another open app building it. Yields what uv
     inherits (not on Windows): one that outlives its app holds the environment until it ends."""
     target.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + timeout
     while (fd := lock_file(target.with_name(target.name + ".lock"))) is None:
         if (stop or threading.Event()).wait(_POLL):
             raise _cancelled(plugin)
+        if time.monotonic() >= deadline:
+            raise _timed_out(plugin, timeout)
     try:
         yield () if sys.platform == "win32" else (fd,)
     finally:
@@ -628,6 +718,14 @@ def _build_lock(
         yield
     finally:
         lock.release()
+
+
+def _timed_out(plugin: str, timeout: float, tail: str = "") -> EnvironmentProblem:
+    said = (
+        f"Building the environment of plugin {plugin} timed out after "
+        f"{timeout:g} seconds.\n{tail}"
+    )
+    return EnvironmentProblem(plugin, "build-failed", said.rstrip(), tail, timeout)
 
 
 def _lock_missing(plugin: str, folder: Path) -> EnvironmentProblem:
@@ -746,15 +844,7 @@ def _uv(
         partial = exc.stderr
         if isinstance(partial, bytes):
             partial = partial.decode("utf-8", errors="replace")
-        tail = _tail(partial or "")
-        raise EnvironmentProblem(
-            plugin,
-            "build-failed",
-            f"Building the environment of plugin {plugin} timed out after "
-            f"{timeout:g} seconds.\n{tail}".rstrip(),
-            tail,
-            timeout,
-        ) from None
+        raise _timed_out(plugin, timeout, _tail(partial or "")) from None
     if done.returncode != 0:
         if _lock_outdated(done.stderr):
             raise EnvironmentProblem(
@@ -816,7 +906,7 @@ class _Build:
 
 
 class Builds:
-    """Builds environments for those who wait, one build per plugin at a time.
+    """Builds environments for those who wait, one build per plugin folder at a time.
 
     `wait` returns when the build is over; whoever waits can leave at any moment (by
     setting its `wake` event) without hurting the others. The build goes on while
@@ -826,7 +916,7 @@ class Builds:
     def __init__(self, **options: object):
         self._options = options
         self._lock = threading.Lock()
-        self._running: dict[str, _Build] = {}
+        self._running: dict[Path, _Build] = {}
 
     def wait(self, plugin: str, folder: Path, wake: threading.Event) -> Path:
         """The interpreter of `plugin`, once built; `wake` set earlier ends the wait.
@@ -834,16 +924,17 @@ class Builds:
         Raises what `ensure` raises, and EnvironmentProblem "cancelled" when `wake`
         was set before the build ended. The same event is also set when the build ends.
         """
+        folder = Path(folder)
         with self._lock:
-            build = self._running.get(plugin)
+            build = self._running.get(folder)
             fresh = build is None or build.stop.is_set()
             if fresh:
                 previous = build.thread if build is not None else None
                 build = _Build()
-                self._running[plugin] = build
+                self._running[folder] = build
                 build.thread = threading.Thread(
                     target=self._run,
-                    args=(plugin, Path(folder), build, previous),
+                    args=(plugin, folder, build, previous),
                     name=f"build-{plugin}",
                     daemon=True,
                 )
@@ -880,8 +971,8 @@ class Builds:
             build.error = exc
         with self._lock:
             build.done = True
-            if self._running.get(plugin) is build:
-                del self._running[plugin]
+            if self._running.get(folder) is build:
+                del self._running[folder]
             waiting = list(build.waiters)
         for wake in waiting:
             wake.set()

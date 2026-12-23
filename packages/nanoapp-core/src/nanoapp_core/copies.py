@@ -71,6 +71,11 @@ def show(home: Path, shown: Shown) -> None:
     _shown[resolved(home)] = shown
 
 
+def forget(home: Path) -> None:
+    """The plugin in `home` is gone: a folder made there again is read before it is shown."""
+    _shown.pop(resolved(home), None)
+
+
 def shown(home: Path) -> Shown | None:
     """What to use for the plugin in `home`; None: the folder as it is."""
     home = resolved(home)
@@ -129,7 +134,7 @@ def _files(home: Path) -> Iterator[tuple[str, Path, os.stat_result | None]]:
         with os.scandir(folder) as entries:
             found = sorted(entries, key=lambda entry: entry.name)
         for entry in found:
-            if entry.name.startswith(".") or entry.name == "__pycache__":
+            if environments.not_copied(Path(entry.path), False):
                 continue
             path, name = Path(entry.path), prefix + entry.name
             try:
@@ -143,10 +148,7 @@ def _files(home: Path) -> Iterator[tuple[str, Path, os.stat_result | None]]:
                     continue
                 raise
             if stat.S_ISDIR(info.st_mode):
-                linked = entry.is_symlink() or os.path.isjunction(path)
-                # egg-info is what `uv lock` leaves behind for a setuptools plugin
-                left_out = linked or entry.name.endswith(".egg-info")
-                if left_out or (path / "pyvenv.cfg").exists():
+                if environments.not_copied(path, True):
                     continue
                 folders.append((path, name + "/"))
                 name, info = name + "/", None

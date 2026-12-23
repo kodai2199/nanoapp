@@ -254,7 +254,7 @@ def test_builds_share_one_build_and_the_last_to_leave_stops_it(tmp_path, monkeyp
     for thread in threads:
         thread.start()
     deadline = time.monotonic() + WAIT
-    while len(builds._running.get("plug", environments._Build()).waiters) < 2:
+    while len(builds._running.get(tmp_path, environments._Build()).waiters) < 2:
         assert time.monotonic() < deadline
         time.sleep(0.005)
     wakes[0].set()  # one leaves: the build goes on

@@ -28,7 +28,7 @@ from nanoapp_core.plugins import environment_problem
 from nanoapp_core.store import lock_file, unlock
 
 from core_support.copies import files_of, fresh, script, write  # noqa: F401
-from core_support.envs import make_thing, needs_uv, version_in
+from core_support.envs import BUILD_SYSTEM, make_thing, needs_uv, version_in
 
 pytestmark = [needs_uv, pytest.mark.usefixtures("fresh")]
 
@@ -66,15 +66,6 @@ def snapshot(folder: Path) -> dict:
         name: ((folder / name).read_bytes(), (folder / name).stat().st_mtime_ns)
         for name in files_of(folder)
     }
-
-
-def test_relative_source_path(app, tmp_path):
-    home = make(tmp_path)
-    before = files_of(home)
-    python = prepare("plug", app.take(home), **HOW)
-    assert version_in(python) == "1.0.0"
-    assert python.is_relative_to(tmp_path / "data" / "envs")
-    assert files_of(home) == before
 
 
 def test_nothing_in_the_environment_points_at_the_authors_folders(app, tmp_path):
@@ -397,17 +388,21 @@ def by_hand(app: Copies, tmp_path: Path):
     return app.take(plugin(tmp_path / "mine" / "plug"))
 
 
-def test_prepare_copies_the_packages_into_the_environment(app, tmp_path, monkeypatch):
-    ran = []
-
-    def run(command, *args, **kwargs):
-        ran.extend(command)
-        raise FileNotFoundError
-
-    monkeypatch.setattr(environments, "_run", run)
-    with pytest.raises(EnvironmentProblem):
-        prepare("plug", by_hand(app, tmp_path))
-    assert "--link-mode=copy" in ran  # no edit in the author's .venv reaches ours
+def test_an_edit_in_the_authors_venv_does_not_reach_ours(app, tmp_path, monkeypatch):
+    monkeypatch.setenv("UV_LINK_MODE", "hardlink")  # uv's own choice on Windows
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "cache"))
+    home = make(tmp_path)
+    subprocess.run(
+        ["uv", "sync", "--offline", "--python", sys.executable],
+        cwd=home,
+        check=True,
+        capture_output=True,
+    )
+    python = prepare("plug", app.take(home), **HOW)
+    theirs = next((home / ".venv").rglob("thing/__init__.py"), None)
+    assert theirs is not None
+    theirs.write_text("VERSION = 'theirs'\n", encoding="utf-8")
+    assert version_in(python) == "1.0.0"
 
 
 def test_a_full_disk_at_the_stamp_is_told(app, tmp_path, monkeypatch):
@@ -496,23 +491,213 @@ def test_a_cancelled_build_frees_the_environment(app, tmp_path):
     unlock(fd)
 
 
-def build_wheel(tmp_path: Path, home: Path, code: str) -> None:
-    """`home/vendor/thing-1.0.0-...whl`, always under that name, holding VERSION = `code`."""
-    source = make_thing(tmp_path / f"build-{code}", "thing", "1.0.0")
+def build_dist(
+    tmp_path: Path, out: Path, code: str, kind: str = "wheel", needs: str = ""
+) -> None:
+    """A `thing` 1.0.0 holding VERSION = `code` in `out`, always under the same name."""
+    source = make_thing(
+        tmp_path / f"build-{code}-{len(list(tmp_path.iterdir()))}", "thing", "1.0.0"
+    )
     init = source / "src" / "thing" / "__init__.py"
     init.write_text(f'VERSION = "{code}"\n', encoding="utf-8")
+    text = (source / "pyproject.toml").read_text(encoding="utf-8")
+    text = text.replace("dependencies = []", f"dependencies = [{needs}]")
+    (source / "pyproject.toml").write_text(text, encoding="utf-8")
     subprocess.run(
-        ["uv", "build", "--wheel", "--offline", "--out-dir", home / "vendor", source],
+        ["uv", "build", f"--{kind}", "--offline", "--out-dir", out, source],
         check=True,
         capture_output=True,
     )
 
 
-def test_a_wheel_rebuilt_under_the_same_name_is_what_runs(app, tmp_path, monkeypatch):
+WHEEL = "thing-1.0.0-py3-none-any.whl"
+
+
+def uv_table(extra: str, dependencies: str = '"thing"') -> str:
+    return project(dependencies).replace("[tool.uv.sources]\n", extra)
+
+
+def find_links(at: str) -> str:
+    return uv_table(f"find-links = [{at!r}]\nno-index = true\n")
+
+
+def index(url: str, flat: bool = True) -> str:
+    kind = 'format = "flat"\n' if flat else ""
+    return uv_table(
+        f'[[tool.uv.index]]\nname = "v"\nurl = "{url}"\n{kind}'
+        '[tool.uv.sources]\nthing = { index = "v" }\n'
+    )
+
+
+def source(path: str) -> str:
+    return project('"thing"', f'thing = {{ path = "{path}" }}\n')
+
+
+def url(path: Path) -> str:
+    return project(f'"thing @ {path.as_uri()}"')
+
+
+def through_outside(home: Path) -> str:
+    """A folder beside the plugin that takes `thing` back from inside it."""
+    outer = make_thing(home.parent, "outer", "1.0.0")
+    text = (outer / "pyproject.toml").read_text(encoding="utf-8")
+    text = text.replace("dependencies = []", 'dependencies = ["thing"]')
+    text += '[tool.uv.sources]\nthing = { path = "../plug/lib" }\n'
+    (outer / "pyproject.toml").write_text(text, encoding="utf-8")
+    return project('"outer"', 'outer = { path = "../outer-1.0.0" }\n')
+
+
+# each: what pyproject.toml says, given the plugin's folder; where `thing` is built
+# there ("src": as a source folder), and the cause for refusing it (None: it runs)
+FORMS = {
+    "folder-url": (lambda h: url(h / "lib"), "lib:src", "source-inside"),
+    "folder-in-a-group": (
+        lambda h: project(
+            "", 'thing = { path = "lib" }\n[dependency-groups]\ndev = ["thing"]\n'
+        ),
+        "lib:src",
+        "source-inside",
+    ),
+    "folder-under-a-marker": (
+        lambda h: project(f""" "thing @ {(h / "lib").as_uri()} ; os_name == 'nt'" """),
+        "lib:src",
+        "source-inside",
+    ),
+    "folder-through-another": (through_outside, "lib:src", "source-inside"),
+    "wheel-path": (lambda h: source(f"vendor/{WHEEL}"), "vendor", None),
+    "sdist-path": (lambda h: source("vendor/thing-1.0.0.tar.gz"), "vendor:sdist", None),
+    "find-links": (lambda h: find_links("vendor"), "vendor", None),
+    "find-links-sdist": (lambda h: find_links("vendor"), "vendor:sdist", None),
+    "find-links-outside": (lambda h: find_links("../wh"), "../wh", None),
+    "flat-index": (lambda h: index("vendor"), "vendor", None),
+    "simple-index": (lambda h: index("idx", flat=False), "idx/thing", None),
+    "wheel-url": (lambda h: url(h / "vendor" / WHEEL), "vendor", "source-left-out"),
+    "wheel-absolute": (
+        lambda h: source((h / "vendor" / WHEEL).as_posix()),
+        "vendor",
+        "source-left-out",
+    ),
+    "find-links-absolute": (
+        lambda h: find_links((h / "vendor").as_posix()),
+        "vendor",
+        "source-left-out",
+    ),
+    "find-links-url": (
+        lambda h: find_links((h / "vendor").as_uri()),
+        "vendor",
+        "source-left-out",
+    ),
+    "find-links-left-out": (
+        lambda h: find_links(".wheels"),
+        ".wheels",
+        "source-left-out",
+    ),
+}
+
+
+@pytest.mark.parametrize("form", FORMS)
+def test_every_form_of_a_local_package(app, tmp_path, form):
+    pyproject, at, cause = FORMS[form]
+    at, _, kind = at.partition(":")
+
+    def plugin_of(who: str) -> Path:
+        home = tmp_path / who / "plug"
+        put(home, f"{who}-old")
+        write(home, {"pyproject.toml": pyproject(home)})
+        if at.startswith("idx"):
+            link = f'<a href="{WHEEL}">{WHEEL}</a>'
+            write(home, {f"{at}/index.html": link})
+        return home
+
+    def put(home: Path, code: str) -> None:
+        if kind == "src":
+            shutil.rmtree(home / at, ignore_errors=True)
+            make_thing(home, "thing", "1.0.0").rename(home / at)
+        else:
+            build_dist(tmp_path, home / at, code, kind or "wheel")
+
+    def read(home: Path) -> tuple[str, Path]:
+        copy = app.take(home)
+        if not is_current(copy.folder):  # as a reading does
+            lock("plug", home, **HOW)
+            copy = app.take(home)
+        return version_in(prepare("plug", copy, **HOW)), env_path(copy.folder)
+
+    home = plugin_of("alice")
+    if cause:
+        with pytest.raises(EnvironmentProblem) as problem:
+            lock("plug", home, **HOW)
+            prepare("plug", app.take(home), **HOW)
+        assert problem.value.cause == cause and problem.value.detail
+        return
+    first, env = read(home)
+    assert first == "alice-old"
+    before = needs(home)
+    put(home, "alice-new")
+    if at.startswith(".."):  # outside: not watched; the next build takes it
+        shutil.rmtree(env)
+    else:
+        assert needs(home) != before
+    assert read(home)[0] == "alice-new"
+    other, its = read(plugin_of("bob"))
+    assert other == "bob-old" and its != env_path(app.take(home).folder)
+
+
+def test_a_rebuilt_wheel_that_needs_more_gets_it(app, tmp_path):
+    home = write(tmp_path / "plug", {"pyproject.toml": find_links("vendor")})
+    build_dist(tmp_path, home / "vendor", "old")
+    lock("plug", home, **HOW)
+    extra = make_thing(tmp_path, "extra", "1.0.0")
+    subprocess.run(
+        ["uv", "build", "--wheel", "--offline", "--out-dir", home / "vendor", extra],
+        check=True,
+        capture_output=True,
+    )
+    build_dist(tmp_path, home / "vendor", "new", needs='"extra"')
+    lock("plug", home, **HOW)
+    assert 'name = "extra"' in (home / "uv.lock").read_text(encoding="utf-8")
+    # and a requirement the pinned version does not fit is still locked
+    newer = make_thing(tmp_path, "thing", "2.0.0")
+    subprocess.run(
+        ["uv", "build", "--wheel", "--offline", "--out-dir", home / "vendor", newer],
+        check=True,
+        capture_output=True,
+    )
+    (home / "pyproject.toml").write_text(
+        find_links("vendor").replace('"thing"', '"thing==2.0.0"'), encoding="utf-8"
+    )
+    lock("plug", home, **HOW)
+    assert 'version = "2.0.0"' in (home / "uv.lock").read_text(encoding="utf-8")
+
+
+def test_a_lock_file_that_is_out_of_date_refuses_nothing(tmp_path):
+    home = write(tmp_path / "plug", {"pyproject.toml": project("")})
+    stale = (
+        'version = 1\nrequires-python = ">=3.11"\n[[package]]\nname = "thing"\n'
+        'version = "1.0.0"\nsource = { directory = "lib" }\n'
+    )
+    write(home, {"uv.lock": stale, "lib/x": ""})
+    lock("plug", home, **HOW)
+
+
+def test_the_plugin_itself_is_not_its_own_source(app, tmp_path):
+    build = (
+        '[project]\nname = "plug"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'
+        "dependencies = []\n" + BUILD_SYSTEM
+    )
+    home = write(
+        tmp_path / "plug", {"pyproject.toml": build, "src/plug/__init__.py": ""}
+    )
+    lock("plug", home, **HOW)
+    assert prepare("plug", app.take(home), **HOW).is_file()
+
+
+def test_a_wheel_rebuilt_under_the_same_name_keeps_a_plain_lock(
+    app, tmp_path, monkeypatch
+):
     home = tmp_path / "plug"
-    build_wheel(tmp_path, home, "old")
-    wheel = "vendor/thing-1.0.0-py3-none-any.whl"
-    write(home, {"pyproject.toml": project('"thing"', f'thing={{path="{wheel}"}}\n')})
+    build_dist(tmp_path, home / "vendor", "old")
+    write(home, {"pyproject.toml": source(f"vendor/{WHEEL}")})
     ran, real = [], environments._run
 
     def run(command, *args, **kwargs):
@@ -520,15 +705,77 @@ def test_a_wheel_rebuilt_under_the_same_name_is_what_runs(app, tmp_path, monkeyp
         return real(command, *args, **kwargs)
 
     monkeypatch.setattr(environments, "_run", run)
-
-    def read() -> str:
-        lock("plug", home, **HOW)
-        return version_in(prepare("plug", app.take(home), **HOW))
-
-    assert read() == "old"
+    lock("plug", home, **HOW)
     before = needs(home)
-    lock("plug", home, **HOW)  # nothing rebuilt: the plain `uv lock`, as before
+    lock("plug", home, **HOW)  # nothing rebuilt: the plain `uv lock`
     assert "--upgrade-package" not in ran[-1] and needs(home) == before
-    build_wheel(tmp_path, home, "new")
-    assert needs(home) != before  # what tells a reading to lock and build again
-    assert read() == "new"
+
+
+@pytest.mark.parametrize("call", ["lock", "prepare"])
+def test_what_the_disk_refuses_is_told(app, tmp_path, monkeypatch, call):
+    home = plugin(tmp_path / "plug")
+    copy = app.take(home)
+
+    def refuse(*args, **kwargs):
+        raise PermissionError("locked by another program")
+
+    monkeypatch.setattr(environments, "_build_lock", refuse)
+    with pytest.raises(EnvironmentProblem) as problem:
+        if call == "lock":
+            lock("plug", home)
+        else:
+            prepare("plug", copy)
+    assert problem.value.cause == "not-written"
+    assert "locked by" in problem.value.detail
+    assert words(environment_problem(problem.value))["it"]
+
+
+def test_the_wait_for_another_apps_build_ends_with_the_time(app, tmp_path):
+    copy = by_hand(app, tmp_path)
+    env_path(copy.folder).parent.mkdir(parents=True)
+    held = lock_file(Path(f"{env_path(copy.folder)}.lock"))
+    with pytest.raises(EnvironmentProblem) as problem:
+        prepare("plug", copy, timeout=0.3)
+    assert problem.value.cause == "build-failed" and problem.value.timeout == 0.3
+    unlock(held)
+
+
+def test_a_folder_made_again_is_not_offered_the_old_copy(app, tmp_path):
+    home = plugin(tmp_path / "mine" / "plug")
+    copies.only_copies(lambda _: True)
+    copies.show(home, copies.Shown(app.take(home), None))
+    shutil.rmtree(home)
+    copies.forget(home)
+    assert copies.shown(plugin(home)).copy is None
+
+
+def test_a_file_that_goes_while_it_is_copied_is_taken_again(app, tmp_path, monkeypatch):
+    home = plugin(tmp_path / "mine" / "plug")
+    real, gone = copies._read, []
+
+    def read(path, limit):
+        if not gone:  # an editor saves by renaming
+            gone.append(path)
+            raise FileNotFoundError(path)
+        return real(path, limit)
+
+    monkeypatch.setattr(copies, "_read", read)
+    assert (app.take(home).folder / "pyproject.toml").is_file()
+
+
+def test_another_apps_tidy_never_takes_a_folder_being_made(app, tmp_path, monkeypatch):
+    real, others = copies.lock_file, []
+
+    def lock_of_the_new_folder(path, **kwargs):
+        if path.name == "lock" and path.parent != app._all and not others:
+            # the folder is there, its lock not yet: another app tidies now
+            others.append(threading.Thread(target=app.tidy, args=([],), daemon=True))
+            others[0].start()
+            others[0].join(0.5)
+        return real(path, **kwargs)
+
+    monkeypatch.setattr(copies, "lock_file", lock_of_the_new_folder)
+    made = Copies(tmp_path / "data")
+    others[0].join(30)
+    assert made.take(plugin(tmp_path / "mine" / "plug")).folder.is_dir()
+    made.close()

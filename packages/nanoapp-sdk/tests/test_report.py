@@ -64,3 +64,16 @@ def test_a_declaration_names_its_place_once(tmp_path):
     )
     said = report(tmp_path, code)[0][-1]["mistake"]
     assert said.startswith("exp.py:") and said.count("exp.py") == 1, said
+
+
+def test_a_declaration_under_src_keeps_its_folder(tmp_path):
+    (tmp_path / "src" / "lib").mkdir(parents=True)
+    code = NOISY[: NOISY.index("print(")].replace("import os\n", "") + (
+        '@experiment(name="Demo", columns={})\ndef demo(run):\n    pass\n'
+    )
+    (tmp_path / "src" / "lib" / "__init__.py").write_text("")
+    (tmp_path / "src" / "lib" / "deep.py").write_text(code, encoding="utf-8")
+    said = report(tmp_path, "import sys\nsys.path.append('src')\nimport lib.deep\n")[0][
+        -1
+    ]["mistake"]
+    assert said.startswith("src/lib/deep.py:") and said.count("deep.py") == 1, said

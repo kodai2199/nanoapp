@@ -764,6 +764,58 @@ def test_a_driver_found_only_by_describing_runs_once(watched, tmp_path, start):
     assert seen.reader.state(home) == "ready" and seen.reader.drivers() == []
 
 
+def dynamic(tmp_path: Path, mark: Path) -> Path:
+    body = DRIVER[DRIVER.index("@instrument") :].replace("@instrument", "@make")
+    return box(tmp_path / "plug", mark, DYNAMIC + body).resolve()
+
+
+def test_a_failed_description_keeps_the_driver_remembered(watched, tmp_path):
+    mark = tmp_path / "imported"
+    home = dynamic(tmp_path, mark)
+    seen = watched(home)
+    seen.until(home, "new")
+    good = (home / "exp.py").read_text()
+    (home / "exp.py").write_text("x = (\n")
+    seen.changes.get(timeout=WAIT)  # "reading"
+    seen.changes.get(timeout=WAIT)  # over
+    failed = seen.reader.read_drivers([home], threading.Event())[home]
+    assert failed.problem.code == "plugin-mistake"
+    write(home, {"exp.py": good + "\n"})
+    seen.changes.get(timeout=WAIT)
+    seen.changes.get(timeout=WAIT)
+    assert mark.read_text() == "x"
+
+
+def test_read_drivers_alone_remembers_the_driver(app, tmp_path):
+    mark = tmp_path / "imported"
+    home = dynamic(tmp_path, mark)
+    reader = Reader(app, lambda: [home], lambda _: None, **HOW)
+    reader.read_drivers([home], threading.Event())  # the watcher never saw it
+    assert mark.read_text() == "x" and copies.shown(home) is None
+    write(home, {"note.txt": "y"})
+    for _ in range(3):
+        reader._look()
+    for thread in reader._threads:
+        thread.join(WAIT)
+    reader.close()
+    assert mark.read_text() == "x"
+
+
+def test_an_offline_failure_is_not_kept_for_a_copy(app, home, monkeypatch):
+    """The copy is the same after an undo; whether its environment can be made is not."""
+    real = environments.prepare
+
+    def offline(*args, **options):
+        raise environments.EnvironmentProblem(
+            "plug", "build-failed", "no", network="no-connection"
+        )
+
+    monkeypatch.setattr(environments, "prepare", offline)
+    assert read(app, home, **HOW).problem is not None
+    monkeypatch.setattr(environments, "prepare", real)
+    assert read(app, home, **HOW).problem is None
+
+
 def test_a_folder_that_cannot_be_read_is_tried_again_less_often(app, home, monkeypatch):
     real, tried, look = app.take, [], [0]
 
@@ -979,14 +1031,6 @@ def test_a_manifest_away_at_reconnect_is_still_read(watched, tmp_path):
     with seen.reader._lock:  # the watcher cannot forget it meanwhile
         seen.reader._homes = lambda: []
         assert list(seen.reader.read_drivers([home], stop)) == [home]
-
-
-def test_an_endless_helper_is_named(app, tmp_path):
-    files = {"helper.py": "x = 1\nwhile True:\n    pass\n"}
-    home = plugin(tmp_path / "plug", "import helper\n" + EXPERIMENT)
-    shown = read(app, write(home, files), timeout=1.5, **HOW)
-    assert shown.problem.code == "plugin-endless"
-    assert shown.problem.facts["file"] == "helper.py"
 
 
 @linux

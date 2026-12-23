@@ -208,13 +208,6 @@ def _sync(
         while code is None and not stop.is_set() and time.monotonic() < deadline:
             with contextlib.suppress(subprocess.TimeoutExpired):
                 code = process.wait(_POLL)
-        if (
-            code is None and not stop.is_set()
-        ):  # too long: it says where it is, and ends
-            with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-                process.stdin.write(b"?")
-                process.stdin.flush()
-                process.wait(2.0)
     finally:
         _end_tree(process)
         for reader, seconds in zip(readers, (5.0, 0.5), strict=True):
@@ -251,7 +244,7 @@ def _describe(
     def mistake(text: str) -> Problem:
         return Problem("plugin-mistake", {"text": author_text(text, copy)})
 
-    where = said.get("stuck") or _file_of(copy, said.get("loading", ""))
+    where = _file_of(copy, said.get("loading", ""))
     if said.get("protocol", PROTOCOL) > PROTOCOL:
         return Problem("sdk-new", {})
     if said.get("protocol", PROTOCOL) < PROTOCOL or (
@@ -396,8 +389,6 @@ def _reading(
             result.problem = Problem("plugin-reading", {"plugin": plugin})
         else:
             result.problem = environment_problem(error)
-            if result.copy:
-                _outcomes[result.copy.folder] = result.problem
     except Refused as error:
         result.problem = error.problem
     except OSError as error:

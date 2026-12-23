@@ -213,10 +213,17 @@ def _start(data: Path, home: Path):
     return other, Path(other.stdout.readline().strip())
 
 
+def _kill(app, folder: Path) -> None:
+    """End `app` and wait until the system has let its lock go: on Windows a moment later (the
+    interpreter of a virtual environment is a child of the program killed here)."""
+    app.kill()
+    app.wait()
+    unlock(lock_file(folder.parents[1] / "lock", wait=True))
+
+
 def test_killed_app_is_tidied(tmp_path, home):
     other, folder = _start(tmp_path / "data", home)
-    other.kill()
-    other.wait()
+    _kill(other, folder)
     assert folder.is_dir()
     app = Copies(tmp_path / "data")
     app.tidy([home])
@@ -306,8 +313,7 @@ def test_a_folder_that_cannot_be_moved_is_left_for_the_next_start(
     tmp_path, home, monkeypatch
 ):
     other, folder = _start(tmp_path / "data", home)
-    other.kill()
-    other.wait()
+    _kill(other, folder)
     app = Copies(tmp_path / "data")
 
     def refuse(*_):

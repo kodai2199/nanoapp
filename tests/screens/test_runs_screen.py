@@ -456,6 +456,8 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
     screen = runs_screen(swept)
     shown = screen.shown
     experiments = shown.bridges.experiments
+    # a read of the real offers under way would put them back in place of these
+    until(lambda: not (experiments._timer.isActive() or experiments.launching()))
     experiments.offers = []
     experiments.offersChanged.emit()
     shown.settle()

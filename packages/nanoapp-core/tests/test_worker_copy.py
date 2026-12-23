@@ -160,7 +160,7 @@ def test_windows_path_replaced_in_json(shape):
         lambda p: p + ".log",
         lambda p: p.rsplit("/", 1)[0] + "/other",  # the hash folder, as in sys.path
         lambda p: Path(p).as_uri(),
-        lambda p: quote(p),
+        lambda p: quote(p, "/:"),
         lambda p: ascii(p),
     ],
 )

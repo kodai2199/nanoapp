@@ -345,6 +345,7 @@ def test_a_walk_dropped_while_it_is_looked_at_sends_nothing(
             if sys._getframe(1).f_code.co_name == "_walk_round":
                 agent.walks.pop(role, None)  # as a zero does
                 dropped.append(role)
+                return 0.0  # it is due now
             return super().get(role, default)
 
     monkeypatch.setattr(agent, "due", Due(agent.due))

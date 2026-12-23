@@ -9,7 +9,7 @@ import traceback
 from collections.abc import Callable, Mapping, Sequence
 
 from nanoapp_sdk.errors import LimitError
-from nanoapp_sdk.kinds import Stepper, pace, paced_by, usable_level
+from nanoapp_sdk.kinds import BeyondBound, Stepper, pace, paced_by, usable_level
 from nanoapp_sdk.spec import KindSpec
 from nanoapp_sdk.wire import Call, RunBegin, RunEnd
 
@@ -36,11 +36,6 @@ def _why(error: BaseException) -> Problem:
     if isinstance(error, InstrumentLost):
         return error.reason or Problem("not-connected", {"instrument": error.name})
     return said(error)
-
-
-class _BeyondBound(LimitError):
-    """A zero finds the channel past its bound: the SDK's bounded setter would refuse
-    every step, so the core sends none and leaves it to the worker's `safe`."""
 
 
 class _Walk:
@@ -646,7 +641,7 @@ class Walks(Part):
             reason = _why(error)
             with a.plock:
                 a.walk_errors[role] = reason
-                if isinstance(error, _BeyondBound):
+                if isinstance(error, BeyondBound):
                     a.beyond.add(role)
                 if walk.zero or a.zero_active:
                     a.zero_failed.setdefault(role, reason)
@@ -657,33 +652,25 @@ class Walks(Part):
         setting, _, method = kind.setting
         limits = walk.limits
         if walk.plan is None:
-            known = a.last_set.get(role)
-            read = known is None
-            if read and kind.level is None:
+            start = known = a.last_set.get(role)
+            if known is None and kind.level is None:
                 raise RuntimeError(f"{kind.name} declares no level to start from")
-            # a walk to zero goes down wherever the channel is; any other keeps the bound
-            bound = None if walk.state == "stopping" else limits.get(kind.bound)
-            words = dict(
-                who=f"{kind.level}() ",
-                unit=kind.setting[1],
-                name=setting,
-                bound=kind.bound or "",
-            )
-            try:
-                # the worker says where from: it knows what a set that raised may
-                # have left, and reads the level only when nothing was ever set
-                start = self.call(a, role, "_start", walk.target, known)
-                if read:
-                    raw, start = start, usable_level(start, bound, **words)
-                    if walk.zero:
-                        try:
-                            usable_level(raw, limits.get(kind.bound), **words)
-                        except LimitError as past:
-                            raise _BeyondBound(*past.args) from None
-            except LimitError as error:
-                # nothing sent: level unknown
-                self.lose_unknown(a, role, _why(error))
-                raise
+            # read as a new run would; a set point once known stays (`level`: the sample)
+            if kind.level is not None and (known is None or kind.zeroable):
+                value = self.call(a, role, "_look")  # refused: nothing is lost
+                stop = walk.state == "stopping" and not walk.zero  # it goes down anyway
+                try:
+                    start = usable_level(
+                        value,
+                        None if stop else limits.get(kind.bound),
+                        who=f"{kind.level}() ",
+                        unit=kind.setting[1],
+                        name=setting,
+                        bound=kind.bound or "",
+                    )
+                except LimitError as error:  # nothing sent: level unknown
+                    self.lose_unknown(a, role, _why(error))
+                    raise
             try:
                 walk.plan = Stepper(
                     start,
@@ -693,11 +680,13 @@ class Walks(Part):
                     unit=kind.setting[1],
                 )
             except LimitError as error:  # never shortened into a jump
-                if read:
+                if known is None:
                     self.lose_unknown(a, role, _why(error))
                 raise
         plan = walk.plan
-        if plan.delta == 0 and plan.done == 0:  # already there: nothing to send
+        believed = a.last_set.get(role, self._channels.out_of(role))
+        sure = not self._channels.is_lost(role) and believed in (None, plan.start)
+        if plan.delta == 0 and plan.done == 0 and sure:  # already there: send nothing
             a.last_set[role] = walk.target
             self._channels.set_out(role, walk.target)
             if walk.takes_over or walk.target == self._channels.zero_of(role):
@@ -728,9 +717,12 @@ class Walks(Part):
     def lose_unknown(self, a: _Agent, role: str, why: Problem) -> None:
         """A set or `safe` failed: the channel's level is not known, so it is not safe and is not
         believed where it was. A zero that reaches it clears it (`_set_out`)."""
+        binding = a.bindings.get(role)
         with self._lock:
             self._channels.lose_unknown(role, why)
-        a.last_set.pop(role, None)
+        # a set point keeps its last value: it does not restart from the sample
+        if not binding or self._channels.kind_for(role, binding["kind"]).zeroable:
+            a.last_set.pop(role, None)
         self._notify.mark("roles", "zero", "ready")
 
     def set(self, role: str, text: str) -> None:

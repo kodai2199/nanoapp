@@ -59,7 +59,8 @@ def judge(rig, folder, then, before, register, clamp=None):
     assert all(b <= a + 1e-9 for a, b in zip(away, away[1:])), trace
     assert filemeter.last(folder)["a"] == target, trace
     channels = rig.live.channels
-    assert not channels.is_lost("m:a")
+    # only a zero takes the mark away; a set says where the channel is
+    assert target != 0.0 or not channels.is_lost("m:a")
     assert clamp is not None or channels.out_of("m:a") == target
 
 
@@ -220,7 +221,7 @@ def pokes(bundle, volts):
     run(
         bundle,
         Request(
-            "keeps:keeps:meter_pokes", {"volts": volts}, roles={"meter": Pick("m:a")}
+            "keeps:keeps:meter_pokes", {"volts": volts}, roles={"poked": Pick("m:a")}
         ),
     )
 

@@ -103,7 +103,10 @@ class Zeroing(Part):
                     Safe(run=a.run_id),
                     quiet=self._call_timeout(a),
                 )
-                results = reply.get("results") if isinstance(reply, dict) else None
+                reply = reply if isinstance(reply, dict) else {}
+                results, left = reply.get("results"), dict(reply.get("left") or {})
+                for role, item in (reply.get("kept") or {}).items():  # keep-only kinds
+                    left[role] = item.get("value")
                 for role, message in (results or {}).items():
                     binding = a.bindings.get(role)
                     if message:
@@ -111,10 +114,14 @@ class Zeroing(Part):
                         self._unmade(a, role, failed.setdefault(role, why))
                     elif binding is not None:
                         if self._channels.kind_for(role, binding["kind"]).zeroable:
+                            zero = self._channels.zero_of(role, binding["kind"])
                             if role not in failed:  # a failed walk stays flagged
-                                zero = self._channels.zero_of(role, binding["kind"])
-                                self._walks.level_known(a, role, zero)
-                                self._channels.set_out(role, zero)
+                                if left.get(role) == zero:
+                                    self._walks.level_known(a, role, zero)
+                                    self._channels.set_out(role, zero)
+                                else:
+                                    why = failed[role] = Problem("level-unknown")
+                                    self._unmade(a, role, why)
                             self._channels.clear_kept(
                                 role
                             )  # the run's keep is over either way

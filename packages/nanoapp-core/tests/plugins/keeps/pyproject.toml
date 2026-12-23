@@ -332,7 +332,7 @@ kind = "experiment"
 format = 4
 name = "Meter pokes"
 roles = [
-  { name = "meter", kind = "DCMeter", methods = ["meter_voltage", "end_meter", "set_voltage", "measure_voltage"] },
+  { name = "poked", kind = "DCMeter", methods = ["meter_voltage", "end_meter", "set_voltage", "measure_voltage"] },
 ]
 columns = [
   { name = "v", unit = "V", label = "V" },

@@ -688,7 +688,7 @@ class Channels(Part):
         """Instrument `name` is back. No zero walks a kind that only keeps, so what was
         lost on one is from now on kept, at a level not known."""
         for role in self.roles_on(name):
-            if role in self._lost and not self.kind_for(role).zeroable:
+            if role in self._lost and self.keep_only(role):
                 del self._lost[role]
                 self._lost_why.pop(role, None)
                 self._zeroing.drop_not_safe(role)

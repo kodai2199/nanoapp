@@ -966,7 +966,7 @@ def test_run_with_data_refuses_a_value_beyond_the_limit_the_project_saved(
 
 def test_run_is_not_refused_for_a_limit_of_another_kind(env, tmp_path):
     path = write_instruments(tmp_path, {**LIMITS, "max_edge": 1.0})
-    path.write_text(path.read_text() + 'meter = "m:a"\n', encoding="utf-8")
+    path.write_text(path.read_text() + 'poked = "m:a"\n', encoding="utf-8")
     argv = ("run", "keeps:keeps:meter_pokes", *common(path))
     code, _, err = cli_run(env, *argv)
     assert code == 0, err

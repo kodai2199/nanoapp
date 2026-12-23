@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from nanoapp_core import experiments, plugins
 from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.live.channels import Channels
+from nanoapp_sdk.wire import Safe
 from core_support import live
 from core_support.kept import exp
 from core_support.lend import BOTH, until
@@ -218,6 +219,16 @@ def test_zero_walks_to_the_kinds_own_zero(make_rig, tmp_path, monkeypatch):
 
         monkeypatch.setattr(Channels, name, own_zero)
     instruments_ = two_rig(make_rig, tmp_path)
+    instruments = instruments_.live.connections.instruments
+    ask = instruments.ask
+
+    def own_reply(name, message, **kwargs):  # the driver's zero is the same one
+        reply = ask(name, message, **kwargs)
+        if isinstance(message, Safe):
+            reply["left"] = dict.fromkeys(reply.get("left", ()), 0.25)
+        return reply
+
+    monkeypatch.setattr(instruments, "ask", own_reply)
     assert instruments_.role("gate").zero == 0.25
     instruments_.live.walks.set("gate", "1.0")
     instruments_.wait_until(

@@ -507,6 +507,10 @@ it = "{role} accetta al massimo {max} canali; gli strumenti ne danno {have}"
 en = "{role} needs at least {min} channels; the instruments give {have}"
 it = "{role} richiede almeno {min} canali; gli strumenti ne danno {have}"
 
+[level-unknown]
+en = "Its level is not known: a command to it failed."
+it = "Il suo livello non è noto: un comando è fallito."
+
 [lost]
 en = "Its instrument was lost while it was not at zero."
 it = "Lo strumento è andato perso mentre il canale non era a zero."

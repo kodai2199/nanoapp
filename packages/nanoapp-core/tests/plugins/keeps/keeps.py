@@ -15,10 +15,10 @@ class DCMeter(kinds.Kind):
 
 
 @experiment(name="Meter pokes", columns={"v": "V"})
-def meter_pokes(run, meter: DCMeter, volts: float = Param(0.1)):
+def meter_pokes(run, poked: DCMeter, volts: float = Param(0.1)):
     try:
         if volts:
-            meter.set_voltage(volts)
+            poked.set_voltage(volts)
     except Exception:
         pass
     run.emit(v=0.0)

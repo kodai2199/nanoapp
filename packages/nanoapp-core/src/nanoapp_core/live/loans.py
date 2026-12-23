@@ -520,10 +520,10 @@ class Loans(Part):
         """The run does not know the channel's level. A kind a zero can walk is not safe
         until one reaches it; a kind that only keeps is kept, at a level not known."""
         kind = self._channels.kind_for(role)
-        if kind.zeroable:
-            self._channels.lose_unknown(role, Problem("lost"))
-        elif kind.setting is not None:
+        if kind.setting and self._channels.keep_only(role):
             self._channels.keep_unknown(role, kind.setting[1], run)
+        else:  # nothing for a kind with no setting
+            self._channels.lose_unknown(role, Problem("level-unknown"))
 
     def _finish_loan(self, loan: _Lent) -> None:
         try:

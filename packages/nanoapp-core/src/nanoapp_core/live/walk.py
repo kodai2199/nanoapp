@@ -487,6 +487,11 @@ class Walks(Part):
                 a.beginning = False
             self._loans.check_paused()
 
+    def forget_refusal(self, a: _Agent) -> None:
+        """The link went: a run refused as it did is asked again of the next one."""
+        a.failed = None
+        a.run_error = None
+
     def drop_run(self, a: _Agent, *, polite: bool) -> None:
         if a.run_id is None:
             return

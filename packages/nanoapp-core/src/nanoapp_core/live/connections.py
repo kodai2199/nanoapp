@@ -312,6 +312,7 @@ class Connections(Part):
         try:
             with agent.lock:  # end the run: one on the next worker must not be this one
                 self._walks.drop_run(agent, polite=True)
+                self._walks.forget_refusal(agent)
         finally:
             self._walks.parted(agent)
         if agent.want:  # a connect was asked while this one was on its way

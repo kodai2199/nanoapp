@@ -5,6 +5,7 @@ import threading
 import pytest
 from nanoapp_core.errors import Refused
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.wire import RunBegin
 
 from core_support import live as support
 from core_support.lend import refused
@@ -121,3 +122,29 @@ def test_close_with_a_disconnect_on_its_way(make_rig, tmp_path, monkeypatch, whi
     let_go.set()
     assert done.wait(support.WAIT)
     assert rig.live.pids() == []
+
+
+def test_a_run_refused_by_a_link_going_down_is_asked_again_once_reconnected(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = two_meters(make_rig, tmp_path, roles=project(gate=GATE))
+    rig.connected("m1")
+    c, agent = rig.live.connections, rig.live.walks.agents["m1"]
+    rig.wait_until(lambda v: agent.run_id is not None, what="the run")
+    c.disconnect("m1")
+    rig.wait_until(lambda v: agent.ops == 0, what="off")
+    real = c.instruments.ask
+
+    def refuse_once(name, call):
+        if isinstance(call, RunBegin):
+            monkeypatch.setattr(c.instruments, "ask", real)
+            raise RuntimeError("the link went down")
+        return real(name, call)
+
+    monkeypatch.setattr(c.instruments, "ask", refuse_once)
+    c.connect("m1")
+    rig.wait_until(lambda v: agent.failed is not None, what="refused")
+    c.disconnect("m1")
+    rig.wait_until(lambda v: agent.ops == 0, what="off again")
+    c.connect("m1")
+    rig.wait_until(lambda v: agent.run_id is not None, what="a run")

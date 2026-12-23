@@ -148,12 +148,17 @@ def test_refusal_keeps_fields(run_set: RunSet, tmp_path: Path) -> None:
             problems=({"field": "table", "message": "no such column"},), request=request
         )
 
-    opened(run_set, hook)
+    control = opened(run_set, hook)
     pick(run_set, tmp_path)
     until(lambda: run_set.run.canStart and not run_set.run.hidden, what="read")
+    named, checked = control.folder_name, threading.Event()
+    # the form's check is slower than the hook: the refusal alone must hold Start
+    control.folder_name = lambda request: (checked.wait(5), named(request))[1]
     run_set.run.setValue("skip", "9")
     until(lambda: run_set.run.problems.get("table"), what="the refusal")
-    assert not run_set.run.canStart and not run_set.run.hidden
+    held = not run_set.run.canStart
+    checked.set()
+    assert held and not run_set.run.hidden
     assert field(run_set, "mode")["choices"] == ["u"]
 
 

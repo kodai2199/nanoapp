@@ -95,17 +95,21 @@ class Channels(Part):
         kinds = self.kinds | {i.kind: self._kind_declared(i.kind) for i in roles}
         return roles, kinds
 
-    def _commit(self, scopes: dict[str, dict[str, _Held]]) -> None:
-        """Hold what `scopes` bind. All is worked out before any is kept, so an exception
-        leaves what there was. What was known of a channel at rest ends with its kind."""
-        roles, kinds = self._expanded(scopes)
+    def _changed(self, roles: list[_RoleInfo]) -> list[str]:
+        """The channels of `roles` at rest whose kind is no longer the one known."""
         before = {info.name: info.kind for info in self.roles}
-        changed = [
+        return [
             i.name
             for i in roles
             if self._known_as.get(i.name, before.get(i.name, i.kind)) != i.kind
             and not (i.name in before and self._unsettled(i.name))
         ]
+
+    def _commit(self, scopes: dict[str, dict[str, _Held]]) -> None:
+        """Hold what `scopes` bind. All is worked out before any is kept, so an exception
+        leaves what there was. What was known of a channel at rest ends with its kind."""
+        roles, kinds = self._expanded(scopes)
+        changed = self._changed(roles)
         self.scopes, self.roles, self.kinds = scopes, roles, kinds
         self.forget(changed)
 
@@ -196,16 +200,20 @@ class Channels(Part):
         back at the end."""
         with self._lock:
             before = self.scopes, self.roles, self.kinds
+            accepted = self._accepted
             held = _held_of(roles, decls)
             scopes = {**self.scopes, scope: held} if held else self.scopes
             try:
-                self.roles, self.kinds = self._expanded(
+                roles, kinds = self._expanded(
                     scopes, scope if scope.endswith("#run") else None
                 )
-                self.scopes = scopes
+                # as a bind would: an acceptance given under another kind is gone
+                self._accepted = accepted - set(self._changed(roles))
+                self.scopes, self.roles, self.kinds = scopes, roles, kinds
                 yield
             finally:
                 self.scopes, self.roles, self.kinds = before
+                self._accepted = accepted
 
     def unbind_scope(self, scope: str) -> None:
         """The roles of `scope` are no longer bound (its page closed)."""
@@ -388,7 +396,7 @@ class Channels(Part):
                 kind = self.kind_for(role)
                 limits = {}
                 if target.channel is not None:
-                    limits = dict(self.entry(role).limits)
+                    limits = self.limits_as(role)
                 if any(_limit_error(key, value) for key, value in limits.items()):
                     continue  # a limit the instruments refuse: never sent to a driver
                 found[role] = {
@@ -398,6 +406,12 @@ class Channels(Part):
                     "limits": limits,
                 }
             return found
+
+    def limits_as(self, role: str) -> dict[str, float]:
+        """The channel's limits that the role's kind knows: what a driver is sent. A
+        channel may carry another kind's too, and one of those would refuse the run."""
+        known = dict(self.kind_for(role).limit_pairs)
+        return {k: v for k, v in self.entry(role).limits.items() if k in known}
 
     @staticmethod
     def signature(bindings: Mapping[str, dict]) -> tuple:
@@ -634,6 +648,8 @@ class Channels(Part):
 
     # what the others change
     def _note_kind(self, key: str) -> None:
+        if any(h.role == key for h in self._kept.values()):
+            return  # while kept it stays the keeper's: that kind can zero it
         for info in self.roles:
             if info.name == key:
                 self._known_as[key] = info.kind

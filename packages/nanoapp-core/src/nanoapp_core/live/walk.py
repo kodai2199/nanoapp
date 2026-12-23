@@ -102,6 +102,7 @@ class _Agent:
         self.walk_errors: dict[str, Problem] = {}
         self.run_error: tuple[str, Problem] | None = None
         self.broken: Problem | None = None  # the thread met an unexpected error
+        self.sending: str | None = None  # the role a set is on the way to (plock)
         self.beginning = False  # a set of instruments run is being begun (guarded by the instruments' lock)
         self.ready = threading.Event()  # `Instruments` has the instrument
         self.ready.set()
@@ -558,7 +559,7 @@ class Walks(Part):
         if agent is None:
             return False
         with agent.plock:
-            return role in agent.walks
+            return role in agent.walks or role == agent.sending
 
     def steps_left(self, a: _Agent, role: str, walk: _Walk) -> int:
         """Steps a walk has still to send. Before its first step, from the last voltage the
@@ -598,7 +599,15 @@ class Walks(Part):
                 left = due - now
                 delay = left if delay is None else min(delay, left)
                 continue
-            more = self._advance(a, role, walk)
+            with a.plock:
+                if a.walks.get(role) is not walk:
+                    continue  # dropped meanwhile (a zero): nothing is sent for it
+                # until the answer the output may be on, whatever happens to the walk
+                a.sending = role
+            try:
+                more = self._advance(a, role, walk)
+            finally:
+                a.sending = None
             sent = True
             with a.plock:
                 if a.walks.get(role) is walk and not more:

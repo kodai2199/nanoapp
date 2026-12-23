@@ -187,30 +187,28 @@ class Zeroing(Part):
         """A zero is asked of an instrument that cannot be reached, or whose thread
         ends: say which of its channels are not known to be at zero, and end it."""
         asked, failed = self._walks.zero_cut_short(a)
-        if not asked:
+        if not asked and a.name not in self._open:  # `_open`: `end` itself failed
             return
         self._walks.zero_inactive(a)
-        with self._lock:
-            roles = self._channels.roles_on(a.name)
-            values = {role: self._channels.out_of(role) for role in roles}
         report = []
-        for role in roles:
-            if role in failed:
-                reason = failed[role]
-            elif self._channels.off(role, values[role]):
-                reason = Problem("lost")
-            else:
-                continue
-            report.append(
-                NotSafe(
-                    role,
-                    self._channel_text(role, a),
-                    reason,
-                    values[role],
-                    self.unit_of(role),
-                )
-            )
-        self._zero_done(a.name, report)
+        try:
+            with self._lock:  # one look: a role cannot be let go halfway
+                for role in self._channels.roles_on(a.name):
+                    value = self._channels.out_of(role)
+                    if role in failed:
+                        reason = failed[role]
+                    elif self._channels.off(role, value):
+                        reason = Problem("lost")
+                    else:
+                        continue
+                    text = self._channel_text(role, a)
+                    unit = self.unit_of(role)
+                    report.append(NotSafe(role, text, reason, value, unit))
+        except Exception as error:  # the zero ends all the same, and not as a clean one
+            report.append(NotSafe(a.name, a.name, _why(error), None, ""))
+            raise
+        finally:
+            self._zero_done(a.name, report)
 
     def _zero_done(self, name: str, report: list[NotSafe]) -> None:
         with self._lock:

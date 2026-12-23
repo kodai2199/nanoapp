@@ -184,7 +184,7 @@ class Loans(Part):
             if self.paused:
                 raise Refused(Problem("paused"))
             bound = self._channels.bound()
-            if not asked:
+            if not asked and scope is None:  # a run of no role lends nothing
                 raise Refused(Problem("not-bound", {"role": ""}))
             for role in asked:
                 if role not in bound:
@@ -300,7 +300,7 @@ class Loans(Part):
             saved = self._channels.entry(role)
             info = self._channels.role_info(role)
             state = self._viewing.limits_state(info)[1]
-            kept = dict(saved.limits)
+            kept = self._channels.limits_as(role)
             if state == "incomplete":
                 if self._channels.is_accepted(role):
                     kept = {
@@ -461,10 +461,14 @@ class Loans(Part):
         """A run that began ended: its lent channels are kept again only if its `safe`
         reply said so, else clear. A run not safe for some instruments still leaves the
         channels of the others kept. `only` limits it to those roles. Caller holds the lock."""
-        for role in loan.roles if only is None else only:
-            self._channels.drop_kept(role)
         # a run not safe: only the instruments it did not name are properly kept
         lost = set() if result.safe else self._unsafe_names(loan, result.not_safe)
+        for role in loan.roles if only is None else only:
+            target = self._channels.target(role)
+            if target is not None and target.instrument in lost:  # listed as such
+                self._channels.drop_kept(role)
+            else:
+                self._settle_kept(loan, role)
         matched, unmatched = set(), []
         for binding, item in (getattr(result, "kept", None) or {}).items():
             role = loan.names.get(binding)  # the run's name: not the instruments'
@@ -504,15 +508,37 @@ class Loans(Part):
                 if role not in matched:
                     self._channels.lose(role, None)
 
+    def _settle_kept(self, loan: _Lent, role: str) -> None:
+        """A keep from before ends only if the run is known to have brought its channel to
+        zero; else it stays, at the value the run is known to have left. Caller holds the lock."""
+        zero = self._channels.zero_of(role)
+        if self._left_at(loan, role) == zero:
+            self._channels.drop_kept(role)
+        elif (kept := self._channels.kept_for(role)) is not None:
+            out = self._channels.out_of(role)
+            if out not in (None, zero):
+                self._channels.keep(dataclasses.replace(kept, value=out))
+            elif kept.value is not None:
+                self._channels.set_out(role, kept.value)
+
+    def _left_at(self, loan: _Lent, role: str) -> float | None:
+        """What a run that ended safe is known to have left on `role`: the last value it
+        sent after `safe` was asked, else zero if its kind walks there itself (a kind
+        with a `safe` of its own may only put things back), else None: not known."""
+        kind = self._channels.kind_for(role)
+        walks = (
+            kind.setting and kind.level and "zero" in kind.at_end and kind.safe is None
+        )
+        return loan.after_safe.get(role, kind.zero if walks else None)
+
     def _note_safe(self, loan: _Lent, only: Collection[str] | None = None) -> None:
-        """A run ended safe: each lent role (of `only`, if given) is at its safe state, the
-        value of the last notice after the run asked `safe` if there was one, else zero.
-        Caller holds the lock."""
+        """A run ended safe: each lent role (of `only`, if given) is where `_left_at`
+        says; when it cannot say, what the app knew stands. Caller holds the lock."""
         for role in loan.roles if only is None else only:
             if self._channels.target(role) is not None:
-                self._channels.set_out(
-                    role, loan.after_safe.get(role, self._channels.zero_of(role))
-                )
+                value = self._left_at(loan, role)
+                if value is not None:
+                    self._channels.set_out(role, value)
 
     def _finish_loan(self, loan: _Lent) -> None:
         try:

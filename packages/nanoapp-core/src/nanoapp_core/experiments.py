@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import dataclasses
+import logging
 from types import SimpleNamespace
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -23,6 +24,8 @@ from nanoapp_core.instruments import State
 from nanoapp_core.live.views import InstrumentsView
 from nanoapp_core.plugins import PluginEntry
 from nanoapp_sdk.problem import Problem
+
+log = logging.getLogger(__name__)
 
 __all__ = [
     "Offer",
@@ -152,6 +155,17 @@ def offers(
             if entry.kind != "experiment":
                 continue
             spec = entry.spec
+            try:
+                blocked = blockers(
+                    entry,
+                    _seen_for(entry, view, trial),
+                    running=running,
+                    prepared=check,
+                )
+            except Exception as error:  # one bad offer never hides the others
+                log.exception("%s:%s cannot be read", plugin.name, entry.ref)
+                facts = {"type": type(error).__name__, "detail": str(error)}
+                blocked = (Problem("unexpected", facts),)
             found.append(
                 Offer(
                     ref=f"{plugin.name}:{entry.ref}",
@@ -164,12 +178,7 @@ def offers(
                     columns={c.name: c.unit for c in spec.columns},
                     plots=spec.plots,
                     in_name=spec.in_name,
-                    blockers=blockers(
-                        entry,
-                        _seen_for(entry, view, trial),
-                        running=running,
-                        prepared=check,
-                    ),
+                    blockers=blocked,
                     column_labels={c.name: c.label for c in spec.columns if c.label},
                     kind_labels=labels,
                 )

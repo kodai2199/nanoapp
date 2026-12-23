@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import math
 
 from nanoapp_sdk.spec import KindSpec
@@ -242,26 +243,25 @@ class Kind:
         """Bring the channel to its safe state: walk to ``zero``, then call ``safe``.
 
         A kind whose ``at_end`` lacks ``"zero"`` is not walked to ``zero``: its zero may
-        be one its setter refuses. ``safe`` is never skipped. When the walk fails (the read-back is unusable, the
-        setter raises), ``zero`` is sent once, directly, before ``safe``; a walk refused
-        for needing more than ``MAX_STEPS`` steps is not sent as one jump: the channel
-        stays where it is. The first error is the one raised, after everything has
-        been tried.
+        be one its setter refuses. ``safe`` is never skipped.
+
+        A failed walk is tried again, from a new reading, one ``step_delay`` later, as
+        long as it gets nearer ``zero``; two tries in a row that do not end it. ``zero``
+        is sent once, directly, only when there is no level to start from, or when the
+        walk is given up and the instrument cannot be read either: an output left on with
+        nobody there is worse than one edge. Ctrl+C sends that one zero and goes on up.
+        A walk refused for needing more than ``MAX_STEPS`` steps is never sent as one
+        jump. The first error is raised, after everything has been tried.
         """
         cls._refuse_unwalkable()
         first = None
         if cls._walks() and "zero" in cls.at_end:  # a keep-only kind may refuse zero
             try:
-                cls._walk(link, cls.zero, bounded=False)
+                cls._to_zero(link)
             except BaseException as error:
                 first = error
-                if not isinstance(error, _TooManySteps):  # that would be the jump
-                    try:
-                        link.send(cls.setting[2], float(cls.zero))
-                    except Exception:
-                        pass
-                    else:
-                        link.state[cls.setting[0]] = float(cls.zero)
+                if not isinstance(error, Exception):
+                    cls._zero_at_once(link)
         if cls.safe:
             try:
                 link.send(cls.safe)
@@ -269,6 +269,49 @@ class Kind:
                 first = first or error
         if first is not None:
             raise first
+
+    @classmethod
+    def _to_zero(cls, link):
+        """The walk of ``make_safe`` and its retries; raises the first failure."""
+        zero, delay = float(cls.zero), pace(link.limits)[1]
+        failed, idle, last, returned = None, 0, None, []
+        while True:
+            start = None
+            try:
+                cls._first_touch(link)
+                start, blind = cls._start(link, zero, bounded=False)
+                # the last try got somewhere: a command returned and this start is nearer
+                if last is not None:
+                    nearer = returned and abs(start - zero) < abs(last - zero)
+                    idle = 0 if nearer else idle + 1
+                if idle >= 2:
+                    at_once = blind
+                    break
+                last, returned = start, []
+                cls._drive(link, start, zero, blind, returned)
+                at_once = False
+                break
+            except _TooManySteps as error:
+                raise failed or error  # as one command it would be the jump refused
+            except Exception as error:
+                failed = failed or error
+                if start is None:
+                    idle += 1
+                    at_once = cls._near(link, zero) is None
+                    if at_once or idle >= 2:
+                        break
+            if delay > 0:
+                link.sleep(delay)
+        if at_once:
+            cls._zero_at_once(link)
+        if failed:
+            raise failed
+
+    @classmethod
+    def _zero_at_once(cls, link):
+        with contextlib.suppress(Exception):
+            link.send(cls.setting[2], float(cls.zero))
+            link.state[cls.setting[0]] = float(cls.zero)
 
     @classmethod
     def _first_touch(cls, link):
@@ -343,8 +386,9 @@ class Kind:
         cls._drive(link, start, value, blind)
 
     @classmethod
-    def _drive(cls, link, start, value, blind):
-        """Walk from ``start`` to ``value``; ``blind`` as ``_start`` says."""
+    def _drive(cls, link, start, value, blind, returned=None):
+        """Walk from ``start`` to ``value``; ``blind`` as ``_start`` says. ``returned``
+        gets each level whose command returned."""
         name, _unit, setter = cls.setting
         sent = False
 
@@ -355,6 +399,8 @@ class Kind:
             sent = True
             link.send(setter, level)
             link.state[name] = level
+            if returned is not None:
+                returned.append(level)
 
         cls._steps(link, start, value, send, blind)
 

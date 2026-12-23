@@ -288,8 +288,6 @@ def rows(state, op):
         for limits in LIMITS:
             sent = None
             for fail in FAILS:
-                if op == "safe" and fail != "none":
-                    continue
                 if fail != "none":
                     if sent is None:
                         dry = play(state, read, op, "none", limits)[0]
@@ -372,6 +370,35 @@ def test_without_failure_or_doubt_it_does_as_released(state, op):
             assert trace(inst.log) == released(state, read, op, limits), (read, limits)
 
 
+# -- after a make_safe that failed, the instrument answers again --------------------------
+
+
+@pytest.mark.parametrize("then", ["set3", "set-1", "safe"])
+@pytest.mark.parametrize("fail", ["all_lost", "all_applied"])
+@pytest.mark.parametrize("read", ["true", "raises"])
+@pytest.mark.parametrize("state", STATES)
+def test_after_a_failed_make_safe(state, read, fail, then):
+    for limits in LIMITS:
+        inst, link, _error, _told = play(state, read, "safe", fail, limits)
+        before, raised = held(state), state in RAISED
+        for _, volts, *_rest in commands(inst.log):  # all of them raised
+            before, raised = widen(before, volts), True
+        inst.log.clear()
+        inst.sets, inst.fail, inst.read = 0, None, "true"
+        error = perform(kinds.SourceMeter, link, then)
+        found = judge(
+            inst,
+            error,
+            told_by(kinds.SourceMeter, link, inst),
+            before=before,
+            raised=raised,
+            unreadable=False,
+            op=then,
+            limits=limits,
+        )
+        assert not found, (limits, found[:4])
+
+
 # -- kinds that are not a source meter ---------------------------------------------------
 
 
@@ -446,6 +473,23 @@ def test_a_kind_that_sends_the_setter_itself(how):
     else:
         Pokes.call(link, "poke")
         assert kept_state(Pokes, link)["value"] == 0.1
+
+
+def test_a_reading_that_never_falls_ends_make_safe():
+    inst = Instrument()
+    inst.measure_voltage = lambda channel: 2.0
+
+    def set_voltage(channel, volts):
+        inst.log.append(("set", volts))
+        if volts <= 1.0:
+            raise OSError("refused")
+
+    inst.set_voltage = set_voltage
+    link = linked(kinds.SourceMeter, inst, LIMITS["stepped"], inst.log)
+    with pytest.raises(OSError):
+        kinds.SourceMeter.make_safe(link)
+    assert 2 <= len(commands(inst.log)) <= 8
+    assert all(entry[1] >= 1.0 for entry in commands(inst.log))
 
 
 class SineOutput(kinds.Kind):
@@ -524,3 +568,21 @@ def test_ctrl_c_in_make_safe_sends_one_zero_and_goes_on_up():
     with pytest.raises(KeyboardInterrupt):
         kinds.SourceMeter.make_safe(link)
     assert sent == [4.5, 0.0]
+
+
+@pytest.mark.parametrize("set_before", [False, True])
+def test_a_refused_current_limit_and_make_safe(set_before):
+    """Never set: nothing is known, so zero is sent, as released. A level held: nobody said
+    the instrument cannot be read, so nothing is sent blind."""
+    inst = Instrument()
+    link = linked(kinds.SourceMeter, inst, LIMITS["stepped"], inst.log)
+    if set_before:
+        link.state["voltage"] = 5.0  # what the worker leaves before a look
+
+    def refuse(channel, amps):
+        raise RuntimeError("output on and sourcing")
+
+    inst.set_current_limit = refuse
+    with pytest.raises(RuntimeError, match="sourcing"):
+        kinds.SourceMeter.make_safe(link)
+    assert [e[1] for e in commands(inst.log)] == ([] if set_before else [0.0])

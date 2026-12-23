@@ -66,7 +66,7 @@ def test_changing_a_file_makes_the_environment_stale(tmp_path):
     assert is_current(folder)
     pyproject = folder / "pyproject.toml"
     pyproject.write_text(
-        pyproject.read_text(encoding="utf-8") + "\n# touched\n", encoding="utf-8"
+        pyproject.read_text(encoding="utf-8") + "\n[tool.touched]\n", encoding="utf-8"
     )
     assert not is_current(folder)
     with pytest.raises(EnvironmentProblem) as caught:
@@ -161,7 +161,7 @@ def test_is_ready_is_true_exactly_when_ensure_has_nothing_to_do(tmp_path):
     assert ensure("plug", folder, uv="/nonexistent/uv") == python_path(folder)
     lock = folder / "uv.lock"
     lock.write_text(
-        lock.read_text(encoding="utf-8") + "\n# touched\n", encoding="utf-8"
+        lock.read_text(encoding="utf-8") + "\n[tool.touched]\n", encoding="utf-8"
     )
     assert not is_ready("plug", folder)
 

@@ -2,6 +2,7 @@
 
 import contextlib
 import hashlib
+import json
 import logging
 import os
 import re
@@ -10,11 +11,13 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from nanoapp_core.store import Store
+from nanoapp_core.store import Store, lock_file, unlock
 from nanoapp_core.uvprogress import Progress, UvProgress, network_cause
 
 log = logging.getLogger(__name__)
@@ -25,8 +28,9 @@ _POLL = 0.1  # how often a running uv is checked for `stop` and for the time lim
 _TERMINATE_WAIT = 2.0
 _NO_STAMP = "0" * 12
 
-# (folder root, folder for the environments of the plugins under it): process-wide, see `keep_outside`
-_outside: list[tuple[Path, Path]] = []
+# (folder root, folder for the environments of the plugins under it, and for a root of copies the
+# author's folder of one): process-wide, see `keep_outside`
+_outside: list[tuple[Path, Path, Callable[[Path], Path | None] | None]] = []
 
 # one lock per environment path, process-wide: two builds of one environment never overlap
 _build_locks: dict[Path, threading.Lock] = {}
@@ -36,8 +40,8 @@ _build_locks_guard = threading.Lock()
 class EnvironmentProblem(Exception):
     """A plugin's environment could not be built.
 
-    `cause` is "uv-missing", "lock-outdated", "lock-missing", "build-failed" or
-    "cancelled" (the caller asked to stop). `message` is the English sentence (command line,
+    `cause` is "uv-missing", "lock-outdated", "lock-missing", "build-failed",
+    "not-prepared" (a copy whose environment is not built) or "cancelled" (the caller asked to stop). `message` is the English sentence (command line,
     logs); a window words the `cause` itself. `detail` is what the tool said, uv's own last
     lines ("" when it said nothing or was not run), kept apart from our words so it can be shown
     as the tool's; `timeout` is the seconds a build was given when it ran out of them; `network` is
@@ -61,33 +65,88 @@ class EnvironmentProblem(Exception):
         self.timeout = timeout
 
 
-def keep_outside(root: Path, envs: Path) -> None:
+class ChangedMeanwhile(Exception):
+    """The author's dependencies changed since the copy was taken: nothing was stamped."""
+
+
+@dataclass(frozen=True)
+class Copy:
+    """A copy of an author's plugin (see `copies`, which makes them)."""
+
+    folder: Path
+    home: Path  # the author's folder
+    code: str  # 12 hex of names and contents
+
+
+def keep_outside(
+    root: Path, envs: Path, home_of: Callable[[Path], Path | None] | None = None
+) -> None:
     """Plugins under ``root`` get their environments in ``envs``, not in their own folder.
 
-    For plugin folders the app must not write into (its own install). Process-wide; a second
-    call for the same ``root`` replaces the first.
+    For plugin folders the app must not write into (its own install), and, with ``home_of`` (the
+    author's folder of a copy), for copies: those are built by ``prepare`` only. Process-wide; a
+    second call for the same ``root`` replaces the first.
     """
     root = Path(root).resolve()
-    _outside[:] = [(known, where) for known, where in _outside if known != root]
-    _outside.append((root, Path(envs).resolve()))
+    _outside[:] = [known for known in _outside if known[0] != root]
+    _outside.append((root, Path(envs).resolve(), home_of))
+
+
+def _root_of(folder: Path):
+    return next((known for known in _outside if folder.is_relative_to(known[0])), None)
 
 
 def env_path(folder: Path) -> Path:
-    """The environment folder of ``folder``: its ``.venv``, or ``<envs>/<name>-<12 hex of stamp>``.
+    """The environment folder of ``folder``: its ``.venv``, or ``<envs>/<name>-<hash of needs>``.
 
-    The second form for a plugin under a `keep_outside` root; the name changes with the
-    plugin's files, so a new build never reuses an old environment.
+    The second form for a plugin under a `keep_outside` root; the name changes with what the
+    plugin needs, so a new build never reuses an old environment.
     """
     folder = Path(folder).resolve()
-    for root, envs in _outside:
-        if folder.is_relative_to(root):
-            stamp = _fingerprint(folder) or _NO_STAMP
-            return envs / f"{folder.name}-{stamp[:12]}"
-    return folder / ".venv"
+    known = _root_of(folder)
+    if known is None:
+        return folder / ".venv"
+    _, envs, home_of = known
+    if home_of is None:
+        return envs / f"{folder.name}-{(needs(folder) or _NO_STAMP)[:12]}"
+    home = home_of(folder) or folder
+    return envs / (author_env(folder, home) or f"{folder.name}-{_NO_STAMP}")
+
+
+def author_env(folder: Path, home: Path) -> str | None:
+    """The name of the environment for the copy `folder` of the author's `home`, or None.
+
+    A relative source means another package from another place, so the places count too. 16 hex,
+    not 12: the two kinds may share one folder, and neither removes the other's.
+    """
+    wanted = needs(folder)
+    if wanted is None:
+        return None
+    digest = hashlib.sha256(wanted.encode())
+    for _, path in _path_sources(Path(folder)):
+        if not os.path.isabs(path):
+            digest.update(os.path.normpath(Path(home) / path).encode() + b"\0")
+    return f"{Path(home).name}-{digest.hexdigest()[:16]}"
+
+
+def _path_sources(folder: Path) -> Iterator[tuple[str, str]]:
+    """`(package, path)` of each source in [tool.uv.sources] that is a folder or a file."""
+    value: object = _project(folder)
+    for key in ("tool", "uv", "sources"):
+        value = value.get(key) if isinstance(value, dict) else None
+    for name, source in value.items() if isinstance(value, dict) else ():
+        for one in source if isinstance(source, list) else [source]:
+            if isinstance(one, dict) and isinstance(one.get("path"), str):
+                yield name, one["path"]
 
 
 def _is_outside(folder: Path) -> bool:
     return env_path(folder).name != ".venv"
+
+
+def _is_copy(folder: Path) -> bool:
+    known = _root_of(Path(folder).resolve())
+    return known is not None and known[2] is not None
 
 
 def _interpreter(venv: Path) -> Path:
@@ -153,27 +212,43 @@ def _stamp_path(folder: Path) -> Path:
     return env_path(folder) / _STAMP
 
 
-def _fingerprint(folder: Path) -> str | None:
-    """Hash of pyproject.toml and uv.lock, or None when either is unreadable."""
-    digest = hashlib.sha256()
-    for name in ("pyproject.toml", "uv.lock"):
-        try:
-            data = (Path(folder) / name).read_bytes()
-        except OSError:
-            return None
-        digest.update(str(len(data)).encode() + b":" + data)
-    return digest.hexdigest()
+def _project(folder: Path) -> dict:
+    """The folder's pyproject.toml; {} when it cannot be read."""
+    try:
+        return tomllib.loads((folder / "pyproject.toml").read_bytes().decode("utf-8"))
+    except OSError, ValueError:
+        return {}
+
+
+def needs(folder: Path) -> str | None:
+    """Hash of what the environment is built from: pyproject.toml without [tool.nanoapp] (the
+    manifest changes with every new parameter and needs no build) and uv.lock. None when either
+    cannot be read."""
+    project = _project(Path(folder))
+    try:
+        lock_file_bytes = (Path(folder) / "uv.lock").read_bytes()
+    except OSError:
+        return None
+    if not project:
+        return None
+    tool = project.get("tool")
+    if isinstance(tool, dict):
+        tool.pop("nanoapp", None)
+        if not tool:
+            del project["tool"]
+    text = json.dumps(project, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode() + b"\0" + lock_file_bytes).hexdigest()
 
 
 def is_current(folder: Path) -> bool:
     """True when the environment exists and was built from the present files."""
     if not python_path(folder).exists():
         return False
-    fingerprint = _fingerprint(folder)
-    if fingerprint is None:
+    wanted = needs(folder)
+    if wanted is None:
         return False
     try:
-        return _stamp_path(folder).read_text(encoding="utf-8").strip() == fingerprint
+        return _stamp_path(folder).read_text(encoding="utf-8").strip() == wanted
     except OSError:
         return False
 
@@ -303,10 +378,113 @@ def ensure(
     When `stop` is set while uv runs, uv is ended and EnvironmentProblem with cause
     "cancelled" is raised (within a fraction of a second). `progress` hears what uv says as it
     says it (see `uvprogress`), in the thread that builds.
+
+    A copy is never built here (cause "not-prepared"), nor waits for a build: what brings an
+    output to zero must not wait for a download.
     """
     folder = Path(folder)
+    if _is_copy(folder):
+        if not is_current(folder):
+            raise EnvironmentProblem(
+                plugin,
+                "not-prepared",
+                f"The environment of plugin {plugin} is not prepared.",
+            )
+        return python_path(folder)
     with _build_lock(env_path(folder), plugin, stop):
         return _ensure(plugin, folder, uv, python, offline, timeout, stop, progress)
+
+
+def lock(
+    plugin: str,
+    home: Path,
+    *,
+    uv: str | None = None,
+    python: str | None = None,
+    offline: bool = False,
+    timeout: float = 600.0,
+    stop: threading.Event | None = None,
+) -> None:
+    """`uv lock` in the author's folder `home`: the one file the app writes there."""
+    home = Path(home).resolve()
+    command = [uv or find_uv(), "lock", "--color", "never", "--project", str(home)]
+    command += ["--python", python] if python is not None else []
+    command += ["--offline"] if offline else []
+    with _build_lock(home, plugin, stop):
+        _uv(plugin, command, home, _clean_environ(), timeout, stop, None)
+
+
+def prepare(
+    plugin: str,
+    copy: Copy,
+    *,
+    uv: str | None = None,
+    python: str | None = None,
+    offline: bool = False,
+    timeout: float = 600.0,
+    stop: threading.Event | None = None,
+    progress: Callable[[Progress], None] | None = None,
+) -> Path:
+    """The interpreter of the environment `copy` needs, built first if it is not there.
+
+    uv runs in the author's folder, so relative sources hold, and installs nothing that points
+    back into it or beside it. Raises ChangedMeanwhile when the folder no longer fits the copy,
+    else what `ensure` raises.
+    """
+    target = env_path(copy.folder)
+    with (
+        _build_lock(target, plugin, stop),
+        _between_apps(target, plugin, stop),
+    ):
+        if not is_current(copy.folder):
+            wanted = needs(copy.folder)
+            if wanted is None:
+                raise _lock_missing(plugin, copy.home)
+
+            def fits() -> tuple:
+                with contextlib.suppress(OSError):
+                    info = (copy.home / "uv.lock").stat()
+                    return needs(copy.home) == wanted, info.st_mtime_ns, info.st_size
+                return (False,)
+
+            before = fits()
+            if not before[0]:
+                raise ChangedMeanwhile(plugin)
+            # never stamped, so never given out: a build that was cut off, started over
+            if not (target / _STAMP).exists():
+                shutil.rmtree(target, onexc=make_writable)
+            flags = ["--no-install-project", "--no-editable"]
+            # or uv installs what it once built from that folder, edited since or not
+            for name, _ in _path_sources(copy.folder):
+                flags += ["--reinstall-package", name]
+            try:
+                _sync(
+                    plugin, copy.home, target, flags, uv, python, offline, timeout,
+                    stop, progress,
+                )  # fmt: skip
+            except EnvironmentProblem as error:
+                if error.cause != "cancelled" and fits() != before:
+                    raise ChangedMeanwhile(plugin) from None
+                raise
+            if fits() != before:
+                raise ChangedMeanwhile(plugin)
+            (target / _STAMP).write_text(wanted, encoding="utf-8")
+        return _interpreter(target)
+
+
+@contextlib.contextmanager
+def _between_apps(
+    target: Path, plugin: str, stop: threading.Event | None
+) -> Iterator[None]:
+    """Hold environment ``target`` against another open app building it."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    while (fd := lock_file(target.with_name(target.name + ".lock"))) is None:
+        if (stop or threading.Event()).wait(_POLL):
+            raise _cancelled(plugin)
+    try:
+        yield
+    finally:
+        unlock(fd)
 
 
 @contextlib.contextmanager
@@ -325,6 +503,14 @@ def _build_lock(
         lock.release()
 
 
+def _lock_missing(plugin: str, folder: Path) -> EnvironmentProblem:
+    return EnvironmentProblem(
+        plugin,
+        "lock-missing",
+        f"Plugin {plugin} has no uv.lock; run `uv lock` in {folder}.",
+    )
+
+
 def _ensure(
     plugin: str,
     folder: Path,
@@ -335,47 +521,77 @@ def _ensure(
     stop: threading.Event | None,
     progress: Callable[[Progress], None] | None = None,
 ) -> Path:
-    uv = uv or find_uv()
     if is_current(folder):
         return python_path(folder)
     if not (folder / "uv.lock").is_file():
-        raise EnvironmentProblem(
-            plugin,
-            "lock-missing",
-            f"Plugin {plugin} has no uv.lock; run `uv lock` in {folder}.",
-        )
-    # Only what the plugin needs to run is installed, so no network is needed for
-    # the author's test tools; --inexact leaves them alone when they are there.
-    command = [
-        uv,
-        "sync",
-        "--locked",
-        "--no-dev",
-        "--inexact",
-        "--color",
-        "never",
-        "--project",
-        str(folder),
-    ]
-    if python is not None:
-        command += ["--python", python]
-    if offline:
-        command.append("--offline")
-    env = {
+        raise _lock_missing(plugin, folder)
+    target = env_path(folder)
+    outside = _is_outside(folder)
+    # --inexact leaves the author's test tools alone when they are there.
+    _sync(
+        plugin, folder, target if outside else None, ["--inexact"], uv, python,
+        offline, timeout, stop, progress,
+    )  # fmt: skip
+    wanted = needs(folder)
+    if wanted is not None:
+        (target / _STAMP).write_text(wanted, encoding="utf-8")
+    if outside:
+        _remove_older(target)
+    return _interpreter(target)
+
+
+def _clean_environ() -> dict[str, str]:
+    return {
         key: value
         for key, value in os.environ.items()
         if key not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")
     }
-    target = env_path(folder)
-    outside = _is_outside(folder)
+
+
+def _sync(
+    plugin: str,
+    project: Path,
+    outside: Path | None,
+    flags: list[str],
+    uv: str | None,
+    python: str | None,
+    offline: bool,
+    timeout: float,
+    stop: threading.Event | None,
+    progress: Callable[[Progress], None] | None,
+) -> None:
+    """`uv sync` of `project`, into `outside` or else its `.venv`."""
+    # Only what the plugin needs to run is installed, so no network is needed for
+    # the author's test tools.
+    command = [uv or find_uv(), "sync", "--locked", "--no-dev", *flags]
+    command += ["--color", "never", "--project", str(project)]
+    if python is not None:
+        command += ["--python", python]
+    if offline:
+        command.append("--offline")
+    env = _clean_environ()
+    target = outside or project / ".venv"
     if outside:
         # the plugin's folder is not ours to write into: uv builds the environment elsewhere
-        env["UV_PROJECT_ENVIRONMENT"] = str(target)
-        target.parent.mkdir(parents=True, exist_ok=True)
+        env["UV_PROJECT_ENVIRONMENT"] = str(outside)
+        outside.parent.mkdir(parents=True, exist_ok=True)
     if stop is not None and stop.is_set():
         raise _cancelled(plugin)
     # A half-built environment must not look current.
     (target / _STAMP).unlink(missing_ok=True)
+    _uv(plugin, command, project, env, timeout, stop, progress)
+
+
+def _uv(
+    plugin: str,
+    command: list[str],
+    folder: Path,
+    env: dict[str, str],
+    timeout: float,
+    stop: threading.Event | None,
+    progress: Callable[[Progress], None] | None,
+) -> None:
+    """Run uv; its failures become EnvironmentProblem."""
     extra = {}
     if progress is not None:
         reader = UvProgress()
@@ -431,12 +647,6 @@ def _ensure(
             tail,
             network=network,
         )
-    fingerprint = _fingerprint(folder)
-    if fingerprint is not None:
-        (target / _STAMP).write_text(fingerprint, encoding="utf-8")
-    if outside:
-        _remove_older(target)
-    return _interpreter(target)
 
 
 def _remove_older(target: Path) -> None:
@@ -454,10 +664,10 @@ def _remove_older(target: Path) -> None:
                 (other / _STAMP).unlink(missing_ok=True)
             except OSError:
                 pass
-            shutil.rmtree(other, onexc=_make_writable)
+            shutil.rmtree(other, onexc=make_writable)
 
 
-def _make_writable(function, path, error) -> None:
+def make_writable(function, path, error) -> None:
     """`rmtree` handler: a read-only entry (Windows) is made writable and tried again; else skipped."""
     try:
         os.chmod(path, 0o700)

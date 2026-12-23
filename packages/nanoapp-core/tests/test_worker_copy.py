@@ -6,7 +6,6 @@ from pathlib import Path, PureWindowsPath
 import pytest
 from nanoapp_core.copies import Copies, Copy, author_text, worker_env
 from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused
-from nanoapp_sdk.spec import spec_from_data
 from nanoapp_sdk.wire import RemoteError
 
 from core_support.copies import fresh, write  # noqa: F401
@@ -44,7 +43,10 @@ while not ch.closed:
 
 
 def test_what_the_worker_sends_names_the_author_file(app, tmp_path):
-    home = write(tmp_path / 'my "plugìn"' if sys.platform != "win32" else tmp_path / "my plugìn", {"here.py": "", "w.py": SPEAKS})
+    home = write(
+        tmp_path / 'my "plugìn"' if sys.platform != "win32" else tmp_path / "my plugìn",
+        {"here.py": "", "w.py": SPEAKS},
+    )
     copy = app.take(home)
     notices = []
     worker = WorkerProcess(
@@ -74,7 +76,7 @@ def test_traceback_names_the_author_file(app, tmp_path):
     )
     with pytest.raises(WorkerDied) as died:
         worker.start()
-    for said in ("\n".join(lines), "\n".join(died.value.problem.params["tail"])):
+    for said in ("\n".join(lines), "\n".join(died.value.problem.facts["tail"])):
         assert str(copy.home / "boom.py") in said
         assert str(copy.folder) not in said
 
@@ -84,10 +86,10 @@ def test_manifest_differs_names_the_author_folder(app, tmp_path):
     worker = WorkerProcess("w", [sys.executable, "w.py"], copy.folder)
     worker.start()
     try:
-        expected = spec_from_data({"kind": "driver", "name": "x", "format": 4})
+        expected = object()  # nothing the worker answers is equal to it
         with pytest.raises(WorkerRefused) as refused:
             worker.check_declared(expected)
-        assert refused.value.problem.params["folder"] == str(copy.home)
+        assert refused.value.problem.facts["folder"] == str(copy.home)
     finally:
         worker.stop()
 
@@ -101,7 +103,7 @@ def test_src_layout_runs_from_the_copy(app, tmp_path):
     )
     with pytest.raises(WorkerDied) as died:
         worker.start()
-    assert died.value.problem.params["tail"] == ["old"]
+    assert died.value.problem.facts["tail"] == ["old"]
 
 
 def test_src_goes_before_an_existing_pythonpath(tmp_path, monkeypatch):
@@ -111,7 +113,9 @@ def test_src_goes_before_an_existing_pythonpath(tmp_path, monkeypatch):
     (tmp_path / "src").mkdir()
     assert worker_env(copy) == {"PYTHONPATH": str(tmp_path / "src")}
     monkeypatch.setenv("PYTHONPATH", "x")
-    assert worker_env(copy)["PYTHONPATH"].split(";" if sys.platform == "win32" else ":") == [
+    assert worker_env(copy)["PYTHONPATH"].split(
+        ";" if sys.platform == "win32" else ":"
+    ) == [
         str(tmp_path / "src"),
         "x",
     ]
@@ -126,7 +130,9 @@ HOME = "D:\\lab é\\my plugins\\iv"
     [
         lambda p: p,
         lambda p: p.replace("\\", "\\\\"),  # repr, JSON
-        lambda p: p.replace("é", "\\u00e9").replace("ë", "\\u00eb").replace("\\U", "\\\\U"),
+        lambda p: (
+            p.replace("é", "\\u00e9").replace("ë", "\\u00eb").replace("\\U", "\\\\U")
+        ),
         lambda p: p.replace("\\", "/"),
     ],
 )

@@ -1,6 +1,5 @@
 """Copies of an author's plugin: what is in them, and when they are deleted (R9, R10, R21)."""
 
-import json
 import os
 import shutil
 import sys
@@ -235,7 +234,9 @@ sys.stdin.readline()
 """
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="there an open cwd holds the folder")
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="there an open cwd holds the folder"
+)
 def test_a_worker_outliving_its_app_keeps_its_copy(tmp_path, home):
     import socket
 

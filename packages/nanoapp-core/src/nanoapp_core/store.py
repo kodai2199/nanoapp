@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import sys
 import threading
 import time
 import tomllib
@@ -69,6 +70,43 @@ def resolved(path: Path | str) -> Path:
 def rename(old: Path, new: Path) -> None:
     """``os.rename`` of a file or folder, tried again for a moment when Windows refuses it."""
     _again(os.rename, old, new)
+
+
+def lock_file(path: Path, *, wait: bool = False) -> int | None:
+    """Lock `path` (made if missing) against every other holder, in this process too; the
+    system frees it when the process ends. The descriptor to `unlock`, or None when it is held
+    (with `wait`, waits for it instead)."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        while True:
+            try:
+                if sys.platform == "win32":
+                    import msvcrt
+
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    how = fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB)
+                    fcntl.flock(fd, how)
+                return fd
+            except OSError:
+                if not wait:
+                    os.close(fd)
+                    return None
+                time.sleep(_REPLACE_PAUSE)  # Windows has no wait without a time limit
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def unlock(fd: int) -> None:
+    """Let go. A child process that inherited the descriptor goes on holding the lock."""
+    if sys.platform == "win32":  # closing alone frees it only some time later
+        import msvcrt
+
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    os.close(fd)
 
 
 @dataclass(frozen=True)

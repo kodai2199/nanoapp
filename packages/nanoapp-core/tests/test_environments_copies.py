@@ -113,7 +113,9 @@ def test_changed_dependency_gets_its_own_environment(app, tmp_path):
     second = prepare("plug", app.take(home), **HOW)
     assert (version_in(first), version_in(second)) == ("1.0.0", "2.0.0")
     assert ensure("plug", old.folder) == first
-    assert {n: v for n, v in snapshot(env_path(old.folder)).items() if n in built} == built
+    assert {
+        n: v for n, v in snapshot(env_path(old.folder)).items() if n in built
+    } == built
 
 
 def test_ensure_on_a_copy_never_runs_uv(app, tmp_path, monkeypatch):
@@ -170,6 +172,36 @@ def test_author_venv_untouched(app, tmp_path):
     assert snapshot(home) == before
     shutil.rmtree(home / ".venv")
     assert version_in(python) == "1.0.0"
+
+
+def test_a_new_build_takes_the_sources_as_they_are_now(app, tmp_path):
+    home = make(tmp_path)
+    copy = app.take(home)
+    prepare("plug", copy, **HOW)
+    (home.parent / "thing-1.0.0/src/thing/__init__.py").write_text("VERSION = 'new'\n")
+    shutil.rmtree(env_path(copy.folder))
+    assert version_in(prepare("plug", copy, **HOW)) == "new"
+
+
+def test_tidy_keeps_what_an_open_copy_runs_in_and_what_is_being_built(app, tmp_path):
+    home = make(tmp_path)
+    python = prepare("plug", app.take(home), **HOW)
+    (home / "pyproject.toml").write_text(project(""), encoding="utf-8")
+    building = tmp_path / "data" / "envs" / ("plug-" + "a" * 16)
+    building.mkdir()
+    held = lock_file(Path(f"{building}.lock"))
+    app.tidy([home])
+    assert python.is_file() and building.is_dir()
+    unlock(held)
+    app.tidy([home])
+    assert python.is_file() and not building.exists()
+
+
+@pytest.mark.parametrize("sources", ["1", '"x"', "{ a = 1 }"])
+def test_a_broken_pyproject_stops_nothing(tmp_path, sources):
+    text = f"[tool.uv]\nsources = {sources}\n"
+    home = write(tmp_path / "p", {"pyproject.toml": text, "uv.lock": ""})
+    assert environments.author_env(home, home)
 
 
 def test_another_apps_build_is_waited_for_and_the_wait_stops(app, tmp_path):

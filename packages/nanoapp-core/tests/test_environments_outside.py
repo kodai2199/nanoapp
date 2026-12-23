@@ -78,7 +78,7 @@ def test_a_plugin_under_a_root_gets_its_environment_in_envs_named_by_its_stamp(
     assert HEX.fullmatch(where.name)
     assert env_path(folder) == where  # the same files, the same place
     (folder / "pyproject.toml").write_text(
-        (folder / "pyproject.toml").read_text(encoding="utf-8") + "\n# touched\n",
+        (folder / "pyproject.toml").read_text(encoding="utf-8") + "\n[tool.touched]\n",
         encoding="utf-8",
     )
     assert env_path(folder) != where  # other files, other environment
@@ -97,7 +97,7 @@ def test_the_interpreter_and_the_stamp_follow_the_environment(tmp_path: Path) ->
     interpreter.write_text("", encoding="utf-8")
     assert not is_current(folder)
     (where / environments._STAMP).write_text(
-        environments._fingerprint(folder), encoding="utf-8"
+        environments.needs(folder), encoding="utf-8"
     )
     assert is_current(folder) and is_ready("plug", folder)
     assert not (folder / ".venv").exists()
@@ -162,7 +162,7 @@ def test_a_new_build_removes_the_older_ones_of_that_plugin_only(tmp_path: Path) 
     build("plug-two", other)
     assert first.is_dir()
     (folder / "pyproject.toml").write_text(
-        (folder / "pyproject.toml").read_text(encoding="utf-8") + "\n# touched\n",
+        (folder / "pyproject.toml").read_text(encoding="utf-8") + "\n[tool.touched]\n",
         encoding="utf-8",
     )
     # the lock holds: only the stamp changes
@@ -359,7 +359,7 @@ def test_an_older_environment_that_could_not_be_deleted_is_not_current_later(
     uv, calls = _fake_uv(tmp_path)
     first = ensure("plug", folder, uv=str(uv))
     assert _count(calls) == 1 and is_current(folder)
-    (folder / "pyproject.toml").write_text(original + "# two\n", encoding="utf-8")
+    (folder / "pyproject.toml").write_text(original + "[tool.two]\n", encoding="utf-8")
     monkeypatch.setattr(environments.shutil, "rmtree", lambda *a, **k: None)
     ensure("plug", folder, uv=str(uv))  # the delete of the first one fails (silently)
     assert _count(calls) == 2

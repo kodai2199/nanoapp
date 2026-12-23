@@ -12,7 +12,6 @@ from nanoapp_core import copies, environments
 def fresh(monkeypatch):
     """The process-wide state of copies and environments, empty for one test."""
     monkeypatch.setattr(environments, "_outside", [])
-    monkeypatch.setattr(environments, "_used", set())
     monkeypatch.setattr(copies, "_copies", {})
     monkeypatch.setattr(copies, "_shown", {})
     monkeypatch.setattr(copies, "_is_author", None)

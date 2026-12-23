@@ -27,6 +27,10 @@ class _TooManySteps(LimitError):
     """A walk refused for its length: ``make_safe`` must not turn it into a jump."""
 
 
+class BeyondBound(LimitError):
+    """A level read back beyond its limit: a walk refuses it, never another level instead."""
+
+
 def usable_level(value, largest=None, *, who="", unit="", name="", bound=""):
     """A level read back from an instrument, as a float, or ``LimitError`` when it cannot
     start a walk: not a number (a bool or a text is not one), not finite, an overload's
@@ -45,7 +49,7 @@ def usable_level(value, largest=None, *, who="", unit="", name="", bound=""):
             f"{name}"
         )
     if largest is not None and abs(value) > largest * 1.01:
-        raise LimitError(
+        raise BeyondBound(
             f"{who}read back {value} {unit}, beyond the limit "
             f"of {largest} {unit} ({bound}); check the instrument (an "
             f"overload?) before setting the {name}"
@@ -118,15 +122,6 @@ class Stepper:
         self.done += 1
 
 
-def possible(link, name) -> tuple:
-    """The levels the setting ``name`` may be at: one after a set that returned, several after
-    one that raised (None among them: a level from before that is not known), none before."""
-    value = link.state.get(name)
-    if value is None:
-        return ()
-    return value if isinstance(value, tuple) else (value,)
-
-
 class Kind:
     """The base of every kind. A new kind is a class on ``Kind``.
 
@@ -182,7 +177,8 @@ class Kind:
     ``link.limits``               the limits of this run, as a dict (``default_limits`` filled in); a missing key is no limit
     ``link.name``                 the experiment's argument name, for messages
     ``link.state``                a dict the kind may use; empty at the start of each run. The key
-                                  named like the setting is the SDK's: the levels it may be at
+                                  named like the setting is the SDK's: the level, or
+                                  ``(low, high)`` after a set that raised
     ``link.sleep(seconds)``       a wait between two instructions
     ``link.checkpoint()``         lets Stop and Pause act in the middle of a long call
     ``link.log(message)``         a line in the run log
@@ -343,36 +339,66 @@ class Kind:
                 f"({cls.bound})"
             )
         cls._first_touch(link)
-        start = cls._start(link, value)
-        if start is None:
-            start = cls._read_back(link, bounded)
+        start, blind = cls._start(link, value, bounded)
+        cls._drive(link, start, value, blind)
+
+    @classmethod
+    def _drive(cls, link, start, value, blind):
+        """Walk from ``start`` to ``value``; ``blind`` as ``_start`` says."""
+        name, _unit, setter = cls.setting
+        sent = False
 
         def send(level):
-            if not possible(link, name):
+            nonlocal sent
+            if not blind and not sent:
                 link.state[name] = start  # where it was, should this raise
+            sent = True
             link.send(setter, level)
             link.state[name] = level
 
-        if len(possible(link, name)) > 1 and start == value:  # may not be there: again
-            send(value)
-        else:
-            cls._steps(link, start, value, send)
+        cls._steps(link, start, value, send, blind)
 
     @classmethod
-    def _start(cls, link, target):
-        """Where a walk to ``target`` starts, from what the link was told; None: never set.
+    def _start(cls, link, target, bounded):
+        """``(start, blind)``: where a walk to ``target`` starts.
 
-        Levels within one step of each other: the farthest from ``target``, so that no step
-        is larger than allowed whichever is true. Farther apart (a jump that raised): the
-        nearest ``zero``, so that the output is at worst moved as far as was asked already.
+        A level set before is the start. Never set, or in doubt after a set that raised:
+        the instrument is read. ``blind``: in doubt and not read, so the start is the
+        possible level nearest ``target`` and is sent first. Raises when there is no
+        start. A set point (``KindSpec.zeroable`` is False: ``level`` may read the sample)
+        is never read in doubt.
         """
-        known = [v for v in possible(link, cls.setting[0]) if v is not None]
-        if not known:
-            return None
+        held = link.state.get(cls.setting[0])
+        if held is not None and not isinstance(held, tuple):
+            return held, False
+        if held is not None and not cls.spec().zeroable:
+            if pace(link.limits)[0] is None:
+                return target, True
+            return min(max(target, held[0]), held[1]), True
+        try:
+            return cls._read_back(link, bounded), False
+        except BeyondBound:
+            raise
+        except Exception:
+            near = cls._near(link, target)
+            if near is None:
+                raise
+            return near, True
+
+    @classmethod
+    def _near(cls, link, target):
+        """The possible level nearest ``target``, safe to send without a reading; None:
+        never set, or in doubt over more than a step."""
+        held = link.state.get(cls.setting[0])
+        if not isinstance(held, tuple):
+            return held
         step = pace(link.limits)[0]
-        if step is not None and max(known) - min(known) > step * (1 + 1e-9):
-            return min(known, key=lambda level: abs(level - cls.zero))
-        return max(known, key=lambda level: abs(level - target))
+        if step is None:
+            return target
+        low, high = held
+        if high - low > step * (1 + 1e-9):
+            return None
+        return min(max(target, low), high)
 
     @classmethod
     def walker(cls, link):
@@ -385,9 +411,13 @@ class Kind:
         """
 
         def walk(start, target, send):
+            sent = False
+
             def noting(level):
-                if not possible(link, cls.setting[0]):
-                    link.state[cls.setting[0]] = start
+                nonlocal sent
+                if not sent:
+                    link.state[cls.setting[0]] = float(start)
+                sent = True
                 with link.setting(level):
                     send(level)
 
@@ -396,8 +426,9 @@ class Kind:
         return walk
 
     @classmethod
-    def _steps(cls, link, start, value, send):
-        """``send`` each level of the walk from ``start`` to ``value`` under the link's limits."""
+    def _steps(cls, link, start, value, send, first=False):
+        """``send`` each level of the walk from ``start`` to ``value`` under the link's
+        limits; with ``first``, ``start`` itself before them."""
         largest, delay = pace(link.limits)
         steps = Stepper(
             start,
@@ -407,8 +438,11 @@ class Kind:
             unit=cls.setting[1],
             limit=paced_by(link.limits),
         )
+        first = first and start != value
+        if first:
+            send(start)
         while steps.left:
-            if steps.done:
+            if first or steps.done:
                 link.checkpoint()
                 if delay > 0:
                     link.sleep(delay)
@@ -667,9 +701,11 @@ class SourceMeter(Kind):
     nothing is sent), ``max_step`` (largest single change; a larger one is walked in
     steps, the last of which lands exactly on the target) and ``step_delay`` (wait
     between two steps of a walk; none before the first or after the last). The walk
-    starts from the last voltage set on this channel in this run (after a set that
-    raised, from a level that was tried, also in a later run); before the first one
-    the driver is asked with ``measure_voltage``. Each step is a checkpoint.
+    starts from the last voltage set on this channel in this run. Before the first one,
+    and after a set that raised, the driver is asked with ``measure_voltage``; if it
+    cannot answer after a set that raised, the walk first sends the possible voltage
+    nearest the target, or is refused when the possible ones are more than a step apart.
+    Each step is a checkpoint.
 
     ``current_limit`` (largest current the instrument lets through, either sign; the instruments set
     it per channel, 1 uA when it does not) is not a refusal: the kind sends
@@ -749,15 +785,13 @@ class SourceMeter(Kind):
         if largest is not None and abs(volts) > largest:
             raise LimitError(f"{link.name}: {volts} V beyond limit {largest} V")
         cls._first_touch(link)
-        levels = possible(link, "voltage")
-        known = [level for level in levels if level is not None]
-        if len(known) < max(1, len(levels)):  # some level it may be at is not known
-            known.append(cls._read_back(link))
-        change = max(abs(volts - level) for level in known)
+        level = link.state.get("voltage")
+        if level is None or isinstance(level, tuple):  # never set, or in doubt
+            level = cls._read_back(link)
+        change = abs(volts - level)
         if change > edge * (1 + 1e-9):
             raise LimitError(f"a {change:g} V jump; the {link.name} allows {edge:g} V")
-        if not levels:
-            link.state["voltage"] = known[0]
+        link.state["voltage"] = level  # where it was, should this raise
         link.send("set_voltage", volts)
         link.state["voltage"] = volts
 
@@ -790,9 +824,9 @@ class TemperatureController(Kind):
     Limits: ``max_temperature`` (largest set point, in K; beyond it ``LimitError`` and
     nothing is sent) and ``max_rate`` (K/min; the set point is walked in steps of a
     sixtieth of it, one every second, the last landing on the target exactly). Each step
-    is a checkpoint. A walk starts from the last set point in the run (after a set that
-    raised, from one that was tried, also in a later run); before the first one the
-    driver is asked ``read_temperature``.
+    is a checkpoint. A walk starts from the last set point in the run; before the first
+    one the driver is asked ``read_temperature``. After a set that raised it starts from
+    one of the set points tried, not from the sample's temperature.
 
     Ending a run keeps the controller where it is: there is no safe state to walk to.
 

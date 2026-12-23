@@ -21,7 +21,6 @@ from nanoapp_sdk.declare.form import (
     run_check,
     run_layout,
 )
-from nanoapp_sdk.kinds import possible
 from nanoapp_sdk.runtime.run import Run
 from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare.driver import DeclaredDriver
@@ -97,7 +96,6 @@ class Link:
         self.limits = dict(binding.limits)
         self.name = binding.argument
         self.state = {}
-        self.tried = False  # a set was sent
         self.at_end = getattr(binding, "at_end", "zero")
 
     def send(self, method, *args):
@@ -117,13 +115,18 @@ class Link:
     @contextlib.contextmanager
     def setting(self, value):
         """Around whatever moves the setting to ``value``: it may apply it and then raise,
-        so until it returns ``state`` holds every level it may be at (see ``possible``)."""
+        so until it returns ``state`` holds ``(low, high)``, the level somewhere between."""
         name, number = self._binding.kind.setting[0], _number(value)
-        self.tried = True
-        levels = (*(possible(self, name) or (None,)), number)
-        self.state[name] = tuple(dict.fromkeys(levels))
+        held = self.state.get(name)
+        if held is None or number is None:
+            low, high = -math.inf, math.inf
+        else:
+            low, high = held if isinstance(held, tuple) else (held, held)
+            low, high = min(low, number), max(high, number)
+        self.state[name] = low, high
         yield
-        self.state[name] = number
+        if number is not None:
+            self.state[name] = number
 
     def has(self, method):
         return callable(getattr(self._binding.driver, method, None))
@@ -660,9 +663,8 @@ def kept_state(kind, link):
     if not kind.setting:
         return None
     name, unit, _setter = kind.setting
-    levels = possible(link, name)
-    value = levels[0] if len(levels) == 1 else None
-    if not levels and kind.level:  # never set
+    value = link.state.get(name)
+    if value is None and kind.level:  # never set
         try:
             value = link.send(kind.level)
         except Exception:

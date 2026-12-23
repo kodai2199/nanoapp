@@ -325,7 +325,7 @@ def refused(tmp_path: Path, home: Path) -> str | None:
         if problem.value.cause != "uv-missing":
             said = words(environment_problem(problem.value))
             detail = problem.value.detail
-            assert said["en"] != said["it"]
+            assert detail and said["en"] != said["it"]
             assert all(
                 detail in text and "could not" not in text for text in said.values()
             )
@@ -425,6 +425,7 @@ import os, socket
 link = socket.create_connection(("127.0.0.1", {port}))
 if os.fork() == 0:
     os.close(1), os.close(2)
+    link.send(b"c")  # the child is there, and holds what uv was given
 link.recv(1)
 """
 
@@ -457,6 +458,7 @@ def test_uv_outliving_its_app_keeps_the_environment_locked(tmp_path):
     other = script(PREPARE_WITH, tmp_path / "data", plugin(tmp_path / "plug"), uv)
     env = Path(other.stdout.readline().strip())
     link = server.accept()[0]
+    link.recv(1)
     other.kill()
     other.wait()
     assert lock_file(Path(f"{env}.lock")) is None
@@ -473,6 +475,7 @@ def test_a_cancelled_build_frees_the_environment(app, tmp_path):
 
     def cancel() -> None:
         links.append(server.accept()[0])
+        links[0].recv(1)
         stop.set()
 
     other = threading.Thread(target=cancel)

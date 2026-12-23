@@ -193,9 +193,6 @@ def _refuse_outside_copy(plugin: str, home: Path) -> None:
         said = sentence(Problem("environment", facts))
         return EnvironmentProblem(plugin, cause, said, detail)
 
-    home = resolved(home)
-    if "workspace" in _table(_project(home), "tool", "uv"):
-        raise refused("own-workspace")
     for name, source in _sources(home):
         if source.get("workspace") is True:
             raise refused("workspace-source", name)
@@ -203,6 +200,9 @@ def _refuse_outside_copy(plugin: str, home: Path) -> None:
             target = resolved(home / source["path"])
             if target.is_dir() and target.is_relative_to(home):
                 raise refused("source-inside", source["path"])
+    # after the sources, so a package taken from the plugin's own workspace is named
+    if "workspace" in _table(_project(home), "tool", "uv"):
+        raise refused("own-workspace", str(home))
     if (root := _workspace_of(home)) is not None:
         raise refused("workspace-member", str(root))
 

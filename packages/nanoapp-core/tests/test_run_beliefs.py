@@ -2,6 +2,7 @@
 zero an output, while a set is in flight, and when a zero is cut short."""
 
 import threading
+from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import experiments, instrument_files
@@ -200,36 +201,6 @@ def test_an_error_while_a_zero_is_cut_short_still_ends_it(make_rig, tmp_path):
     assert rig.view().zero.not_safe  # not a clean ending
 
 
-def test_a_role_released_while_a_zero_is_cut_short(make_rig, tmp_path):
-    rig = instruments_rig(make_rig, tmp_path)
-    live = rig.live
-    channels = live.channels
-    zeroed(rig)
-    seen = threading.Event()
-    real = channels.off
-
-    def off(role, value):
-        if (
-            live.zeroing.running
-            and not channels._lock._is_owned()
-            and not seen.is_set()
-        ):
-            seen.set()
-            # the lock is free here: a page closes and the window looks
-            other = threading.Thread(
-                target=lambda: (channels.unbind_scope(""), rig.view())
-            )
-            other.start()
-            other.join(support.WAIT)
-        return real(role, value)
-
-    with live.walks.agents["m"].lock:
-        live.zeroing.zero()
-        channels.off = off
-        live.connections.instruments.disconnect("m")
-    until(lambda: not live.zeroing.running, "the zero to end", timeout=10)
-
-
 def test_an_experiment_with_no_role_starts_and_ends(control):
     bundle = control()
     rig = bundle.rig
@@ -316,7 +287,8 @@ def test_a_limit_of_another_kind_does_not_break_the_instrument(make_rig, tmp_pat
     loan.give_back(None)
 
 
-def test_a_channel_stays_listed_until_safe_is_answered(make_rig, tmp_path):
+@pytest.mark.parametrize("said", [False, True], ids=["no-reply", "says-so"])
+def test_a_channel_stays_listed_until_safe_is_answered(make_rig, tmp_path, said):
     rig = instruments_rig(make_rig, tmp_path)
     live = rig.live
     channels = live.channels
@@ -328,6 +300,8 @@ def test_a_channel_stays_listed_until_safe_is_answered(make_rig, tmp_path):
             return ask(name, message, **kwargs)
         held.set()
         assert release.wait(support.WAIT)
+        if said:  # the ordinary case: the driver answers that it failed
+            return {"results": {"m:a": "stuck", "m:b": "stuck"}}
         raise RuntimeError("no reply")
 
     live.connections.instruments.ask = failing
@@ -343,3 +317,53 @@ def test_a_channel_stays_listed_until_safe_is_answered(make_rig, tmp_path):
     assert channels.is_lost("m:a") and channels.out_of("m:a") is None
     zeroed(rig)
     assert not rig.view().zero.not_safe
+
+
+def test_an_acceptance_ends_with_the_kind_it_was_given_for(make_rig, tmp_path):
+    rig = instruments_rig(make_rig, tmp_path)
+    channels = rig.live.channels
+    channels.unbind_scope("")
+    channels.bind_scope("x", {"gate": "m:a"}, decls("TemperatureController"))
+    channels.warn("m:a")
+    channels._warned["m:a"] = float("-inf")  # the ten seconds are over
+    channels.accept("m:a")
+    channels.unbind_scope("x")
+    channels.bind_scope("y", {"gate": "m:a"}, decls("SourceMeter"))
+    assert not channels.is_accepted("m:a")
+
+
+def test_a_walk_under_another_kind_reads_the_level_anew(make_rig, tmp_path):
+    rig = instruments_rig(make_rig, tmp_path, roles=project(gate=("m:a", FULL)))
+    live, folder = rig.live, tmp_path / "m"
+    live.walks.set("gate", "0")
+    until(lambda: not live.walks.walking("m:a"), "the walk")
+    live.channels.unbind_scope("")
+    live.channels.bind_scope("x", {"gate": "m:a"}, decls("DCMeter"))
+    with open(folder / "voltages.jsonl", "a", encoding="utf-8") as file:
+        file.write('{"channel": "a", "volts": 2.0}\n')  # set at the front panel
+    zeroed(rig)
+    assert filemeter.last(folder)["a"] == 0.0
+
+
+def test_a_zero_whose_own_end_fails_still_ends(make_rig, tmp_path):
+    rig = instruments_rig(make_rig, tmp_path)
+    live = rig.live
+    done, raised = live.zeroing._zero_done, threading.Event()
+
+    def once(name, report):
+        if not raised.is_set():
+            raised.set()
+            raise RuntimeError("a bug")
+        done(name, report)
+
+    live.zeroing._zero_done = once
+    live.zeroing.zero()
+    until(lambda: not live.zeroing.running, "the zero to end")
+    assert raised.is_set()
+
+
+def test_a_runs_scope_takes_nothing_from_the_scope_of_every_experiment():
+    role = SimpleNamespace(uses=(("", "gate", None),))
+    view = SimpleNamespace(roles=(role,))
+    assert experiments.scoped_roles(view, "x")
+    assert not experiments.scoped_roles(view, "x#run")

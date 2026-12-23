@@ -26,6 +26,9 @@ def test_a_stale_saved_list_does_not_empty_the_list(run_set, role):
     experiments.reload()
     until(lambda: said or experiments.offers, what="an answer")
     assert not said and len(experiments.offers) == seen
+    (offer,) = [o for o in experiments.offers if o["ref"] == REF]
+    codes = {b["code"] for b in offer["blockers"]}
+    assert not codes & {"unexpected", "wrong-shape"}, codes
     page = run_set.connections
     page.open(REF)
     assert page.experiment == REF

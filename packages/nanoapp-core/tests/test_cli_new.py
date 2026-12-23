@@ -1,6 +1,7 @@
 """`new` of the command line (M10 R25): the app's own files, prepared in the author's folder.
 Locking and building are fakes here: they need the package index, and have their own tests."""
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -52,6 +53,7 @@ def test_same_files_as_create(example, prepared, tmp_path, monkeypatch, capsys) 
         assert prepared == [(step, "diodo-e", folder) for step in ("lock", "ensure")]
         assert str(folder) in capsys.readouterr().out
         prepared.clear()
+        shutil.rmtree(folder)  # or its name is taken
 
 
 def test_made_but_not_prepared_says_both(prepared, monkeypatch, capsys) -> None:
@@ -73,7 +75,7 @@ def test_refusal_is_one_line_and_returns_1(prepared, tmp_path, capsys) -> None:
     capsys.readouterr()
     prepared.clear()
     for args, words in (
-        (["iv-curve", "---"], "at least one letter"),
+        (["iv-curve", "!!!"], "at least one letter"),
         (["iv-curve", "con"], "reserved name"),
         # a name some plugin has, wherever the new one would go
         (["iv-curve", "Diode", "--to", str(tmp_path)], "already a plugin"),

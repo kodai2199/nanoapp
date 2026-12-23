@@ -20,7 +20,12 @@ from nanoapp_core.environments import keep_outside
 from nanoapp_core.names import system_folders
 from nanoapp_core.settings import setup_app_log
 
-from nanoapp._shipped import envs_folder, repair_zip_envs, shipped_plugins
+from nanoapp._shipped import (
+    app_plugin_folders,
+    envs_folder,
+    repair_zip_envs,
+    shipped_plugins,
+)
 
 if TYPE_CHECKING:
     from nanoapp.bridges import AppContext
@@ -612,6 +617,13 @@ def _shortcuts(rest: list[str]) -> int:
 
 def _commands(args: list[str]) -> int | None:
     """The commands that need no window, run before any is made; None when `args` has none."""
+    # A first word is a command of the core, or a mistake it names. A system adds options and
+    # whole paths (a file dropped on the program), which open the window.
+    if args and not args[0].startswith("-") and not os.path.isabs(args[0]):
+        from nanoapp_core import cli
+
+        cli.utf8_streams()
+        return cli.main(args, plugins=app_plugin_folders(system_folders().settings))
     if "--version" in args:
         from nanoapp import __version__
 
@@ -634,6 +646,8 @@ def _commands(args: list[str]) -> int | None:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the app. `--check` loads the window and returns at once, without an event loop.
 
+    `nanoapp new`, `nanoapp run` and the core's other commands go to `nanoapp_core.cli` on the
+    app's plugins, without a window.
     `--version`, `--shortcuts [remove]` and `--self-test` do their one thing and return 0, or 1 with a
     line on stderr, before any window or application exists.
     """

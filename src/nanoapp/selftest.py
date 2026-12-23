@@ -17,6 +17,8 @@ from pathlib import Path
 from nanoapp_core import cli, doctor, environments, plugins
 from nanoapp_core.table import open_run
 
+from nanoapp._shipped import app_plugin_folders as _plugin_folders
+
 __all__ = ["run"]
 
 _DRIVER = "sim-source-meter"
@@ -43,26 +45,6 @@ class _Failed(Exception):
 
 def _line(text: str) -> str:
     return " ".join(text.split())
-
-
-def _plugin_folders(settings: Path) -> list[Path]:
-    """The folders the app finds plugins in, the way its bridges ask for them."""
-    from nanoapp_core.environments import keep_outside
-    from nanoapp_core.settings import plugin_folders
-
-    from nanoapp._shipped import (
-        checkout_folder,
-        envs_folder,
-        repair_zip_envs,
-        shipped_plugins,
-    )
-
-    # as at the app's start: an installed app's plugins are read-only, their environments go outside
-    shipped = shipped_plugins()
-    if shipped is not None:
-        keep_outside(shipped, envs_folder())
-        repair_zip_envs(shipped)
-    return plugin_folders(settings, checkout_folder(), shipped=shipped)
 
 
 def _check_uv() -> str:

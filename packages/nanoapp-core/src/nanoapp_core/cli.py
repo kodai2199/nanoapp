@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import signal
 import sys
 import threading
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -21,7 +23,7 @@ from nanoapp_sdk.tooling.cli import (
     Parser,
 )
 
-from nanoapp_core import analyses
+from nanoapp_core import analyses, environments
 from nanoapp_core.instrument_files import (
     InstrumentSet,
     InstrumentsError,
@@ -30,6 +32,7 @@ from nanoapp_core.instrument_files import (
     load,
     load_instruments,
 )
+from nanoapp_core.create import EXAMPLES, create
 from nanoapp_core.datafolder import DataFolder, User
 from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.export import LIST_KINDS, after_run, export, export_run_list
@@ -47,9 +50,10 @@ from nanoapp_core.runcontrol import Guard
 from nanoapp_core.runner import Event, Pick, Runner, SaveTo, _channel_text, _offered
 from nanoapp_core.runstate import RunResult, RunState
 from nanoapp_core.service import Service
-from nanoapp_core.settings import instruments_path
+from nanoapp_core.settings import instruments_path, plugin_folders
 from nanoapp_core.table import StoredRun, open_run
 from nanoapp_core.wiring import load_connections, resolve_roles
+from nanoapp_sdk.problem import Problem
 
 
 class _Usage(CliError):
@@ -63,9 +67,30 @@ _EXIT_NOT_SAFE = 3
 _EXIT_STOPPED = 130
 
 
-def main(argv=None) -> int:
+def utf8_streams() -> None:
+    """For a program's start. Names carry any character (a run folder is named "Mean current ·
+    2 runs") and a pipe on Windows takes the ANSI code page: say UTF-8, never lose or break a name.
+    A windowed program started without a console has no streams: what it says goes nowhere."""
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name)
+        if stream is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+        elif hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+def main(
+    argv=None, *, plugins: Sequence[Path] | None = None, new_in: Path | None = None
+) -> int:
     """Run one command and return the exit code.
 
+    ``plugins`` are the caller's plugin folders, looked in without ``--plugins``; ``new_in`` is
+    where ``new`` writes without ``--to``.
+
+    ``new``                     list the examples
+    ``new EXAMPLE NAME [--to FOLDER]``
+                                make a plugin from an example (without ``--to`` in the user's
+                                plugins folder) and prepare it there
     ``plugins``                 list the plugins found
     ``instruments INSTRUMENTS.toml``        connect every instrument of the instruments, show, disconnect
     ``instruments --data DIR --user NAME --project PROJECT [--settings DIR]``
@@ -105,7 +130,10 @@ def main(argv=None) -> int:
             return _show(args.run_folder)
         if args.command == "export":
             return _export(args.run_folder, args.kinds, args.out)
-        folders = [Path(p) for p in args.plugins or [_DEFAULT_PLUGINS]]
+        if args.command == "new":
+            return _new(args.example, args.name, args.to, plugins, new_in)
+        given = [_DEFAULT_PLUGINS] if plugins is None else plugins
+        folders = [Path(p) for p in args.plugins or given]
         if args.command == "plugins":
             return _plugins(folders)
         if args.command == "instruments":
@@ -164,6 +192,16 @@ def _parser() -> Parser:
         help=f"a folder of plugins (repeatable; default: {_DEFAULT_PLUGINS})",
     )
     commands = parser.add_subparsers(dest="command", metavar="command")
+    new = commands.add_parser(
+        "new", help="make a plugin from an example; alone, list the examples"
+    )
+    new.add_argument("example", nargs="?", choices=[e.id for e in EXAMPLES])
+    new.add_argument("name", nargs="?", help="the plugin's name, as it is shown")
+    new.add_argument(
+        "--to",
+        metavar="FOLDER",
+        help="the folder to make it in (default: the user's plugins folder)",
+    )
     commands.add_parser("plugins", parents=[common], help="list the plugins found")
     instruments = commands.add_parser(
         "instruments",
@@ -306,6 +344,42 @@ def _parser() -> Parser:
         "--out", metavar="DIR", help="where to write (default: exports/ in the run)"
     )
     return parser
+
+
+# new
+
+
+def _new(example, shown, to, plugins, new_in) -> int:
+    if example is None:
+        for one in EXAMPLES:
+            print(f"{one.id:<15}{one.kind:<12}{one.sentence['en']}")
+        print('make one with: new EXAMPLE "NAME" [--to FOLDER]')
+        return 0
+    if shown is None:
+        raise CliError(f'give the new plugin a name: new {example} "NAME"')
+    settings = system_folders().settings
+    # absolute: uv is run inside the new folder
+    parent = Path(to or new_in or settings / "plugins").resolve()
+    if to is None:
+        try:
+            parent.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            detail = {"folder": str(parent), "detail": error.strerror or str(error)}
+            raise Refused(Problem("cannot-create", detail)) from None
+    looked = plugin_folders(settings, None) if plugins is None else plugins
+    folder = create(example, shown, parent, taken=[p.name for p in find(looked)])
+    print(f"created {folder}; preparing its environment", flush=True)
+    try:
+        environments.lock(folder.name, folder)
+        environments.ensure(folder.name, folder)
+    except (environments.EnvironmentProblem, OSError) as error:
+        print(
+            f"error: the files are made, but it could not be prepared: {one_line(error)}",
+            file=sys.stderr,
+        )
+        return 1
+    print("ready")
+    return 0
 
 
 # plugins

@@ -106,12 +106,17 @@ def lock_file(path: Path, *, wait: bool = False) -> int | None:
         raise
 
 
-def unlock(fd: int) -> None:
-    """Let go. A child process that inherited the descriptor goes on holding the lock."""
+def unlock(fd: int, *, inherited: bool = False) -> None:
+    """Let go. A child process that inherited the descriptor goes on holding the lock, unless
+    `inherited` frees it for them too."""
     if sys.platform == "win32":  # closing alone frees it only some time later
         import msvcrt
 
         msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    elif inherited:
+        import fcntl
+
+        fcntl.flock(fd, fcntl.LOCK_UN)
     os.close(fd)
 
 

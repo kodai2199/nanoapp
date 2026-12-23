@@ -6,6 +6,7 @@ Process-wide and thread-safe.
 """
 
 import contextlib
+import errno
 import hashlib
 import json
 import logging
@@ -19,6 +20,7 @@ import threading
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 from nanoapp_core import environments
 from nanoapp_core.environments import Copy
@@ -79,22 +81,28 @@ def shown(home: Path) -> Shown | None:
 
 
 def author_text(text: str, copy: Copy) -> str:
-    """`text` with the author's path where it has the copy's: as it is, escaped as in JSON or a
-    `repr`, or with forward slashes."""
-    folder, home = str(copy.folder), str(copy.home)
-    windows = sys.platform == "win32" or folder[1:2] == ":"
+    """`text` with the author's path where it has the copy's or its hash folder's (which holds
+    this plugin alone): as it is, escaped as in JSON, a `repr` or `ascii`, with forward slashes
+    or quoted as in a URL."""
+    windows = sys.platform == "win32" or str(copy.folder)[1:2] == ":"
     forms = {}
-    for form in (
-        lambda p: p,
-        lambda p: p.replace("\\", "\\\\"),
-        lambda p: json.dumps(p)[1:-1],
-        lambda p: p.replace("\\", "/"),
+    # the folder first: a drive's root has no name to share with the copy's
+    for folder, home in (
+        (copy.folder, copy.home),
+        (copy.folder.parent, copy.home.parent),
     ):
-        forms.setdefault(form(folder), form(home))
+        for form in (
+            lambda p: p,
+            lambda p: p.replace("\\", "\\\\"),
+            lambda p: json.dumps(p)[1:-1],
+            lambda p: ascii(p)[1:-1],
+            lambda p: p.replace("\\", "/"),
+            lambda p: quote(p.replace("\\", "/"), "/:", errors="surrogatepass"),
+        ):
+            forms.setdefault(form(str(folder)), form(str(home)))
     for old, new in forms.items():
-        # not a longer name that starts alike: `iv-2`, `iv.bak`
-        pattern = re.escape(old) + r"(?![\w-]|\.\w)"
-        text = re.sub(pattern, lambda _: new, text, flags=re.I if windows else 0)
+        flags = re.I if windows else 0
+        text = re.sub(re.escape(old), lambda _: new, text, flags=flags)
     return text
 
 
@@ -126,18 +134,32 @@ def _files(home: Path) -> Iterator[tuple[str, Path, os.stat_result | None]]:
             path, name = Path(entry.path), prefix + entry.name
             try:
                 info = entry.stat()  # a link to a file is copied as the file
-            except FileNotFoundError:
-                continue  # a dangling link, or gone already
+            except OSError as error:
+                # a dangling or looping link (1921: Windows' loop), or gone already
+                loop = error.errno == errno.ELOOP or (
+                    getattr(error, "winerror", None) == 1921
+                )
+                if isinstance(error, FileNotFoundError) or loop:
+                    continue
+                raise
             if stat.S_ISDIR(info.st_mode):
                 linked = entry.is_symlink() or os.path.isjunction(path)
-                if not linked and not (path / "pyvenv.cfg").exists():
-                    folders.append((path, name + "/"))
-                    yield name + "/", path, None
-            elif stat.S_ISREG(info.st_mode):  # reading a pipe would never end
-                count, size = count + 1, size + info.st_size
-                if count > MAX_FILES or size > MAX_BYTES:
-                    raise _too_big()
-                yield name, path, info
+                # egg-info is what `uv lock` leaves behind for a setuptools plugin
+                left_out = linked or entry.name.endswith(".egg-info")
+                if left_out or (path / "pyvenv.cfg").exists():
+                    continue
+                folders.append((path, name + "/"))
+                name, info = name + "/", None
+            elif not stat.S_ISREG(info.st_mode):  # reading a pipe would never end
+                continue
+            count, size = count + 1, size + (info.st_size if info else 0)
+            if count > MAX_FILES or size > MAX_BYTES:
+                raise _too_big()
+            yield name, path, info
+
+
+def _executable(info: os.stat_result) -> int:
+    return info.st_mode & 0o111
 
 
 def _read(path: Path, limit: int) -> bytes:
@@ -174,9 +196,11 @@ class Copies:
             unlock(fd)
 
     def look(self, home: Path) -> tuple:
-        """Names, dates and sizes of what `take` would copy."""
+        """Names, dates, sizes and execute bits of what `take` would copy."""
         return tuple(
-            (name, info.st_mtime_ns, info.st_size) if info else (name, 0, 0)
+            (name, info.st_mtime_ns, info.st_size, _executable(info))
+            if info
+            else (name, 0, 0, 0)
             for name, _, info in _files(resolved(home))
         )
 
@@ -189,7 +213,7 @@ class Copies:
             temporary = self._mine / ("t" + secrets.token_hex(7))
             try:
                 temporary.mkdir()  # no parents: a closed app's folder stays gone
-                code = self._write(home, temporary / home.name)
+                code = self._write(home, temporary / environments.folder_name(home))
                 return self._publish(temporary, home, code)
             except FileNotFoundError:
                 if attempt == _TRIES - 1:
@@ -203,6 +227,7 @@ class Copies:
         target.mkdir()
         digest, left = hashlib.sha256(), MAX_BYTES
         for name, path, info in list(_files(home)):  # refused before any read
+            mark = b""
             if info is None:
                 (target / name).mkdir()
                 data = b""
@@ -212,8 +237,13 @@ class Copies:
                 if left < 0:
                     raise _too_big()
                 (target / name).write_bytes(data)
+                if _executable(info):
+                    mark = b"x"
+                    mode = (target / name).stat().st_mode
+                    (target / name).chmod(mode | _executable(info))
             encoded = name.encode("utf-8", "surrogateescape")
-            digest.update(b"%d:%s%d:" % (len(encoded), encoded, len(data)) + data)
+            head = b"%d:%s%s%d:" % (len(encoded), encoded, mark, len(data))
+            digest.update(head + data)
         return digest.hexdigest()[:12]
 
     def _publish(self, temporary: Path, home: Path, code: str) -> Copy:
@@ -223,7 +253,7 @@ class Copies:
             number = 0
             while True:  # a second folder with these very files has its own copy
                 parent = self._mine / (f"{code}-{number}" if number else code)
-                copy = Copy(parent / home.name, home, code)
+                copy = Copy(parent / environments.folder_name(home), home, code)
                 kept = _copies.get(copy.folder)
                 if kept == copy and copy.folder.is_dir():
                     return copy
@@ -257,7 +287,11 @@ class Copies:
         """The environments of authors' plugins to delete, already moved aside."""
         wanted = {environments.author_env(home, home) for home in homes}
         # a plugin whose files cannot be read now keeps every environment of its name
-        unreadable = {home.name for home in homes if environments.needs(home) is None}
+        unreadable = {
+            environments.folder_name(home)
+            for home in homes
+            if environments.needs(home) is None
+        }
         doomed = []
         for folder in self._envs.glob("*"):
             found = re.fullmatch(r"(.+)-[0-9a-f]{16}(\..*\.old)?", folder.name)

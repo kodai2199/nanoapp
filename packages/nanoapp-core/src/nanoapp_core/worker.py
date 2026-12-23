@@ -88,7 +88,8 @@ class _AuthorLines:
             return line
         try:
             return _protocol.encode(self._named(json.loads(line.decode("utf-8"))))
-        except ValueError:  # not a frame, or text UTF-8 cannot hold: as it came
+        # not a frame, text UTF-8 cannot hold, or nested too deep: as it came
+        except ValueError, RecursionError:
             return line
 
     def _named(self, value):

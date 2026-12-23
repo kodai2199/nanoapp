@@ -1,6 +1,7 @@
 """Build and locate one uv environment per plugin folder."""
 
 import contextlib
+import fnmatch
 import hashlib
 import json
 import logging
@@ -17,8 +18,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from nanoapp_core.store import Store, lock_file, unlock
+from nanoapp_core.problems import sentence
+from nanoapp_core.store import Store, lock_file, resolved, unlock
 from nanoapp_core.uvprogress import Progress, UvProgress, network_cause
+from nanoapp_sdk.problem import Problem
 
 log = logging.getLogger(__name__)
 
@@ -41,7 +44,9 @@ class EnvironmentProblem(Exception):
     """A plugin's environment could not be built.
 
     `cause` is "uv-missing", "lock-outdated", "lock-missing", "build-failed",
-    "not-prepared" (a copy whose environment is not built) or "cancelled" (the caller asked to stop). `message` is the English sentence (command line,
+    "not-prepared" (a copy whose environment is not built), "not-written" (the disk refused the
+    stamp), "cancelled" (the caller asked to stop) or what a copy cannot hold: "own-workspace",
+    "workspace-source", "source-inside", "workspace-member". `message` is the English sentence (command line,
     logs); a window words the `cause` itself. `detail` is what the tool said, uv's own last
     lines ("" when it said nothing or was not run), kept apart from our words so it can be shown
     as the tool's; `timeout` is the seconds a build was given when it ran out of them; `network` is
@@ -126,18 +131,80 @@ def author_env(folder: Path, home: Path) -> str | None:
     for _, path in _path_sources(Path(folder)):
         if not os.path.isabs(path):
             digest.update(os.path.normpath(Path(home) / path).encode() + b"\0")
-    return f"{Path(home).name}-{digest.hexdigest()[:16]}"
+    return f"{folder_name(Path(home))}-{digest.hexdigest()[:16]}"
+
+
+def folder_name(home: Path) -> str:
+    """The name of a plugin's folder; a drive's root has none."""
+    return home.name or "root"
+
+
+def _table(value: object, *keys: str) -> dict:
+    """The table at `keys`; {} when there is none."""
+    for key in keys:
+        value = value.get(key) if isinstance(value, dict) else None
+    return value if isinstance(value, dict) else {}
+
+
+def _sources(folder: Path) -> Iterator[tuple[str, dict]]:
+    """`(package, source)` of each entry of [tool.uv.sources]."""
+    for name, source in _table(_project(folder), "tool", "uv", "sources").items():
+        for one in source if isinstance(source, list) else [source]:
+            if isinstance(one, dict):
+                yield name, one
 
 
 def _path_sources(folder: Path) -> Iterator[tuple[str, str]]:
-    """`(package, path)` of each source in [tool.uv.sources] that is a folder or a file."""
-    value: object = _project(folder)
-    for key in ("tool", "uv", "sources"):
-        value = value.get(key) if isinstance(value, dict) else None
-    for name, source in value.items() if isinstance(value, dict) else ():
-        for one in source if isinstance(source, list) else [source]:
-            if isinstance(one, dict) and isinstance(one.get("path"), str):
-                yield name, one["path"]
+    """`(package, path)` of each source that is a folder or a file."""
+    for name, source in _sources(folder):
+        if isinstance(source.get("path"), str):
+            yield name, source["path"]
+
+
+def _workspace_of(home: Path) -> Path | None:
+    """The parent folder whose uv workspace `home` is a member of, by uv's rules: the nearest
+    pyproject.toml above decides; `*` stops at "/" in `members`, not in `exclude`."""
+    for root in home.parents:
+        if not (root / "pyproject.toml").is_file():
+            continue
+        workspace = _table(_project(root), "tool", "uv", "workspace")
+        inside = home.relative_to(root)
+
+        def patterns(key: str) -> list[str]:
+            value = workspace.get(key)
+            value = value if isinstance(value, list) else []
+            return [os.path.normpath(one) for one in value if isinstance(one, str)]
+
+        member = any(inside.full_match(p) for p in patterns("members"))
+        excluded = any(
+            fnmatch.fnmatchcase(inside.as_posix(), Path(p).as_posix())
+            for p in patterns("exclude")
+        )
+        return root if member and not excluded else None
+    return None
+
+
+def _refuse_outside_copy(plugin: str, home: Path) -> None:
+    """A copy holds the plugin's folder and nothing else: refuse, before anything is written,
+    code a run would take from the folder itself and a lock file that would go elsewhere."""
+
+    def refused(cause: str, detail: str = "") -> EnvironmentProblem:
+        facts = {"plugin": plugin, "cause": cause, "detail": detail}
+        said = sentence(Problem("environment", facts))
+        return EnvironmentProblem(plugin, cause, said, detail)
+
+    home = resolved(home)
+    if "workspace" in _table(_project(home), "tool", "uv"):
+        raise refused("own-workspace")
+    for name, source in _sources(home):
+        if source.get("workspace") is True:
+            raise refused("workspace-source", name)
+        if isinstance(source.get("path"), str):
+            target = resolved(home / source["path"])
+            if target.is_dir() and target.is_relative_to(home):
+                raise refused("source-inside", source["path"])
+    if (root := _workspace_of(home)) is not None:
+        raise refused("workspace-member", str(root))
 
 
 def _is_outside(folder: Path) -> bool:
@@ -284,6 +351,7 @@ def _run(
     stop: threading.Event | None,
     plugin: str,
     on_line: Callable[[str], None] | None = None,
+    pass_fds: tuple[int, ...] = (),
 ) -> subprocess.CompletedProcess[str]:
     """Run uv like `subprocess.run`, but end it early when `stop` is set.
 
@@ -298,6 +366,7 @@ def _run(
         stderr=subprocess.PIPE,
         encoding="utf-8",
         errors="replace",
+        pass_fds=pass_fds,
     )
     out: list[str] = []
     err: list[str] = []
@@ -407,6 +476,7 @@ def lock(
 ) -> None:
     """`uv lock` in the author's folder `home`: the one file the app writes there."""
     home = Path(home).resolve()
+    _refuse_outside_copy(plugin, home)
     command = [uv or find_uv(), "lock", "--color", "never", "--project", str(home)]
     command += ["--python", python] if python is not None else []
     command += ["--offline"] if offline else []
@@ -431,10 +501,11 @@ def prepare(
     back into it or beside it. Raises ChangedMeanwhile when the folder no longer fits the copy,
     else what `ensure` raises.
     """
+    _refuse_outside_copy(plugin, copy.home)
     target = env_path(copy.folder)
     with (
         _build_lock(target, plugin, stop),
-        _between_apps(target, plugin, stop),
+        _between_apps(target, plugin, stop) as held,
     ):
         if not is_current(copy.folder):
             wanted = needs(copy.folder)
@@ -453,14 +524,15 @@ def prepare(
             # never stamped, so never given out: a build that was cut off, started over
             if not (target / _STAMP).exists():
                 shutil.rmtree(target, onexc=make_writable)
-            flags = ["--no-install-project", "--no-editable"]
+            # copied, not linked: an edit in the author's .venv would reach ours and uv's cache
+            flags = ["--no-install-project", "--no-editable", "--link-mode=copy"]
             # or uv installs what it once built from that folder, edited since or not
             for name, _ in _path_sources(copy.folder):
                 flags += ["--reinstall-package", name]
             try:
                 _sync(
                     plugin, copy.home, target, flags, uv, python, offline, timeout,
-                    stop, progress,
+                    stop, progress, held,
                 )  # fmt: skip
             except EnvironmentProblem as error:
                 if error.cause != "cancelled" and fits() != before:
@@ -468,23 +540,30 @@ def prepare(
                 raise
             if fits() != before:
                 raise ChangedMeanwhile(plugin)
-            (target / _STAMP).write_text(wanted, encoding="utf-8")
+            try:
+                (target / _STAMP).write_text(wanted, encoding="utf-8")
+            except OSError as error:
+                said = f"The environment of plugin {plugin} could not be written."
+                raise EnvironmentProblem(
+                    plugin, "not-written", said, str(error)
+                ) from None
         return _interpreter(target)
 
 
 @contextlib.contextmanager
 def _between_apps(
     target: Path, plugin: str, stop: threading.Event | None
-) -> Iterator[None]:
-    """Hold environment ``target`` against another open app building it."""
+) -> Iterator[tuple[int, ...]]:
+    """Hold environment ``target`` against another open app building it. Yields what uv
+    inherits (not on Windows): one that outlives its app holds the environment until it ends."""
     target.parent.mkdir(parents=True, exist_ok=True)
     while (fd := lock_file(target.with_name(target.name + ".lock"))) is None:
         if (stop or threading.Event()).wait(_POLL):
             raise _cancelled(plugin)
     try:
-        yield
+        yield () if sys.platform == "win32" else (fd,)
     finally:
-        unlock(fd)
+        unlock(fd, inherited=True)  # a stray child of uv must not keep it
 
 
 @contextlib.contextmanager
@@ -559,6 +638,7 @@ def _sync(
     timeout: float,
     stop: threading.Event | None,
     progress: Callable[[Progress], None] | None,
+    held: tuple[int, ...] = (),
 ) -> None:
     """`uv sync` of `project`, into `outside` or else its `.venv`."""
     # Only what the plugin needs to run is installed, so no network is needed for
@@ -579,7 +659,7 @@ def _sync(
         raise _cancelled(plugin)
     # A half-built environment must not look current.
     (target / _STAMP).unlink(missing_ok=True)
-    _uv(plugin, command, project, env, timeout, stop, progress)
+    _uv(plugin, command, project, env, timeout, stop, progress, held)
 
 
 def _uv(
@@ -590,9 +670,10 @@ def _uv(
     timeout: float,
     stop: threading.Event | None,
     progress: Callable[[Progress], None] | None,
+    held: tuple[int, ...] = (),
 ) -> None:
     """Run uv; its failures become EnvironmentProblem."""
-    extra = {}
+    extra: dict = {"pass_fds": held} if held else {}
     if progress is not None:
         reader = UvProgress()
 

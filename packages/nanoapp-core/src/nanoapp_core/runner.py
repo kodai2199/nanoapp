@@ -1196,7 +1196,9 @@ class Runner:
                     # a whole-instrument role has no limits of its own to give
                     "limits": (
                         instrument_files.known_limits(
-                            spec.kind_named(kinds[argument]), item.limits_for(channel)
+                            spec.kind_named(kinds[argument]),
+                            item.limits_for(channel),
+                            spec,
                         )
                         if channel is not None
                         else {}

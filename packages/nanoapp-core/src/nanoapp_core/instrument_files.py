@@ -45,12 +45,19 @@ class InstrumentsError(ValueError):
     """The instruments file is wrong. The message starts with the source and names the key."""
 
 
-def known_limits(kind, limits: Mapping) -> dict:
-    """The `limits` a `kind` (a driver's `KindSpec`; None: not known, all) declares. A channel
-    may carry another kind's too, and one of those would refuse a run or the instruments'."""
+def known_limits(kind, limits: Mapping, driver=None) -> dict:
+    """The `limits` a `kind` (a driver's `KindSpec`; None: not known, all) declares: a channel
+    may carry another kind's too, and one of those would refuse a run or the instruments'.
+    With `driver` (its `DriverSpec`), a name no kind of it declares stays, to be refused:
+    what is sent for a run must not lose a misspelt limit in silence."""
     if kind is None:
         return dict(limits)
-    return {k: v for k, v in limits.items() if k in kind.limits}
+    others = None if driver is None else {n for k in driver.kinds for n in k.limits}
+    return {
+        k: v
+        for k, v in limits.items()
+        if k in kind.limits or (others is not None and k not in others)
+    }
 
 
 @dataclass(frozen=True)

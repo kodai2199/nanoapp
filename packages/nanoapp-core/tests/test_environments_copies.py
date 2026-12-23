@@ -568,6 +568,13 @@ FORMS = {
     "sdist-path": (lambda h: source("vendor/thing-1.0.0.tar.gz"), "vendor:sdist", None),
     "find-links": (lambda h: find_links("vendor"), "vendor", None),
     "find-links-sdist": (lambda h: find_links("vendor"), "vendor:sdist", None),
+    "find-links-in-the-plugin": (lambda h: find_links("."), ".", None),
+    "find-links-through-its-name": (lambda h: find_links("../plug"), ".", None),
+    "folder-git": (
+        lambda h: project('"thing"', f'thing = {{ git = "{(h / "lib").as_uri()}" }}\n'),
+        "lib:git",
+        "source-inside",
+    ),
     "find-links-outside": (lambda h: find_links("../wh"), "../wh", None),
     "flat-index": (lambda h: index("vendor"), "vendor", None),
     "simple-index": (lambda h: index("idx", flat=False), "idx/thing", None),
@@ -610,9 +617,15 @@ def test_every_form_of_a_local_package(app, tmp_path, form):
         return home
 
     def put(home: Path, code: str) -> None:
-        if kind == "src":
+        if kind in ("src", "git"):
             shutil.rmtree(home / at, ignore_errors=True)
             make_thing(home, "thing", "1.0.0").rename(home / at)
+            who = ["-c", "user.name=a", "-c", "user.email=a@b"]
+            for args in (["init"], ["add", "."], [*who, "commit", "-m", "a"]):
+                if kind == "git":
+                    subprocess.run(
+                        ["git", *args], cwd=home / at, check=True, capture_output=True
+                    )
         else:
             build_dist(tmp_path, home / at, code, kind or "wheel")
 
@@ -641,6 +654,24 @@ def test_every_form_of_a_local_package(app, tmp_path, form):
     assert read(home)[0] == "alice-new"
     other, its = read(plugin_of("bob"))
     assert other == "bob-old" and its != env_path(app.take(home).folder)
+
+
+def test_a_refused_absolute_wheel_is_accepted_once_it_is_relative(app, tmp_path):
+    home = tmp_path / "plug"
+    build_dist(tmp_path, home / "vendor", "new")
+    write(home, {"pyproject.toml": url(home / "vendor" / WHEEL)})
+    with pytest.raises(EnvironmentProblem):
+        lock("plug", home, **HOW)
+    relative = source(f"vendor/{WHEEL}")
+    (home / "pyproject.toml").write_text(relative, encoding="utf-8")
+    lock("plug", home, **HOW)
+    assert version_in(prepare("plug", app.take(home), **HOW)) == "new"
+
+
+def test_a_damaged_lock_file_stops_nothing(tmp_path):
+    lock_text = '[[package]]\nname = "x"\nsource = { path = 3 }\n'
+    files = {"pyproject.toml": project(""), "uv.lock": lock_text}
+    assert needs(write(tmp_path / "p", files))
 
 
 def test_a_rebuilt_wheel_that_needs_more_gets_it(app, tmp_path):

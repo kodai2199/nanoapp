@@ -18,6 +18,8 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, NamedTuple
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from nanoapp_core.problems import sentence
 from nanoapp_core.store import Store, lock_file, resolved, unlock
@@ -106,7 +108,7 @@ def env_path(folder: Path, wanted: str | None = None) -> Path:
     """The environment folder of ``folder``: its ``.venv``, or ``<envs>/<name>-<hash of needs>``.
 
     The second form for a plugin under a `keep_outside` root; the name changes with what the
-        needs, so a new build never reuses an old environment. `wanted` is `needs(folder)` when
+    plugin needs, so a new build never reuses an old environment. `wanted` is `needs(folder)` when
     the caller has it already: it reads the inside files.
     """
     folder = Path(folder).resolve()
@@ -155,7 +157,7 @@ class _Local(NamedTuple):
 
     name: str
     version: str
-    kind: str  # "directory", "editable", "virtual", "path" or "registry"
+    kind: str  # "directory", "editable", "virtual", "path", "registry" or "git"
     place: str  # as uv.lock writes it: relative to the project, or absolute
     files: tuple[
         str, ...
@@ -180,10 +182,14 @@ def _parse_lock(data: bytes) -> tuple[_Local, ...]:
     found = []
     for package in packages if isinstance(packages, list) else []:
         for kind, place in _table(package, "source").items():
-            if kind not in ("directory", "editable", "virtual", "path", "registry"):
+            if not isinstance(place, str) or kind == "subdirectory":
                 continue
-            # a registry with a URL is elsewhere; "." is the plugin's own entry
-            if "://" in place or os.path.normpath(place) == ".":
+            if place.startswith("file://"):  # also a git repository on this computer
+                place = url2pathname(urlsplit(place).path)
+            # what has a URL is elsewhere; "." is the plugin's own entry, or a registry there
+            if "://" in place or (
+                kind != "registry" and os.path.normpath(place) == "."
+            ):
                 continue
             files = (place,) if kind == "path" else ()
             if kind == "registry":
@@ -608,7 +614,10 @@ def _upgrades(home: Path) -> tuple[list[str], list[str]]:
     for one in local:
         if one.kind == "path":
             file = home / one.place
-            if file.is_file() and _file_hash(file).encode() not in locked:
+            # an absolute path into the plugin is refused, and uv keeps it once the author
+            # has made it relative
+            kept = os.path.isabs(one.place) and file.is_relative_to(home)
+            if kept or (file.is_file() and _file_hash(file).encode() not in locked):
                 flags += ["--upgrade-package", one.name]
         elif one.kind == "registry":
             # two versions under markers: two pins would contradict each other

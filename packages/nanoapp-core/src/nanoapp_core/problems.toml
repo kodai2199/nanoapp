@@ -1315,8 +1315,8 @@ en = "The project is being left"
 it = "Si sta lasciando il progetto"
 
 [temperature-lost]
-en = "The temperature can no longer be read: {instrument} is not connected. Connect it, then press Continue."
-it = "Non si legge più la temperatura: {instrument} non è collegato. Collegarlo, poi premere Continua."
+en = "The temperature can no longer be read: {instrument} was disconnected, and keeps the last temperature it was given. Check that it is connected, then press Continue."
+it = "Non si legge più la temperatura: {instrument} si è scollegato e mantiene l’ultima temperatura impostata. Controllare che sia collegato, poi premere Continua."
 
 [runs-waiting]
 en = "Runs are waiting in the queue, and reconnecting would lose them. Run them or clear the queue first."

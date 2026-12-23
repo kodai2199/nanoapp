@@ -118,15 +118,15 @@ def test_a_long_change_is_read_by_keyboard_in_the_smallest_window(
     assert len(lines_of(page)) == 60
     page.screen.shown.settle()
     queue = page.screen.find("queueList")
-    scroller = page.screen.find("queueHeldScroller").item()
+    scroller = page.screen.find("queueHeldScroller")
     shown = page.screen.shown
     window = shown.window
     queue.item().setProperty("focus", True)
     for _ in range(20):
-        if window.activeFocusItem() == scroller:
+        if window.activeFocusItem() == scroller.item():
             break
         shown.tab()
-    assert window.activeFocusItem() == scroller, "Tab does not reach the changes"
+    assert window.activeFocusItem() == scroller.item(), "Tab does not reach the changes"
     assert page.screen.items("scrollerFocus")[0].isVisible()
 
     def pos() -> float:

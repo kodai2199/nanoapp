@@ -108,11 +108,13 @@ class ExperimentConnections(Bridge):
                 if isinstance(kept, list):
                     self._kept.add(decl.name)
                 continue
-            kept = saved.get(decl.name)  # a list: the role was one, before the author
+            mine = saved.get(
+                decl.name
+            )  # still a list if the author made it one channel
             choice = wiring.resolve(
                 decl.name,
                 self._instruments.fitting(decl.kind),
-                self._current(kept if isinstance(kept, str) else None),
+                self._current(mine if isinstance(mine, str) else None),
                 self._current(last.get(decl.name)),
                 taken,
             )

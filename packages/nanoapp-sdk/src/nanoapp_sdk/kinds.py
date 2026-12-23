@@ -276,7 +276,7 @@ class Kind:
     def _to_zero(cls, link):
         """The walk of ``make_safe`` and its retries; raises the first failure."""
         zero, delay = float(cls.zero), pace(link.limits)[1]
-        failed, idle, last, returned = None, 0, None, []
+        failed, idle, best, returned = None, 0, None, []
         try:
             cls._first_touch(link)
         except Exception as error:  # nearer zero is safer with or without it
@@ -285,12 +285,13 @@ class Kind:
             start = None
             try:
                 start, blind = cls._start(link, zero, bounded=False)
-                # the last try got somewhere: a command returned and this start is nearer
-                if last is not None:
-                    nearer = returned and abs(start - zero) < abs(last - zero)
-                    idle = 0 if nearer else idle + 1
+                away = abs(start - zero)
+                # the last try got somewhere: a command returned and no start was nearer
+                # (than the one before is not enough: a noisy reading would never end)
+                if best is not None:
+                    idle = 0 if returned and away < best else idle + 1
                 if idle < 2:
-                    last, returned = start, []
+                    best, returned = away if best is None else min(best, away), []
                     cls._drive(link, start, zero, blind, returned)
                 at_once = blind and idle >= 2
                 break
@@ -322,7 +323,6 @@ class Kind:
     def _zero_at_once(cls, link):
         with contextlib.suppress(Exception):
             link.send(cls.setting[2], float(cls.zero))
-            link.state[cls.setting[0]] = float(cls.zero)
 
     @classmethod
     def _first_touch(cls, link):
@@ -841,7 +841,6 @@ class SourceMeter(Kind):
             raise LimitError(f"a {change:g} V jump; the {link.name} allows {edge:g} V")
         link.state["voltage"] = level  # where it was, should this raise
         link.send("set_voltage", volts)
-        link.state["voltage"] = volts
 
     @classmethod
     def _check_level(cls, link, *args):

@@ -264,8 +264,8 @@ strumenti»), e lo stesso vale per la coda, finché il canale non viene azzerato
 del **Salto massimo**{.ui}, con una stima del tempo. Un canale che può solo restare acceso, come il riferimento di un lock-in,
 viene saltato.
 
-Non toccare uno strumento durante una misura: l'app non se ne accorgerebbe. Un nuovo limite di corrente su un'uscita
-ferma al limite lascia salire la tensione. Per spegnere a mano un'uscita, prima portarla a zero dall'app, poi usare il
+Non toccare uno strumento durante una misura: l’app potrebbe non accorgersene. Un limite di corrente più alto su un’uscita
+ferma al limite lascia salire la tensione. Per spegnere a mano un’uscita, prima portarla a zero dall’app, poi usare il
 pannello.
 
 Anche lasciare il progetto fa la stessa cosa (**Uscite a zero in corso…**{.ui}). Se un canale non si riesce a mettere in

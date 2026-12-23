@@ -2,6 +2,7 @@
 is shown of it."""
 
 import dataclasses
+import sys
 
 import pytest
 from nanoapp_core.errors import Refused
@@ -299,3 +300,73 @@ def test_a_keep_only_channel_lost_in_a_run_is_cleared_by_connecting_again(contro
     rig.live.connections.connect("m")
     connected(rig, "m")
     until(lambda: not rig.view().zero.not_safe, "the mark to end")
+
+
+def test_a_keep_on_an_instrument_the_run_lost_is_not_a_keep(control):
+    bundle = control()
+    rig, channels = bundle.rig, bundle.rig.live.channels
+    channels.unbind_scope("")
+    kept_at_half(bundle)
+    assert [k.instrument for k in channels.kept()] == ["m"]
+    lost_in_a_run(bundle, "SourceMeter")
+    assert not channels.kept()
+    assert [entry.role for entry in rig.view().zero.not_safe] == ["m:a"]
+
+
+def test_a_level_known_under_one_kind_is_not_one_of_another(make_rig, tmp_path):
+    rig = two_rig(make_rig, tmp_path, limits=FULL)
+    live, folder = rig.live, tmp_path / "m"
+    set_to(live, folder, 1.0)
+    set_to(live, folder, 0.0)
+    agent = live.walks.agents["m"]
+    assert agent.last_set["m:a"] == 0.0
+    live.channels.unbind_scope("")
+    live.channels.bind_scope("", {"gate": "m:a"}, [RoleSpec("gate", "DCMeter", ())])
+    agent.wake.set()
+    until(
+        lambda: agent.bindings.get("m:a", {}).get("kind") == "DCMeter", "the new kind"
+    )
+    assert "m:a" not in agent.last_set
+
+
+def test_a_walk_dropped_while_it_is_looked_at_sends_nothing(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = two_rig(make_rig, tmp_path, limits=FULL)
+    walks, folder = rig.live.walks, tmp_path / "m"
+    agent = walks.agents["m"]
+    set_to(rig.live, folder, 1.0)
+    before = filemeter.voltages(folder)
+    dropped = []
+
+    class Due(dict):
+        def get(self, role, default=None):
+            # only once the round has listed it: the view reads `due` too
+            if sys._getframe(1).f_code.co_name == "_walk_round":
+                agent.walks.pop(role, None)  # as a zero does
+                dropped.append(role)
+            return super().get(role, default)
+
+    monkeypatch.setattr(agent, "due", Due(agent.due))
+    walks.set("m:a", "2")
+    until(lambda: dropped, "the walk dropped")
+    monkeypatch.setattr(agent, "due", {})
+    set_to(rig.live, folder, 0.5)
+    assert filemeter.voltages(folder) == [*before, ("a", 0.5)]
+
+
+def test_a_set_on_its_way_counts_as_a_walk(make_rig, tmp_path, monkeypatch):
+    rig = two_rig(make_rig, tmp_path, limits=FULL)
+    walks = rig.live.walks
+    agent, call, seen = walks.agents["m"], walks.call, []
+
+    def dropping(a, role, method, *args):
+        if method == "set_voltage":
+            agent.walks.pop(role, None)  # a zero drops the walk, not the set
+            seen.append(walks.walking(role))
+        return call(a, role, method, *args)
+
+    monkeypatch.setattr(walks, "call", dropping)
+    walks.set("m:a", "0.5")
+    until(lambda: seen, "the set")
+    assert seen == [True]

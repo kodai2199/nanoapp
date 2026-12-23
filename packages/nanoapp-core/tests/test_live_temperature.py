@@ -61,3 +61,25 @@ def test_a_max_rate_of_zero_is_refused_like_a_max_step_of_zero(rig):
     assert refused(rig.live.channels.set_limit, "controller", "max_rate", "0") == (
         Problem("invalid", {"reason": "zero-step"})
     )
+
+
+def test_after_a_failed_set_point_the_walk_goes_on_from_the_last_one(rig, monkeypatch):
+    """Not from the sample, whose temperature may be far from the set point."""
+    walks = rig.live.walks
+    call, sent = walks.call, []
+
+    def failing(a, role, method, *args):
+        if method == "set_temperature":
+            sent.append(args[0])
+            if len(sent) == 2:
+                raise OSError("no reply")
+        elif method == "_look" and sent:
+            return 250.0  # the sample
+        return call(a, role, method, *args)
+
+    monkeypatch.setattr(walks, "call", failing)
+    walks.set("controller", "303")
+    rig.wait_until(lambda v: not walks.walking("controller"), what="the failure")
+    walks.set("controller", "303")
+    finished(rig, "controller")
+    assert sent[0] < sent[2] <= sent[0] + 1.0 and sent[-1] == 303.0

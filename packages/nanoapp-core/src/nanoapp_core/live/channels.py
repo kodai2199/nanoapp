@@ -661,7 +661,8 @@ class Channels(Part):
             self._lost_why[role] = why
 
     def lose_unknown(self, role: str, reason: Problem) -> None:
-        """A set raised: the level is not known, so it is not believed where it was."""
+        """A set or a `safe` failed, or a run left the level not known: it is not believed
+        where it was."""
         if not self._drives(role):
             return
         self._note_kind(role)

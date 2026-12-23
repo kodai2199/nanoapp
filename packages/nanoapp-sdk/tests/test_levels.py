@@ -15,6 +15,7 @@ P6  with no failure and no doubt, the commands and reads are those of the releas
 P7  ``step_delay`` between two commands of a walk, and a walk always ends
 """
 
+import itertools
 import math
 from types import SimpleNamespace
 
@@ -689,3 +690,24 @@ def test_a_current_limit_refused_once_does_not_end_make_safe_in_doubt():
     with pytest.raises(RuntimeError):
         kinds.SourceMeter.make_safe(link)
     assert inst.register == 0.0
+
+
+def test_a_noisy_reading_does_not_keep_make_safe_going():
+    """It reads 2.00 and 2.01 V in turn and refuses every second set: nearer than the last
+    time is no progress."""
+    inst = Instrument()
+    link = linked(kinds.SourceMeter, inst, LIMITS["stepped"], inst.log)
+    readings, sent = itertools.cycle([2.0, 2.01]), []
+
+    def refuse_every_second(channel, volts):
+        sent.append(volts)
+        if len(sent) > 60:
+            raise KeyboardInterrupt
+        if len(sent) % 2 == 0:
+            raise OSError("refused")
+
+    inst.measure_voltage = lambda channel: next(readings)
+    inst.set_voltage = refuse_every_second
+    with pytest.raises(OSError, match="refused"):
+        kinds.SourceMeter.make_safe(link)
+    assert len(sent) < 20

@@ -59,8 +59,6 @@ channel is away from zero NanoApp will not change its channel, clear its limits,
     | "this channel is already used" | One channel serves one connection, and another connection has it. | Choose another channel. |
     | "The instrument lacks what the experiment needs: …" | The instrument's model does not offer what the connection needs. | Choose a channel of a suitable instrument. |
     | "Read the warning first." / "Not yet: wait for the countdown." | Working without limits needs the warning read: its button works only when the countdown ("Available in 7 s") ends, and the warning starts over if the limits change meanwhile. | Open **Work without limits…**{.ui} again and wait for the countdown. |
-    | "Experiments disagree on how many channels %1 takes (%2 to %3). Change one of them." | Among the installed experiments, one wants at least %2 channels for the list role %1 and another at most %3. No list suits both. | Whoever looks after the plugins changes or removes one of the two experiments. |
-    | "%1 is one channel in one experiment and a list in another. Change one of them." | Two installed experiments declare the role %1 in two shapes. | The same: one of the two experiments has to change. |
 
 ### The instruments are busy {#instruments-busy}
 

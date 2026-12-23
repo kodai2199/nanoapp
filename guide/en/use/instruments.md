@@ -244,7 +244,7 @@ run is refused ("Sources 1 kept on at 0.500 V: zero it on the instruments"), and
 **All outputs to 0 V**{.ui} (in the title line) brings every channel that can be zeroed back to zero, in steps of at most
 **Largest jump**{.ui}, with a time estimate. A channel that can only be kept on, like a lock-in reference, is skipped.
 
-Do not touch an instrument while a run goes: the app would not notice. A new current limit on an output held at its
+Do not touch an instrument while a run goes: the app may not notice. A higher current limit on an output held at its
 limit lets the voltage rise. To switch an output off by hand, bring it to zero in the app first, then use the panel.
 
 Leaving the project does the same (**Bringing outputs to zero…**{.ui}). If a channel cannot be made safe, the sheet "Some

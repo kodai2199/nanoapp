@@ -28,7 +28,7 @@ class _Names:
         return self.live.channels.channel_key(text)
 
 
-def _declared(live):
+def declared_roles(live):
     """Every role the installed experiments declare, the first declaration of a name."""
     found = {}
     for plugin in live.connections.plugins:
@@ -42,7 +42,7 @@ def _declared(live):
 def bind_roles(live, roles):
     """Bind `roles` (role -> "instrument:channel", or a list of them) for the experiment,
     and let `live`'s parts take role names."""
-    declared = _declared(live)
+    declared = declared_roles(live)
     live.channels.bind_scope(
         "", {n: v for n, v in roles.items() if n in declared}, list(declared.values())
     )

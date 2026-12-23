@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from core_support.rolenames import declared_roles
 from nanoapp_core.live.views import ReadingView, RoleView
 from nanoapp_core.problems import Problem
-from nanoapp_sdk.spec import RoleSpec
 
 
 def bind(bridge: Any, role: str, channel: str) -> None:
@@ -15,8 +15,10 @@ def bind(bridge: Any, role: str, channel: str) -> None:
     then names it by its text."""
     held = bridge.__dict__.setdefault("_held_in_tests", {})
     held[role] = channel
-    decls = [RoleSpec(name, "SourceMeter", ()) for name in held]
-    failure = bridge.attempt("channels.bind_scope", "", dict(held), decls)
+    decls = declared_roles(bridge._life.live)  # the installed experiments' own
+    failure = bridge.attempt(
+        "channels.bind_scope", "", dict(held), list(decls.values())
+    )
     assert failure is None, failure
 
 

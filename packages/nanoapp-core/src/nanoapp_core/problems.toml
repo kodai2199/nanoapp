@@ -1624,3 +1624,23 @@ it = "La cartella ha più di 2.000 file e cartelle, o 20 MB, troppo per leggerla
 [plugin-reading]
 en = "{plugin} was just edited and is being read again. Try again in a moment."
 it = "{plugin} è appena stato modificato e viene riletto. Riprovare tra un momento."
+
+[plugin-mistake]
+en = "Its code has a mistake: {text:tool}"
+it = "Il suo codice ha un errore: {text:tool}"
+
+[plugin-endless]
+en = "{file} did not finish loading in {seconds} seconds. Look for a loop outside a function."
+it = "{file} non ha finito di caricarsi in {seconds} secondi. Cercare un ciclo fuori da una funzione."
+
+[entry-missing]
+en = "pyproject.toml, line {line}: “{entry}” is not in the plugin. If you renamed it, write the new name there."
+it = "pyproject.toml, riga {line}: “{entry}” non è nel plugin. Se è stato rinominato, scrivere lì il nome nuovo."
+
+[sdk-old]
+en = "This plugin uses an SDK older than this NanoApp. Put these two lines in its pyproject.toml and save: {lines}"
+it = "Questo plugin usa un SDK più vecchio di questo NanoApp. Mettere queste due righe nel suo pyproject.toml e salvare: {lines}"
+
+[copy-path]
+en = "“{name}” holds the path of a file beside the code, which is right on one computer only. Read the file from the code, beside it, instead of putting its path in the form."
+it = "“{name}” contiene il percorso di un file accanto al codice, che vale su un solo computer. Leggere il file dal codice, accanto ad esso, invece di mettere il percorso nel modulo."

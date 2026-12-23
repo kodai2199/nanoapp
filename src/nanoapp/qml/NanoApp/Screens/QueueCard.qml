@@ -255,6 +255,7 @@ AppCard {
         // What a changed summary differs by, line by line (only for `confirm-changed`); a long list scrolls.
         AppScroller {
             id: heldScroller
+            objectName: "queueHeldScroller"
             visible: heldLines.count > 0
             contentHeight: heldColumn.implicitHeight
             Layout.fillWidth: true

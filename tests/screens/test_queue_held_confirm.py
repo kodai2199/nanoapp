@@ -8,12 +8,15 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from PySide6.QtCore import QPointF
 from nanoapp_sdk.problem import Problem
 
 from tests.harness.experiments import Make
+from tools.fakes import run as run_fake
 from tests.screens.test_experiment_page_queue import (
     core_says,
     form_page,
+    open_run,
     text_of,
     visible_one,
 )
@@ -108,8 +111,42 @@ def test_every_change_is_listed_and_continue_stays_in_reach(
     core_says(page, held=held_for("confirm-changed", {"shown": old, "now": new}))
     # a unit is kept with its number
     assert [line.replace("\xa0", " ") for line in lines_of(page)] == shown
-    window = page.screen.shown.window
+
+
+def test_a_long_change_scrolls_to_its_end_in_the_smallest_window(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue", size=(1024, 768))
+    old = tuple(f"ch{i}: 1 V" for i in range(30))
+    new = tuple(f"ch{i}: 2 V" for i in range(30))
+    core_says(
+        page,
+        entries=run_fake.entries(*(0.1 * i for i in range(1, 11))),
+        held=held_for("confirm-changed", {"shown": old, "now": new}),
+    )
+    assert len(lines_of(page)) == 60
     page.screen.shown.settle()
-    button = page.screen.find("queueList").part("card.continueButton").item()
-    bottom = button.mapToScene(button.boundingRect().bottomLeft()).y()
-    assert bottom <= window.height()
+    queue = page.screen.find("queueList")
+    scroller = page.screen.items("queueHeldScroller")[0]
+    scroller.setProperty(
+        "contentY", scroller.property("contentHeight") - scroller.height()
+    )
+    page.screen.shown.settle()
+
+    def box(item: Any) -> tuple[float, float]:
+        return tuple(item.mapToScene(QPointF(0, y)).y() for y in (0, item.height()))
+
+    top, bottom = box(scroller)
+    last_top, last_bottom = box(page.screen.items("queueHeldLine")[-1])
+    assert top <= last_top and last_bottom <= bottom + 0.5
+    popup = queue.item()
+    height = popup.property("y") + popup.property("height")  # the list's own bottom
+    assert height <= page.screen.shown.window.height()
+    for name in ("continueButton", "addAnotherRunButton"):
+        part = (
+            queue.part("card.continueButton").item()
+            if name == "continueButton"
+            else page.screen.items("addAnotherRunButton")[0]
+        )
+        above, below = box(part)
+        assert bottom <= above and below <= height, (name, above, below, height)

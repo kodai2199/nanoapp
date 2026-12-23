@@ -491,6 +491,7 @@ class Walks(Part):
         """The link went: a run refused as it did is asked again of the next one."""
         a.failed = None
         a.run_error = None
+        self._notify.mark("problems", "roles", "ready")
 
     def drop_run(self, a: _Agent, *, polite: bool) -> None:
         if a.run_id is None:

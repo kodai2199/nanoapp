@@ -9,6 +9,7 @@ import pytest
 
 from nanoapp_core import instrument_files, environments, plugins, runcontrol, runqueue
 from nanoapp_core import runner as runner_module
+from nanoapp_core.errors import Refused
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
@@ -164,21 +165,53 @@ def test_no_set_point_is_sent_under_a_disconnect_on_its_way(rig, monkeypatch):
     rig.instruments.live.connections.disconnect("cryo")
     assert entered.wait(WAIT)
     rig.queue.run()
-    assert rig.held().code.startswith("held-")
+    held = rig.held()
+    assert held.code == "held-refused"
+    assert held.facts["problems"][""]["code"] == "not-connected"
     assert rig.started == [] and waits_still(rig)
+    assert rig.kept() is None
     assert round(rig.level()) == round(before)  # the controller was not moved
     let_go.set()
 
 
-def test_a_disconnect_during_the_wait_starts_no_run(rig):
-    settle = {**FAST, "dwell": "30", "timeout": "3"}
+def test_a_disconnect_during_the_dwell_starts_no_run(rig):
+    # without the disconnect the run would start: the dwell ends before the timeout
+    settle = {**FAST, "dwell": "3", "timeout": "8"}
     rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
     rig.queue.run()
-    until(lambda: rig.queue.view().settling is not None, "the wait", RUNS_WAIT)
     rig.instruments.wait_until(
-        lambda v: not rig.instruments.live.walks.walking("controller"),
-        what="the set point sent",
+        lambda v: (
+            rig.queue.view().settling is not None
+            and not rig.instruments.live.walks.walking("controller")
+            and round(rig.level()) == 100
+        ),
+        what="the set point reached",
     )
     rig.instruments.live.connections.disconnect("cryo")
-    assert rig.held().code.startswith("held-")
+    held = rig.held()
+    # no reading: the wait goes to its timeout
+    assert held.code == "held-failed"
+    assert held.facts["error"]["en"].startswith("? K, not within")
     assert rig.started == [] and waits_still(rig)
+
+
+def test_the_controller_cannot_be_disconnected_while_it_walks_to_the_step(
+    make_rig, tmp_path, monkeypatch, token
+):
+    monkeypatch.setitem(COLD, "max_rate", 60.0)  # 1 K a second: still walking below
+    rig = Rig(make_rig, tmp_path, monkeypatch)
+    try:
+        rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=FAST)
+        rig.queue.run()
+        rig.instruments.wait_until(
+            lambda v: rig.instruments.live.walks.walking("controller"),
+            what="the walk",
+        )
+        with pytest.raises(Refused):
+            rig.instruments.live.connections.disconnect("cryo")
+        assert rig.queue.stop()
+        rig.held()
+        assert rig.started == [] and waits_still(rig)
+    finally:
+        rig.queue.close()
+        rig.control.rc.close()

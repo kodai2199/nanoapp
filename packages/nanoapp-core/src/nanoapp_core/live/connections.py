@@ -175,6 +175,7 @@ class Connections(Part):
         with agent.lock:
             if reconnect:
                 self._walks.drop_run(agent, polite=True)
+                self._walks.forget_refusal(agent)
             try:
                 self.instruments.replace(agent.iname, item)
                 self._walks.instrument_renamed(agent, item.name)

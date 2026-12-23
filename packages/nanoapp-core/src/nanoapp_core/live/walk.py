@@ -663,12 +663,8 @@ class Walks(Part):
             if known is None and kind.level is None:
                 raise RuntimeError(f"{kind.name} declares no level to start from")
             if kind.level is not None:
-                # read as a new run would; a set point once known is told (`level`: the sample)
-                told = ()
-                if not kind.zeroable:
-                    known = self._channels.point_of(role, kind.name)
-                    told = () if known is None else (known,)
-                value = self.call(a, role, "_look", *told)  # refused: nothing is lost
+                # read as a new run would; refused: nothing is lost
+                value = self.call(a, role, "_look")
                 stop = walk.state == "stopping" and not walk.zero  # it goes down anyway
                 try:
                     start = usable_level(

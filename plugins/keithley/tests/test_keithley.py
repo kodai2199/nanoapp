@@ -695,14 +695,16 @@ def test_a_high_output_goes_to_zero_though_its_current_limit_is_refused(connect,
     assert fake.level["out"] == 0.0
 
 
+@pytest.mark.parametrize("asked", [1.0, 50.0], ids=["refused", "out_of_range"])
 @pytest.mark.parametrize("model", ["2400", "2612"])
-def test_an_older_larger_limit_does_not_keep_a_high_output_on(connect, model):
+def test_an_older_larger_limit_does_not_keep_a_high_output_on(connect, model, asked):
     meter, fake = connect(model)
     channel = CHANNEL[model]
     limits = {"max_voltage": 200.0, "max_step": 1.0, "current_limit": 1.0}
     binding = Binding("out", kinds.SourceMeter, meter, channel, limits, at_end="zero")
     kinds.SourceMeter.call(Link(binding, Control(), None), "set_voltage", 10.0)
     fake.preset(channel, on=True, level=100.0)  # raised at the front panel
+    limits["current_limit"] = asked
     with pytest.raises((LimitError, InstrumentError)):
         kinds.SourceMeter.make_safe(Link(binding, Control(), None))
     assert fake.level[channel] == 0.0

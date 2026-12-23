@@ -96,12 +96,12 @@ class Keithley(kinds.SourceMeter, DCMeter):
 
     def set_current_limit(self, channel, amps):
         """First use of the channel in a run: look, refuse a live current source, configure."""
+        self._limit.pop(channel, None)  # refused below, an older one no longer counts
         self._model.check_limit(amps)
         if channel in self._meter:
             raise RuntimeError(
                 f"channel {channel} is a meter in this run: a channel is a source or a meter"
             )
-        self._limit.pop(channel, None)  # refused below, an older one no longer counts
         on, sourcing_current = self._state(channel)
         if on and sourcing_current:
             raise LiveOutputError(

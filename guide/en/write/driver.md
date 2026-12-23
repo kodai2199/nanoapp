@@ -24,8 +24,9 @@ A **kind** lists what an experiment can ask of an instrument. The SDK has three:
   Nothing is checked, so raw commands bypass the limits, and there is no safe state. Each call is
   written to the run log as `raw write: <command>` or `raw query: <command>`.
 - `kinds.TemperatureController`: one channel sets a temperature and reads it back (`set_temperature(kelvin)`,
-  `read_temperature()`). Its limits are the largest temperature (`max_temperature`, in K) and the largest rate (`max_rate`, in K/min);
-  a set point beyond the first is refused, and the second walks it in steps. It has no safe state: at the end of a run the controller
+  `read_temperature()`, and `read_setpoint()` for the temperature asked for). Its limits are the largest temperature (`max_temperature`, in K) and the largest rate (`max_rate`, in K/min);
+  a set point beyond the first is refused, and the second walks it in steps. In the driver, `read_setpoint` asks the controller for the set point in force, never the
+  sample's temperature: a walk starts from it. With the control loop off, it answers the measured temperature. The kind has no safe state: at the end of a run the controller
   is kept where it is. `testing.SimCryostat` is its simulated driver.
 
 A plugin can declare more kinds (lock-in, voltmeter): see [A kind of your own](#own-kind).

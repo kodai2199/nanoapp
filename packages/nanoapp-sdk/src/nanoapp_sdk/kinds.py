@@ -415,16 +415,11 @@ class Kind:
         A level set before is the start. Never set, or in doubt after a set that raised:
         the instrument is read. ``blind``: in doubt and not read, so the start is the
         possible level nearest ``target`` and is sent first. Raises when there is no
-        start. A set point (``KindSpec.zeroable`` is False: ``level`` may read the sample)
-        is never read in doubt.
+        start.
         """
         held = link.state.get(cls.setting[0])
         if held is not None and not isinstance(held, tuple):
             return held, False
-        if held is not None and not cls.spec().zeroable:
-            if pace(link.limits)[0] is None:
-                return target, True
-            return min(max(target, held[0]), held[1]), True
         try:
             return cls._read_back(link, bounded), False
         except BeyondBound:
@@ -863,15 +858,18 @@ class SourceMeter(Kind):
 class TemperatureController(Kind):
     """One controller sets a temperature and reads it back.
 
-    The experiment calls ``set_temperature(kelvin)`` and ``read_temperature()``. The
-    driver writes both with the ``channel`` first.
+    The experiment calls ``set_temperature(kelvin)`` and ``read_temperature()``, the
+    sample's temperature; ``read_setpoint()`` is the temperature asked for. The driver
+    writes the three with the ``channel`` first. ``read_setpoint`` asks the controller for
+    the set point in force; with its control loop off there is none, and it answers the
+    measured temperature.
 
     Limits: ``max_temperature`` (largest set point, in K; beyond it ``LimitError`` and
     nothing is sent) and ``max_rate`` (K/min; the set point is walked in steps of a
     sixtieth of it, one every second, the last landing on the target exactly). Each step
     is a checkpoint. A walk starts from the last set point in the run; before the first
-    one the driver is asked ``read_temperature``. After a set that raised it starts from
-    one of the set points tried, not from the sample's temperature.
+    one, and after a set that raised, the driver is asked ``read_setpoint``: never the
+    sample's temperature, which may be far from it.
 
     Ending a run keeps the controller where it is: there is no safe state to walk to.
 
@@ -887,12 +885,12 @@ class TemperatureController(Kind):
         [('sample', 280.0)]
     """
 
-    methods = ("set_temperature", "read_temperature")
+    methods = ("set_temperature", "read_temperature", "read_setpoint")
     limits = ("max_temperature", "max_rate")
     limit_units = {"max_temperature": "K", "max_rate": "K/min"}
     readings = (("temperature", "K", "read_temperature"),)
     setting = ("temperature", "K", "set_temperature")
-    level = "read_temperature"
+    level = "read_setpoint"
     bound = "max_temperature"
     label = {"en": "Temperature controller", "it": "Controllore di temperatura"}
     at_end = ("keep",)

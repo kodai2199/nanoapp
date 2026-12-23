@@ -243,7 +243,7 @@ def test_a_reply_without_a_keep_has_no_kept_key():
 
 def test_the_end_of_input_makes_a_kept_channel_safe_too(monkeypatch, capsys):
     # only the core remembers a kept channel, and at the end of input the core is gone
-    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 3600)
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
     made = worker(Rack)
     made._begin(
         RunBegin.from_json(
@@ -266,7 +266,7 @@ class _DeadPipe(io.TextIOBase):
 
 def test_the_end_of_input_makes_a_kept_channel_safe_with_stderr_gone(monkeypatch):
     # the owner died: its pipes close together, and the complaint must not stop the walk
-    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 3600)
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
     monkeypatch.setattr(driver_dispatch.sys, "stderr", _DeadPipe())
     made = worker(Rack)
     made._begin(
@@ -445,25 +445,22 @@ def test_a_look_asks_again_after_one_lost_reply():
     assert call(made, "a", "_look") == {"value": 0.0}
 
 
-def test_a_look_told_the_level_holds_it_unread():
-    made, _sim, asked = meter()
-    assert call(made, "a", "_look", 1.0) == {"value": 1.0}
-    call(made, "a", "set_voltage", 1.25)
-    assert asked == ["set_current_limit", "set_voltage"]
-
-
 @pytest.mark.parametrize("stuck", [False, True])
 def test_the_end_of_input_lets_a_slow_walk_finish_but_not_a_stuck_call(
     monkeypatch, stuck
 ):
-    left = threading.Event()
-    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 1.0)
-    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: left.set())
+    left, later = threading.Event(), []
+    monkeypatch.setattr(driver_dispatch, "_exit", later.append)
     limits = {"max_step": 0.25, "step_delay": 0.2, "max_voltage": 20.0}
     made, sim, _asked = meter(limits=limits)
     sim.voltages["a"] = 2.0  # eight steps: longer than the last resort
     if stuck:
         sim.set_voltage = lambda *args: left.wait(5)
-    made._end_of_input()
-    assert left.is_set() == stuck
+    with monkeypatch.context() as patched:
+        patched.setattr(driver_dispatch, "_LAST_RESORT", 1.0)
+        patched.setattr(driver_dispatch, "_exit", lambda code: left.set())
+        made._end_of_input()
+        assert left.is_set() == stuck
     assert stuck or sim.voltages["a"] == 0.0
+    # it still watches the process leave, by what was set when it began: here, the test's
+    assert left.wait(5) and not later

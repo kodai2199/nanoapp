@@ -407,10 +407,10 @@ def test_after_a_failed_make_safe(state, read, fail, then):
 
 
 class Oven:
-    """A set point, and a sample that reads something else."""
+    """A set point the controller answers, far from the sample's temperature."""
 
     def __init__(self):
-        self.point, self.sample, self.log, self.fail = 300.0, 295.0, [], None
+        self.point, self.log, self.fail, self.mute = 300.0, [], None, False
 
     def set_temperature(self, channel, kelvin):
         how, self.fail = self.fail, None
@@ -421,20 +421,21 @@ class Oven:
         if how:
             raise OSError("bus timeout")
 
-    def read_temperature(self, channel):
+    def read_setpoint(self, channel):
         self.log.append(("read",))
-        if self.sample is None:
+        if self.mute:
             raise OSError("no reply")
-        return self.sample
+        return self.point
+
+    def read_temperature(self, channel):
+        raise AssertionError("no walk asks for the sample's temperature")
 
 
-@pytest.mark.parametrize("sample", [295.0, None])
+@pytest.mark.parametrize("mute", [False, True])
 @pytest.mark.parametrize("limits", [{"max_rate": 600.0}, {}])
 @pytest.mark.parametrize("target", [270.0, 300.0])
 @pytest.mark.parametrize("how", ["applied", "lost"])
-def test_a_set_point_in_doubt_is_not_read_and_never_turns_back(
-    how, target, limits, sample
-):
+def test_a_set_point_in_doubt_is_asked_of_the_controller(how, target, limits, mute):
     oven = Oven()
     kind = kinds.TemperatureController
     link = linked(kind, oven, limits, oven.log)
@@ -442,31 +443,15 @@ def test_a_set_point_in_doubt_is_not_read_and_never_turns_back(
     oven.fail = how
     with pytest.raises(OSError):
         kind.call(link, "set_temperature", 280.0)
-    oven.sample = sample
+    oven.mute = mute
     oven.log.clear()
     kind.call(link, "set_temperature", target)
-    assert ("read",) not in oven.log
+    assert ("read",) in oven.log
     assert oven.point == target
     for _, new, old in commands(oven.log):
         assert abs(new - target) <= abs(old - target)
         assert not limits or abs(new - old) <= 10.0 + EPS
     assert limits or len(commands(oven.log)) == 1
-
-
-def test_a_guess_that_is_lost_does_not_narrow_the_doubt():
-    oven = Oven()
-    kind = kinds.TemperatureController
-    link = linked(kind, oven, {"max_rate": 600.0}, oven.log)
-    kind.call(link, "set_temperature", 290.0)
-    oven.fail = "applied"
-    with pytest.raises(OSError):
-        kind.call(link, "set_temperature", 280.0)
-    oven.fail = "lost"  # the first command of the next walk, 290: the oven stays at 280
-    with pytest.raises(OSError):
-        kind.call(link, "set_temperature", 300.0)
-    oven.log.clear()
-    kind.call(link, "set_temperature", 270.0)
-    assert all(new <= old for _, new, old in commands(oven.log))
 
 
 class Pokes(kinds.SourceMeter):

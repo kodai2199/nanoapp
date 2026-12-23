@@ -380,23 +380,6 @@ def test_a_look_that_fails_after_the_press_is_not_a_problem(
     assert not rig.view().zero.not_safe
 
 
-@pytest.mark.parametrize("ends", ["kept_unknown", "reconnected", "unbound"])
-def test_a_set_point_is_of_one_kind_and_ends_when_it_may_have_moved(
-    make_rig, tmp_path, ends
-):
-    channels = two_rig(make_rig, tmp_path, limits=FULL).live.channels
-    channels.set_out("m:a", 1.0)
-    assert channels.point_of("m:a", "SourceMeter") == 1.0
-    assert channels.point_of("m:a", "FrequencySource") is None
-    if ends == "kept_unknown":
-        channels.keep_unknown("m:a", "V", "a run")
-    elif ends == "reconnected":
-        channels.reconnected("m")
-    else:
-        channels.forget(["m:a"])
-    assert channels.point_of("m:a", "SourceMeter") is None
-
-
 def test_a_run_refused_because_another_had_not_ended_is_begun_again(
     make_rig, tmp_path, monkeypatch
 ):

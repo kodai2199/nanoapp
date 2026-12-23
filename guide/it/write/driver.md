@@ -25,8 +25,9 @@ Un **tipo** elenca ciò che un esperimento può chiedere a uno strumento. L’SD
   uno stato sicuro. Ogni chiamata viene annotata nel registro della misura come `raw write: <comando>` o
   `raw query: <comando>`.
 - `kinds.TemperatureController`: un canale che imposta una temperatura e la rilegge (`set_temperature(kelvin)`,
-  `read_temperature()`). I suoi limiti sono la temperatura massima (`max_temperature`, in K) e la velocità massima (`max_rate`, in K/min):
-  un valore impostato oltre il primo viene rifiutato, il secondo lo fa percorrere a passi. Non ha uno stato sicuro: a fine misura il
+  `read_temperature()`, e `read_setpoint()` per la temperatura richiesta). I suoi limiti sono la temperatura massima (`max_temperature`, in K) e la velocità massima (`max_rate`, in K/min):
+  un valore impostato oltre il primo viene rifiutato, il secondo lo fa percorrere a passi. Nel driver, `read_setpoint` chiede al controllore il valore impostato in vigore, mai la
+  temperatura del campione, perché ogni cammino parte da lì. Con la regolazione spenta risponde la temperatura misurata. Il tipo non ha uno stato sicuro: a fine misura il
   controllore resta dov’è. Il suo driver simulato è `testing.SimCryostat`.
 
 Un plugin può dichiarare altri tipi (un lock-in, un voltmetro), come spiegato in

@@ -456,7 +456,7 @@ class _DriverWorker(_Worker):
             method = message.method
             args = message.args
             if method == "_look":
-                return {"value": _look(kind, link, *args)}
+                return {"value": _look(kind, link)}
             if method not in (*kind.methods, *kind.extra):
                 raise AttributeError(
                     f"{kind.__name__} has no method '{method}'; "
@@ -562,19 +562,15 @@ class _DriverWorker(_Worker):
                 self._busy.release()
 
 
-def _look(kind, link, believed=None):
+def _look(kind, link):
     """The setting's level read as a new run would, for a walk the core takes: what
-    ``level`` answered, or the level held when it gives none twice. ``believed``: the core's
-    level of a set point, held here from now on (``level`` would read the sample)."""
+    ``level`` answered, or the level held when it gives none twice."""
     name = kind.setting[0]
     held = link.state.get(name)
     link.state.clear()  # the current limit is sent again
     if held is not None:
         link.state[name] = held
     kind._first_touch(link)  # refused: nothing is sent and nothing changes
-    if believed is not None:
-        link.state.setdefault(name, believed)
-        return believed
     for _ in range(2):  # one lost reply is no reason to believe the level held
         try:
             value, error = kind.call(link, kind.level), None

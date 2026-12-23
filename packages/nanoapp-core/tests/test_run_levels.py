@@ -2,13 +2,13 @@
 is shown of it."""
 
 import dataclasses
-import sys
 
 import pytest
 from nanoapp_core.errors import Refused
 from nanoapp_core.runner import Pick
+from nanoapp_sdk.wire import RemoteError
 from nanoapp_sdk.spec import RoleSpec
-from nanoapp_sdk.wire import Safe
+from nanoapp_sdk.wire import RunBegin, Safe
 
 from core_support import filemeter
 from core_support import live as support
@@ -329,31 +329,52 @@ def test_a_level_known_under_one_kind_is_not_one_of_another(make_rig, tmp_path):
     assert "m:a" not in agent.last_set
 
 
-def test_a_walk_dropped_while_it_is_looked_at_sends_nothing(
+@pytest.mark.parametrize("press", ["stop", "zero"])
+def test_a_press_while_the_walk_looks_is_the_last_word(
+    make_rig, tmp_path, monkeypatch, press
+):
+    rig = two_rig(make_rig, tmp_path, limits={**FULL, "max_step": 100.0})
+    live, folder = rig.live, tmp_path / "m"
+    set_to(live, folder, 1.0)
+    before = len(filemeter.voltages(folder))
+    call, pressed = live.walks.call, []
+
+    def pressing(a, role, method, *args):
+        value = call(a, role, method, *args)
+        if method == "_look" and not pressed:
+            pressed.append(press)
+            live.walks.stop("m:a") if press == "stop" else live.zeroing.zero()
+        return value
+
+    monkeypatch.setattr(live.walks, "call", pressing)
+    live.walks.set("m:a", "8")
+    until(lambda: pressed and filemeter.last(folder)["a"] == 0.0, "zero")
+    still(live)
+    sent = [v for c, v in filemeter.voltages(folder)[before:] if c == "a"]
+    assert set(sent) == {0.0}
+
+
+def test_a_run_refused_because_another_had_not_ended_is_begun_again(
     make_rig, tmp_path, monkeypatch
 ):
     rig = two_rig(make_rig, tmp_path, limits=FULL)
-    walks, folder = rig.live.walks, tmp_path / "m"
-    agent = walks.agents["m"]
-    set_to(rig.live, folder, 1.0)
-    before = filemeter.voltages(folder)
-    dropped = []
+    live, folder = rig.live, tmp_path / "m"
+    set_to(live, folder, 1.0)
+    instruments = live.connections.instruments
+    ask, refusals = instruments.ask, []
 
-    class Due(dict):
-        def get(self, role, default=None):
-            # only once the round has listed it: the view reads `due` too
-            if sys._getframe(1).f_code.co_name == "_walk_round":
-                agent.walks.pop(role, None)  # as a zero does
-                dropped.append(role)
-                return 0.0  # it is due now
-            return super().get(role, default)
+    def busy(name, message, *args, **kwargs):
+        if isinstance(message, RunBegin) and name == "m" and len(refusals) < 2:
+            refusals.append(name)
+            raise RemoteError("Busy", "run 'x' has not ended; one run at a time")
+        return ask(name, message, *args, **kwargs)
 
-    monkeypatch.setattr(agent, "due", Due(agent.due))
-    walks.set("m:a", "2")
-    until(lambda: dropped, "the walk dropped")
-    monkeypatch.setattr(agent, "due", {})
-    set_to(rig.live, folder, 0.5)
-    assert filemeter.voltages(folder) == [*before, ("a", 0.5)]
+    monkeypatch.setattr(instruments, "ask", busy)
+    live.channels.set_channel_limit("m", "a", "max_step", "0.25")  # begins it again
+    until(lambda: len(refusals) == 2, "two refusals")
+    until(lambda: live.walks.agents["m"].run_id is not None, "the run")
+    assert live.walks.agents["m"].run_error is None
+    set_to(live, folder, 0.5)
 
 
 def test_a_set_on_its_way_counts_as_a_walk(make_rig, tmp_path, monkeypatch):

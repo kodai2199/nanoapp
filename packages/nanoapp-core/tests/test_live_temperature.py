@@ -74,7 +74,7 @@ def test_after_a_failed_set_point_the_walk_goes_on_from_the_last_one(rig, monkey
             if len(sent) == 2:
                 raise OSError("no reply")
         elif method == "_look" and sent:
-            return 250.0  # the sample
+            return args[0] if args else 250.0  # told the set point, or the sample
         return call(a, role, method, *args)
 
     monkeypatch.setattr(walks, "call", failing)
@@ -83,3 +83,31 @@ def test_after_a_failed_set_point_the_walk_goes_on_from_the_last_one(rig, monkey
     walks.set("controller", "303")
     finished(rig, "controller")
     assert sent[0] < sent[2] <= sent[0] + 1.0 and sent[-1] == 303.0
+
+
+def test_after_a_limit_is_edited_the_walk_goes_on_from_the_last_set_point(
+    rig, monkeypatch
+):
+    walks, driver = rig.live.walks, []
+    walks.set("controller", "303")
+    finished(rig, "controller")
+    first = walks.agents["cryo"].run_id
+    rig.live.channels.set_limit("controller", "max_temperature", "350")
+    rig.wait_until(
+        lambda v: walks.agents["cryo"].run_id not in (None, first), what="a new run"
+    )
+    call = walks.call
+
+    def noting(a, role, method, *args):
+        value = call(a, role, method, *args)
+        driver.append((method, *args))
+        return value
+
+    monkeypatch.setattr(walks, "call", noting)
+    walks.set("controller", "302")
+    finished(rig, "controller")
+    # the worker is told the set point: its new run would start from the sample
+    assert [c for c in driver if c[0] != "temperature" and "read" not in c[0]][:2] == [
+        ("_look", 303.0),
+        ("set_temperature", 302.0),
+    ]

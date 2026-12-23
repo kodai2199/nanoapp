@@ -84,6 +84,7 @@ class _Agent:
         self.signature: tuple | None = None
         # `(signature, link)` the driver refused: of that link only, not of the next one
         self.failed: tuple | None = None
+        self.retry = False  # ... because the run before had not ended there yet
         self.link = 0  # how many times it has connected (the instruments' lock)
         self.bindings: dict[str, dict] = {}
         self.last_set: dict[str, float] = {}  # what this run knows of each channel
@@ -368,7 +369,11 @@ class Walks(Part):
                 return None
             wanted = self._channels.bindings(a.name)
             signature = self._channels.signature(wanted)
-            if signature != (a.signature or ()) and (signature, a.link) != a.failed:
+            again = a.tick and a.retry
+            if signature != (a.signature or ()) and (
+                again or (signature, a.link) != a.failed
+            ):
+                a.tick = False
                 self._rebind(a, wanted, signature)
                 return 0.0
             if a.zero_requested:
@@ -449,6 +454,7 @@ class Walks(Part):
                     a.walks[role].plan = None  # start again from where the run is
         self.drop_run(a, polite=True)
         a.failed = None
+        a.retry = False
         a.run_error = None
         if not wanted:
             self._notify.mark("roles", "ready", "problems")
@@ -482,6 +488,7 @@ class Walks(Part):
                     except KeyError:
                         pass
                 a.failed = (signature, link)
+                a.retry = getattr(error, "type", None) == "Busy"
                 a.run_error = (a.name, _why(error))
                 self._notify.mark("problems", "roles", "ready")
                 return
@@ -595,8 +602,6 @@ class Walks(Part):
                 delay = left if delay is None else min(delay, left)
                 continue
             with a.plock:
-                if a.walks.get(role) is not walk:
-                    continue  # dropped meanwhile (a zero): nothing is sent for it
                 # until the answer the output may be on, whatever happens to the walk
                 a.sending = role
             try:
@@ -655,9 +660,10 @@ class Walks(Part):
             start = known = a.last_set.get(role)
             if known is None and kind.level is None:
                 raise RuntimeError(f"{kind.name} declares no level to start from")
-            # read as a new run would; a set point once known stays (`level`: the sample)
-            if kind.level is not None and (known is None or kind.zeroable):
-                value = self.call(a, role, "_look")  # refused: nothing is lost
+            if kind.level is not None:
+                # read as a new run would; a set point once known is told (`level`: the sample)
+                told = () if known is None or kind.zeroable else (known,)
+                value = self.call(a, role, "_look", *told)  # refused: nothing is lost
                 stop = walk.state == "stopping" and not walk.zero  # it goes down anyway
                 try:
                     start = usable_level(
@@ -683,6 +689,9 @@ class Walks(Part):
                 if known is None:
                     self.lose_unknown(a, role, _why(error))
                 raise
+        with a.plock:
+            if a.walks.get(role) is not walk:
+                return False  # dropped since the round listed it, or while it looked
         plan = walk.plan
         believed = a.last_set.get(role, self._channels.out_of(role))
         sure = not self._channels.is_lost(role) and believed in (None, plan.start)

@@ -8,7 +8,8 @@ from scripted import IDN, ScriptedKeithley
 
 from nanoapp_sdk import LimitError, experiment, kinds, testing
 from nanoapp_sdk.manifest import Manifest
-from nanoapp_sdk.runtime.engine import Link
+from nanoapp_sdk.runtime.control import Control
+from nanoapp_sdk.runtime.engine import Binding, Link
 
 from keithley import link
 from keithley.base import InstrumentError, LiveOutputError
@@ -677,3 +678,18 @@ def test_zero_written_unasked_does_not_record_the_output_as_off(connect, model):
     assert not asked
     meter.set_voltage(CHANNEL[model], 4.0)
     assert asked  # still unknown: asked before writing
+
+
+@pytest.mark.parametrize("why", ["beyond_the_envelope", "refused_by_the_instrument"])
+def test_a_high_output_goes_to_zero_though_its_current_limit_is_refused(connect, why):
+    meter, fake = connect("2400")
+    fake.preset("out", on=True, level=100.0)  # left on before the app was restarted
+    limits = {"max_voltage": 200.0, "max_step": 1.0, "current_limit": 1e-6}
+    if why == "beyond_the_envelope":
+        limits["current_limit"] = 0.5  # 0.105 A at most above 21 V
+    else:
+        fake.refuse = {":SENS:CURR:PROT": '-222,"Parameter data out of range"'}
+    binding = Binding("out", kinds.SourceMeter, meter, "out", limits, at_end="zero")
+    with pytest.raises((LimitError, InstrumentError)):
+        kinds.SourceMeter.make_safe(Link(binding, Control(), None))
+    assert fake.level["out"] == 0.0

@@ -123,10 +123,9 @@ class Keithley(kinds.SourceMeter, DCMeter):
 
     # --8<-- [start:check_level]
     def check_level(self, channel, volts):
-        """Refuse a level outside the model's envelope with the channel's current limit."""
-        self._model.check_level(
-            volts, self._limit.get(channel, self._model.limit_range[1])
-        )
+        """Refuse a level outside the model's envelope with the channel's current limit.
+        No limit set (it was refused): the instrument judges, so a walk to 0 V can pass."""
+        self._model.check_level(volts, self._limit.get(channel, 0.0))
 
     # --8<-- [end:check_level]
 

@@ -2,6 +2,7 @@
 
 import io
 import math
+import threading
 
 import pytest
 
@@ -426,3 +427,43 @@ def test_a_look_that_cannot_read(held, answer):
             call(made, "a", "_look")
     else:
         assert math.isnan(call(made, "a", "_look")["value"])
+
+
+def test_a_look_asks_again_after_one_lost_reply():
+    made, sim, _asked = meter()
+    call(made, "a", "set_voltage", 1.0)
+    sim.voltages["a"] = 0.0  # power cycled
+    real, lost = sim.measure_voltage, []
+
+    def lose_one(channel):
+        if not lost:
+            lost.append(channel)
+            raise OSError("no reply")
+        return real(channel)
+
+    sim.measure_voltage = lose_one
+    assert call(made, "a", "_look") == {"value": 0.0}
+
+
+def test_a_look_told_the_level_holds_it_unread():
+    made, _sim, asked = meter()
+    assert call(made, "a", "_look", 1.0) == {"value": 1.0}
+    call(made, "a", "set_voltage", 1.25)
+    assert asked == ["set_current_limit", "set_voltage"]
+
+
+@pytest.mark.parametrize("stuck", [False, True])
+def test_the_end_of_input_lets_a_slow_walk_finish_but_not_a_stuck_call(
+    monkeypatch, stuck
+):
+    left = threading.Event()
+    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 0.4)
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: left.set())
+    limits = {"max_step": 0.25, "step_delay": 0.1, "max_voltage": 20.0}
+    made, sim, _asked = meter(limits=limits)
+    sim.voltages["a"] = 2.0  # eight steps: twice the last resort
+    if stuck:
+        sim.set_voltage = lambda *args: left.wait(5)
+    made._end_of_input()
+    assert left.is_set() == stuck
+    assert stuck or sim.voltages["a"] == 0.0

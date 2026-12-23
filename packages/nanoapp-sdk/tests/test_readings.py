@@ -78,7 +78,9 @@ def noting(readings, name="gate", channel="a", kind=kinds.SourceMeter, driver=No
     bound = binding(kind, channel, name)
     bound.driver = driver
     control = SimpleNamespace(sleep=lambda s: None, checkpoint=lambda: None)
-    return _NotingLink(bound, control, SimpleNamespace(log=print), readings), driver
+    return _NotingLink(
+        bound, control, SimpleNamespace(log=print), readings, lambda: None
+    ), driver
 
 
 def test_the_first_call_is_sent_at_once_and_says_what_was_set_and_read():

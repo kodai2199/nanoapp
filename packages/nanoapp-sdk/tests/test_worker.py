@@ -498,8 +498,9 @@ def test_a_sign_of_life_in_a_long_ramp_but_none_from_a_hung_driver(meter, folder
         json.dumps({"hang": "set_voltage:b"}), encoding="utf-8"
     )
     begin(core, binding("out", "b"), run=2)
-    mark = core.mark()
     future = core.later("call", run=2, name="out", method="set_voltage", args=[1.0])
+    time.sleep(0.5)  # the calls before it have answered, each a sign of life
+    mark = core.mark()
     time.sleep(0.5)
     assert core.count("run.alive", mark) == 0
     assert not future.done()

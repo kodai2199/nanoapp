@@ -669,8 +669,7 @@ def test_one_lost_reading_of_a_channel_never_set_is_not_a_jump_to_zero():
         return read(channel)
 
     inst.measure_voltage = lose_one
-    with pytest.raises(OSError):
-        kinds.SourceMeter.make_safe(link)
+    kinds.SourceMeter.make_safe(link)
     assert inst.register == 0.0
     assert all(abs(e[3] - e[2]) <= STEP for e in commands(inst.log))
 
@@ -711,3 +710,23 @@ def test_a_noisy_reading_does_not_keep_make_safe_going():
     with pytest.raises(OSError, match="refused"):
         kinds.SourceMeter.make_safe(link)
     assert len(sent) < 20
+
+
+def test_one_lost_reading_after_two_lost_sets_is_not_a_jump_to_zero():
+    inst = Instrument()
+    link = linked(kinds.SourceMeter, inst, LIMITS["stepped"], inst.log)
+    inst.register = link.state["voltage"] = 5.0
+    inst.fail = lambda n: "lost" if n <= 2 else None
+    read, asked = inst.measure_voltage, []
+
+    def lose_the_second(channel):
+        asked.append(channel)
+        if len(asked) == 2:
+            raise OSError("no reply")
+        return read(channel)
+
+    inst.measure_voltage = lose_the_second
+    with pytest.raises(OSError):
+        kinds.SourceMeter.make_safe(link)
+    assert len(asked) == 3
+    assert all(abs(e[3] - e[2]) <= STEP for e in commands(inst.log))

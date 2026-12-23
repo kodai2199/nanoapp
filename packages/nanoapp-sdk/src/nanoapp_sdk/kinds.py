@@ -300,24 +300,14 @@ class Kind:
             except Exception as error:
                 failed = failed or error
                 if start is None:  # not read, and no level to go by
-                    idle += 1
-                    at_once = not cls._answers(link)
-                    if at_once or idle >= 2:
-                        break
+                    at_once = True
+                    break
             if delay > 0:
                 link.sleep(delay)
         if at_once:
             cls._zero_at_once(link)
         if failed:
             raise failed
-
-    @classmethod
-    def _answers(cls, link) -> bool:
-        try:
-            cls._read_back(link, bounded=False)
-        except Exception:
-            return False
-        return True
 
     @classmethod
     def _zero_at_once(cls, link):
@@ -359,8 +349,16 @@ class Kind:
 
         The walk to safety (``bounded=False``) does not compare it with the bound: it
         goes down from wherever the channel is. An ordinary walk tolerates 1 % over
-        the bound, for the noise of a channel parked at it.
+        the bound, for the noise of a channel parked at it. The walk to safety asks a
+        reading that failed once more: one lost reply is no reason to jump to zero.
         """
+        if not bounded:
+            with contextlib.suppress(Exception):
+                return cls._read_once(link, bounded)
+        return cls._read_once(link, bounded)
+
+    @classmethod
+    def _read_once(cls, link, bounded) -> float:
         name, unit, _ = cls.setting
         value = link.send(cls.level)
         largest = link.limits.get(cls.bound) if cls.bound and bounded else None

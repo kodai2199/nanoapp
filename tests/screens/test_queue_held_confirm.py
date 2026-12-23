@@ -92,7 +92,11 @@ def test_a_summary_that_changed_says_so_and_lists_what_differs(
         (
             tuple(f"ch{i}: 1 V" for i in range(30)),
             tuple(f"ch{i}: 2 V" for i in range(30)),
-            [f"{when}: ch{i}: {v} V" for i in range(30) for when, v in (("Was", 1), ("Now", 2))],
+            [
+                f"{when}: ch{i}: {v} V"
+                for i in range(30)
+                for when, v in (("Was", 1), ("Now", 2))
+            ],
         ),
     ],
     ids=["reordered", "repeated", "long"],

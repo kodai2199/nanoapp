@@ -656,7 +656,9 @@ class RunQueue:
         if before.held is None or seen != before.hold:
             return
         accepted = None
-        if before.offered is not None:  # its lines were shown: they are what is accepted
+        if (
+            before.offered is not None
+        ):  # its lines were shown: they are what is accepted
             key, lines = before.offered
             for item in before.items:
                 if item.id == key:

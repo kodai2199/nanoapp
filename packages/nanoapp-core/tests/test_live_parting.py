@@ -3,7 +3,6 @@
 import threading
 
 import pytest
-from nanoapp_core.errors import Refused
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.wire import RunBegin
 

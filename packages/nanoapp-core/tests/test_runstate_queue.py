@@ -173,7 +173,9 @@ def test_a_refused_entry_goes_back_to_the_top_and_holds_the_queue():
     queue, answer, _ = step(queue, qs.EntryOutcome(first.item.id, "held", detail))
     assert answer == qs.Next() and queue.held == detail and not queue.on
     assert [i.ref for i in queue.items] == ["e0", "e1"] and queue.started == 0
-    queue, answer, _ = step(queue, qs.QProceed(seen=queue.hold))  # Continue: the same entry again
+    queue, answer, _ = step(
+        queue, qs.QProceed(seen=queue.hold)
+    )  # Continue: the same entry again
     assert answer.item.ref == "e0" and queue.held is None
 
 

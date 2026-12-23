@@ -162,7 +162,8 @@ class Kind:
         kind with a ``setting`` must have one; it gets one generic *walk*: ``max_step``
         and ``step_delay`` (or ``max_rate``; see ``pace``) shape it, each step is a checkpoint. A
         read-back that is not a finite number, or is beyond ``bound``, refuses the
-        walk; a walk of more than ``MAX_STEPS`` steps is refused too.
+        walk; a walk of more than ``MAX_STEPS`` steps is refused too. It must answer
+        without side effects: it is also read when the level is not known.
     ``bound``
         A limit name (one of ``limits``): the size of a value given to the setter may
         not exceed it. ``zero`` is exempt: a walk to it always runs.
@@ -170,7 +171,8 @@ class Kind:
         The safe value of the setting (default 0.0).
     ``safe``
         A driver method (one of ``methods``) called to make the channel safe, after
-        the walk to ``zero``.
+        the walk to ``zero``. A ``make_safe`` of your own that moves the output needs one;
+        a channel a run set is then shown as not known after it, never as zero.
     ``at_end``
         The values a run may give the channel, the first the default: ``"zero"``
         (walk to ``zero`` and call ``safe``) or ``"keep"`` (leave it). Never empty.
@@ -666,7 +668,7 @@ class SourceMeter(Kind):
     nothing is sent), ``max_step`` (largest single change; a larger one is walked in
     steps, the last of which lands exactly on the target) and ``step_delay`` (wait
     between two steps of a walk; none before the first or after the last). The walk
-    starts from the last voltage set on this channel in this run; before the first one
+    starts from the last voltage set on this channel; before the first one
     the driver is asked with ``measure_voltage``. Each step is a checkpoint.
 
     ``current_limit`` (largest current the instrument lets through, either sign; the instruments set
@@ -788,7 +790,7 @@ class TemperatureController(Kind):
     Limits: ``max_temperature`` (largest set point, in K; beyond it ``LimitError`` and
     nothing is sent) and ``max_rate`` (K/min; the set point is walked in steps of a
     sixtieth of it, one every second, the last landing on the target exactly). Each step
-    is a checkpoint. A walk starts from the last set point in the run; before the first one
+    is a checkpoint. A walk starts from the last set point; before the first one
     the driver is asked ``read_temperature``.
 
     Ending a run keeps the controller where it is: there is no safe state to walk to.

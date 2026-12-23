@@ -165,12 +165,11 @@ def test_windows_path_replaced_in_json(shape):
     ],
 )
 def test_every_way_of_writing_the_copy_is_replaced(shape):
-    folder, home = "/data dir é/copies/1a2b/abcabcabcabc/my plug", "/lab ü/my plug"
+    drive = "C:" if sys.platform == "win32" else ""
+    folder = f"{drive}/data dir é/copies/1a2b/abcabcabcabc/my plug"
+    home = f"{drive}/lab ü/my plug"
     copy = Copy(Path(folder), Path(home), "abcabcabcabc")
-    wanted = shape(home)
-    if wanted.startswith("/lab") and wanted.endswith("/other"):
-        wanted = "/lab ü/other"
-    assert author_text(shape(folder), copy) == wanted
+    assert author_text(shape(folder), copy) == shape(home)
 
 
 @pytest.mark.parametrize("depth", [1000, 100_000])

@@ -37,7 +37,7 @@ ENV = {
 
 def run(cwd: Path, *command: str, env=ENV) -> str:
     done = subprocess.run(
-        command, cwd=cwd, capture_output=True, text=True, env=env, timeout=240
+        command, cwd=cwd, capture_output=True, encoding="utf-8", env=env, timeout=240
     )
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
     return done.stdout

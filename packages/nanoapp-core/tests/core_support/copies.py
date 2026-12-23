@@ -31,7 +31,7 @@ def files_of(root: Path) -> set[str]:
 def script(code: str, *args: object) -> subprocess.Popen:
     """Another app: a real process that talks over its pipes, one line at a time."""
     return subprocess.Popen(
-        [sys.executable, "-c", code, *map(str, args)],
+        [sys.executable, "-X", "utf8", "-c", code, *map(str, args)],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,

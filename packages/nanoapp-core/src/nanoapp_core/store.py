@@ -39,21 +39,20 @@ def read_json(path: Path) -> dict:
     """Read a JSON file; raises OSError, or ValueError for bad content. Moves nothing.
 
     For a file that must not be set aside when it is damaged (a run's record is shown as
-    damaged, never moved); ``Store.read`` is the reader for the rest.
+    damaged, never moved); ``Store.read`` is the reader for the rest. Windows refuses to open a
+    file at the moment it is replaced: tried again.
     """
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+    return json.loads(_again(Path(path).read_text, "utf-8"))
 
 
-def _again(move, old: Path, new: Path) -> None:
-    """``move(old, new)``, tried again for a moment when it is refused for permission.
+def _again(action, *args):
+    """``action(*args)``, tried again for a moment when it is refused for permission.
 
     On Windows a reader or scanner holding a file keeps it from being replaced or renamed.
     """
     for attempt in range(_REPLACE_TRIES):
         try:
-            move(old, new)
-            return
+            return action(*args)
         except PermissionError:
             if attempt == _REPLACE_TRIES - 1:
                 raise
@@ -145,7 +144,7 @@ class Store:
         """
         try:
             if self.kind == "toml":
-                data = tomllib.loads(self.path.read_text(encoding="utf-8"))
+                data = tomllib.loads(_again(self.path.read_text, "utf-8"))
             else:
                 data = read_json(self.path)
         except FileNotFoundError:

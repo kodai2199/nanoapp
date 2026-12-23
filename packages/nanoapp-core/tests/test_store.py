@@ -255,6 +255,23 @@ def test_write_gives_up_after_five_retries(tmp_path, monkeypatch):
     assert _names(tmp_path) == ["x.json"]
 
 
+@pytest.mark.parametrize("kind", ["json", "toml"])
+def test_a_read_refused_for_a_moment_is_tried_again(tmp_path, monkeypatch, kind):
+    """Windows refuses to open a file at the moment it is replaced."""
+    path = tmp_path / "x"
+    path.write_text('{"a": 1}' if kind == "json" else "a = 1\n")
+    real, refusals = type(path).read_text, [PermissionError(13, "in use")] * 2
+
+    def read_text(self, *args, **kwargs):
+        if refusals:
+            raise refusals.pop()
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(type(path), "read_text", read_text)
+    monkeypatch.setattr(store_module.time, "sleep", lambda seconds: None)
+    assert Store(path, None, kind).read() == {"a": 1}
+
+
 def _flaky_rename(monkeypatch, failures):
     """Make ``os.rename`` raise PermissionError ``failures`` times, then work; return the call log."""
     real, calls, pauses = os.rename, [], []

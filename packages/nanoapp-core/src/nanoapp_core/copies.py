@@ -101,10 +101,11 @@ def author_text(text: str, copy: Copy) -> str:
             lambda p: p.replace("\\", "\\\\"),
             lambda p: json.dumps(p)[1:-1],
             lambda p: ascii(p)[1:-1],
-            lambda p: p.replace("\\", "/"),
-            lambda p: quote(p.replace("\\", "/"), "/:", errors="surrogatepass"),
+            lambda p: quote(p, "/:", errors="surrogatepass"),
         ):
-            forms.setdefault(form(str(folder)), form(str(home)))
+            for slash in ("\\", "/"):
+                old, new = (str(p).replace("\\", slash) for p in (folder, home))
+                forms.setdefault(form(old), form(new))
     for old, new in forms.items():
         flags = re.I if windows else 0
         text = re.sub(re.escape(old), lambda _: new, text, flags=flags)

@@ -276,6 +276,7 @@ def _refuse_copy_path(copy: Copy) -> Problem | None:
 class _Reading:
     copy: Copy | None = None  # the newest one taken
     driver: bool = False
+    locked: bool = False  # `uv lock` ran: it may have written in the author's folder
     problem: Problem | None = None
 
 
@@ -303,6 +304,7 @@ def _attempt(
             return
         try:
             if not environments.is_current(copy.folder):
+                result.locked = True
                 environments.lock(plugin, home, stop=stop, **env)
                 copy = result.copy = copies.take(home)  # with its uv.lock
                 result.driver = _has_driver(home, copy.folder)
@@ -574,6 +576,8 @@ class Reader:
         self._tell(home)
         with plugin.reading:
             result = self._one(home, plugin, self._stop, watched=True)
+            if result.locked and result.copy is not None:
+                self._pass_over(home, plugin, result.copy)
             with self._lock:
                 plugin.busy = ""
                 if self._plugins.get(home) is not plugin or self._stop.is_set():
@@ -591,6 +595,14 @@ class Reader:
                 else:
                     copying.show(home, _as_shown(home, result))
         self._tell(home)
+
+    def _pass_over(self, home: Path, plugin: _Plugin, copy: Copy) -> None:
+        """A uv.lock we wrote is no save of the author's: when the folder is just what was
+        read, its look counts as read."""
+        with contextlib.suppress(Refused, OSError, RuntimeError):
+            look = self._copies.look(home)
+            if self._copies.take(home).folder == copy.folder:
+                plugin.read = plugin.look = look
 
     def _one(
         self, home: Path, plugin: _Plugin, stop: threading.Event, watched: bool

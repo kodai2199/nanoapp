@@ -431,7 +431,9 @@ def check_plugin(folder=None) -> None:
 
 def _mistake(error: BaseException, root: Path, module_name: str) -> str:
     """``<file>:<line>: <Type>: <message>``, at the innermost line of the plugin's own code."""
-    lines = [(f.f_code.co_filename, n) for f, n in traceback.walk_tb(error.__traceback__)]
+    lines = [
+        (f.f_code.co_filename, n) for f, n in traceback.walk_tb(error.__traceback__)
+    ]
     message = ""
     if isinstance(error, SyntaxError):
         lines.append((error.filename, error.lineno))

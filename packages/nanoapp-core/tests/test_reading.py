@@ -310,6 +310,21 @@ def appeared(path: Path, seen: Watched) -> None:
     raise AssertionError(f"{path} never appeared")
 
 
+def test_its_own_lock_file_is_no_save(watched, home, monkeypatch):
+    reads = []
+    real = reading._reading
+
+    def counted(*args, **options):
+        reads.append(1)
+        return real(*args, **options)
+
+    monkeypatch.setattr(reading, "_reading", counted)
+    seen = watched(home)
+    seen.until(home, "ready")
+    seen.looked()
+    assert reads == [1]
+
+
 def quiet(app, watched, home, monkeypatch) -> tuple[Watched, list]:
     """A reader that has read `home`, and the looks its later readings begin from."""
     seen = watched(home)

@@ -106,7 +106,5 @@ def test_check_returns_a_bad_kind_as_a_sentence_with_its_file_and_line(tmp_path)
 
 
 def test_sync_raises_a_manifest_error_for_a_bad_kind(tmp_path):
-    with pytest.raises(
-        ManifestError, match=r"bad_kind\.py:4: kind Hv"
-    ):
+    with pytest.raises(ManifestError, match=r"bad_kind\.py:4: kind Hv"):
         manifest.sync(bad_kind_project(tmp_path))

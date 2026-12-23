@@ -800,13 +800,17 @@ class FormCheck:
 
 
 def _stamp(folder: Path) -> str | None:
-    """What a form worker was started on: the environment's fingerprint (which holds the
-    manifest, in pyproject.toml) and the plugin's own `.py` files, so that an edited
+    """What a form worker was started on: what its environment needs, the manifest (in
+    pyproject.toml) and the plugin's own `.py` files, so that an edited
     check, layout or confirm is used by the next call and not after an app restart."""
-    base = environments._fingerprint(folder)
+    base = environments.needs(folder)
     if base is None:
         return None
     digest = hashlib.sha256(base.encode())
+    try:
+        digest.update((folder / "pyproject.toml").read_bytes())
+    except OSError:
+        return None
     for top, dirs, files in os.walk(folder):
         dirs[:] = sorted(
             d for d in dirs if not d.startswith(".") and d != "__pycache__"

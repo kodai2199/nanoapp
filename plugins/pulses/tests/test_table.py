@@ -458,8 +458,8 @@ def test_a_comma_file_with_a_header_and_the_wrong_row_count_names_the_row():
 
 def test_the_worst_ten_mb_file_costs_little_more_than_parsing_it():
     """The hook that reads it has a time limit: held against a calibration on the same
-    machine, not against seconds. The reader costs about 4 calibrations (7 before the
-    all-number pass)."""
+    machine, not against seconds. The reader costs 4 to 5.6 calibrations, by machine and
+    Python (7 before the all-number pass)."""
     import time
 
     # headerless, one column of decimal commas, ending in an integer: two full splits
@@ -481,7 +481,7 @@ def test_the_worst_ten_mb_file_costs_little_more_than_parsing_it():
     for _ in range(3):  # interleaved, the best of each: one stall does not count
         calibrations.append(seconds(parse))
         reads.append(seconds(lambda: read_table(file)))
-    assert min(reads) < 5.5 * min(calibrations)
+    assert min(reads) < 6.5 * min(calibrations)
     assert read_table(file).values("1")[-1] == 7
 
 

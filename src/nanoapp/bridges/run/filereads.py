@@ -211,6 +211,8 @@ class RunFiles:
             form.file_problems.pop(file, None)
             form.file_notes[file] = dict(result.notes)
         if self._form() is form:
+            if found is not None:
+                self._fail()  # a refused file holds Start at once, before the next check
             shown = {k: v for k, v in self._problems().items() if k != file}
             self._set(experiment=self._remap(offer), problems=shown, reading="")
             self.moved(form)

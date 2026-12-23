@@ -379,8 +379,9 @@ def _cached(folder: Path, system: str) -> Plugin | None:
 def _is_plugin(folder: Path) -> bool:
     path = folder / "pyproject.toml"
     try:
-        text = path.read_bytes().decode("utf-8")
-    except OSError, UnicodeDecodeError:
+        # a byte that is not UTF-8 is a mistake to report, not the end of the plugin
+        text = path.read_bytes().decode("utf-8", errors="replace")
+    except OSError:
         return False
     try:
         tool = tomllib.loads(text).get("tool")
@@ -393,7 +394,7 @@ def _is_plugin(folder: Path) -> bool:
 def _read(folder: Path, system: str) -> Plugin:
     try:
         found = Manifest.read(folder)
-    except ManifestError as error:
+    except (ManifestError, UnicodeDecodeError) as error:
         return Plugin(
             folder.name,
             "",

@@ -259,8 +259,15 @@ no-connection = "No connection to the package index."
 network-timeout = "The download timed out."
 "network-timeout+some" = "The download timed out. uv says: “{detail:tool}”"
 build-failed = "The plugin’s environment could not be built."
+not-prepared = "The plugin’s environment is not prepared. Prepare the plugin again."
 "build-failed+some" = "The plugin’s environment could not be built. uv says: “{detail:tool}”"
+not-written = "A file of the plugin’s environment could not be read or written: {detail}"
 cancelled = "Preparing was stopped."
+own-workspace = "The plugin in {detail} declares a uv workspace ([tool.uv.workspace]), which NanoApp cannot run. Remove that table and put the code in the plugin itself, for example under src/."
+workspace-source = "This plugin takes the package “{detail}” from a uv workspace, which NanoApp cannot run. Put that code in the plugin itself, for example under src/."
+source-inside = "This plugin takes a package from the folder “{detail}” inside it, which NanoApp cannot run. Put that code in the plugin itself, for example under src/."
+source-left-out = "This plugin takes a package from the file “{detail}”, which a copy of the plugin would not use. Put the file in a normal folder of the plugin, for example vendor/, and give its path relative to the plugin."
+workspace-member = "This plugin is a member of the uv workspace in {detail}, which NanoApp cannot run. Move the plugin out of that folder, or list it under exclude in that workspace."
 other = "The plugin “{plugin}” could not be prepared. {detail}"
 
 [environment.it]
@@ -274,8 +281,15 @@ no-connection = "Nessuna connessione all’indice dei pacchetti."
 network-timeout = "Il download è scaduto."
 "network-timeout+some" = "Il download è scaduto. uv riporta: “{detail:tool}”"
 build-failed = "Non si è potuto costruire l’ambiente del plugin."
+not-prepared = "L’ambiente del plugin non è pronto. Preparare di nuovo il plugin."
 "build-failed+some" = "Non si è potuto costruire l’ambiente del plugin. uv riporta: “{detail:tool}”"
+not-written = "Non si è potuto leggere o scrivere un file dell’ambiente del plugin: {detail}"
 cancelled = "Preparazione interrotta."
+own-workspace = "Il plugin in {detail} dichiara un workspace uv ([tool.uv.workspace]), che NanoApp non può eseguire. Togliere quella tabella e mettere il codice nel plugin stesso, per esempio in src/."
+workspace-source = "Questo plugin prende il pacchetto “{detail}” da un workspace uv, che NanoApp non può eseguire. Mettere quel codice nel plugin stesso, per esempio in src/."
+source-inside = "Questo plugin prende un pacchetto dalla cartella “{detail}” al suo interno, che NanoApp non può eseguire. Mettere quel codice nel plugin stesso, per esempio in src/."
+source-left-out = "Questo plugin prende un pacchetto dal file “{detail}”, che una copia del plugin non userebbe. Mettere il file in una cartella normale del plugin, per esempio vendor/, e indicarne il percorso relativo al plugin."
+workspace-member = "Questo plugin fa parte del workspace uv in {detail}, che NanoApp non può eseguire. Spostare il plugin fuori da quella cartella, o elencarlo in exclude in quel workspace."
 other = "Il plugin “{plugin}” non si è potuto preparare. {detail}"
 
 [environment.short_en]
@@ -285,6 +299,7 @@ lock-missing = "No lock file"
 build-timeout = "Build took too long"
 no-connection = "No connection to the package index"
 network-timeout = "The download timed out"
+not-prepared = "Environment not prepared"
 other = "Environment not built"
 
 [environment.short_it]
@@ -294,6 +309,7 @@ lock-missing = "Manca il file di blocco"
 build-timeout = "Costruzione troppo lunga"
 no-connection = "Nessuna connessione all’indice dei pacchetti"
 network-timeout = "Il download è scaduto"
+not-prepared = "Ambiente non pronto"
 other = "Ambiente non costruito"
 
 [error]
@@ -1588,3 +1604,50 @@ it = "Il disco è pieno. Non è stato creato nulla. Liberare spazio e riprovare.
 [cannot-create]
 en = "{folder} cannot be written: {detail}. Nothing was created."
 it = "Non si può scrivere in {folder}: {detail}. Non è stato creato nulla."
+
+[folder-too-big]
+en = "The folder has more than 2,000 files and folders, or 20 MB, too much to read. Move the data out of it, or give it to the experiment as a file. A large package file may stay beside the folder instead of in it."
+it = "La cartella ha più di 2.000 file e cartelle, o 20 MB, troppo per leggerla. Spostare altrove i dati, o darli all’esperimento come file. Un pacchetto grande può stare accanto alla cartella anziché dentro."
+
+[plugin-reading]
+en = "{plugin} was just edited and is being read again. Try again in a moment."
+it = "{plugin} è appena stato modificato e viene riletto. Riprovare tra un momento."
+
+[plugin-mistake]
+en = "Its code has a mistake: {text:tool}"
+it = "Il suo codice ha un errore: {text:tool}"
+
+[plugin-endless]
+en = "{file} did not finish loading in {seconds} seconds. Look for a loop outside a function."
+it = "{file} non ha finito di caricarsi in {seconds} secondi. Cercare un ciclo fuori da una funzione."
+
+[entry-missing]
+en = "pyproject.toml, line {line}: “{entry}” is not in the plugin. If you renamed it, write the new name there."
+it = "pyproject.toml, riga {line}: “{entry}” non è nel plugin. Se è stato rinominato, scrivere lì il nome nuovo."
+
+[sdk-old]
+en = "This plugin uses an SDK older than this NanoApp. In its pyproject.toml, put each line under the table named after #, in place of the old one (add the table if it is missing), and save: {lines}"
+it = "Questo plugin usa un SDK più vecchio di questo NanoApp. Nel suo pyproject.toml, mettere ogni riga sotto la tabella indicata dopo #, al posto di quella vecchia (aggiungere la tabella se manca), e salvare: {lines}"
+
+[copy-path]
+en = "“{name}” holds the path of a file beside the code, which is right on one computer only. Read the file from the code, beside it, instead of putting its path in the form."
+it = "“{name}” contiene il percorso di un file accanto al codice, che vale su un solo computer. Leggere il file dal codice, accanto ad esso, invece di mettere il percorso nel modulo."
+
+[folder-unread]
+en = "This plugin’s folder could not be read or copied: {detail}. NanoApp tries again."
+it = "Non è stato possibile leggere o copiare la cartella del plugin: {detail}. NanoApp riprova."
+
+[program-ended]
+by = "detail"
+
+[program-ended.en]
+none = "{file}: the program ended while loading (exit {code})."
+some = "{file}: the program ended while loading (exit {code}). {detail:tool}"
+
+[program-ended.it]
+none = "{file}: il programma è terminato durante il caricamento (uscita {code})."
+some = "{file}: il programma è terminato durante il caricamento (uscita {code}). {detail:tool}"
+
+[sdk-new]
+en = "This plugin uses an SDK newer than this NanoApp. Update NanoApp."
+it = "Questo plugin usa un SDK più nuovo di questo NanoApp. Aggiornare NanoApp."

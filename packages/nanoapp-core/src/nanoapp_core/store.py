@@ -7,8 +7,10 @@ Standard library only.
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import os
+import sys
 import threading
 import time
 import tomllib
@@ -37,21 +39,20 @@ def read_json(path: Path) -> dict:
     """Read a JSON file; raises OSError, or ValueError for bad content. Moves nothing.
 
     For a file that must not be set aside when it is damaged (a run's record is shown as
-    damaged, never moved); ``Store.read`` is the reader for the rest.
+    damaged, never moved); ``Store.read`` is the reader for the rest. Windows refuses to open a
+    file at the moment it is replaced: tried again.
     """
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+    return json.loads(_again(Path(path).read_text, "utf-8"))
 
 
-def _again(move, old: Path, new: Path) -> None:
-    """``move(old, new)``, tried again for a moment when it is refused for permission.
+def _again(action, *args):
+    """``action(*args)``, tried again for a moment when it is refused for permission.
 
     On Windows a reader or scanner holding a file keeps it from being replaced or renamed.
     """
     for attempt in range(_REPLACE_TRIES):
         try:
-            move(old, new)
-            return
+            return action(*args)
         except PermissionError:
             if attempt == _REPLACE_TRIES - 1:
                 raise
@@ -69,6 +70,53 @@ def resolved(path: Path | str) -> Path:
 def rename(old: Path, new: Path) -> None:
     """``os.rename`` of a file or folder, tried again for a moment when Windows refuses it."""
     _again(os.rename, old, new)
+
+
+def lock_file(path: Path, *, wait: bool = False) -> int | None:
+    """Lock `path` (made if missing) against every other holder, in this process too; the
+    system frees it when the process ends. The descriptor to `unlock`, or None when it is held
+    (with `wait`, waits for it instead)."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        while True:
+            try:
+                if sys.platform == "win32":
+                    import msvcrt
+
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    how = fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB)
+                    fcntl.flock(fd, how)
+                return fd
+            except OSError as error:
+                # only "someone holds it" may be waited for: a disk that cannot lock at all
+                # must be told, not waited for ever
+                held = isinstance(error, (BlockingIOError, PermissionError))
+                if not held and error.errno != errno.EDEADLK:
+                    raise
+                if not wait:
+                    os.close(fd)
+                    return None
+                time.sleep(_REPLACE_PAUSE)  # Windows has no wait without a time limit
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def unlock(fd: int, *, inherited: bool = False) -> None:
+    """Let go. A child process that inherited the descriptor goes on holding the lock, unless
+    `inherited` frees it for them too."""
+    if sys.platform == "win32":  # closing alone frees it only some time later
+        import msvcrt
+
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    elif inherited:
+        import fcntl
+
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    os.close(fd)
 
 
 @dataclass(frozen=True)
@@ -96,7 +144,7 @@ class Store:
         """
         try:
             if self.kind == "toml":
-                data = tomllib.loads(self.path.read_text(encoding="utf-8"))
+                data = tomllib.loads(_again(self.path.read_text, "utf-8"))
             else:
                 data = read_json(self.path)
         except FileNotFoundError:

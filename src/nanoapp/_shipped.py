@@ -7,7 +7,8 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 
-from nanoapp_core.environments import env_path, repair_home
+from nanoapp_core.environments import env_path, keep_outside, repair_home
+from nanoapp_core.settings import plugin_folders
 from nanoapp_core.updates import read_install
 
 
@@ -78,6 +79,16 @@ def envs_folder(
         else home / ".local" / "share"
     )
     return base / "nanoapp" / "envs"
+
+
+def app_plugin_folders(settings: Path) -> list[Path]:
+    """The folders the app finds plugins in, registered as at its start (an installed app's plugins
+    are read-only, their environments go outside): for what runs them without a window."""
+    shipped = shipped_plugins()
+    if shipped is not None:
+        keep_outside(shipped, envs_folder())
+        repair_zip_envs(shipped)
+    return plugin_folders(settings, checkout_folder(), shipped=shipped)
 
 
 def repair_zip_envs(shipped: Path) -> None:

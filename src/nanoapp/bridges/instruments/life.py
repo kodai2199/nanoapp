@@ -459,13 +459,9 @@ class Life:
             return True  # unknown: not now
 
     def runs_waiting(self) -> bool:
-        """Runs wait in the queue: reopening the instruments would close it and lose them."""
-        try:
-            queue = self._hub.queue
-            return queue is not None and bool(queue.view().entries)
-        except Exception:
-            log.exception("The queue was not read before reopening")
-            return True  # unknown: not now
+        """Runs wait in the queue, or are on their way into it or out of it: reopening the
+        instruments would close it and lose them."""
+        return self._hub.queue_has_work()
 
     def reload(self) -> None:
         """Read the plugin folders again: the instruments are reopened through the usual gate

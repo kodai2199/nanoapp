@@ -167,6 +167,7 @@ class RunHub:
         self.on_changing: Callable[[], None] | None = None
         self._building: set[str] = set()  # plugins Experiments is preparing
         self.checking: Any = None  # the request of a form check in flight (Run bridge)
+        self.lining_up = False  # a job of the Queue bridge goes or waits its turn
         self._retry = False  # a plugin folders change waits for the hub to go idle
         self._retrying = False  # that retry is scheduled
 
@@ -337,10 +338,14 @@ class RunHub:
         form check is out: the app may not be replaced then."""
         if self.active_runs() or self.checking is not None:
             return True
+        return self.queue_has_work()
+
+    def queue_has_work(self) -> bool:
+        """True while an entry waits in the queue, or is being lined up or started."""
         queue = self.queue
         if queue is None:
             return False
-        if self._queue_starting():
+        if self.lining_up or self._queue_starting():
             return True
         try:
             return bool(queue.view().entries)

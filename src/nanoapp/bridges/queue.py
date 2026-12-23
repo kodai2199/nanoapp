@@ -852,6 +852,7 @@ class Queue(Bridge):
     def _sync_busy(self) -> None:
         """`busy` while a job is out or waits its turn."""
         self.busy = self._running or bool(self._later)
+        self._hub.lining_up = self.busy
 
     def _begin(self, kind: str, key: Any, work: Callable[[], Any]) -> None:
         """Start a job now. One that feeds the core is checked again here: leaving may have
@@ -880,6 +881,8 @@ class Queue(Bridge):
         if self._later and not self._running:
             self._begin(*self._later.popleft())
         self._sync_busy()
+        if not self.busy:
+            self._hub.idle()  # a plugin folder change may have waited on the job
 
     def _ended(
         self, action: str, key: Any, outcome: Any, error: BaseException | None

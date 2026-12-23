@@ -445,16 +445,25 @@ def _mistake(error: BaseException, root: Path, module_name: str) -> str:
         except Exception:
             pass
     where = module_name.replace(".", "/") + ".py"
-    for filename, number in reversed(lines):
+    file = where
+    if found := _own_line(reversed(lines), root):
+        file, number = found
+        where = f"{file}:{number}" if number else file
+    message = " ".join(str(message).split())[:500]
+    if re.match(rf"{re.escape(Path(file).name)}:\d", message):
+        return message  # a DeclarationError says its own place
+    return ": ".join(part for part in (where, type(error).__name__, message) if part)
+
+
+def _own_line(lines, root: Path) -> tuple | None:
+    """``(file, line)`` of the first of ``lines`` that is in the plugin's own code."""
+    for filename, number in lines:
         path = Path(filename or "").resolve()
         # "<frozen ...>" resolves into the current folder; the author's .venv is not the plugin
         if path.is_relative_to(root) and path.is_file():
             if "site-packages" not in path.parts:
-                where = path.relative_to(root).as_posix()
-                where += f":{number}" if number else ""
-                break
-    message = " ".join(str(message).split())[:500]
-    return ": ".join(part for part in (where, type(error).__name__, message) if part)
+                return path.relative_to(root).as_posix(), number
+    return None
 
 
 def _inside(module, root: Path) -> bool:

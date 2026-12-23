@@ -9,6 +9,7 @@ import os
 import signal
 import sys
 import threading
+import traceback
 from pathlib import Path
 
 from nanoapp_sdk import kinds
@@ -173,18 +174,25 @@ def _sync(folder) -> int:
 def _report(folder) -> None:
     """``sync`` for the app, which reads one JSON object per line: the protocol first, each
     module before it is loaded, then ``done``, ``missing`` or ``mistake``. It ends this process
-    and what it started when the app closes standard input, its death included. Never returns."""
+    and what it started when the app closes standard input, its death included; a byte there
+    means "too long", and the file being loaded is said as ``stuck``. Never returns."""
     answers = os.fdopen(os.dup(1), "w", encoding="utf-8")
     os.dup2(2, 1)  # what the plugin prints goes to stderr
     sys.stdout = sys.stderr
     app = os.dup(0)
     os.dup2(os.open(os.devnull, os.O_RDONLY), 0)  # and it reads nothing
-    threading.Thread(target=_end_with, args=(app,), daemon=True).start()
 
     def say(**what) -> None:
         answers.write(json.dumps(what) + "\n")
         answers.flush()
 
+    def stuck() -> None:
+        frame = sys._current_frames()[threading.main_thread().ident]
+        lines = [(f.f_code.co_filename, n) for f, n in traceback.walk_stack(frame)]
+        if found := manifest._own_line(lines, Path(folder or ".").resolve()):
+            say(stuck=found[0])
+
+    threading.Thread(target=_end_with, args=(app, stuck), daemon=True).start()
     say(protocol=PROTOCOL)
     try:
         manifest.sync(folder, lambda module: say(loading=module))
@@ -198,10 +206,10 @@ def _report(folder) -> None:
     os._exit(0)  # a thread the plugin left behind must not keep the process
 
 
-def _end_with(app: int) -> None:
+def _end_with(app: int, stuck) -> None:
     try:
-        while os.read(app, 512):
-            pass
+        if os.read(app, 512):
+            stuck()
     except OSError:
         pass
     # the app started this process as the leader of its own group; never kill another

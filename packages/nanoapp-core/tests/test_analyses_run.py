@@ -90,7 +90,8 @@ def test_the_analysis_runs_and_leaves_a_record_whose_source_is_the_runs(
         )
     )
     states = [e.data["state"] for e in r.events if e.kind == "run"]
-    assert "running" in states and states[-1] == "done"
+    # a body this short may end before its start is answered: then "running" is never told
+    assert states[0] == "starting" and states[-1] == "done"
 
 
 def test_one_run_names_the_result_after_the_run_and_a_name_can_be_given(rig, runs):

@@ -459,6 +459,8 @@ def test_a_comma_file_with_a_header_and_the_wrong_row_count_names_the_row():
 def test_the_worst_ten_mb_file_is_read_inside_the_hook_limit():
     import time
 
+    from nanoapp_sdk.transport.run_dispatch import CHECK_LIMIT
+
     # headerless, one column of decimal commas, ending in an integer: two full splits
     body = "".join(
         f"{(i % 2001 - 1000) / 200:.4f}\n".replace(".", ",") for i in range(1_350_000)
@@ -467,7 +469,7 @@ def test_the_worst_ten_mb_file_is_read_inside_the_hook_limit():
     assert 9 * 2**20 < file.size < 10 * 2**20
     start = time.perf_counter()
     table = read_table(file)
-    assert time.perf_counter() - start < 3.0
+    assert time.perf_counter() - start < CHECK_LIMIT
     assert table.values("1")[-1] == 7
 
 
@@ -497,3 +499,20 @@ def test_every_refusal_has_the_fields_its_word_needs():
             call()
         for lang in ("en", "it"):
             error.value.say(lang)
+
+
+@pytest.mark.parametrize("mark", [".", ","])
+def test_a_whole_column_is_read_at_once_only_as_cell_by_cell_would(mark):
+    from pulses.table import _floats, _is_number
+
+    cells = [
+        "1", "-1.5", "+.5", "5.", " 2e-3 ", "1e999", "1,5", "5,", "5,e3", ",5",
+        "1.000,5", "1,2,3", "1_000", "inf", "nan", "\u0661", "1 2", "", ".", "e5",
+        "0x1", "--1", "a",
+    ]  # fmt: skip
+    for cell in cells:
+        found = _floats([cell, "1"], mark)
+        if found is not None:
+            assert _is_number(cell, mark), cell
+            assert found[0] == float(cell.replace(",", ".")), cell
+    assert _floats(["1", None], mark) is None

@@ -659,3 +659,13 @@ def test_set_address_to_its_own_address_is_still_nothing(make_rig, tmp_path):
     before = files(rig)
     rig.live.connections.set_address("m1", str(tmp_path / "m1"))
     assert files(rig) == before
+
+
+def test_a_connect_asked_right_after_a_disconnect_wins(make_rig, tmp_path):
+    rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a"))
+    rig.connected("m1")
+    for _ in range(5):
+        rig.live.connections.disconnect("m1")
+        rig.live.connections.connect("m1")  # most likely before the first one is done
+        rig.wait_until(lambda v: rig.live.walks.agents["m1"].ops == 0, what="both done")
+        rig.connected("m1")

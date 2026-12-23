@@ -282,8 +282,10 @@ class RunCheck:
                 {},
             )
         # a file's hook is still to answer
-        if not blocker and self.owed():
-            blocker = own = said(Problem("checks-running"))
+        # (also under a run going, where the form's own blocker is the one the queue reads)
+        if not own and self.owed():
+            own = said(Problem("checks-running"))
+            blocker = blocker or own
         error = result.error
         form.error = (
             None

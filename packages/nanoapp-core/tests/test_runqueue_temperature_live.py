@@ -3,6 +3,8 @@ cryostat and a test plugin whose run reads the temperature. Each step sets the c
 through the instruments and waits, no run is made for the wait, a timeout holds the queue and
 the controller stays where it was set through all of it. Events, never fixed sleeps."""
 
+import threading
+
 import pytest
 
 from nanoapp_core import instrument_files, environments, plugins, runcontrol, runqueue
@@ -140,3 +142,43 @@ def test_a_stop_during_the_wait_holds_the_queue_and_starts_nothing(rig):
     until(lambda: rig.queue.view().held is not None, "a hold", RUNS_WAIT)
     assert rig.queue.view().held.code == "held-stopped"
     assert rig.started == []
+
+
+def waits_still(rig):
+    return [e.request.series["step"] for e in rig.queue.view().entries] == [1]
+
+
+def test_no_set_point_is_sent_under_a_disconnect_on_its_way(rig, monkeypatch):
+    instruments = rig.instruments.live.connections.instruments
+    real = instruments.disconnect
+    entered, let_go = threading.Event(), threading.Event()
+
+    def held(name):
+        entered.set()
+        assert let_go.wait(WAIT)
+        real(name)
+
+    monkeypatch.setattr(instruments, "disconnect", held)
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=FAST)
+    before = rig.level()
+    rig.instruments.live.connections.disconnect("cryo")
+    assert entered.wait(WAIT)
+    rig.queue.run()
+    assert rig.held().code.startswith("held-")
+    assert rig.started == [] and waits_still(rig)
+    assert round(rig.level()) == round(before)  # the controller was not moved
+    let_go.set()
+
+
+def test_a_disconnect_during_the_wait_starts_no_run(rig):
+    settle = {**FAST, "dwell": "30", "timeout": "3"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.run()
+    until(lambda: rig.queue.view().settling is not None, "the wait", RUNS_WAIT)
+    rig.instruments.wait_until(
+        lambda v: not rig.instruments.live.walks.walking("controller"),
+        what="the set point sent",
+    )
+    rig.instruments.live.connections.disconnect("cryo")
+    assert rig.held().code.startswith("held-")
+    assert rig.started == [] and waits_still(rig)

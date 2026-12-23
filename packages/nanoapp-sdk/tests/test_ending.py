@@ -274,3 +274,14 @@ def test_the_end_of_input_makes_a_kept_channel_safe_with_stderr_gone(monkeypatch
     call(made, "b", "set_level", 2.0)
     made._end_of_input()
     assert made._driver.levels == {"c1": 0.0, "c2": 0.0}
+
+
+def test_an_ammeter_that_zeroes_inside_the_driver_leaves_the_channel_not_known():
+    made = worker(testing.SimSourceMeter)
+    begin = item("a", "DCMeter", "a", limits={"max_step": 0.1, "step_delay": 0.0})
+    made._begin(RunBegin.from_json({"run": 1, "bindings": [begin]}))
+    made._driver.set_voltage("a", 0.5)  # kept from a run before
+    call(made, "a", "start_meter", "ammeter", 1.0)
+    assert made._driver.voltages["a"] == 0.0
+    # not absent: absent would leave "kept at 0.5 V" on the row
+    assert made._safe(Safe.from_json({"run": 1}))["left"] == {"a": None}

@@ -117,10 +117,11 @@ def test_page_rebound_during_a_run(control):
 def test_lent_channel_keeps_the_run_kind_readings_and_zero(control):
     bundle = control()
     rig = bundle.rig
-    # another page holds the gate's channel as something else, and was first
+    # other pages hold the channels as two other kinds; the run's kind wins over both
     rig.live.channels.unbind_scope("")
     rig.live.channels.bind_scope("other", CHANNELS, HEAT)
-    page(rig)
+    raw = [RoleSpec(name, "Raw", ()) for name in CHANNELS]
+    rig.live.channels.bind_scope(SWEEP, CHANNELS, raw)
     assert kinds_shown(rig)["m:a"] == "TemperatureController"
     bundle.rc.start(long_run())
     bundle.voltage("m")
@@ -235,12 +236,6 @@ def lend_timed_out(bundle, monkeypatch):
         release.set()
 
 
-def left_anyway(bundle, monkeypatch):
-    bundle.rc.start(long_run())
-    bundle.voltage("m")
-    assert bundle.rc.abandon()
-
-
 def abandoned(bundle, monkeypatch):
     bundle.rc.start(long_run())
     bundle.voltage("m")
@@ -270,7 +265,6 @@ def kept_output(bundle, monkeypatch):
         refused_lend,
         lend_timed_out,
         raised_before_the_run,
-        left_anyway,
         abandoned,
         closed,
         kept_output,
@@ -304,24 +298,3 @@ def test_refused_lend_leaves_no_scope(control):
     assert rig.live.channels.scopes == {}
     assert channels_shown(rig) <= {"m:a", "n:a"}  # nothing held but by the limits
     assert rig.view().roles == ()
-
-
-def test_a_third_kind_on_the_pages_does_not_reach_the_runs_channels(control):
-    bundle = control()
-    rig = bundle.rig
-    rig.live.channels.unbind_scope("")
-    rig.live.channels.bind_scope("other", CHANNELS, HEAT)
-    raw = [RoleSpec(name, "Raw", ()) for name in CHANNELS]
-    rig.live.channels.bind_scope(SWEEP, CHANNELS, raw)
-
-    def check():
-        assert kinds_shown(rig)["m:a"] == kinds_shown(rig)["n:a"] == "SourceMeter"
-
-    picks = {"gate": Pick("m:a"), "drain": Pick("n:a")}
-    after_lend(bundle, check)
-    bundle.rc._live.peek(f"{SWEEP}#run", CHANNELS, DECLS)
-    bundle.rc.start(Request(SWEEP, {"stop": "1", "step": "0.5"}, roles=picks))
-    assert bundle.rc.wait(support.WAIT).safe
-    until(lambda: not rig.view().lent, "the loan to end")
-    assert kinds_shown(rig)["m:a"] == "TemperatureController"  # the first page's again
-    assert run_scopes(rig) == []

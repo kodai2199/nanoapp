@@ -619,11 +619,13 @@ def _commands(args: list[str]) -> int | None:
     """The commands that need no window, run before any is made; None when `args` has none."""
     # A first word is a command of the core, or a mistake it names. A system adds options and
     # whole paths (a file dropped on the program), which open the window.
-    if args and not args[0].startswith("-") and not os.path.isabs(args[0]):
+    helps = args[:1] in (["-h"], ["--help"])
+    if helps or (args and not args[0].startswith("-") and not os.path.isabs(args[0])):
         from nanoapp_core import cli
 
         cli.utf8_streams()
-        return cli.main(args, plugins=app_plugin_folders(system_folders().settings))
+        folders = app_plugin_folders(system_folders().settings)
+        return cli.main(args, plugins=folders, program="nanoapp")
     if "--version" in args:
         from nanoapp import __version__
 

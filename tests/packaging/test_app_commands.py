@@ -109,6 +109,8 @@ def test_todays_options_stay(tmp_path, monkeypatch, capsys) -> None:
             app.main(args)
     assert app.main(["--version"]) == 0
     assert capsys.readouterr().out == f"NanoApp {__version__}\n"
+    assert app.main(["--help"]) == 0
+    assert capsys.readouterr().out.startswith("usage: nanoapp ")
     # a windowed program on Windows, started without a console, has no streams
     monkeypatch.setattr(sys, "stdout", None)
     monkeypatch.setattr(sys, "stderr", None)

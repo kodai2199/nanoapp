@@ -80,12 +80,16 @@ def utf8_streams() -> None:
 
 
 def main(
-    argv=None, *, plugins: Sequence[Path] | None = None, new_in: Path | None = None
+    argv=None,
+    *,
+    plugins: Sequence[Path] | None = None,
+    new_in: Path | None = None,
+    program: str = PROGRAM,
 ) -> int:
     """Run one command and return the exit code.
 
     ``plugins`` are the caller's plugin folders, looked in without ``--plugins``; ``new_in`` is
-    where ``new`` writes without ``--to``.
+    where ``new`` writes without ``--to``; ``program`` is what the help calls this program.
 
     ``new``                     list the examples
     ``new EXAMPLE NAME [--to FOLDER]``
@@ -118,7 +122,7 @@ def main(
     that cannot do its job prints one plain message to the error stream, with no
     traceback, and returns 1 (2 when ``run --data`` lacks ``--user`` or ``--project``).
     """
-    parser = _parser()
+    parser = _parser(program)
     try:
         args = parser.parse_args(argv)
         if args.command is None:
@@ -180,9 +184,9 @@ def main(
         return _EXIT_STOPPED
 
 
-def _parser() -> Parser:
+def _parser(program: str = PROGRAM) -> Parser:
     parser = Parser(
-        prog=PROGRAM, description="Work with NanoApp plugins and sets of instruments."
+        prog=program, description="Work with NanoApp plugins and sets of instruments."
     )
     common = Parser(add_help=False)
     common.add_argument(

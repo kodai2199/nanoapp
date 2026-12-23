@@ -102,11 +102,11 @@ def test_check_returns_a_bad_kind_as_a_sentence_with_its_file_and_line(tmp_path)
     problems = manifest.check(bad_kind_project(tmp_path))
     assert len(problems) == 1
     assert "bad_kind.py:4: kind Hv declares" in problems[0]
-    assert "bad_kind:Supply" in problems[0]
+    assert problems[0].startswith("bad_kind.py:")
 
 
 def test_sync_raises_a_manifest_error_for_a_bad_kind(tmp_path):
     with pytest.raises(
-        ManifestError, match=r"bad_kind:Supply.*bad_kind\.py:4: kind Hv"
+        ManifestError, match=r"bad_kind\.py:4: kind Hv"
     ):
         manifest.sync(bad_kind_project(tmp_path))

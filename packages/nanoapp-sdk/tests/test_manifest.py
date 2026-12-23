@@ -221,7 +221,9 @@ def test_an_entry_that_cannot_be_loaded_is_named(tmp_path, entry, code):
     toml = AUTHOR_PART.replace("transfer_curve:transfer_curve", entry)
     with pytest.raises(ManifestError) as caught:
         manifest.declared_from_code(plugin(tmp_path, toml=toml, code=code))
-    assert entry in str(caught.value)
+    # code that fails while imported is named by its file and line (M10 R22)
+    named = "transfer_curve.py:1: " if code.startswith("import ") else entry
+    assert named in str(caught.value)
 
 
 # --- writing ---------------------------------------------------------------------------

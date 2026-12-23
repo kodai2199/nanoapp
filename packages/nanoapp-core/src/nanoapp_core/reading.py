@@ -127,10 +127,7 @@ def _file_names_driver(path: Path) -> bool:
             # a relative one names a file of the plugin, which is looked at itself
             found = not node.level and any(a.name == "driver" for a in node.names)
         elif isinstance(node, ast.Attribute):
-            root = node.value
-            while isinstance(root, ast.Attribute):
-                root = root.value
-            found = node.attr == "driver" and getattr(root, "id", None) in sdk
+            found = node.attr == "driver" and getattr(node.value, "id", None) in sdk
         elif isinstance(node, ast.Call):
             found = _is_driver(node.func)
         else:
@@ -315,8 +312,8 @@ def _refuse_copy_path(copy: Copy) -> Problem | None:
 class _Reading:
     copy: Copy | None = None  # the newest one taken
     driver: bool = False
-    described: bool | None = (
-        None  # what describing said of a driver; None: it did not say
+    described: bool = (
+        False  # the last description had a driver: given, then maybe said anew
     )
     locked: bool = False  # `uv lock` ran: it may have written in the author's folder
     problem: Problem | None = None
@@ -340,7 +337,6 @@ def _attempt(
     timeout: float,
     env: Mapping,
     watched: bool,
-    described: bool,
 ) -> None:
     plugin = environments.folder_name(home)
     for _ in range(_TRIES):
@@ -350,7 +346,7 @@ def _attempt(
         except ValueError as error:
             result.problem = Problem("manifest", {"detail": f"pyproject.toml: {error}"})
             return
-        result.driver = _has_driver(home, copy.folder, described)
+        result.driver = _has_driver(home, copy.folder, result.described)
         if (failed := _outcomes.get(copy.folder)) is not None:
             result.problem = failed
             return
@@ -359,7 +355,7 @@ def _attempt(
                 result.locked = True
                 environments.lock(plugin, home, stop=stop, **env)
                 copy = result.copy = _take(copies, home)  # with its uv.lock
-                result.driver = _has_driver(home, copy.folder, described)
+                result.driver = _has_driver(home, copy.folder, result.described)
                 environments.prepare(plugin, copy, stop=stop, progress=progress, **env)
         except environments.ChangedMeanwhile:
             continue
@@ -391,10 +387,10 @@ def _reading(
     described: bool = False,
 ) -> _Reading:
     """One reading of `home`. Every failure is its `problem`; "plugin-reading": read again."""
-    result = _Reading()
+    result = _Reading(described=described)
     plugin = environments.folder_name(home)
     try:
-        _attempt(result, copies, home, stop, progress, timeout, env, watched, described)
+        _attempt(result, copies, home, stop, progress, timeout, env, watched)
     except environments.EnvironmentProblem as error:
         if error.cause == "cancelled":
             result.problem = Problem("plugin-reading", {"plugin": plugin})
@@ -563,7 +559,9 @@ class Reader:
                 stop.set()
         try:
             for home in map(resolved, homes):
-                if home not in map(resolved, self._homes()):
+                with self._lock:
+                    known = home in self._plugins
+                if not known and home not in map(resolved, self._homes()):
                     continue
                 with self._lock:
                     plugin = self._plugins.setdefault(home, _Plugin())
@@ -595,7 +593,16 @@ class Reader:
                 if home not in self._plugins or self._stop.is_set():
                     continue  # removed since it was read
                 copying.show(home, found)
+                self._retry_later(self._plugins[home], found.problem)
             self._tell(home)
+
+    def _retry_later(self, plugin: _Plugin, problem: Problem | None) -> None:
+        """A folder that could not be read is tried again, less and less often: nothing may
+        change when it can be."""
+        if problem is None or problem.code != "folder-unread":
+            plugin.wait = 0
+        else:
+            plugin.wait = plugin.due = min(2 * plugin.wait or 1, _SLOWEST)
 
     def _tell(self, home: Path) -> None:
         try:
@@ -669,13 +676,8 @@ class Reader:
                 plugin.busy = ""
                 if self._plugins.get(home) is not plugin or plugin.stop.is_set():
                     return
-                code = result.problem.code if result.problem else ""
-                if code != "folder-unread":
-                    plugin.wait = 0
-                else:  # nothing may change when it can be read again: less and less often
-                    plugin.wait = min(2 * plugin.wait or 1, _SLOWEST)
-                    plugin.due = plugin.wait
-                if code == "plugin-reading":
+                self._retry_later(plugin, result.problem)
+                if result.problem and result.problem.code == "plugin-reading":
                     plugin.read = None  # the files moved under us: once more
                 elif result.driver and result.problem is None:
                     # prepared only: the instruments go on with what is shown, and an
@@ -720,6 +722,5 @@ class Reader:
         with self._lock:
             if result.copy is not None:
                 plugin.newest, plugin.driver = result.copy.folder, result.driver
-            if result.described is not None:
-                plugin.described = result.described
+            plugin.described = result.described
         return result

@@ -1654,12 +1654,12 @@ by = "detail"
 
 [program-ended.en]
 none = "{file}: the program ended while loading (exit {code})."
-some = "{file}: the program ended while loading (exit {code}). {detail}"
+some = "{file}: the program ended while loading (exit {code}). {detail:tool}"
 
 [program-ended.it]
 none = "{file}: il programma è terminato durante il caricamento (uscita {code})."
-some = "{file}: il programma è terminato durante il caricamento (uscita {code}). {detail}"
+some = "{file}: il programma è terminato durante il caricamento (uscita {code}). {detail:tool}"
 
 [sdk-new]
-en = "This plugin uses an SDK newer than this NanoApp. Update NanoApp, then use “Read again”."
-it = "Questo plugin usa un SDK più nuovo di questo NanoApp. Aggiornare NanoApp, poi usare “Rileggi”."
+en = "This plugin uses an SDK newer than this NanoApp. Update NanoApp."
+it = "Questo plugin usa un SDK più nuovo di questo NanoApp. Aggiornare NanoApp."

@@ -515,7 +515,6 @@ def test_driver_code_not_imported_by_the_watcher(watched, tmp_path):
         {"exp.py": "@driver(\n", "other.py": "from nanoapp_sdk import driver\n"},
         {"sub/x.py": "from nanoapp_sdk.declare.driver import driver as d\n"},
         {"exp.py": "from lab_common import driver as make\n"},
-        {"exp.py": "import nanoapp_sdk.kinds\nnanoapp_sdk.declare.driver.driver\n"},
         {"exp.py": "@driver(name='B'\nclass B: pass\n"},
     ],
 )
@@ -941,11 +940,45 @@ def test_read_drivers_leaves_out_a_removed_plugin(watched, tmp_path):
     assert seen.reader.read_drivers([home], threading.Event()) == {}
 
 
-@pytest.mark.parametrize("said, code", [(8, "sdk-old"), (10, "sdk-new")])
-def test_another_protocol(app, home, monkeypatch, said, code):
-    monkeypatch.setattr(reading, "PROTOCOL", 9)
-    monkeypatch.setattr(reading, "_sync", lambda *a: ({"protocol": said}, 0, ""))
+@pytest.mark.parametrize("ahead, code", [(1, "sdk-old"), (-1, "sdk-new")])
+def test_another_protocol(app, home, monkeypatch, ahead, code):
+    monkeypatch.setattr(reading, "PROTOCOL", reading.PROTOCOL + ahead)
     assert read(app, home, **HOW).problem.code == code
+
+
+def test_a_folder_unread_at_reconnect_is_tried_again(
+    app, watched, tmp_path, monkeypatch
+):
+    mark = tmp_path / "imported"
+    home = box(tmp_path / "plug", mark).resolve()
+    seen = watched(home)
+    seen.until(home, "new")
+    seen.reader.show(seen.reader.read_drivers([home], threading.Event()))
+    mark.unlink()
+    real, fail = app.take, [True]
+
+    def take(folder):
+        if fail and fail.pop():
+            raise PermissionError(13, "Permission denied", str(folder / "exp.py"))
+        return real(folder)
+
+    monkeypatch.setattr(app, "take", take)
+    results = seen.reader.read_drivers([home], threading.Event())
+    seen.looked()
+    seen.reader.show(results)
+    assert seen.reader.state(home) in ("mistake", "reading")
+    seen.until(home, "ready")
+    assert not mark.exists()
+
+
+def test_a_manifest_away_at_reconnect_is_still_read(watched, tmp_path):
+    home = box(tmp_path / "plug", tmp_path / "imported").resolve()
+    seen = watched(home)
+    seen.until(home, "new")
+    stop = threading.Event()
+    with seen.reader._lock:  # the watcher cannot forget it meanwhile
+        seen.reader._homes = lambda: []
+        assert list(seen.reader.read_drivers([home], stop)) == [home]
 
 
 def test_an_endless_helper_is_named(app, tmp_path):

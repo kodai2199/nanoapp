@@ -32,6 +32,7 @@ entries = [
   "keeps:check_hangs",
   "keeps:file_hangs",
   "keeps:facts",
+  "keeps:no_roles",
 ]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
@@ -310,5 +311,17 @@ columns = [
 ]
 plots = []
 check = true
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "keeps:no_roles"
+kind = "experiment"
+format = 4
+name = "No instrument"
+roles = []
+columns = [
+  { name = "x", unit = "", label = "X" },
+]
+plots = []
 parameters = []
 # <<< nanoapp

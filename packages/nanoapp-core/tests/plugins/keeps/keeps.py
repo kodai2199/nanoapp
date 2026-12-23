@@ -231,3 +231,8 @@ def file_hangs(
     mode: str = Param("a", heading="Table"),
 ):
     pass
+
+
+@experiment(name="No instrument", columns={"x": ""})
+def no_roles(run):
+    run.emit(x=1)

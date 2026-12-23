@@ -390,12 +390,21 @@ def test_a_look_sends_the_current_limit_again_and_reads():
 def test_a_look_refused_at_first_touch_sends_nothing_and_holds_what_it_held():
     made, sim, asked = meter()
     call(made, "a", "set_voltage", 1.0)
-    sim.set_current_limit = fails
+    real, sim.set_current_limit = sim.set_current_limit, fails
     asked.clear()
     with pytest.raises(OSError):
         call(made, "a", "_look")
     assert asked == []
-    assert safe_of(made)["results"]["a"] == "VISA timeout"  # still walking from 1 V
+    sim.set_current_limit = real
+    call(made, "a", "set_voltage", 1.0)
+    assert asked == ["set_current_limit", "set_voltage"]  # held: not read again
+
+
+def test_a_look_at_a_channel_never_set_is_held():
+    made, _sim, asked = meter()
+    call(made, "a", "_look")
+    call(made, "a", "set_voltage", 0.5)
+    assert asked == ["set_current_limit", "measure_voltage", "set_voltage"]
 
 
 @pytest.mark.parametrize("held", ["set", "never", "doubt"])

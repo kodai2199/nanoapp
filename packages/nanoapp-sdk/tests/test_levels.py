@@ -245,6 +245,8 @@ def judge(inst, error, told, *, before, raised, unreadable, op, limits):
             blind_zero_lost = unreadable and no_start and any_failed
             if not gave_up and not blind_zero_lost:
                 broken.append(f"P3 gave up at {inst.register:g}: {error!r}")
+            if unreadable and not any(entry[1] == 0 for entry in sets):
+                broken.append("P3 left on, unreadable, with no zero tried")
     elif op != "keep":
         if error is None and inst.register != target:
             broken.append(f"P3 set returned at {inst.register:g}, not {target:g}")
@@ -449,6 +451,22 @@ def test_a_set_point_in_doubt_is_not_read_and_never_turns_back(
     assert limits or len(commands(oven.log)) == 1
 
 
+def test_a_guess_that_is_lost_does_not_narrow_the_doubt():
+    oven = Oven()
+    kind = kinds.TemperatureController
+    link = linked(kind, oven, {"max_rate": 600.0}, oven.log)
+    kind.call(link, "set_temperature", 290.0)
+    oven.fail = "applied"
+    with pytest.raises(OSError):
+        kind.call(link, "set_temperature", 280.0)
+    oven.fail = "lost"  # the first command of the next walk, 290: the oven stays at 280
+    with pytest.raises(OSError):
+        kind.call(link, "set_temperature", 300.0)
+    oven.log.clear()
+    kind.call(link, "set_temperature", 270.0)
+    assert all(new <= old for _, new, old in commands(oven.log))
+
+
 class Pokes(kinds.SourceMeter):
     """A kind that sends the setter itself."""
 
@@ -470,9 +488,52 @@ def test_a_kind_that_sends_the_setter_itself(how):
         with pytest.raises(OSError):
             Pokes.call(link, "poke")
         assert kept_state(Pokes, link)["value"] is None
+        inst.read, inst.fail = "raises", None
+        with pytest.raises(OSError, match="no reply"):  # no level it can be near
+            Pokes.call(link, "set_voltage", 0.1)
     else:
         Pokes.call(link, "poke")
         assert kept_state(Pokes, link)["value"] == 0.1
+
+
+@pytest.mark.parametrize("how", ["applied", "lost"])
+def test_make_safe_gives_up_after_two_tries_in_which_nothing_returned(how):
+    """Not one try for each step the instrument takes without answering."""
+    inst = Instrument()
+    link = linked(kinds.SourceMeter, inst, LIMITS["stepped"], inst.log)
+    inst.fail = lambda n: how
+    with pytest.raises(OSError):
+        kinds.SourceMeter.make_safe(link)
+    assert len(commands(inst.log)) == 2
+
+
+@pytest.mark.parametrize("method", ["set_voltage", "jump"])
+def test_the_level_read_is_held_when_the_first_command_raises(method):
+    inst = Instrument()
+    link = linked(kinds.SourceMeter, inst, LIMITS["stepped"], inst.log)
+    inst.fail = lambda n: "lost" if n == 1 else None
+    with pytest.raises(OSError):
+        kinds.SourceMeter.call(link, method, 5.3)
+    inst.read = "raises"
+    kinds.SourceMeter.call(link, "set_voltage", 5.3)  # one of the two, a step apart
+    assert inst.register == 5.3
+    assert all(abs(e[3] - e[2]) <= STEP for e in commands(inst.log))
+
+
+def test_a_reading_over_the_bound_in_doubt_is_not_replaced_by_a_guess():
+    inst = Instrument()
+    link = linked(
+        kinds.SourceMeter, inst, {**LIMITS["stepped"], "max_voltage": 8.0}, inst.log
+    )
+    kinds.SourceMeter.call(link, "set_voltage", 5.0)
+    inst.fail, inst.sets = lambda n: "lost", 0
+    with pytest.raises(OSError):
+        kinds.SourceMeter.call(link, "set_voltage", 5.5)
+    inst.log.clear()
+    inst.register, inst.fail = 9.0, None  # turned up at the panel
+    with pytest.raises(kinds.LimitError, match="beyond the limit"):
+        kinds.SourceMeter.call(link, "set_voltage", 5.0)
+    assert not commands(inst.log)
 
 
 def test_a_reading_that_never_falls_ends_make_safe():

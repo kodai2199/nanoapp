@@ -191,8 +191,8 @@ def _report(folder) -> None:
         say(done=True)
     except manifest._EntryMissing as error:
         say(missing={"line": error.line, "entry": error.entry})
-    except ManifestError as error:
-        say(mistake=one_line(error))
+    except ManifestError as error:  # the app syncs: its author needs no terminal
+        say(mistake=one_line(error).replace(manifest._THEN_SYNC, ""))
     except BaseException as error:
         say(mistake=one_line(f"{type(error).__name__}: {error}"))
     os._exit(0)  # a thread the plugin left behind must not keep the process

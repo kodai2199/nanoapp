@@ -36,6 +36,7 @@ __all__ = [
 
 BEGIN = '# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.'
 END = "# <<< nanoapp"
+_THEN_SYNC = " and run python -m nanoapp_sdk sync"
 MAX_FIELDS = 8  # fields one heading holds before ``check`` says to split it
 
 
@@ -449,7 +450,8 @@ def _mistake(error: BaseException, root: Path, module_name: str) -> str:
         # "<frozen ...>" resolves into the current folder; the author's .venv is not the plugin
         if path.is_relative_to(root) and path.is_file():
             if "site-packages" not in path.parts:
-                where = f"{path.relative_to(root).as_posix()}:{number}"
+                where = path.relative_to(root).as_posix()
+                where += f":{number}" if number else ""
                 break
     message = " ".join(str(message).split())[:500]
     return ": ".join(part for part in (where, type(error).__name__, message) if part)
@@ -510,8 +512,8 @@ def _markers(path: Path, text: str):
     nano = data.get("tool", {}).get("nanoapp", {})
     if isinstance(nano, dict) and "declared" in nano:
         raise ManifestError(
-            f"{path}: 'declared' is written outside the nanoapp markers; "
-            "delete it and run python -m nanoapp_sdk sync"
+            f"{path}: 'declared' is written outside the nanoapp markers; delete it"
+            + _THEN_SYNC
         )
     return span
 

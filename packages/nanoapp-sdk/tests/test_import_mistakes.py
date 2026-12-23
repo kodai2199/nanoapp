@@ -66,6 +66,15 @@ def test_broken_files(tmp_path, case):
     assert said(plugin(tmp_path, code)).startswith(wanted)
 
 
+@pytest.mark.parametrize("data", [b"x = 1\n# caf\xe9\n", b"x = 1\ny = '\x00'\n"])
+def test_a_file_that_is_no_source_is_named(tmp_path, data):
+    folder = plugin(tmp_path, "")
+    (folder / "exp.py").write_bytes(data)
+    text = said(folder)
+    assert text.startswith("exp.py") and "SyntaxError" in text
+    assert "None" not in text and ":0:" not in text
+
+
 def test_a_mistake_in_a_helper_names_the_helper(tmp_path):
     folder = plugin(tmp_path, "import helper\n" + GOOD)
     (folder / "helper.py").write_text("\n1 / 0\n", encoding="utf-8")

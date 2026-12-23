@@ -11,6 +11,7 @@ import contextlib
 import json
 import logging
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -39,6 +40,7 @@ _POLL = 0.1  # how often a running sync is checked for `stop` and for the time l
 _TRIES = 3  # dependencies edited again while their environment is made
 _TAIL = 4000  # bytes of stderr kept: a plugin may print without end
 _LINE = 100_000
+_TYPED_DRIVER = re.compile(rb"@[ \t]*(\w+\.)*driver\b|\bimport\b[^\n#]*\bdriver\b")
 
 # by copy folder: what reading it gave (None: it was read well). A copy never changes, so it
 # is not read twice; `Reader.again` forgets a failure.
@@ -90,7 +92,8 @@ def _names_driver(folder: Path) -> bool:
 
 
 def _file_names_driver(path: Path) -> bool:
-    """`driver` of the SDK, under any name it can be reached by."""
+    """`driver` imported from anywhere, called, or taken from another object: a re-export or
+    another name must not hide it."""
     try:
         if not path.is_file():  # reading a pipe would never end
             return False
@@ -99,31 +102,27 @@ def _file_names_driver(path: Path) -> bool:
     except OSError:
         return False
     except SyntaxError, ValueError, RecursionError, MemoryError:
-        # cannot be imported either; a word is enough to leave the plugin alone
-        return b"driver" in data
-    sdk, star, nodes = set(), False, list(ast.walk(tree))
-    for node in nodes:
-        if isinstance(node, ast.Import):
-            for one in node.names:
-                if one.name.split(".")[0] == "nanoapp_sdk":
-                    sdk.add(one.asname or "nanoapp_sdk")
-        elif isinstance(node, ast.ImportFrom):
-            if (node.module or "").split(".")[0] == "nanoapp_sdk":
-                for one in node.names:
-                    if one.name == "driver":
-                        return True
-                    star = star or one.name == "*"
-                    sdk.add(one.asname or one.name)
-    for node in nodes:
-        if star and isinstance(node, ast.Name) and node.id == "driver":
+        # none of it can run; but a driver being typed is still one
+        return _TYPED_DRIVER.search(data) is not None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            # a relative one names a file of the plugin, which is looked at itself
+            found = not node.level and any(a.name == "driver" for a in node.names)
+        elif isinstance(node, ast.Attribute):
+            own = isinstance(node.value, ast.Name) and node.value.id == "self"
+            found = node.attr == "driver" and not own
+            found = found and isinstance(node.ctx, ast.Load)
+        elif isinstance(node, ast.Call):
+            found = _is_driver(node.func)
+        else:
+            found = any(map(_is_driver, getattr(node, "decorator_list", ())))
+        if found:
             return True
-        if isinstance(node, ast.Attribute) and node.attr == "driver":
-            root = node.value
-            while isinstance(root, ast.Attribute):
-                root = root.value
-            if isinstance(root, ast.Name) and root.id in sdk:
-                return True
     return False
+
+
+def _is_driver(node: ast.expr) -> bool:
+    return isinstance(node, ast.Name) and node.id == "driver"
 
 
 # --- the one place that runs the plugin's code ----------------------------------------------
@@ -202,10 +201,19 @@ def _sync(
     return said, code, bytes(tail).decode("utf-8", errors="replace")
 
 
-def _sdk_lines() -> str:
+def _sdk_lines(folder: Path) -> str:
+    """The two lines that bring the plugin of `folder` to this app's SDK."""
     major, minor = version("nanoapp-sdk").split(".")[:2]
+    wanted = f"nanoapp-sdk>={major}.{minor},<{major}.{int(minor) + 1}"
+    old = _project(folder).get("project", {}).get("dependencies", [])
+    others = [
+        one
+        for one in old
+        if re.split(r"[^\w.-]", one.strip())[0].lower().replace("_", "-")
+        != "nanoapp-sdk"
+    ]
     return (
-        f'dependencies = ["nanoapp-sdk>={major}.{minor},<{major}.{int(minor) + 1}"]\n'
+        f"dependencies = {json.dumps([wanted, *others], ensure_ascii=False)}\n"
         f"nanoapp-sdk = {create.sdk_source()}"
     )
 
@@ -219,13 +227,12 @@ def _describe(
     def mistake(text: str) -> Problem:
         return Problem("plugin-mistake", {"text": author_text(text, copy)})
 
-    where = said.get("loading", "").replace(".", "/")
-    where = f"{where}.py" if where else copy.home.name
+    where = _file_of(copy, said.get("loading", ""))
     if said.get("protocol", PROTOCOL) != PROTOCOL or (
         # an SDK from before `--report` refuses it before any code of the plugin
         "protocol" not in said and "unrecognized arguments: --report" in tail
     ):
-        return Problem("sdk-old", {"lines": _sdk_lines()})
+        return Problem("sdk-old", {"lines": _sdk_lines(copy.folder)})
     if "done" in said:
         return _refuse_copy_path(copy) or _unreadable(copy)
     if missing := said.get("missing"):
@@ -237,6 +244,17 @@ def _describe(
     lines = tail.strip().splitlines()
     last = lines[-1].strip() if lines else ""
     return mistake(f"{where}: the program ended while loading (exit {code}) {last}")
+
+
+def _file_of(copy: Copy, module: str) -> str:
+    """The file of `module` as the author knows it; the plugin's name when none was loading."""
+    if not module:
+        return copy.home.name
+    stem = module.replace(".", "/")
+    names = [
+        f"{at}{stem}{end}" for at in ("", "src/") for end in (".py", "/__init__.py")
+    ]
+    return next((n for n in names if (copy.folder / n).is_file()), names[0])
 
 
 def _unreadable(copy: Copy) -> Problem | None:
@@ -401,6 +419,7 @@ class _Plugin:
         self.driver = False
         self.reading = threading.Lock()
         self.thread: threading.Thread | None = None
+        self.stop = threading.Event()  # set when the plugin goes, and on close
 
 
 class Reader:
@@ -428,7 +447,9 @@ class Reader:
         self._lock = threading.RLock()  # the plugins and what is shown of them
         self._plugins: dict[Path, _Plugin] = {}
         self._stop = threading.Event()
-        self._stops = {self._stop}  # of every reading going on: `close` sets them
+        self._stops: set = set()  # of the `read_drivers` going on: `close` sets them
+        self._idle = threading.Condition(self._lock)  # no `read_drivers` is going on
+        self._threads: list[threading.Thread] = []  # also of plugins that are gone
         self._thread = threading.Thread(target=self._watch, name="reader", daemon=True)
 
     def start(self) -> None:
@@ -437,22 +458,21 @@ class Reader:
     def close(self) -> None:
         """End uv and sync at once and wait for every reading to be over."""
         with self._lock:
-            for stop in self._stops:
+            self._stop.set()
+            for stop in [*self._stops, *(p.stop for p in self._plugins.values())]:
                 stop.set()
         if self._thread.is_alive():
             self._thread.join()
-        for plugin in list(self._plugins.values()):
-            if plugin.thread is not None:
-                plugin.thread.join()
-            with plugin.reading:  # a `read_drivers`
-                pass
+        for thread in self._threads:
+            thread.join()
+        with self._idle:
+            self._idle.wait_for(lambda: not self._stops)
 
     def again(self, home: Path) -> None:
         """Read `home` again, also when its files are as they were ("Prepare again")."""
         with self._lock:
             plugin = self._plugins.get(resolved(home))
             if plugin is not None:
-                _outcomes.pop(plugin.newest, None)
                 plugin.again = True
 
     def state(self, home: Path) -> str:
@@ -502,14 +522,25 @@ class Reader:
             for home in map(resolved, homes):
                 with self._lock:
                     plugin = self._plugins.setdefault(home, _Plugin())
-                with plugin.reading:
+                # the watcher may be in a long download of this plugin
+                while not (got := plugin.reading.acquire(timeout=_POLL)):
+                    if stop.is_set():
+                        break
+                if not got:
+                    again = Problem("plugin-reading", {"plugin": home.name})
+                    results[home] = _as_shown(home, _Reading(problem=again))
+                    continue
+                try:
                     if _outcomes.get(plugin.newest) is not None:
                         del _outcomes[plugin.newest]
                     result = self._one(home, plugin, stop, watched=False)
                     results[home] = _as_shown(home, result)
+                finally:
+                    plugin.reading.release()
         finally:
-            with self._lock:
+            with self._idle:
                 self._stops.discard(stop)
+                self._idle.notify_all()
         return results
 
     def show(self, results: Mapping[Path, Shown]) -> None:
@@ -555,12 +586,16 @@ class Reader:
                     or self._stop.is_set()
                 ):
                     continue
+                if plugin.again:  # here: a reading going on would store it again
+                    _outcomes.pop(plugin.newest, None)
                 plugin.read, plugin.again = look, False
                 plugin.busy = "reading"
                 plugin.thread = threading.Thread(
                     target=self._run, args=(home, plugin), name=f"read-{home.name}"
                 )
                 plugin.thread.start()
+                self._threads = [t for t in self._threads if t.is_alive()]
+                self._threads.append(plugin.thread)
         for home in [known for known in self._plugins if known not in homes]:
             with self._lock:
                 plugin = self._plugins[home]
@@ -568,6 +603,7 @@ class Reader:
                 # a manifest saved by renaming is away for a moment
                 if plugin.gone < 2:
                     continue
+                plugin.stop.set()
                 del self._plugins[home]
                 copying.forget(home)
             self._tell(home)
@@ -575,12 +611,12 @@ class Reader:
     def _run(self, home: Path, plugin: _Plugin) -> None:
         self._tell(home)
         with plugin.reading:
-            result = self._one(home, plugin, self._stop, watched=True)
+            result = self._one(home, plugin, plugin.stop, watched=True)
             if result.locked and result.copy is not None:
                 self._pass_over(home, plugin, result.copy)
             with self._lock:
                 plugin.busy = ""
-                if self._plugins.get(home) is not plugin or self._stop.is_set():
+                if self._plugins.get(home) is not plugin or plugin.stop.is_set():
                     return
                 if result.problem and result.problem.code == "plugin-reading":
                     plugin.read = None  # the files moved under us: once more

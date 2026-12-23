@@ -17,9 +17,10 @@ from nanoapp_core.copies import Copies
 from nanoapp_core.problems import sentence
 from nanoapp_core.reading import Reader, has_driver, read
 from nanoapp_sdk.manifest import Manifest
+from nanoapp_sdk.problem import Problem
 
 from core_support.copies import files_of, fresh, write  # noqa: F401
-from core_support.envs import needs_uv
+from core_support.envs import make_thing, needs_uv
 
 pytestmark = [needs_uv, pytest.mark.usefixtures("fresh")]
 
@@ -518,6 +519,9 @@ def test_driver_code_not_imported_by_the_watcher(watched, tmp_path):
         {"exp.py": "from nanoapp_sdk import *\n\n\n@driver(name='B')\nclass B: pass\n"},
         {"exp.py": "@driver(\n", "other.py": "from nanoapp_sdk import driver\n"},
         {"sub/x.py": "from nanoapp_sdk.declare.driver import driver as d\n"},
+        {"exp.py": "from lab_common import driver as make\n"},
+        {"exp.py": "import nanoapp_sdk\ns = nanoapp_sdk\ns.driver(name='B')\n"},
+        {"exp.py": "@driver(name='B'\nclass B: pass\n"},
     ],
 )
 def test_a_driver_that_appears_with_this_save(watched, home, files, monkeypatch):
@@ -534,7 +538,7 @@ def test_a_driver_that_appears_with_this_save(watched, home, files, monkeypatch)
     [
         EXPERIMENT,
         EXPERIMENT + "\ndrivers = [driver for driver in ()]\n",
-        "class A:\n    def f(self):\n        self.driver = 1\n",
+        "class A:\n    def f(self):\n        return self.driver\n",
     ],
 )
 def test_the_word_alone_is_no_driver(tmp_path, code):
@@ -578,10 +582,18 @@ def old_sdk(folder: Path) -> Path:
 
 def test_older_sdk_gives_the_two_lines(app, tmp_path):
     old = old_sdk(tmp_path / "old-sdk")
-    home = plugin(tmp_path / "plug", sdk=old, needs=', "nanoapp-sdk<0.2"')
+    make_thing(tmp_path, "thing", "1.0.0")
+    home = plugin(tmp_path / "plug", sdk=old, needs=', "nanoapp-sdk<0.2", "thing"')
+    text = (home / "pyproject.toml").read_text(encoding="utf-8")
+    text = text.replace(
+        "[tool.uv.sources]\n",
+        "[tool.uv.sources]\nthing = { path = '../thing-1.0.0' }\n",
+    )
+    (home / "pyproject.toml").write_text(text, encoding="utf-8")
     shown = read(app, home, **HOW)
     assert shown.problem.code == "sdk-old"
     dependencies, source = shown.problem.facts["lines"].split("\n")
+    assert '"thing"' in dependencies
     assert source == f"nanoapp-sdk = {create.sdk_source()}"
     text = (home / "pyproject.toml").read_text(encoding="utf-8").split("\n")
     text = [dependencies if x.startswith("dependencies =") else x for x in text]
@@ -607,3 +619,99 @@ def test_a_removed_plugin_is_not_shown_afterwards(watched, tmp_path):
     shutil.rmtree(home)
     seen.reader.show(results)
     assert copies.shown(home) is None
+
+
+def test_a_syntax_error_beside_the_word_is_a_mistake(watched, tmp_path):
+    code = "# the driver of the lab\nx = (\n"
+    home = plugin(tmp_path / "plug", code).resolve()
+    seen = watched(home)
+    assert seen.until(home, "mistake").problem.code == "plugin-mistake"
+
+
+def test_again_during_a_reading_is_not_lost(watched, home, monkeypatch):
+    started, release = threading.Event(), threading.Event()
+    real, tried = reading._describe, []
+
+    def describe(*args):
+        tried.append(1)
+        if len(tried) == 1:
+            started.set()
+            assert release.wait(WAIT)
+            return Problem("plugin-mistake", {"text": "once"})
+        return real(*args)
+
+    monkeypatch.setattr(reading, "_describe", describe)
+    seen = watched(home)
+    assert started.wait(WAIT)
+    seen.reader.again(home)
+    release.set()
+    while seen.reader.state(home) != "ready":
+        seen.changes.get(timeout=WAIT)
+
+
+@pytest.fixture
+def held(monkeypatch):
+    """`uv lock` waits until the test lets it go; `started` is set when it begins."""
+    started, release = threading.Event(), threading.Event()
+    real = environments.lock
+
+    def lock(*args, **options):
+        started.set()
+        assert release.wait(WAIT)
+        return real(*args, **options)
+
+    monkeypatch.setattr(environments, "lock", lock)
+    yield started
+    release.set()
+
+
+def test_the_wait_for_a_reading_obeys_stop(watched, home, held):
+    seen = watched(home)
+    assert held.wait(WAIT)
+    stop, results = threading.Event(), []
+    waiting = threading.Thread(
+        target=lambda: results.append(seen.reader.read_drivers([home], stop))
+    )
+    waiting.start()
+    stop.set()
+    waiting.join(WAIT)
+    assert not waiting.is_alive()
+    assert results[0][home.resolve()].problem.code == "plugin-reading"
+
+
+@linux
+def test_a_removed_plugin_ends_its_reading(watched, tmp_path):
+    mark = tmp_path / "pids"
+    seen = watched(plugin(tmp_path / "plug", endless(mark)))
+    appeared(mark, seen)
+    seen.homes.clear()
+    gone(*map(int, mark.read_text().split()))
+    seen.reader.close()
+    assert not [t for t in threading.enumerate() if t.name.startswith("read")]
+
+
+@pytest.mark.parametrize(
+    "files, entry, named",
+    [
+        (
+            {"src/mylib/__init__.py": "", "src/mylib/exp.py": ""},
+            "mylib.exp",
+            "src/mylib/exp.py",
+        ),
+        ({"pkg/__init__.py": ""}, "pkg", "pkg/__init__.py"),
+    ],
+)
+def test_the_file_that_never_loads_is_named(app, tmp_path, files, entry, named):
+    files[named] = "while True:\n    pass\n"
+    home = write(
+        tmp_path / "plug", {**files, "pyproject.toml": project(f"{entry}:demo")}
+    )
+    shown = read(app, home, timeout=2.0, **HOW)
+    assert shown.problem.facts["file"] == named
+
+
+def test_no_message_sends_the_author_to_a_terminal(app, home):
+    with open(home / "pyproject.toml", "a", encoding="utf-8") as file:
+        file.write('\n[[tool.nanoapp.declared]]\nentry = "exp:demo"\n')
+    text = read(app, home, **HOW).problem.facts["text"]
+    assert "outside the nanoapp markers" in text and "python -m" not in text

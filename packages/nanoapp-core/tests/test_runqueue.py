@@ -295,7 +295,7 @@ def test_edits_while_a_run_ends_and_the_next_starts_lose_nothing(fake, made):
     with pytest.raises(KeyError):
         queue.take(second.id)
     queue.run()  # a second feeder meets the first one: no second start
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     view = queue.view()
     assert view.on and (view.position, view.total) == (2, 4)
     assert [e.id for e in view.entries] == [added.id, third.id]
@@ -375,17 +375,17 @@ def test_a_refusal_at_the_turn_keeps_the_entry_first_and_proceed_tries_again(
     fake.end()
     assert queue.view().held == hold((Problem("no-limits", {"role": "gate"}),))
     assert [e.id for e in queue.view().entries] == [second.id]
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     assert queue.view().held == hold((Problem("no-limits", {"role": "gate"}),))
     fake.blockers = (Problem("not-safe", {"role": "a", "channel": "b"}),)
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     assert queue.view().held == hold(
         (Problem("not-safe", {"role": "a", "channel": "b"}),),
         code="held-not-safe",
         names=["a"],
     )
     fake.blockers = ()
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     assert len(fake.started) == 2 and queue.view().on and queue.view().held is None
 
 
@@ -604,5 +604,5 @@ def test_a_kept_channel_holds_the_queue_with_its_blocker(control, queue):
     assert queue.view().held == hold((kept,))
     assert len(queue.view().entries) == 1  # nothing dropped
     control.blockers = ()
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     assert len(control.started) == 1

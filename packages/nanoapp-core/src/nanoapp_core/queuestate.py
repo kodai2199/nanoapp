@@ -66,6 +66,9 @@ class QueueState:
     ids_next: int = 1
     on: bool = False
     held: Problem | None = None  # why it does not go on (a `held-…` problem)
+    hold: int = 0  # the number of the last hold: a "Continue" names the one it saw
+    # `(item id, lines)`: what the hold showed an entry would run, to be accepted
+    offered: tuple[int, tuple] | None = None
     started: int = 0
     feeding: Item | None = None  # popped, its start not answered
     stop_asked: bool = False  # a Stop came while `feeding`
@@ -154,6 +157,7 @@ class QRun(Event):
 
 @dataclass(frozen=True)
 class QProceed(Event):
+    seen: int = 0  # the number of the hold it was pressed on
     settle: bool = True  # False: only clear the hold (then `QSettle`)
     # `(item id, request)`: what that entry asks from here on
     accepted: tuple[int, object] | None = None
@@ -187,11 +191,12 @@ class QFreed(Event):
 @dataclass(frozen=True)
 class EntryOutcome(Event):
     """What came of starting the entry in hand: kind "started", "busy", "dropped", "stopped" or
-    "held" (`detail` is the `held-…` problem)."""
+    "held" (`detail` is the `held-…` problem; `lines` the changed summary it shows)."""
 
     id: int
     kind: str
     detail: object = ()
+    lines: tuple = ()
     ticket: object = None  # answered with a `Next`
 
 
@@ -299,6 +304,10 @@ def _q_sync(queue: QueueState) -> tuple[QueueState, tuple[Effect, ...]]:
     return replace(queue, awake=want), (KeepAwake(want),)
 
 
+def _hold(queue: QueueState, held: Problem, offered=None) -> QueueState:
+    return replace(queue, held=held, on=False, hold=queue.hold + 1, offered=offered)
+
+
 def _q_settle(
     queue: QueueState, ended: tuple[RunResult | None] | None
 ) -> tuple[QueueState, tuple[Effect, ...]]:
@@ -315,7 +324,7 @@ def _q_settle(
         if held is None and queue.items and queue.items[0].kind == "hold":
             held = Problem("held-point")  # the hold stays first, shown
         if held is not None:
-            return _q_sync(replace(queue, held=held, on=False))
+            return _q_sync(_hold(queue, held))
     if queue.items and queue.items[0].kind == "hold":
         return queue, ()  # a run goes: its ending turns this hold into a "point"
     if not queue.items:
@@ -524,7 +533,7 @@ def _q_run(queue: QueueState, event: QRun) -> Out:
 
 @_handles(QProceed)
 def _q_proceed(queue: QueueState, event: QProceed) -> Out:
-    if queue.closed or queue.held is None:
+    if queue.closed or queue.held is None or event.seen != queue.hold:
         return quiet(queue, event, Next())
     queue = replace(_drop_top_hold(queue), held=None, on=True)
     if event.accepted is not None:
@@ -546,7 +555,7 @@ def _q_stop(queue: QueueState, event: QStop) -> Out:
     elif not queue.items:  # the last run just ended: nothing waits, so nothing is held
         return quiet(queue, event, True)
     else:
-        queue = replace(queue, held=Problem("held-stopped"), on=False)
+        queue = _hold(queue, Problem("held-stopped"))
     return _q_done(queue, event=event, value=True)
 
 
@@ -578,7 +587,7 @@ def _entry_outcome(queue: QueueState, event: EntryOutcome) -> Out:
         kind = "stopped"
     if not closed and dropped and kind != "started":
         if queue.items:  # added since: they wait for a Continue
-            queue = replace(queue, held=Problem("held-stopped"), on=False)
+            queue = _hold(queue, Problem("held-stopped"))
         else:
             queue = replace(queue, on=False)
         queue = replace(queue, started=0)
@@ -594,7 +603,8 @@ def _entry_outcome(queue: QueueState, event: EntryOutcome) -> Out:
             queue = replace(queue, busy=late is None and not freed)
         else:
             held = _HELD_KINDS.get(kind) or detail
-            queue = replace(queue, held=held, on=False)
+            offered = (item.id, event.lines) if event.lines else None
+            queue = _hold(queue, held, offered)
     elif kind == "started":
         ended = None if closed else late
     effects: tuple[Effect, ...] = ()

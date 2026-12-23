@@ -105,7 +105,7 @@ def test_whatever_leaves_start_the_queue_is_not_starting_and_holds_refused(error
     assert type(error).__name__ in unexpected["facts"]["detail"]
     assert view.position is None
     c.raises = None
-    q.proceed()
+    q.proceed(q.view().hold)
     assert c.started[0].values["vds"] == 0.1 and q.view().on
 
 

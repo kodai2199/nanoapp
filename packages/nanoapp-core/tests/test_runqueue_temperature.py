@@ -237,7 +237,7 @@ def test_a_timeout_holds_the_queue_with_the_sentence_and_the_run_waits(heat, que
     assert not view.on and view.settling is None
     assert heat.started == [] and refs(queue) == [sweep().experiment]
     heat.reading = 80.0  # Continue tries the step again
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     until(lambda: heat.started, "the run after Continue")
     assert heat.heard == [("cryo:sample", 80.0)] * 2
 

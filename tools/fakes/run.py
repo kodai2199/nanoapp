@@ -1991,7 +1991,7 @@ class FakeQueue:
         self._put(self._entries(), hold_after=on)
         self._changed()
 
-    def proceed(self) -> None:
+    def proceed(self, seen: int = 0) -> None:
         self._do("proceed")
         self._put(self._entries(), held=None, on=True)
         self._changed()
@@ -2129,7 +2129,7 @@ class StillQueue:
     def hold_after(self, on: bool) -> None:
         self._record("hold_after", on)
 
-    def proceed(self) -> None:
+    def proceed(self, seen: int = 0) -> None:
         self._record("proceed")
 
     def close(self) -> None:

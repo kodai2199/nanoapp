@@ -162,7 +162,7 @@ def test_hold_after_puts_a_hold_at_the_top_and_off_removes_it(fake, made):
     assert kinds(queue) == ["hold", "run", "run"] and not queue.view().hold_after
     # ends: the queue holds at the hold, which is no longer a flag
     queue.hold_after(False)
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     queue.hold_after(True)
     fake.end()
     view = queue.view()

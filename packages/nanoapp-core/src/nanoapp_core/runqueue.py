@@ -120,6 +120,7 @@ class QueueView:
     hold_after: bool
     waiting: int = 0
     settling: Problem | None = None
+    hold: int = 0  # which hold `held` is, for `proceed`
 
 
 class _Awake(LaneEffectors):
@@ -172,8 +173,6 @@ class RunQueue:
         keep_awake=awake.keep_awake,
     ) -> None:
         self._control = control
-        # `(item id, lines)` of the last entry refused as `confirm-changed`
-        self._offered: tuple[int, tuple] | None = None
         self._on_change = on_change
         self._specs: dict[str, tuple[str, tuple[Mapping, ...], tuple[str, ...]]] = {}
         self._series_ids: set[str] = set()  # the ids this queue gave, one per series
@@ -649,29 +648,22 @@ class RunQueue:
         self._ask(QHoldAfter(on))
         self._moved(before)
 
-    def proceed(self) -> None:
-        """ "Continue" after a hold: clear it, remove the hold point at the top, and start
-        the next entry if nothing is going. The instruments are looked at again: not safe holds
-        it again."""
+    def proceed(self, seen: int) -> None:
+        """ "Continue" on the hold `seen` (`QueueView.hold`): clear it, remove the hold point
+        at the top, and start the next entry if nothing is going. The instruments are looked at
+        again: not safe holds it again. Another hold than `seen` stays as it is."""
         before = self._actor.snapshot()
-        self._ask(QProceed(settle=False, accepted=self._accepted(before)))
+        if before.held is None or seen != before.hold:
+            return
+        accepted = None
+        if before.offered is not None:  # its lines were shown: they are what is accepted
+            key, lines = before.offered
+            for item in before.items:
+                if item.id == key:
+                    accepted = key, replace(item.request, confirmation=lines)
+        self._ask(QProceed(seen=seen, settle=False, accepted=accepted))
         self._moved(before)
         self._feed(self._ask(QSettle()))
-
-    def _accepted(self, queue: QueueState) -> tuple[int, Request] | None:
-        """Held because what an entry would run changed: "Continue" accepts, for that entry
-        only, the lines the hold showed."""
-        held = queue.held
-        if held is None or self._offered is None:
-            return None
-        said = held.facts.get("problems", {}).get("", {})
-        if said.get("code") != "confirm-changed":
-            return None
-        key, lines = self._offered
-        for item in queue.items:
-            if item.id == key:
-                return key, replace(item.request, confirmation=lines)
-        return None
 
     @property
     def starting(self) -> bool:
@@ -694,6 +686,7 @@ class RunQueue:
             queue.on and bool(items) and items[0].kind == "hold",
             waiting,
             self._settling,
+            queue.hold,
         )
 
     def close(self) -> None:
@@ -738,8 +731,9 @@ class RunQueue:
         raised = None
         while gave is not None and gave.item is not None:
             item = gave.item
+            offered: list[tuple] = []  # the changed summary of a hold, when it is one
             try:
-                outcome = self._try(item)
+                outcome = self._try(item, offered)
             except (
                 BaseException
             ) as error:  # an interrupt: the queue holds, then it goes on
@@ -748,18 +742,18 @@ class RunQueue:
                 outcome = _refusal((), {"": Problem("error", {"detail": sentence})})
             if outcome == _SETTLING:  # the wait's thread answers, and goes on
                 break
-            gave = self._answer(item, outcome)
+            gave = self._answer(item, outcome, *offered)
             if raised is not None:
                 self._shut()
                 raise raised
         self._shut()
 
-    def _answer(self, item: Item, outcome) -> Next | None:
+    def _answer(self, item: Item, outcome, lines: tuple = ()) -> Next | None:
         """Tell the model how `item`'s start went; what it hands over next."""
         if isinstance(outcome, str):
             event = EntryOutcome(item.id, outcome)
         else:
-            event = EntryOutcome(item.id, "held", outcome)
+            event = EntryOutcome(item.id, "held", outcome, lines)
         gave = self._ask(event)
         if gave is not None and gave.stop:
             try:  # a Stop came after the last look: the run just started is stopped
@@ -774,15 +768,16 @@ class RunQueue:
         within `tolerance` of the step's value for `dwell` seconds, then start the entry. The
         queue holds when `timeout` passes first; a Stop, a clear or a close ends the wait
         (the start then answers for it)."""
+        offered: list[tuple] = []
         try:
             outcome = self._hold_temperature(item.request.series)
             if outcome is None:
-                outcome = self._try(item, settled=True)
+                outcome = self._try(item, offered, settled=True)
         except Exception as error:
             sentence = f"{type(error).__name__}: {error}"
             outcome = _refusal((), {"": Problem("error", {"detail": sentence})})
         self._settling = None
-        self._feed(self._answer(item, outcome))
+        self._feed(self._answer(item, outcome, *offered))
 
     def _hold_temperature(self, series: Mapping[str, Any]) -> Problem | None:
         """None once the temperature has held (or the wait was ended); else the hold of a
@@ -812,10 +807,10 @@ class RunQueue:
             self._wake.wait(_SETTLE_EVERY)
             self._wake.clear()
 
-    def _try(self, item: Item, *, settled: bool = False):
+    def _try(self, item: Item, offered: list, *, settled: bool = False):
         """Check the entry at its turn and start it: "started", "busy" (a run goes: its
         ending will call again), "settling" (a step sets the temperature and waits for it: a
-        thread answers) or a `held` pair."""
+        thread answers) or a `held` pair. A changed summary's lines go into `offered`."""
         request = item.request
         try:
             if getattr(self._control.view(), "busy", False):
@@ -828,7 +823,7 @@ class RunQueue:
             if request.confirmation:  # the summary the user saw must still hold
                 lines = self._confirm(request)
                 if lines != request.confirmation:
-                    self._offered = (item.id, lines)  # what `proceed` may accept
+                    offered.append(lines)
                     return _refusal(
                         (),
                         {

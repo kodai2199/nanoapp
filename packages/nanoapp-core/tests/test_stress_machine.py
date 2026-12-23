@@ -765,7 +765,7 @@ class QueueIteration(ControlIteration):
             elif op == "qhold_after":
                 queue.hold_after(rng.random() < 0.6)
             elif op == "qproceed":
-                queue.proceed()
+                queue.proceed(queue.view().hold)
             elif op == "qstop":
                 queue.stop()
             elif op == "qview":

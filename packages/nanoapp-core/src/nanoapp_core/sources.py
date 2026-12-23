@@ -29,6 +29,7 @@ __all__ = [
     "Source",
     "add_folder",
     "add_git",
+    "authors",
     "forget",
     "git_command",
     "hide",
@@ -81,12 +82,40 @@ def read(settings: Path) -> list[Source]:
     return _load(Path(settings))[0]
 
 
+def authors(
+    settings: Path, *, shipped: Path | None, checkout: Path | None
+) -> list[Path]:
+    """The folders of the authors' plugins: those in the user's plugins folder and those added
+    from a folder. Never a Git clone, nor what came with the app or a checkout."""
+    settings = Path(settings)
+    kept = read(settings)
+    others = {_resolved(s.path) for s in kept if s.kind != "folder"}
+    theirs = [_resolved(Path(root)) for root in (shipped, checkout) if root is not None]
+    try:
+        dropped = list((settings / "plugins").iterdir())
+    except OSError:
+        dropped = []
+    found = {}
+    for path in [*dropped, *(s.path for s in kept if s.kind == "folder")]:
+        folder = _resolved(path)
+        if (
+            path.name.startswith(".")
+            or folder in others
+            or any(folder.is_relative_to(root) for root in theirs)
+            or not plugins._is_plugin(folder)
+        ):
+            continue
+        found[folder] = None
+    return sorted(found)
+
+
 def add_folder(settings: Path, folder: Path) -> Source:
-    """Record ``folder`` (a plugin folder) where it is; refused unless its manifest reads."""
+    """Record ``folder`` (a plugin folder) where it is; refused unless its manifest reads. It
+    need not be generated yet: the app reads an author's plugin from its code."""
     folder = Path(os.path.abspath(folder))
     if not folder.is_dir():
         raise SourceError("not-found", f"{folder} is not a folder.")
-    _plugin_in(folder)
+    _plugin_in(folder, ungenerated=True)
     sources = read(settings)
     if _find(sources, folder) is not None:
         raise SourceError("exists", f"{folder} is already on the list.")
@@ -258,7 +287,7 @@ def hide(settings: Path, path: Path, hidden: bool) -> None:
 # --- checks ---------------------------------------------------------------------------------
 
 
-def _plugin_in(folder: Path) -> plugins.Plugin:
+def _plugin_in(folder: Path, ungenerated: bool = False) -> plugins.Plugin:
     """The plugin in ``folder``, read as data; raise when there is none or it is unusable."""
     if not plugins._is_plugin(folder):
         raise SourceError(
@@ -266,8 +295,9 @@ def _plugin_in(folder: Path) -> plugins.Plugin:
             f"{folder} has no [tool.nanoapp] table in its pyproject.toml.",
         )
     found = plugins._read(folder, plugins.current_system())
-    if found.problem is not None:
-        raise SourceError("bad-manifest", found.problem)
+    problem = found.problem
+    if problem is not None and not (ungenerated and problem.code == "not-generated"):
+        raise SourceError("bad-manifest", problem)
     return found
 
 

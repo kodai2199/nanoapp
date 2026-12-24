@@ -193,7 +193,7 @@ def test_a_keep_only_kind_reports_what_the_run_set_and_otherwise_its_read_back()
 def worker(cls):
     made = _DriverWorker("m:Drv", cls, io.BytesIO(), io.BytesIO())
     made.send = lambda message: None
-    made._connect(Connect(address="x"))
+    made._connect(Connect(address="x", lock=None))
     return made
 
 

@@ -239,7 +239,7 @@ def meter(start, folder):
     core = start("file_meter:FileMeter")
     core.hello()
     path = folder / "volts.jsonl"
-    core.request("connect", address=str(path))
+    core.request("connect", address=str(path), lock=None)
     return core, path
 
 
@@ -322,7 +322,9 @@ def test_connect_identifies_and_calls_work_within_limits(start, folder):
     core = start("file_meter:FileMeter")
     core.hello()
     path = folder / "volts.jsonl"
-    assert core.request("connect", address=str(path)) == {"identity": "fake,file-meter"}
+    assert core.request("connect", address=str(path), lock=None) == {
+        "identity": "fake,file-meter"
+    }
     assert core.request("identify") == {"identity": "fake,file-meter"}
     begin(core, binding("out", max_voltage=5.0, max_step=0.25))
     reply = core.request("call", run=1, name="out", method="set_voltage", args=[1.0])
@@ -338,7 +340,7 @@ def test_jump_and_check_level_reach_the_driver(start, folder):
     core = start("file_meter:FileMeter")
     core.hello()
     path = folder / "volts.jsonl"
-    core.request("connect", address=str(path))
+    core.request("connect", address=str(path), lock=None)
     begin(core, binding("out", max_voltage=5.0, max_step=0.25, max_edge=2.0))
     call = {"run": 1, "name": "out"}
     assert core.request("call", **call, method="check_level", args=[3.0]) == {
@@ -358,7 +360,7 @@ def test_a_failing_connect_leaves_the_worker_up_and_not_connected(start, folder)
         json.dumps({"fail": {"connect:": "no cable"}}), encoding="utf-8"
     )
     with pytest.raises(RemoteError) as caught:
-        core.request("connect", address=str(folder / "v.jsonl"))
+        core.request("connect", address=str(folder / "v.jsonl"), lock=None)
     assert caught.value.type == "RuntimeError" and caught.value.message == "no cable"
     assert caught.value.where.startswith(str(folder / "file_meter.py") + ":")
     with pytest.raises(RemoteError) as caught:
@@ -380,7 +382,7 @@ def test_a_switch_reaches_the_driver_and_an_output_off_comes_back_by_role(
 ):
     core = start("file_meter:Checked")
     core.hello()
-    core.request("connect", address=str(folder / "volts.jsonl"))
+    core.request("connect", address=str(folder / "volts.jsonl"), lock=None)
     call = {"run": 1, "name": "out", "method": "measure_voltage", "args": []}
     begin(core, {**binding("out"), "switches": {"check": False}})
     assert core.request("call", **call) == {"value": 0.0}
@@ -827,7 +829,7 @@ def test_discover_is_refused_with_busy_while_a_run_is_active(start, folder):
     core = start("file_meter:Finder")
     core.hello()
     finds(folder, found=["A"])
-    core.request("connect", address="somewhere")
+    core.request("connect", address="somewhere", lock=None)
     begin(core, binding("out"))
     with pytest.raises(RemoteError) as caught:
         core.request("discover")

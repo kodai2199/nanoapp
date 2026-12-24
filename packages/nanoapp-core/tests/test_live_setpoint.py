@@ -213,3 +213,29 @@ def test_a_set_point_that_cannot_be_read_sends_nothing(bench, monkeypatch):
     bench.fail = "_look"
     assert bench.set(325) == []
     assert [p.code for p in bench.rig.view().problems] == ["set-failed"]
+
+
+@pytest.mark.parametrize("known", ["set_before", "read"])
+def test_a_set_point_equal_to_the_answer_is_sent(bench, monkeypatch, known):
+    """With the loop off the answer is the measured temperature: the set turns it on."""
+    if known == "read":
+        moved_with_the_page_closed(bench, monkeypatch)
+    assert bench.set(350) == [350.0]
+
+
+def test_stop_leaves_the_set_point_where_the_walk_was(bench, monkeypatch):
+    """0 K is no safe state: a Stop that walked there would cool the cryostat."""
+    noting = bench.walks.call
+
+    def pressing(a, role, method, *args):
+        value = noting(a, role, method, *args)
+        if method == "set_temperature" and len(bench.sent) == 2:
+            bench.walks.stop("controller")
+        return value
+
+    monkeypatch.setattr(bench.walks, "call", pressing)
+    assert bench.set(300) == [340.0, 330.0]
+    assert bench.rig.role("controller").output == 330.0
+    bench.sent.clear()
+    bench.walks.stop("controller")  # nothing walks: nothing is done
+    assert not bench.walks.walking("controller") and bench.sent == []

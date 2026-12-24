@@ -164,7 +164,8 @@ configurazione più comune si collega da sola.
 
 Ogni canale che si può impostare (un source meter, un generatore di tensione) ha **Valore**{.ui} sotto i suoi campi: si scrive un
 valore e si preme **Imposta**{.ui} oppure <kbd>↵</kbd>. Il canale ci va nei suoi limiti, con il suo salto massimo e la sua attesa
-tra i passi; la riga dice "va a 1 V · circa 4 s" e **Imposta**{.ui} diventa **Ferma**{.ui}, che riporta il canale a zero. Un valore
+tra i passi; la riga dice "va a 1 V · circa 4 s" e **Imposta**{.ui} diventa **Ferma**{.ui}, che riporta il canale a zero (una
+temperatura o una frequenza non ha uno zero a cui tornare: resta dov’era arrivata). Un valore
 che i limiti rifiutano (oltre la tensione massima, non un numero) è detto a parole sotto il campo e nulla si muove; <kbd>Esc</kbd>
 riporta il testo di prima e cancella le parole. I comandi sono spenti mentre una misura usa gli strumenti e mentre lo strumento
 non è collegato; fermando il puntatore su di essi si legge il motivo. Un canale che legge soltanto non li ha.

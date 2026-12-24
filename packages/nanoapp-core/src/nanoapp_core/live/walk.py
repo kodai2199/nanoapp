@@ -696,7 +696,9 @@ class Walks(Part):
         plan = walk.plan
         believed = a.last_set.get(role, self._channels.out_of(role))
         sure = not self._channels.is_lost(role) and believed in (None, plan.start)
-        if plan.delta == 0 and plan.done == 0 and sure:  # already there: send nothing
+        # already there: send nothing. A set point is sent: a controller whose loop is off
+        # answers the measured temperature, and the set switches the loop on
+        if plan.delta == 0 and plan.done == 0 and sure and kind.zeroable:
             a.last_set[role] = walk.target
             self._channels.set_out(role, walk.target)
             if walk.takes_over or walk.target == self._channels.zero_of(role):
@@ -761,7 +763,8 @@ class Walks(Part):
 
     def stop(self, role: str) -> None:
         """Bring the channel back to zero: a walk ends and walks back; a channel the
-        instruments left away from zero is walked there; otherwise nothing is done."""
+        instruments left away from zero is walked there; otherwise nothing is done. A set
+        point has no zero (0 K is none): its walk ends where it is."""
         with self._lock:
             self._life.check_open()
             self._channels.role_info(role)
@@ -776,7 +779,10 @@ class Walks(Part):
                 return
             with agent.plock:
                 current = agent.walks.get(role)
-                if current is not None:
+                if current is not None and not self._channels.kind_for(role).zeroable:
+                    del agent.walks[role]
+                    acted = True
+                elif current is not None:
                     agent.walks[role] = _Walk(
                         self._channels.zero_of(role), "stopping", current.limits
                     )

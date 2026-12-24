@@ -868,8 +868,8 @@ class TemperatureController(Kind):
     nothing is sent) and ``max_rate`` (K/min; the set point is walked in steps of a
     sixtieth of it, one every second, the last landing on the target exactly). Each step
     is a checkpoint. A walk starts from the last set point in the run; before the first
-    one, and after a set that raised, the driver is asked ``read_setpoint``: never the
-    sample's temperature, which may be far from it.
+    one, and after a set that raised, the driver is asked ``read_setpoint``: the
+    sample's temperature may be far from it.
 
     Ending a run keeps the controller where it is: there is no safe state to walk to.
 

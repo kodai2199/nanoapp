@@ -715,3 +715,17 @@ def test_one_lost_reading_after_two_lost_sets_is_not_a_jump_to_zero():
         kinds.SourceMeter.make_safe(link)
     assert len(asked) == 3
     assert all(abs(e[3] - e[2]) <= STEP for e in commands(inst.log))
+
+
+def test_a_first_command_that_is_lost_does_not_narrow_the_doubt():
+    inst = Instrument()
+    link = linked(kinds.SourceMeter, inst, LIMITS["stepped"], inst.log)
+    inst.register = 1.0
+    link.state["voltage"] = (1.0, 1.0 + STEP)
+    inst.read, inst.fail = "raises", lambda n: "lost"
+    with pytest.raises(OSError):  # the first command is the high end, the nearest to 5
+        kinds.SourceMeter.call(link, "set_voltage", 5.0)
+    inst.log.clear()
+    inst.fail = None
+    kinds.SourceMeter.call(link, "set_voltage", 0.0)
+    assert all(new <= old for _, _, old, new, *_ in commands(inst.log))

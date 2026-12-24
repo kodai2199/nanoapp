@@ -704,7 +704,7 @@ class Run(Bridge):
 
     @action("leaveConfirm")
     def leaveConfirm(self) -> None:
-        """Leave: the queue off and cleared, the run going asked to end."""
+        """Leave: the queue off and held, the run going asked to end."""
         self._leave.confirm()
 
     @action("leaveAnyway")

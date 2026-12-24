@@ -81,11 +81,11 @@ by = "way"
 
 [beyond-bound.en]
 none = "It reads {value:short} {unit}, beyond the limit of {max:short} {unit}. Raise the limit, or change the value at the instrument."
-zero = "It reads {value:short} {unit}, beyond the limit of {max:short} {unit}. Press Zero to bring it to 0."
+zero = "It reads {value:short} {unit}, beyond the limit of {max:short} {unit}. Press All outputs to 0 V to bring it to 0."
 
 [beyond-bound.it]
 none = "Legge {value:short} {unit}, oltre il limite di {max:short} {unit}. Alzare il limite o cambiare il valore sullo strumento."
-zero = "Legge {value:short} {unit}, oltre il limite di {max:short} {unit}. Premere Azzera per portarlo a 0."
+zero = "Legge {value:short} {unit}, oltre il limite di {max:short} {unit}. Premere Tutte le uscite a 0 V per portarlo a 0."
 
 [beyond-limit]
 en = "Beyond the safety limit ({value:short})."

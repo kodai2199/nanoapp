@@ -3,6 +3,7 @@
 import io
 import math
 import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -469,6 +470,29 @@ def test_the_end_of_input_lets_a_slow_walk_finish_but_not_a_stuck_call(
     assert stuck or sim.voltages["a"] == 0.0
     # it still watches the process leave, by what was set when it began: here, the test's
     assert left.wait(5) and not later
+
+
+def test_a_frozen_process_does_not_count_the_freeze_as_silence(monkeypatch):
+    clock, pieces, gone = [0.0], [], threading.Event()
+
+    def sleep(seconds):
+        clock[0] += seconds if pieces else 1000 * seconds  # frozen through the first
+        pieces.append(seconds)
+
+    class Slow:
+        def connect(self, address):
+            pass
+
+        def disconnect(self):
+            gone.wait(5)  # still busy while the last resort counts
+
+    made = worker(Slow)
+    fake = SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep)
+    monkeypatch.setattr(driver_dispatch, "time", fake)
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: gone.set())
+    made._end_of_input()
+    assert gone.is_set() and len(pieces) == driver_dispatch._LAST_RESORT
+    assert max(pieces) <= 1.0
 
 
 def test_a_closed_input_ends_the_wait_for_the_lock(monkeypatch):

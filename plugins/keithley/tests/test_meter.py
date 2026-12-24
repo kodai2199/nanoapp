@@ -142,7 +142,7 @@ def test_live_source_function_never_switched(connect, model):
     channel = CHANNEL[model]
     fake.preset(channel, on=True, level=1.0)
     with pytest.raises(
-        RuntimeError, match="Switch the output off before using it as a voltmeter"
+        LiveOutputError, match="Switch the output off before using it as a voltmeter"
     ):
         meter.start_meter(channel, "voltmeter", 10.0)
     assert fake.writes == [] and fake.func[channel] == "VOLT"
@@ -372,6 +372,58 @@ def test_a_meter_start_that_fails_mid_walk_still_ends_at_zero(connect, model):
     ).wait()
     assert result.state != "done"
     assert levels(fake)[-1] == 0.0
+
+
+def break_once(meter, name, *, after=False):
+    """The next call of ``name`` raises, ``after`` doing what it does when asked."""
+    real = getattr(meter, name)
+
+    def broken(*args):
+        setattr(meter, name, real)
+        if after:
+            real(*args)
+        raise OSError("no reply")
+
+    setattr(meter, name, broken)
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_what_a_meter_must_undo_is_kept_until_it_is_undone(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    # the output is switched on, and the reply is lost
+    break_once(meter, "_output_on", after=True)
+    with pytest.raises(OSError):
+        meter.start_meter(channel, "voltmeter", 5.0)
+    meter.end_meter(channel)
+    assert (fake.output[channel], fake.func[channel]) == (False, "VOLT")
+    # switching it off fails: the next end_meter tries again
+    meter.start_meter(channel, "voltmeter", 5.0)
+    break_once(meter, "_output_off")
+    with pytest.raises(OSError):
+        meter.end_meter(channel)
+    assert fake.output[channel] is True
+    meter.end_meter(channel)
+    assert (fake.output[channel], fake.func[channel]) == (False, "VOLT")
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_a_run_on_a_new_connection_leaves_what_it_did_not_switch_on(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    meter.start_meter(channel, "voltmeter", 5.0)
+    meter.connect("GPIB0::24::INSTR")  # as a worker started again: no record
+    meter.end_meter(channel)  # 0 A: a person's Zero switches it off (test_states.py)
+    assert fake.output[channel] is True
+    fake.preset(channel, on=True, level=3.4)
+    before = len(fake.writes)
+    meter.end_meter(channel)
+    assert fake.output[channel] is True and len(fake.writes) == before
+    fake.preset(channel, on=True, func="CURR")
+    fake.ilevel[channel] = 1e-6  # a current somebody set: refused, said, left
+    with pytest.raises(LiveOutputError, match="switch it off at the instrument"):
+        meter.end_meter(channel)
+    assert fake.output[channel] is True and len(fake.writes) == before
 
 
 @pytest.mark.parametrize("model", ["2420", "2612"])

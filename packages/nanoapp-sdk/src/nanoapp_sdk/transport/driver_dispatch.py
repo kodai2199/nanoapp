@@ -5,10 +5,12 @@ from __future__ import annotations
 import collections
 import contextlib
 import math
+import os
 import sys
 import threading
 import time
 import traceback
+from pathlib import Path
 
 from nanoapp_sdk import kinds
 from nanoapp_sdk.runtime.control import Control
@@ -23,6 +25,8 @@ from nanoapp_sdk.declare.experiment import DeclaredExperiment
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.spec import ExperimentSpec, RoleSpec
 from nanoapp_sdk.wire import (
+    LOCK_WAIT,
+    lock_file,
     Call,
     Connect,
     Disconnect,
@@ -41,6 +45,8 @@ from nanoapp_sdk.wire import (
 from nanoapp_sdk.transport.supervision import (
     Busy,
     Closing,
+    InstrumentHeld,
+    LockFailed,
     NotConnected,
     NotSupported,
     StaleRun,
@@ -52,7 +58,9 @@ from nanoapp_sdk.transport.supervision import (
 )
 
 READINGS_EVERY = 0.25  # fewest seconds between two ``run.readings`` notices
-_QUIET_WAIT = 10  # most seconds the end of input waits for a call that was stopped
+_QUIET_WAIT = (
+    10  # seconds of silence after which the end of input takes a stuck call over
+)
 _LAST_RESORT = 60  # seconds in one driver call after which the end of input gives up
 
 
@@ -239,6 +247,7 @@ class _NotingLink(Link):
         self._alive = alive
 
     def send(self, method, *args):
+        self._mine()  # a refusal is no sign of life
         try:
             value = super().send(method, *args)
         finally:
@@ -275,6 +284,9 @@ class _DriverWorker(_Worker):
         self._state = threading.Lock()
         self._connected = False
         self._closing = False
+        self._locks: dict[str, int] = {}  # never let go: the process's end frees them
+        if hasattr(os, "register_at_fork"):  # a driver's forked child may outlive us
+            os.register_at_fork(after_in_child=self._leave_locks)
         self._active: _DriverRun | None = None
         self._last: _DriverRun | None = None
         self._handlers.update(
@@ -309,9 +321,35 @@ class _DriverWorker(_Worker):
     def _identity(self):
         return self._driver.identify() if self._has("identify") else None
 
+    def _lock(self, path):
+        """Hold ``path``: one worker at a time on an instrument, whoever started it.
+
+        The holder may be a worker whose app has gone, still walking its outputs to zero.
+        """
+        if path is None or path in self._locks:
+            return
+        deadline = time.monotonic() + LOCK_WAIT
+        while True:
+            self._guard()  # a closed input ends the wait
+            try:
+                fd = lock_file(Path(path))
+            except OSError as error:
+                raise LockFailed(str(error)) from None
+            if fd is not None:
+                self._locks[path] = fd
+                return
+            if time.monotonic() >= deadline:
+                raise InstrumentHeld("another process holds this instrument")
+            time.sleep(0.05)
+
+    def _leave_locks(self):
+        while self._locks:
+            os.close(self._locks.popitem()[1])
+
     def _connect(self, message):
         address = message.address
         with self._busy:
+            self._lock(message.lock)
             self._guard()
             self._driver.connect(address)
             self._connected = True
@@ -456,7 +494,7 @@ class _DriverWorker(_Worker):
             method = message.method
             args = message.args
             if method == "_look":
-                return {"value": _look(kind, link)}
+                return {"value": _look(kind, link, *args)}
             if method not in (*kind.methods, *kind.extra):
                 raise AttributeError(
                     f"{kind.__name__} has no method '{method}'; "
@@ -519,22 +557,20 @@ class _DriverWorker(_Worker):
 
     def _end_of_input(self) -> None:
         run = self._active or self._last
-        began = time.monotonic()
         leave, limit = _exit, _LAST_RESORT
 
         def last_resort():
             """A slow walk to zero is let finish; a driver call that never ends is not."""
-            while True:
-                last = max(began, run.alive.last if run is not None else began)
-                left = last + limit - time.monotonic()
-                if left <= 0:
-                    leave(0)
-                    return
-                time.sleep(left)
+            _silent(run, limit, time.sleep)  # sleep answers None: only silence ends it
+            leave(0)
 
         threading.Thread(target=last_resort, daemon=True).start()
-        got = self._busy.acquire(timeout=_QUIET_WAIT)  # else a driver method is stuck
+        # a walk that goes on is waited for; else a driver method is stuck
+        got = _silent(run, _QUIET_WAIT, lambda t: self._busy.acquire(timeout=t))
         try:
+            if run is not None and not got:  # all at once, before any is walked
+                for _kind, link in run.links.values():
+                    link.owner = threading.get_ident()
             if run is not None and self._connected:
                 run.control.disarm()
                 for name, (kind, link) in run.links.items():
@@ -550,10 +586,16 @@ class _DriverWorker(_Worker):
                                 else "its safe method is asked, nothing is zeroed"
                             )
                         )
-                    try:
-                        kind.make_safe(link)
-                    except BaseException:
-                        _complain(f"safe state failed: {name}", trace=True)
+                _make_safe(run)
+                # a call given up that returns may still have moved an output
+                if not got and self._busy.acquire(timeout=_LAST_RESORT):
+                    got = True
+                    for kind, link in run.links.values():
+                        held = kind.setting and kind.setting[0] in link.state
+                        link.state.clear()
+                        if held:  # somewhere: the walk starts from a reading
+                            link.state[kind.setting[0]] = (-math.inf, math.inf)
+                    _make_safe(run)
             if run is not None:
                 run.readings.close()  # the pipe may be dead: nothing is left running
             self._release()
@@ -562,15 +604,50 @@ class _DriverWorker(_Worker):
                 self._busy.release()
 
 
-def _look(kind, link):
-    """The setting's level read as a new run would, for a walk the core takes: what
-    ``level`` answered, or the level held when it gives none twice."""
+def _make_safe(run) -> None:
+    for name, (kind, link) in run.links.items():
+        try:
+            kind.make_safe(link)
+        except BaseException:
+            _complain(f"safe state failed: {name}", trace=True)
+
+
+def _silent(run, seconds, wait) -> bool:
+    """``wait(piece)`` until it answers true (True) or ``run`` gave no sign of life for
+    ``seconds`` (False). Counted in pieces of at most 1 s: a process that was frozen, or
+    a computer that slept, loses one piece and does not take that time for silence.
+    """
+    quiet = 0.0
+    while quiet < seconds:
+        piece = min(1.0, seconds - quiet)
+        last = run.alive.last if run is not None else None
+        if wait(piece):
+            return True
+        moved = run is not None and run.alive.last != last
+        quiet = 0.0 if moved else quiet + piece
+    return False
+
+
+def _look(kind, link, zero=False):
+    """The setting's level read as a new run would, for a walk the core takes (to ``zero``,
+    or to a level set by hand): what ``level`` answered, or the level held when it gives
+    none twice."""
     name = kind.setting[0]
     held = link.state.get(name)
     link.state.clear()  # the current limit is sent again
     if held is not None:
         link.state[name] = held
-    kind._first_touch(link)  # refused: nothing is sent and nothing changes
+    down = zero and "zero" in kind.at_end
+    try:
+        if link.has("_before_walk"):  # a driver settles what is on the channel first
+            link.send("_before_walk", kind.walker(link), zero)
+        kind._first_touch(link)
+    except kinds.LimitError:  # refused: nothing is sent and nothing changes
+        raise
+    except Exception:
+        if down:
+            _bring_down(kind, link)
+        raise
     for _ in range(2):  # one lost reply is no reason to believe the level held
         try:
             value, error = kind.call(link, kind.level), None
@@ -580,11 +657,20 @@ def _look(kind, link):
         with contextlib.suppress(kinds.LimitError):
             link.state[name] = level = kinds.usable_level(value)
             return level
-    if held is not None and not isinstance(held, tuple):
+    if down and (held == kind.zero or isinstance(held, tuple)):
+        _bring_down(kind, link)  # it was there once: no proof that it is there now
+    elif held is not None and not isinstance(held, tuple):
         return held
     if error is not None:
         raise error
     return value  # the core judges what was read
+
+
+def _bring_down(kind, link):
+    """To zero from the level held, on an instrument that does not answer but may obey. The
+    caller says that it did not answer: a person is there, so no jump ends it."""
+    with contextlib.suppress(Exception):
+        kind._to_zero(link, jump=False)
 
 
 def _complain(message: str, trace: bool = False) -> None:

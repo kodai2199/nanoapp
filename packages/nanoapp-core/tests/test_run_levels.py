@@ -2,25 +2,38 @@
 is shown of it."""
 
 import dataclasses
+from types import SimpleNamespace
 
 import pytest
 
 from nanoapp_sdk.problem import Problem
 from nanoapp_core.errors import Refused
-from nanoapp_core.runner import Pick
+from nanoapp_core.runner import Pick, Runner, RunSettings
+from nanoapp_sdk import kinds
 from nanoapp_sdk.wire import RemoteError
 from nanoapp_sdk.spec import RoleSpec
 from nanoapp_sdk.wire import RunBegin, Safe
 
 from core_support import filemeter
 from core_support import live as support
-from core_support.lend import connected, until
+from core_support.lend import connected, instruments_rig, until
 from core_support.lend_run import two_rig
-from core_support.live import FULL
+from core_support.live import FULL, instrument, project
 from core_support.live_kept import result
 from core_support.runcontrol_rig import Request
+from core_support.runner import WAIT
 
 pytestmark = pytest.mark.usefixtures("short_waits")
+
+
+class Sine(kinds.Kind):
+    """As the lock-in's SINE OUT: only kept, and it cannot be 0."""
+
+    methods = ("set_amplitude", "amplitude")
+    setting = ("amplitude", "V", "set_amplitude")
+    level = "amplitude"
+    zero = 0.004
+    at_end = ("keep",)
 
 
 def still(live):
@@ -331,6 +344,27 @@ def test_a_level_known_under_one_kind_is_not_one_of_another(make_rig, tmp_path):
     assert "m:a" not in agent.last_set
 
 
+def test_a_stop_longer_than_the_call_limit_reaches_zero_on_a_mute_instrument(
+    make_rig, tmp_path
+):
+    """The walk down inside the look takes 2 s, twice the time a call may take."""
+    limits = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.1}
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m", call_timeout=1.0)],
+        roles=project(gate=("m:a", limits)),
+    ).open()
+    rig.connected("m")
+    folder = tmp_path / "m"
+    set_to(rig.live, folder, 10.0)
+    before = len(filemeter.voltages(folder))
+    mute = ["set_current_limit", "measure_voltage", "measure_current"]
+    filemeter.set_flags(folder, fail=mute)
+    rig.live.walks.stop("m:a")
+    until(lambda: filemeter.last(folder)["a"] == 0.0, "zero")
+    levels = [10.0] + [v for c, v in filemeter.voltages(folder)[before:] if c == "a"]
+    assert all(0.0 <= a - b <= 0.5 + 1e-9 for a, b in zip(levels, levels[1:]))
+
+
 @pytest.mark.parametrize("press", ["stop", "zero"])
 def test_a_press_while_the_walk_looks_is_the_last_word(
     make_rig, tmp_path, monkeypatch, press
@@ -453,3 +487,63 @@ def test_every_door_to_zero_works_under_a_limit_lowered_below_the_output(
     assert sent == sorted(sent, reverse=True) and sent[0] >= 4.5 and sent[-1] == 0.0
     assert live.channels.out_of("m:a") == 0.0 and not live.channels.is_lost("m:a")
     assert rig.view().zero.state == "idle"
+
+
+def test_a_meter_the_started_again_driver_did_not_move_is_not_known_until_zero(
+    make_rig, tmp_path, lend
+):
+    roles = support.project(gate=("m:b", FULL), poked=("m:a", FULL))
+    rig = instruments_rig(make_rig, tmp_path, roles=roles)
+    live, folder, events = rig.live, tmp_path / "m", []
+    # the app knew the channel as a source meter; the run holds it as a DC meter
+    source = [RoleSpec("poked", "SourceMeter", ())]
+    live.channels.bind_scope("", {"poked": "m:a"}, source)
+    meter = [RoleSpec("poked", "DCMeter", ())]
+    live.channels.bind_scope("x#run", {"poked": "m:a"}, meter)
+    loan = lend(rig, ["m:a"], expect=None, scope="x#run")
+    runner = Runner(
+        [support.PLUGINS],
+        loan.instrument_set,
+        on_event=lambda event: event.run and loan.expect(event.run),
+        instruments=loan.instruments,
+        settings=RunSettings(env=support.ENV),
+    )
+    expect = runner._on_event
+    runner._on_event = lambda event: (events.append(event), expect(event))
+    filemeter.set_flags(folder, exit=["end_meter"], only_on_connect=1)
+    runner.start("keeps:keeps:meter_pokes", {"volts": 0.5})
+    result = runner.wait(WAIT)
+    assert filemeter.connects(folder) == 2 and filemeter.last(folder)["a"] == 0.5
+    assert not result.safe
+    assert [p.code for p in result.not_safe] == ["level-unknown"]
+    said = [e.data.get("key") for e in events if e.kind == "log"]
+    assert "not-safe" in said and "safe" not in said and "outputs-zeroed" not in said
+    logged = [e.data["args"] for e in events if e.data.get("key") == "not-safe"]
+    assert [args["name"] for args in logged] == ["m:a"]
+    runner.close()
+    loan.give_back(result)
+    until(lambda: not rig.view().lent, "the loan to end")
+    assert [entry.role for entry in rig.view().zero.not_safe] == ["m:a"]
+    assert refusal(rig, "DCMeter") == "output-not-zero"
+    live.zeroing.zero()
+    until(lambda: not rig.view().zero.not_safe, "the zero")
+    assert live.walks.agents["m"].bindings["m:a"]["kind"] == "DCMeter"
+    assert filemeter.last(folder)["a"] == 0.0
+    assert refusal(rig, "DCMeter") is None
+
+
+@pytest.mark.parametrize(
+    "kind, unseen",
+    [(kinds.SourceMeter, True), (kinds.TemperatureController, False), (Sine, False)],
+)
+def test_only_an_output_a_zero_can_walk_is_unseen(kind, unseen):
+    spec = kind.spec()  # a kind that only keeps is never walked, floor or no floor
+    run = SimpleNamespace(
+        id="r",
+        roles={"out": ("m", "a")},
+        kind_decls={"out": (spec, spec.at_end[0])},
+        left_channels={},
+    )
+    runner = SimpleNamespace(_emit=lambda *args, **kwargs: None)
+    found = Runner._unseen(runner, run, "m", [])
+    assert [p.facts["where"] for p in found] == (["m:a"] if unseen else [])

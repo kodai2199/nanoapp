@@ -151,6 +151,8 @@ va nei metodi che l’app chiama:
   indirizzo e descrizione, così che l’app possa proporre un elenco quando l’utente aggiunge uno strumento. Non ha
   bisogno di una connessione e deve rispondere entro pochi secondi: dopo 15 s l’app rinuncia al driver.
 
+Un metodo che imposta un valore ne invia uno solo e ritorna: i passi li fa l’SDK, quindi niente rampe al suo interno.
+
 `set_current_limit` è la prima chiamata di una misura, prima della prima tensione. `measure_voltage` deve restituire il valore vero: prima del primo `set_voltage` di una misura il tipo lo chiama per
 sapere dove si trova il canale, e da lì procede a passi.
 

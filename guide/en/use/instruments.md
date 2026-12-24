@@ -82,6 +82,9 @@ experiments that used the instrument ask for a channel again. Nothing can be cha
     **Address**{.ui} as the instrument's standard writes it (for example `GPIB0::24::INSTR`), type a **Name**{.ui}
     and press **Add**{.ui}. A name takes letters, digits, - and _, at most 40, and is unique on the PC ignoring case. The same
     address may be used by instruments of different models, but not twice by the same model.
+    Only one of them connects at a time: an instrument listed under two names, or open in another NanoApp, is refused the
+    second time. NanoApp cannot hold back other programs (LabVIEW, VISA consoles), another PC, another user account, or a
+    second spelling of the address (`GPIB0::24` and `GPIB0::24::INSTR`).
 
     An instrument already on the page is marked **already here**{.ui} in the sheet; **Search again**{.ui} repeats the search.
     **Search details**{.ui}, once the search is over, opens **What each driver found**{.ui}: every driver with its answer, either the

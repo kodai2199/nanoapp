@@ -3,12 +3,14 @@
 import io
 import math
 import threading
+from types import SimpleNamespace
 
 import pytest
 
 from nanoapp_sdk.wire import Connect, Call, RunBegin, RunEnd, Safe
 from nanoapp_sdk import Role, Roles, driver, experiment, kinds, testing
 from nanoapp_sdk.transport import driver_dispatch
+from nanoapp_sdk.transport.supervision import Closing
 from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
 from sdk_support import refused_parameter as refused
 
@@ -193,7 +195,7 @@ def test_a_keep_only_kind_reports_what_the_run_set_and_otherwise_its_read_back()
 def worker(cls):
     made = _DriverWorker("m:Drv", cls, io.BytesIO(), io.BytesIO())
     made.send = lambda message: None
-    made._connect(Connect(address="x"))
+    made._connect(Connect(address="x", lock=None))
     return made
 
 
@@ -433,6 +435,39 @@ def test_a_look_that_cannot_read(held, answer):
         assert math.isnan(call(made, "a", "_look")["value"])
 
 
+def test_a_zero_that_cannot_be_read_is_sent_and_not_taken_for_done():
+    made, sim, _asked = meter()
+    call(made, "a", "set_voltage", 0.0)
+    sim.voltages["a"] = 3.0  # at the panel
+    sim.measure_voltage = fails
+    with pytest.raises(OSError):
+        call(made, "a", "_look", True)
+    assert sim.voltages["a"] == 0.0
+
+
+def test_a_stop_in_doubt_with_no_reading_goes_to_zero():
+    made, sim, _asked = meter()
+    call(made, "a", "set_voltage", 1.0)
+    real, sim.set_voltage = sim.set_voltage, fails
+    with pytest.raises(OSError):
+        call(made, "a", "set_voltage", 1.2)
+    sim.set_voltage, sim.measure_voltage = real, fails
+    with pytest.raises(OSError):
+        call(made, "a", "_look", True)
+    assert sim.voltages["a"] == 0.0
+
+
+def test_a_reading_of_zero_is_no_level():
+    made, sim, _asked = meter()
+    call(made, "a", "set_voltage", 1.0)
+    real, sent = sim.set_voltage, []
+    sim.measure_voltage = lambda channel: 0.0  # a shorted device
+    call(made, "a", "measure_voltage")
+    sim.set_voltage = lambda channel, volts: (sent.append(volts), real(channel, volts))
+    call(made, "a", "set_voltage", 1.2)
+    assert min(sent) > 1.0
+
+
 def test_a_look_asks_again_after_one_lost_reply():
     made, sim, _asked = meter()
     call(made, "a", "set_voltage", 1.0)
@@ -468,3 +503,98 @@ def test_the_end_of_input_lets_a_slow_walk_finish_but_not_a_stuck_call(
     assert stuck or sim.voltages["a"] == 0.0
     # it still watches the process leave, by what was set when it began: here, the test's
     assert left.wait(5) and not later
+
+
+@pytest.mark.parametrize("kind", ["SourceMeter", "DCMeter"])
+def test_a_call_given_up_that_returns_late_is_made_safe_again(monkeypatch, kind):
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
+    monkeypatch.setattr(driver_dispatch, "_QUIET_WAIT", 0.2)
+    made, sim, _asked = meter(kind, limits={"max_step": 0.25})
+    stuck, walked, real = threading.Event(), threading.Event(), sim.set_voltage
+
+    def slow(channel, volts):
+        if volts:  # the level of the run: applied only after the takeover's walk
+            stuck.set()
+            walked.wait(5)
+        real(channel, volts)
+        walked.set()
+
+    sim.set_voltage = slow
+
+    def late():
+        with pytest.raises(RuntimeError, match="given up"):
+            call(made, "a", "set_voltage", 0.25)
+
+    thread = threading.Thread(target=late, daemon=True)
+    thread.start()
+    assert stuck.wait(5)
+    made._end_of_input()
+    thread.join(5)
+    assert [volts for _, volts in sim.history] == [0.0, 0.25, 0.0]
+
+
+def test_the_simulated_meter_keeps_what_it_must_undo_until_it_is_undone():
+    sim = testing.SimSourceMeter()
+    sim.start_meter("a", "ammeter", 1e-3)
+    sim.set_voltage("a", 0.5)
+
+    def broken(start, target, send):
+        raise OSError("no reply")
+
+    sim._meter_walker("a", broken)
+    with pytest.raises(OSError):
+        sim.end_meter("a")
+    sim._meter_walker("a", lambda start, target, send: send(target))
+    sim.end_meter("a")
+    assert sim.voltages["a"] == 0.0
+
+
+def test_a_frozen_process_does_not_count_the_freeze_as_silence(monkeypatch):
+    clock, pieces, gone = [0.0], [], threading.Event()
+
+    def sleep(seconds):
+        clock[0] += seconds if pieces else 1000 * seconds  # frozen through the first
+        pieces.append(seconds)
+
+    class Slow:
+        def connect(self, address):
+            pass
+
+        def disconnect(self):
+            gone.wait(5)  # still busy while the last resort counts
+
+    made = worker(Slow)
+    fake = SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep)
+    monkeypatch.setattr(driver_dispatch, "time", fake)
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: gone.set())
+    made._end_of_input()
+    assert gone.is_set() and len(pieces) == driver_dispatch._LAST_RESORT
+    assert max(pieces) <= 1.0
+
+
+def test_a_closed_input_ends_the_wait_for_the_lock(monkeypatch):
+    waiting, seen, raised = threading.Event(), [], []
+
+    def held(path):
+        waiting.set()
+
+    monkeypatch.setattr(driver_dispatch, "lock_file", held)
+
+    class Never:
+        def connect(self, address):
+            seen.append(address)
+
+    made = _DriverWorker("m:Drv", Never, io.BytesIO(), io.BytesIO())
+
+    def connect():
+        try:
+            made._connect(Connect(address="x", lock="somewhere"))
+        except Closing as error:
+            raised.append(error)
+
+    thread = threading.Thread(target=connect, daemon=True)
+    thread.start()
+    assert waiting.wait(5)
+    made._input_closed()
+    thread.join(5)
+    assert raised and seen == []

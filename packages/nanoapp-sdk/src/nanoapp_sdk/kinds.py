@@ -246,7 +246,18 @@ class Kind:
                 )
             return cls._walk(link, args[0])
         cls._first_touch(link)
-        return link.send(method, *args)
+        value = link.send(method, *args)
+        if cls._walks() and method == cls.level and value == cls.zero:
+            name = cls.setting[0]
+            # a reading of 0 may be a shorted device: only the driver knows it is the level
+            if link.state.get(name) is not None and cls._remembered(link) == cls.zero:
+                link.state[name] = float(cls.zero)
+        return value
+
+    @staticmethod
+    def _remembered(link):
+        """The level the driver remembers across runs, or None: most remember none."""
+        return link.send("_last_level") if link.has("_last_level") else None
 
     @classmethod
     def make_safe(cls, link):
@@ -281,8 +292,9 @@ class Kind:
             raise first
 
     @classmethod
-    def _to_zero(cls, link):
-        """The walk of ``make_safe`` and its retries; raises the first failure."""
+    def _to_zero(cls, link, jump=True):
+        """The walk of ``make_safe`` and its retries; raises the first failure. ``jump``:
+        a walk that gets nowhere ends in one direct ``zero``."""
         zero, delay = float(cls.zero), pace(link.limits)[1]
         failed, idle, best, returned = None, 0, None, []
         try:
@@ -301,15 +313,20 @@ class Kind:
                 if idle < 2:
                     best, returned = away if best is None else min(best, away), []
                     cls._drive(link, start, zero, blind, returned)
-                at_once = blind and idle >= 2
+                at_once = jump and blind and idle >= 2
                 break
             except _TooManySteps as error:
                 raise failed or error  # as one command it would be the jump refused
             except Exception as error:
                 failed = failed or error
                 if start is None:  # not read, and no level to go by
-                    at_once = True
-                    break
+                    name, last = cls.setting[0], None
+                    if link.state.get(name) is None:
+                        last = cls._remembered(link)  # asked in a run before this one
+                    if last is None or last == cls.zero:
+                        at_once = True
+                        break
+                    link.state[name] = last
             if delay > 0:
                 link.sleep(delay)
         if at_once:
@@ -467,6 +484,8 @@ class Kind:
         """
 
         def walk(start, target, send):
+            link._mine()  # not even the start is noted for a call that was given up
+
             def noting(level):
                 with link.setting(level):
                     send(level)

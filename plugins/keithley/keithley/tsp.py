@@ -26,6 +26,9 @@ class Keithley2612(Keithley):
     def _programmed(self, channel):
         return self._get(channel, "source.levelv")
 
+    def _programmed_current(self, channel):
+        return self._get(channel, "source.leveli")
+
     def _configure(self, channel, amps, switch_function=True):
         smu = f"smu{channel}"
         for command in (

@@ -11,7 +11,7 @@ import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 __all__ = [
     "SystemFolders",
@@ -19,6 +19,8 @@ __all__ = [
     "free_name",
     "plain_text",
     "run_folder_name",
+    "author_root",
+    "local_data",
     "system_folders",
     "unique_folder",
 ]
@@ -203,6 +205,37 @@ def system_folders(
     state = _absolute(env, "XDG_STATE_HOME") or home / ".local" / "state"
     documents = _absolute(env, "XDG_DOCUMENTS_DIR") or home / "Documents"
     return SystemFolders(config / "nanoapp", state / "nanoapp" / "logs", documents)
+
+
+def author_root() -> Path:
+    """Where the app keeps its copies of the authors' plugins and their environments: the
+    user's local app data, never inside a zip or an AppImage. Not beside the shipped plugins'
+    environments, which tidying these must never reach."""
+    return local_data() / "authors"
+
+
+def local_data(
+    environ: Mapping[str, str] | None = None,
+    platform: str | None = None,
+    home: Path | None = None,
+) -> Path:
+    """The app's folder in the user's local app data."""
+    env = os.environ if environ is None else environ
+    plat = sys.platform if platform is None else platform
+    home = Path.home() if home is None else home
+    if plat == "win32":
+        local = env.get("LOCALAPPDATA")
+        return (Path(local) if local else home / "AppData" / "Local") / "NanoApp"
+    if plat == "darwin":
+        return home / "Library" / "Application Support" / "NanoApp"
+    data = env.get("XDG_DATA_HOME", "")
+    # an XDG path is a POSIX one: "/x" is absolute here even where a drive letter is needed
+    base = (
+        Path(data)
+        if data and PurePosixPath(data).is_absolute()
+        else home / ".local" / "share"
+    )
+    return base / "nanoapp"
 
 
 def plain_text(value: object) -> str:

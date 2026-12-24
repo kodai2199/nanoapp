@@ -370,12 +370,9 @@ def test_a_walk_refused_for_its_steps_is_still_to_be_finished(connect, model):
 
 
 @pytest.mark.parametrize("model", MODELS)
-def test_a_lost_voltmeter_is_off_and_clear_on_the_second_zero(connect, model):
+def test_a_lost_voltmeter_is_off_and_clear_after_one_zero(connect, model):
     meter, fake = connect(model)
     channel = CHANNEL[model]
     fake.preset(channel, on=True, func="CURR", external=2.0)
-    steps = {"max_step": 0.5, "max_voltage": 20.0}
-    failed, _ = press(meter, channel, **steps)  # ruling 3: refused at 0 V too
-    assert "switch it off at the instrument" in failed
-    assert press(meter, channel, **steps) == (None, None)
+    assert press(meter, channel, max_step=0.5, max_voltage=20.0) == (None, None)
     assert fake.output[channel] is False

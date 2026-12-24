@@ -281,14 +281,26 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._unfinished.discard(channel)
 
     def _finish_meter(self, channel, walk=None):
-        """Finish a putting back that raised, before anything else moves the channel
-        (the app's worker calls it before it reads a level). True: it did."""
-        if channel not in self._unfinished:
-            return False
+        """Finish a putting back that raised, before anything else moves the channel. True:
+        it did. The app's worker calls it with ``walk`` before a person's Zero, Stop or set:
+        then also the voltmeter of a worker that was lost is undone."""
         if walk is not None:
             self._walkers[channel] = walk
-        self.end_meter(channel)
-        return True
+        if channel in self._unfinished:
+            self.end_meter(channel)
+            return True
+        if (
+            walk is not None
+            and channel not in self._meter
+            and channel not in self._volts
+        ):
+            try:
+                self._put_back(channel)
+            except LimitError:
+                raise
+            except Exception:
+                pass  # no answer: the reading that follows says so, and 0 V is still sent
+        return False
 
     def _put_back(self, channel):
         if channel not in self._meter:

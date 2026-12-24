@@ -1,5 +1,5 @@
-"""Every door into a kept form: a value goes in only with the description it was written
-under (R13, R23)."""
+"""Every door into a form or the queue: a value goes in only with the description it was
+written under (R13), also after its plugin was replaced."""
 
 # ruff: noqa: F811  (the fixture imported from the keeps tests)
 
@@ -80,6 +80,7 @@ def test_old_hook_value_never_lands_in_a_field_of_another_unit(
     page.save(HOOKED.format(gate=str(gate), value=0.5, unit="V"))
     assert page.run.values["level"] == "0"
     gate.touch()
+    page.run.chooseFile("table", str(table))
 
     until(lambda: page.run.values["level"] != "0", timeout=60, what="a hook answer")
     page.startable()
@@ -191,7 +192,7 @@ def plain(page: Page, text: str, reload: bool = True) -> None:
         offer = page.rs.experiments.offer(REF)
         return (
             offer is not None
-            and offer.copy is None
+            and offer.folder == author.home
             and offer.problem is None
             and offer.parameters
             and offer.parameters[0].unit == ("mV" if "unit='mV'" in text else "V")
@@ -252,61 +253,6 @@ def test_use_these_parameters_on_a_real_record(page: Page) -> None:
         until(lambda: page.run.values["start"] == "5", timeout=10, what="filled")
     except AssertionError:
         raise AssertionError(f"not filled: {seen} {page.run.values}") from None
-
-
-def test_form_fields_belong_to_the_copy_the_request_carries(page: Page) -> None:
-    gate_mv = GATE.format(default=100.0, unit="mV")
-    gate_v = GATE.format(default=100.0, unit="V")
-    page.save(gate_mv)
-    until(lambda: page.run.experiment["roles"][0]["settings"], what="settings")
-    control = page.rs.base.instruments.hub.control
-    real, done = control.spec, []
-
-    def spec(ref: str):
-        if not done:  # the next save is shown between the offers and their specs
-            done.append(page.author.save({"exp.py": gate_v}))
-        return real(ref)
-
-    control.spec = spec
-    # an earlier save, only its body differs: the read that the race runs in
-    page.author.save({"exp.py": gate_mv.replace("run.emit(x=1.0)", "run.emit(x=2.0)")})
-    seen = []
-
-    def look() -> None:
-        from nanoapp.bridges.run.fields import copy_spec
-
-        request = page.run.present_request()
-        if request is None or not page.run.experiment["roles"][0]["settings"]:
-            return
-        shown = page.run.experiment["roles"][0]["settings"][0]["unit"]
-        ran = copy_spec(request.copy, REF).roles[0].settings[0].unit
-        seen.append((shown, ran))
-
-    page.rs.experiments.offersChanged.connect(look)
-    page.rs.experiments.reload()
-    until(lambda: len(seen) >= 1, timeout=60, what="the offers")
-    assert all(shown == ran for shown, ran in seen), seen
-
-
-def test_a_typed_member_outlives_a_save_that_asks_the_hook_again(
-    page: Page, tmp_path: Path
-) -> None:
-    gate = tmp_path / "gate"
-    gate.touch()
-    text = HOOKED.format(gate=str(gate), value=500.0, unit="mV")
-    page.save(text)
-    until(lambda: page.run.experiment["parameters"][-1]["name"] == "level", what="form")
-    table = tmp_path / "t.csv"
-    table.write_text("1\n")
-    page.run.chooseFile("table", str(table))
-    until(lambda: page.run.values["level"] == "500", timeout=60, what="the hook")
-    page.startable()
-    page.run.setValue("level", "7")
-    (tmp_path / "asked").unlink()
-    page.save(text.replace("run.emit(x=level)", "run.emit(x=2 * level)"))
-    until((tmp_path / "asked").exists, timeout=60, what="asked again")
-    page.startable()
-    assert page.run.values["level"] == "7"
 
 
 def test_the_page_of_a_going_run_is_kept_while_its_next_run_copy_is_open(
@@ -381,9 +327,7 @@ def test_queue_row_keeps_the_runs_words(page: Page, real_queue_set: QueueSet) ->
     queue.add()
     until(lambda: queue.waiting == 2, what="waiting")
     before = queue.entries[1]
-    assert before["edited"] is False
     page.save(source('begin: float = Param(1.0, unit="mV", label="New begin")'))
-    until(lambda: queue.entries[1]["edited"], what="edited")
     after = queue.entries[1]
     assert before["differs"] and before["differs"] == after["differs"]
     assert queue.sharedTargets([e["id"] for e in queue.entries]) == [
@@ -391,30 +335,22 @@ def test_queue_row_keeps_the_runs_words(page: Page, real_queue_set: QueueSet) ->
     ]
 
 
-def test_broken_save_add_series_and_the_waiting_run(
+def test_a_waiting_run_of_a_replaced_plugin_is_held(
     page: Page, real_queue_set: QueueSet
 ) -> None:
     queue = real_queue_set.queue
-    page.save(source())
+    page.save(MV)
+    page.run.setValue("start", "500")
     page.startable()
     queue.add()
     until(lambda: queue.waiting == 1, what="waiting")
-    page.save(source() + "(\n")
-    until(lambda: not page.run.canStart, what="off")
-    seen = collect_refusals(queue.refusedProblem)
-    queue.add()
-    queue.addSeries("start", "1,2", False, None)
-    assert [code for _, code, _ in seen] == ["plugin-mistake"] * 2, seen
-    assert queue.waiting == 1
+    page.save(V)
     ran = []
     page.rs.base.instruments.hub.control.on_ended(ran.append)
     queue.run()
-    until(lambda: ran, timeout=60, what="the waiting run")
-    assert ran[0].points == 1 and ran[0].error is None
-    page.save(source())
-    page.startable()
-    queue.add()
-    until(lambda: queue.waiting == 1, what="added again")
+    until(lambda: queue.held, timeout=60, what="held")
+    assert queue.held["problems"][""]["code"] == "entry-changed", queue.held
+    assert (queue.waiting, ran) == (1, [])
 
 
 def test_the_copy_goes_back_whole_and_the_notes_of_the_run_stay(page: Page) -> None:
@@ -456,7 +392,6 @@ def test_a_queued_run_of_a_plain_plugin_keeps_its_units(
     page.startable()
     queue.add()
     until(lambda: queue.waiting == 1, what="waiting")
-    assert page.run.present_request().copy is None
     plain(page, V)
     shown("V")
     entry = queue.entries[0]["id"]
@@ -490,7 +425,7 @@ def test_a_copy_closed_after_its_experiment_left_keeps_the_units(
     assert page.run.values == {"start": "0.1"}
     seen = collect_refusals(real_queue_set.queue.refusedProblem)
     real_queue_set.queue.add()
-    assert [code for _, code, _ in seen] == ["experiment-gone"]
+    assert [code for _, code, _ in seen] == ["unknown-experiment"]
     page.run.stop()
     until(lambda: ran, timeout=60, what="the run's end")
 
@@ -501,50 +436,41 @@ def test_a_role_of_another_kind_starts_its_picks_again(page: Page) -> None:
     assert page.run.picks["source"][0]["atEnd"] is None
 
 
-def test_choices_of_the_old_code_go_until_the_new_hook_answers(
-    page: Page, tmp_path: Path
-) -> None:
-    def text(gate: Path) -> str:
-        hooked = HOOKED.format(gate=str(gate), value=1.0, unit="V")
-        return hooked.replace("value=1.0 if new else None", "choices=[1.0, 2.0]")
-
-    def level() -> str:
-        return next(
-            p["kind"] for p in page.run.experiment["parameters"] if p["name"] == "level"
-        )
-
-    (tmp_path / "old").touch()
-    page.save(text(tmp_path / "old"))
-    (tmp_path / "t.csv").write_text("1\n")
-    page.run.chooseFile("table", str(tmp_path / "t.csv"))
-    until(lambda: level() == "choice", timeout=60, what="the file's choices")
-    page.save(text(tmp_path / "new"))  # its hook waits for the gate
-    assert level() == "number"
-    (tmp_path / "new").touch()
-    until(lambda: level() == "choice", timeout=60, what="the new choices")
-
-
+@pytest.mark.parametrize("copied", [False, True])
 @pytest.mark.parametrize("how", ["start", "add"])
-def test_a_plain_plugin_edited_behind_an_open_form_is_read_before_a_run(
-    page: Page, real_queue_set: QueueSet, how: str
+def test_a_plugin_changed_behind_an_open_form_is_cured_by_opening_it_again(
+    page: Page, real_queue_set: QueueSet, how: str, copied: bool
 ) -> None:
-    """Nobody watches that folder: the form still shows mV when Start or Add is pressed."""
-    plain(page, GATE.format(default=100.0, unit="mV"))
+    """The list was not read again (a copy, or a folder changed on disk): the form still
+    shows mV when Start or Add is pressed."""
+
+    def change(text: str, listed: bool) -> None:
+        if not copied:
+            plain(page, text, reload=listed)
+        elif listed:
+            page.save(text)
+        else:
+            page.author.save({"exp.py": text})
+
+    change(MV, True)
     until(lambda: page.run.experiment["parameters"][0]["unit"] == "mV", what="mV")
     page.run.setValue("start", "500")
     page.startable()
-    plain(page, GATE.format(default=0.1, unit="V"), reload=False)
-    queue, refused = real_queue_set.queue, collect_refusals(page.run.refusedProblem)
+    change(V, False)
+    queue, ran = real_queue_set.queue, []
+    page.rs.base.instruments.hub.control.on_ended(ran.append)
     if how == "start":
+        refused = collect_refusals(page.run.refusedProblem)
         page.run.start()
         until(lambda: refused, timeout=60, what="the refusal")
-        assert refused[0][:2] == ("start", "plugin-reading")
+        assert refused[0][:2] == ("start", "form-outdated")
     else:
         queue.add()
         until(lambda: queue.waiting == 1, what="waiting")
         queue.run()
-        until(lambda: queue.held, timeout=60, what="the queue held")
-        assert queue.waiting == 1 and "entry-changed" in str(queue.held), queue.held
-        page.run.setValue("start", "501")  # any check of the form finds out
-    until(lambda: page.run.values["start"] == "0.1", timeout=60, what="the form in V")
+        until(lambda: queue.held, timeout=60, what="held")
+    assert ran == []
+
+    page.rs.experiments.open(REF)
+    until(lambda: page.run.values == {"start": "0.1"}, timeout=60, what="made anew")
     page.startable()

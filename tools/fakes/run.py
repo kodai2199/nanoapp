@@ -1798,7 +1798,7 @@ def _stamped(view: QueueView, offers: Sequence[Offer], spec: Any) -> QueueView:
     found = []
     for entry in view.entries:
         request = entry.request
-        if request and request.copy is None and request.described is None:
+        if request and request.described is None:
             described = _described(request, offers, spec)
             entry = replace(entry, request=replace(request, described=described))
         found.append(entry)

@@ -1,4 +1,4 @@
-"""A queued run with no copy keeps the description it was added under: its numbers are read,
+"""A queued run keeps the description it was added under: its numbers are read,
 and start, only under those names, types and units."""
 
 from dataclasses import replace
@@ -19,9 +19,6 @@ class Changing(Control):
 
     def spec(self, ref):
         return self.now
-
-    def offers(self):
-        return [replace(o, parameters=self.now.parameters) for o in super().offers()]
 
 
 @pytest.fixture

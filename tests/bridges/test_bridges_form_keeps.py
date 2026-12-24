@@ -217,13 +217,12 @@ def test_an_optional_number_left_empty_is_none_to_the_run_and_stays_empty(
     until(lambda: queue._hub.queue is not None, what="the queue")
     queue.add()
     until(lambda: queue.waiting == 1, what="queued")
-    queue.shutdown()
 
     ran = []
     page.rs.base.instruments.hub.control.on_ended(ran.append)
-    page.startable()
-    run.start()
-    until(lambda: ran, timeout=60, what="the run")
+    queue.run()
+    until(lambda: ran, timeout=60, what="the queued run")
+    queue.shutdown()
     record = json.loads((ran[0].folder / "run.json").read_text(encoding="utf-8"))
     found = {p["name"]: p["value"] for p in record["parameters"]}
     assert found == {"start": 3.0, "gain": None, "high": None}

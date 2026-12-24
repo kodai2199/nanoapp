@@ -668,9 +668,9 @@ def _look(kind, link, zero=False):
 
 def _bring_down(kind, link):
     """To zero from the level held, on an instrument that does not answer but may obey. The
-    caller says that it did not answer."""
+    caller says that it did not answer: a person is there, so no jump ends it."""
     with contextlib.suppress(Exception):
-        kind._to_zero(link)
+        kind._to_zero(link, jump=False)
 
 
 def _complain(message: str, trace: bool = False) -> None:

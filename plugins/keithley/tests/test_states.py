@@ -751,6 +751,44 @@ def test_a_set_after_a_mute_stop_is_sent_though_nothing_can_be_read(
 
 
 @pytest.mark.parametrize("model", MODELS)
+def test_a_stop_whose_every_line_times_out_does_not_jump(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 8.0, **STEPS)
+    seen, noted = levels(fake, channel), fake.write
+
+    def write(command):
+        noted(command)
+        raise OSError("write timed out")  # it arrived all the same
+
+    fake.write = write
+    mute(fake)
+    assert press(meter, channel, stop=True, **STEPS)[0]
+    assert largest_move(seen) <= 0.5
+    press(meter, channel, **STEPS)  # Zero, pressed next, does whatever it takes
+    assert seen[-1] == 0.0
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_stop_after_a_set_that_timed_out_walks_a_mute_instrument_down(connect, model):
+    meter, fake = connect(model)
+    channel, real = CHANNEL[model], fake.write
+
+    def write(command):
+        real(command)
+        if fake.level[channel] == 8.0:
+            raise OSError("write timed out")
+
+    fake.write = write
+    assert press(meter, channel, 8.0, **STEPS)[0] == "write timed out"
+    fake.write = real
+    mute(fake)
+    seen = levels(fake, channel)
+    press(meter, channel, stop=True, **STEPS)
+    assert seen[-1] == 0.0 and largest_move(seen) <= 0.5
+
+
+@pytest.mark.parametrize("model", MODELS)
 def test_a_shorted_device_reads_zero_and_the_next_walk_starts_at_the_level(
     connect, monkeypatch, model
 ):

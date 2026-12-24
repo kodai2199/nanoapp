@@ -160,7 +160,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
             try:
                 on, sourcing_current = self._see(channel)
             except Exception:
-                if volts != 0.0:  # one that does not answer is still sent its 0 V
+                if volts != 0.0 and not down:  # no answer: still walked down
                     raise
             else:
                 if on and sourcing_current:

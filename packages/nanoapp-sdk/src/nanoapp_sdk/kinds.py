@@ -292,8 +292,9 @@ class Kind:
             raise first
 
     @classmethod
-    def _to_zero(cls, link):
-        """The walk of ``make_safe`` and its retries; raises the first failure."""
+    def _to_zero(cls, link, jump=True):
+        """The walk of ``make_safe`` and its retries; raises the first failure. ``jump``:
+        a walk that gets nowhere ends in one direct ``zero``."""
         zero, delay = float(cls.zero), pace(link.limits)[1]
         failed, idle, best, returned = None, 0, None, []
         try:
@@ -312,7 +313,7 @@ class Kind:
                 if idle < 2:
                     best, returned = away if best is None else min(best, away), []
                     cls._drive(link, start, zero, blind, returned)
-                at_once = blind and idle >= 2
+                at_once = jump and blind and idle >= 2
                 break
             except _TooManySteps as error:
                 raise failed or error  # as one command it would be the jump refused

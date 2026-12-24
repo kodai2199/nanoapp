@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import instrument_files, instruments, plugins
-from nanoapp_core.instruments import Instruments, State
+from nanoapp_core.instruments import InstrumentLost, Instruments, State
+from nanoapp_sdk.wire import lock_file, unlock
 
 from core_support import filemeter
 from core_support.crashes import force_kill
@@ -80,6 +81,22 @@ def test_one_address_under_two_names_is_refused_the_second_time(make, tmp_path):
     assert status.reason.facts == {"name": "a"}
     one.disconnect("a")
     refused(one.connect("b"), "driver-said")  # reached: this path is only a spelling
+
+
+def test_an_instrument_that_was_lost_is_not_named_as_the_holder(make, tmp_path):
+    address = tmp_path / "m"
+    one = make(a=spec(address, check_every=0), b=spec(address))
+    connected(one, "a")
+    force_kill(one.pids()[0])
+    with pytest.raises(InstrumentLost):
+        one.request("a", "identify")
+    fd = None
+    while fd is None:  # the killed worker lets go as it dies
+        fd = lock_file(Path(instruments._lock_of(str(address))))
+    try:  # another process has the address now
+        refused(one.connect("b"))
+    finally:
+        unlock(fd)
 
 
 def test_closing_and_opening_again_never_finds_itself_in_use(make, tmp_path):

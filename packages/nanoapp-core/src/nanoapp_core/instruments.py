@@ -634,8 +634,12 @@ class Instruments:
     def _held_by(self, slot: _Slot) -> str | None:
         """Our own instrument on the address of `slot`, under another name: waiting does not
         free it."""
-        with self._lock:
-            open_now = [s.instrument for s in self._slots.values() if s.conn]
+        with self._lock:  # only a connected one holds its lock for sure
+            open_now = [
+                s.instrument
+                for s in self._slots.values()
+                if s.status.state is State.CONNECTED
+            ]
         mine = _same_address(slot.instrument.address)
         for other in open_now:
             if other is not slot.instrument and _same_address(other.address) == mine:

@@ -136,8 +136,6 @@ class Authors(QObject):
             self.reader.forget(Path(home))
         else:
             copies.forget(Path(home))
-        self._progress.pop(str(resolved(Path(home))), None)
-        self.changed.emit(home)
 
     def look(self) -> None:
         """The list of plugins changed: read those not loaded, and tell the pages."""

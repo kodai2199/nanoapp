@@ -778,13 +778,12 @@ def _ensure(
             return python_path(folder)
         # --inexact leaves the author's test tools alone when they are there.
         flags = ["--inexact"]
-        again = False
         if outside:
             _drop_unstamped(plugin, target)
         elif target.is_dir() and not (target / _STAMP).exists():
             # theirs, so not deleted: what a cut-off build left is installed again
             flags.append("--reinstall")
-            again = True
+        again = "--reinstall" in flags
 
         def sync(offline: bool) -> None:
             _sync(

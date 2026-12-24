@@ -75,7 +75,8 @@ def lab(rig: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch) -> Any:
             found=found,
         ),
     )
-    bridge = Analyses(built.bridges.context, built.bridges.shell)
+    hub = built.bridges.instruments.hub
+    bridge = Analyses(built.bridges.context, built.bridges.shell, hub=hub)
     finished: list[tuple[str, str, dict]] = []
     refused: list[tuple[str, str, dict]] = []
     bridge.finished.connect(lambda *a: finished.append(a))
@@ -295,6 +296,17 @@ def test_start_runs_the_analysis_and_the_result_is_a_record_in_the_project(
     assert samples.remembered(lab.user, "S1", {"length": "m"}) == {"length": 3e-6}
     form = lab.bridge.formFor(MEAN, [one])
     assert form["values"]["length"] == "3e-06"
+
+
+def test_no_analysis_starts_while_its_plugin_is_being_changed(lab: Lab) -> None:
+    """An update or a removal is moving the plugin's files."""
+    one = lab.run("r1", sample="S1")
+    hub, plugin = lab.rig.bridges.instruments.hub, MEAN.partition(":")[0]
+    hub.set_changing(plugin, True)
+    lab.bridge.start(MEAN, [one], {"scale": "2", "length": "3e-6"}, MAPPING)
+    assert lab.refused == [("start", "plugin-changing", {"plugin": plugin})]
+    assert not lab.bridge.running
+    hub.set_changing(plugin, False)
 
 
 def test_a_field_left_empty_is_forgotten_and_not_filled_back(lab: Lab) -> None:

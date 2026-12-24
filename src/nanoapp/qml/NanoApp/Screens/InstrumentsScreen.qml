@@ -274,6 +274,8 @@ FocusScope {
             // the switch is Settings' to tell while it is open; a failed save is the window's (Wiring)
             if (action === "setShowSimulated" && (Shell.section !== "instruments" || Navigator.sheets.indexOf("settings") >= 0 || problem.code === "os-error"))
                 return
+            if (action === "reload" && Navigator.sheets.indexOf("settings") >= 0)
+                return
             if (action === "open" || action === "leave")
                 return
             if (popups.refuse(action, problem))

@@ -55,7 +55,7 @@ indica meno di tre, i sistemi per cui è fatto.
 |---|---|---|
 | **Pronto**{.ui} | Esperimenti e strumenti del plugin si possono usare. | |
 | **Lettura…**{.ui} o **Preparazione…**{.ui} | NanoApp sta leggendo il plugin, o sta scaricando quello che gli serve. | Aspettare. |
-| **Da preparare**{.ui} | Un plugin da Git o incluso nell’app, non ancora costruito. | Aprire un suo esperimento, o **Prepara di nuovo**{.ui}. |
+| **Da preparare**{.ui} | Non ancora costruito: un plugin da Git o incluso nell’app, o una cartella messa a mano nella cartella dei plugin. | Aprire un suo esperimento, o **Prepara di nuovo**{.ui}. |
 | **Non si è potuto preparare**{.ui} | La preparazione non è riuscita, o mancava la rete; la riga sotto il nome ne spiega il motivo. Si veda [Un plugin non si può preparare](problems.md#not-prepared). | **Prepara di nuovo**{.ui}. |
 | **Il suo codice ha un errore**{.ui} | La riga sotto il nome dà file e riga. Vale anche per un file che dopo 60 secondi non ha finito di caricarsi. | Correggere il file, poi **Prepara di nuovo**{.ui}. |
 | **Non si riesce a leggere il suo manifesto**{.ui} | Il `pyproject.toml` del plugin ha un errore; la riga sotto il nome dice dove. | Correggerlo, poi **Prepara di nuovo**{.ui}. |
@@ -131,7 +131,8 @@ all’origine del plugin:
 - **Nascondi**{.ui} e **Mostra**{.ui}, per i plugin inclusi nell’app: un plugin nascosto non compare tra gli esperimenti e gli
   strumenti che si possono aggiungere, e la sua riga indica **Nascosto**{.ui}.
 - **Rimuovi**{.ui}, per i plugin da Git e per quelli nella propria cartella dei plugin, chiede conferma, poi toglie il plugin
-  dall’elenco e ne sposta nel cestino la cartella, con il codice. Aggiungendo di nuovo la cartella, viene letto da capo.
+  dall’elenco e ne sposta nel cestino la cartella, con il codice. Aggiungendo di nuovo la cartella, viene letto da capo. Se nella
+  cartella dei plugin c’è solo un collegamento, va via il collegamento e la cartella a cui porta resta.
 - **Dimentica**{.ui}, per i plugin da una cartella, toglie il plugin dall’elenco senza toccare la cartella.
 
 ## Cercare aggiornamenti {#updates}

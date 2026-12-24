@@ -1376,6 +1376,7 @@ def _fake_rows(plugins: Any) -> None:
     mistake = said(Problem("mistake-place", {"detail": "hall_bar.py:14: SyntaxError"}))
     old = said(Problem("sdk-old", {"lines": lines}))
     broken = said(Problem("plugin-mistake", {"text": "hall_bar.py:14: SyntaxError"}))
+    unread = said(Problem("plugin-reading", {"plugin": "Sweep log"}))
     states: list[tuple[str, dict[str, Any]]] = [
         ("Diode test", {"reading": "ready", "needsRefresh": True}),
         (
@@ -1384,6 +1385,8 @@ def _fake_rows(plugins: Any) -> None:
         ),
         ("Old rig", {"reading": "mistake", "again": True, "problem": old, "why": old}),
         ("Pretend meter", {"reading": "preparing", "env": "preparing"}),
+        ("Sweep log", {"reading": "reading", "problem": unread, "why": unread}),
+        ("Big maths", {"reading": "preparing", "env": "preparing"}),
     ]
     rows = [
         {
@@ -1407,6 +1410,9 @@ def _fake_rows(plugins: Any) -> None:
         for label, state in states
     ]
     plugins._read = lambda: rows
+    fetched = {"step": "downloading", "name": "pyside6", "size": "60.1 MiB"}
+    going = {**fetched, "done": 3, "total": 7, "fraction": 0.4}
+    plugins._authors.progress = lambda path: going if path.endswith("Big maths") else {}
     plugins._reload()
 
 

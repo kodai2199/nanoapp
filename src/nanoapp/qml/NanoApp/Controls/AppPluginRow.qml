@@ -41,7 +41,7 @@ AppRow {
     signal refreshRequested
 
     hasMenu: true
-    accessibleTitle: [title, source, hidden ? hiddenText : "", stateText].filter(word => word !== "").join(", ")
+    accessibleTitle: [title, source, hidden ? hiddenText : "", stateText, waitText].filter(word => word !== "").join(", ")
     implicitHeight: Math.max(Theme.controlHeightLarge, content.implicitHeight + Theme.space3 * 2)
     leftPadding: Theme.space4
     rightPadding: Theme.controlHeightSmall + Theme.space5
@@ -97,8 +97,9 @@ AppRow {
             AppLabel {
                 text: root.source
                 role: "detail"
-                elide: Text.ElideMiddle
+                wrap: true  // a path goes onto a second line: the version before it is never cut
                 Layout.fillWidth: true
+                Layout.preferredWidth: 0
             }
 
             AppLabel {
@@ -179,7 +180,9 @@ AppRow {
         AppStateDot {
             status: root.status
             text: root.stateText
-            Layout.preferredWidth: Math.min(naturalWidth, Theme.settingChoiceWidth)
+            Layout.preferredWidth: Math.min(Math.ceil(naturalWidth) + 1, Theme.settingChoiceWidth) // a pixel of slack: "Ready" fits
+            Layout.minimumWidth: Layout.preferredWidth // the state never breaks inside a word
+            Layout.fillWidth: false
             Layout.alignment: Qt.AlignVCenter
         }
 

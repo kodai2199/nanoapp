@@ -96,7 +96,9 @@ FOR_THE_QUEUE = {
 FOR_USERS = {"Last used", "Ultimo usato"}
 # A plugin is "removed", as M10 words it (W16): from the list, and its folder to the trash only if it is the
 # user's own.
-FOR_PLUGINS = re.compile(r"Remove plugin|Rimuovi plugin|“%1”\? |folder it leads to")
+FOR_PLUGINS = re.compile(
+    r"Remove plugin|Rimuovi plugin|(Remove|Rimuovere) “%1”\? |folder it leads to"
+)
 EXPECTED = {
     "en": {
         "Move to trash",

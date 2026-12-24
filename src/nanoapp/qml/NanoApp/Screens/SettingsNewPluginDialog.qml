@@ -19,6 +19,9 @@ AppFormDialog {
     // A name's own codes: said under the field, the others under the buttons' line.
     readonly property bool failedName: ["name-no-letter", "name-reserved", "name-taken", "folder-exists"].indexOf(root.failure.code) >= 0 // lint-ok: codes, not shown
 
+    // What `create` was asked: the fields may be typed in while it works.
+    property var sent: ({})
+
     // The plugin was made, in the folder `path`, from the example of this kind.
     signal created(string path, string name, bool driver)
 
@@ -30,7 +33,8 @@ AppFormDialog {
         if (Plugins.creating)
             return
         root.failure = ({})
-        Plugins.create(Plugins.examples[examples.current].id, name.text)
+        root.sent = { name: root.typed, example: Plugins.examples[examples.current] }
+        Plugins.create(root.sent.example.id, name.text)
     }
 
     objectName: "newPluginDialog"
@@ -58,10 +62,8 @@ AppFormDialog {
         function onDone(action: string, detail: string): void {
             if (action !== "create")
                 return
-            const made = root.typed
-            const driver = Plugins.examples[examples.current].kind === "driver"
             root.close()
-            root.created(detail, made, driver)
+            root.created(detail, root.sent.name, root.sent.example.kind === "driver")
         }
 
         function onRefusedProblem(action: string, problem: var): void {

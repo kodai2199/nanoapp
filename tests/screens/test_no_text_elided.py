@@ -32,7 +32,6 @@ MEANT_TO_ELIDE_PREFIXES = (
     "Output curve",
     "Folder · ",
     "Cartella · ",
-    "Cartella dei plugin dell’utente · ",  # the same, a path, of an author's plugin
     "3 projects · last opened ",
     "3\xa0progetti · ultimo aperto",
 )

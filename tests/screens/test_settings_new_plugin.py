@@ -10,8 +10,10 @@ import threading
 from typing import Any
 
 import pytest
+from nanoapp_core import create as making
 from nanoapp_core import environments
 from nanoapp_sdk.problem import Problem
+from PySide6.QtCore import QPointF
 
 from core_support.envs import needs_uv
 from nanoapp.bridges import trash
@@ -19,7 +21,6 @@ from nanoapp.bridges.base import said
 from tests.bridges.test_bridges_authors import created, offline
 from tests.bridges.test_bridges_plugins_page import no_dev_group
 from tests.bridges_support import until
-from tests.plugins_support import fake_ensure
 from tests.screens.test_screens import keys, open_state
 from tests.screens.test_settings_pages import (
     Pages,
@@ -172,6 +173,10 @@ def test_each_state_of_a_row_says_itself_and_offers_its_next_step(pages: Pages) 
     )
     app.wait_until(lambda: shown(app, "settingsMessage"), "the reason")
     assert app.find("settingsMessage").property("actionLabel") == "Open the queue"
+    app.bridges.instruments.refusedProblem.emit("reload", said(Problem("in-run", {})))
+    app.wait_until(lambda: "run is going" in text_of(app, "settingsMessage"), "in run")
+    app.bridges.instruments.lentChanged.emit()  # no run now: the reason goes
+    app.wait_until(lambda: not shown(app, "settingsMessage"), "gone")
 
 
 @pytest.mark.parametrize("linked", [False, True])
@@ -220,23 +225,59 @@ def test_remove_asks_first_and_the_focus_stays(
     assert bool(trashed) is not linked
 
 
-def test_no_experiments_and_the_finder_offer_new_plugin(
+def test_the_finder_offers_new_plugin(pages: Pages) -> None:
+    found = pages.open().bridges.finder.find("new plugin")
+    assert "New plugin…" in [entry["title"] for entry in found]
+
+
+def test_a_git_plugin_is_asked_about_before_it_goes(pages: Pages) -> None:
+    pages.folder_plugin("alpha")
+    app = pages.open()
+    section(app, "plugins")
+    bridge, removed = app.bridges.plugins, []
+    bridge.remove = removed.append
+    bridge.items = [{**bridge.items[0], "sourceKind": "git", "author": False}]
+    app.settle()
+    pick(app, "Alpha", "Remove")
+    app.wait_until(lambda: open_state(app, "removePluginDialog"), "the question")
+    assert not removed
+
+
+def test_the_new_row_is_in_sight_and_tab_brings_the_rest(pages: Pages) -> None:
+    for letter in "abcdef":
+        pages.folder_plugin(letter)
+    app = pages.open()
+    app.window.resize(1024, 768)
+    new_plugin(app)
+    app.type("Zed")
+    app.key(keys()[0].Key_Return)
+    closed(app, "newPluginDialog")
+    until(lambda: rows(app)["Zed"]["state"] == "Ready", what="ready")
+
+    def in_sight() -> bool:
+        item = app.focus_item()
+        top = item.mapToScene(QPointF(0, 0)).y()
+        return 0 <= top and top + item.height() <= app.window.height()
+
+    app.wait_until(lambda: app.focus_name() == "pluginRow" and in_sight(), "the row")
+    assert app.focus_item().property("title") == "Zed"
+    for _ in range(4):
+        app.key(keys()[0].Key_Backtab)
+        app.wait_until(in_sight, f"{app.focus_name()} in sight")
+
+
+def test_what_was_asked_for_is_what_is_said_to_be_made(
     pages: Pages, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    Key = keys()[0]
-    fake_ensure(monkeypatch, gate=threading.Event())  # nothing is read meanwhile
     app = pages.open()
-    app.key(Key.Key_Escape)
-    closed(app, "settingsSheet")
-    app.bridges.navigator.open("settings", {"newPlugin": True})
-    app.wait_until(lambda: open_state(app, "newPluginDialog"), "the dialog")
-    app.wait_until(lambda: app.focus_name() == "newPluginNameInput", "the name")
-    assert app.find("settingsSheet").property("section") == "plugins"
-    app.key(Key.Key_Escape)
+    new_plugin(app)
+    app.type("Diode test")
+    real, gate = making.create, threading.Event()
+    monkeypatch.setattr(
+        making, "create", lambda *a, **k: gate.wait(30) and real(*a, **k)
+    )
+    app.key(keys()[0].Key_Return)
+    app.type("x")  # typed while "Creating…"
+    gate.set()
     closed(app, "newPluginDialog")
-    app.wait_until(lambda: app.focus_name() == "newPlugin", "back")
-    app.key(Key.Key_Escape)
-    closed(app, "settingsSheet")
-    assert "New plugin…" in [
-        entry["title"] for entry in app.bridges.finder.find("new plugin")
-    ]
+    assert "“Diode test”" in text_of(app, "pluginMade")

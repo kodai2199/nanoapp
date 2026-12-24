@@ -42,6 +42,13 @@ AppDialog {
             root.folderChanged()
     }
 
+    // A refusal of the switch or of a row's Refresh; it goes when its cause does.
+    function refuse(action: string, problem: var): void {
+        root.message = Messages.said(problem)
+        root.queueMessage = problem.code === "runs-waiting" ? root.message : ""
+        lateRefusal.show(action, problem)
+    }
+
     function openNewPlugin(): void {
         root.toNewPlugin = true
         root.open()
@@ -77,6 +84,12 @@ AppDialog {
     readonly property AppActions guideKeys: AppActions {
         enabled: root.opened
         actions: [{ id: "guide", key: "F1", silent: true, global: true, enabled: Shell.guideFile !== "", run: () => Shell.openGuide("settings") }] // lint-ok: a guide page name, not shown
+    }
+
+    InstrumentsRefusal {
+        id: lateRefusal
+        onShownChanged: if (!shown && root.message === Messages.said(problem))
+            root.message = ""
     }
 
     AppMessage {
@@ -124,6 +137,7 @@ AppDialog {
     SettingsPlugins {
         id: plugins
         onRefreshAsked: root.message = ""
+        onRevealAsked: item => root.reveal(item)
         onExperimentsAsked: {
             root.toExperiments = true
             root.close()

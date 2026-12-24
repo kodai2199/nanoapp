@@ -32,6 +32,8 @@ ColumnLayout {
     signal refreshAsked
     // "Experiments" was pressed on the message of a new plugin.
     signal experimentsAsked
+    // `item` is to be brought into sight.
+    signal revealAsked(var item)
 
     function newPlugin(): void {
         root.made = null
@@ -39,36 +41,19 @@ ColumnLayout {
         newDialog.open()
     }
 
-    function holds(item: var): bool {
-        for (let p = root.Window.activeFocusItem; p; p = p.parent) {
-            if (p === item)
-                return true
-        }
-        return false
-    }
-
-    // The focus on the held plugin's row; gone, on the row in its place; none left, on "New plugin…".
     // The row asked about is held from the question on: the list may be made anew under it.
     function askRemove(path: string): void {
-        for (let i = 0; i < repeater.count; i++) {
-            if ((repeater.itemAt(i) as AppPluginRow)?.path === path)
-                root.heldIndex = i
-        }
+        root.heldIndex = Plugins.items.findIndex(p => p.path === path)
         root.heldPath = path
         removeDialog.open()
     }
 
+    // The focus on the held plugin's row; gone, on the row in its place; none left, on "New plugin…".
     function restorePlace(): void {
         if (!root.visible)
             return
-        let row = null
-        for (let i = 0; i < repeater.count; i++) {
-            const each = repeater.itemAt(i) as AppPluginRow
-            if (each?.path === root.heldPath)
-                row = each
-        }
-        row = row ?? repeater.itemAt(Math.min(root.heldIndex, repeater.count - 1))
-        const item = row ?? newButton
+        const found = Plugins.items.findIndex(p => p.path === root.heldPath)
+        const item = repeater.itemAt(found >= 0 ? found : Math.min(root.heldIndex, repeater.count - 1)) ?? newButton
         item.forceActiveFocus(Qt.TabFocusReason)
     }
 
@@ -106,10 +91,7 @@ ColumnLayout {
                 break
             case "remove":
                 root.removing = item
-                if (item.sourceKind === "user")
-                    root.askRemove(item.path)
-                else
-                    Plugins.remove(item.path)
+                root.askRemove(item.path)
                 break
             case "forget":
                 Plugins.forget(item.path)
@@ -204,7 +186,10 @@ ColumnLayout {
     }
 
     AppMessage {
+        id: pluginsMessage
         objectName: "pluginsMessage"
+        onVisibleChanged: if (visible)
+            Qt.callLater(root.revealAsked, this)
         // a failure of "New plugin…" is said in its dialog
         visible: root.notice === "" && Messages.has(Plugins.message) && Plugins.message.action !== "create"
         tone: "error"
@@ -264,8 +249,9 @@ ColumnLayout {
             text: qsTr("Show simulated instruments")
             small: true
             onClicked: {
-                madeFolder.forceActiveFocus(Qt.TabFocusReason) // this one goes
                 Settings.setShowSimulated(true)
+                if (Settings.showSimulated) // this one goes; refused, it stays and keeps the focus
+                    madeFolder.forceActiveFocus(Qt.TabFocusReason)
             }
         }
     }
@@ -288,7 +274,7 @@ ColumnLayout {
             model: Plugins.items
 
             onItemRemoved: (index, item) => {
-                if (!root.holds(item))
+                if (!Tree.holds(item, root.Window.activeFocusItem))
                     return
                 root.heldPath = (item as AppPluginRow).path
                 root.heldIndex = index
@@ -372,8 +358,11 @@ ColumnLayout {
         // after the dialog gave the focus back to what opened it, if that is still there
         onClosed: {
             const row = repeater.itemAt(root.heldIndex)
-            if (row === null || !root.holds(row))
+            if (row === null || !Tree.holds(row, root.Window.activeFocusItem))
                 root.restorePlace()
+            // a refusal said at the top of the page is brought into sight
+            if (pluginsMessage.visible)
+                Qt.callLater(root.revealAsked, pluginsMessage)
         }
     }
 

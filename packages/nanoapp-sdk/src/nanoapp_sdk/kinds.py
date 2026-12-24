@@ -343,7 +343,7 @@ class Kind:
             with contextlib.suppress(Exception):
                 if link.has("_programmed_level"):
                     level = link.send("_programmed_level")
-                    with contextlib.suppress(LimitError):  # None: no live voltage output
+                    with contextlib.suppress(LimitError):  # None: no live output
                         link.state[cls.setting[0]] = usable_level(level)
                 return
 

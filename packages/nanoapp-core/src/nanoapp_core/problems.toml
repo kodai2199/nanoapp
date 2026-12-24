@@ -1717,6 +1717,10 @@ it = "pyproject.toml, riga {line}: “{entry}” non è nel plugin. Se è stato 
 en = "This plugin uses an SDK older than this NanoApp. In its pyproject.toml, put each line under the table named after #, in place of the old one (add the table if it is missing), save, and press Prepare again: {lines}"
 it = "Questo plugin usa un SDK più vecchio di questo NanoApp. Nel suo pyproject.toml, mettere ogni riga sotto la tabella indicata dopo #, al posto di quella vecchia (aggiungere la tabella se manca), salvare e premere Prepara di nuovo: {lines}"
 
+[sdk-old-elsewhere]
+en = "Its plugin uses an old SDK: see Settings, Plugins."
+it = "Il plugin usa un SDK vecchio: vedere Impostazioni, Plugin."
+
 [copy-path]
 en = "“{name}” holds the path of a file beside the code, which is right on one computer only. Read the file from the code, beside it, instead of putting its path in the form."
 it = "“{name}” contiene il percorso di un file accanto al codice, che vale su un solo computer. Leggere il file dal codice, accanto ad esso, invece di mettere il percorso nel modulo."

@@ -323,8 +323,8 @@ La coda aspetta, e ne dice il motivo in ambra o in rosso, dopo una misura fermat
 riepilogo è diverso da quello conservato (**Quello che verrebbe eseguito è cambiato da quando è in coda**, con le righe «Prima: …» e «Ora: …»).
 
 Non viene scartato nulla. Mentre la coda aspetta, la lista offre **Continua**{.ui} e **Svuota la coda**{.ui}. **Continua**{.ui}
-controlla di nuovo gli strumenti e fa partire la voce successiva; se il riepilogo è ancora diverso, si riprende la voce con **Modifica**{.ui} e la si aggiunge
-di nuovo. **Svuota la coda**{.ui} scarta le misure in attesa e i punti di attesa. Quando in attesa c’è più di una misura chiede prima conferma («2 misure
+controlla di nuovo gli strumenti e fa partire la voce successiva. Se aspettava perché il riepilogo è diverso, **Continua**{.ui} accetta anche
+le righe mostrate: la misura parte con quelle, che finiscono nel suo record. Se cambiano ancora, la coda aspetta di nuovo. **Svuota la coda**{.ui} scarta le misure in attesa e i punti di attesa. Quando in attesa c’è più di una misura chiede prima conferma («2 misure
 in attesa verranno scartate»; **Tienila**{.ui} annulla); una sola viene tolta subito. Una misura in corso non viene toccata, e la
 coda si spegne quando finisce. Uscire dal progetto spegne la coda e ne scarta le voci.
 

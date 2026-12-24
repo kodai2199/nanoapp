@@ -322,8 +322,8 @@ The queue waits, and says why in amber or red, after a run stopped (**Stopped by
 summary differs from the kept one (**What it would run changed since it was queued**, with "Was: …" and "Now: …" lines).
 
 Nothing is dropped. While the queue waits, the list offers **Continue**{.ui} and **Clear the queue**{.ui}. **Continue**{.ui}
-checks the instruments again and starts the next entry; if the summary still differs, take the entry back with **Edit**{.ui} and add
-it again. **Clear the queue**{.ui} drops the waits and the hold points. When more than one run waits it asks first ("2 runs
+checks the instruments again and starts the next entry. When it waited because the summary differs, **Continue**{.ui} also accepts
+the lines shown: the run starts with them, and they go into its record. If they change once more, the queue waits again. **Clear the queue**{.ui} drops the waits and the hold points. When more than one run waits it asks first ("2 runs
 waiting will be dropped"; **Keep it**{.ui} cancels); one is cleared at once. A run that is going is not touched, and the
 queue switches off when it ends. Leaving the project switches the queue off and drops its entries.
 

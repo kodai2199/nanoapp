@@ -21,31 +21,12 @@ renames and searches like any other.
 
 ## Write the smallest analysis {#smallest}
 
-This one reads the largest currents of each run and emits one row per run. It is a whole file; put it in a
-plugin folder as for the IV curve.
+In **Settings**{.ui}, **Plugins**{.ui}, press **New plugin…**, choose **Peak current**, type `My peaks` and press
+**Create**{.ui}. It reads the voltage and the current of one or more IV curves and gives the largest current of
+each. `peak_current.py`, whole:
 
 ```python
-from nanoapp_sdk import Param, Plot, Inputs, analysis, testing
-
-
-@analysis(
-    name="Peak current",
-    columns={"run": "", "vds": "V", "peak": "A"},
-    plots=[Plot("vds", "peak")],
-)
-def peak(
-    run,
-    runs=Inputs(vg="V", ids="A", vds=("V", None), min=1),
-    top: int = Param(1, min=1, label="Readings averaged"),
-):
-    for r in runs:
-        largest = sorted(abs(i) for i in r["ids"])[-top:]
-        vds = r.value("vds")
-        run.emit(
-            run=r.name,
-            vds=vds if vds is not None else float("nan"),
-            peak=sum(largest) / len(largest),
-        )
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/peak-current/peak_current.py"
 ```
 
 - `@analysis` replaces `@experiment`. `name`, `columns`, `plots`, `in_name`, `check` and `layout` mean the
@@ -55,11 +36,21 @@ def peak(
 - Exactly one other argument defaults to `Inputs(...)` (or `Input(...)`); its name is yours. Every other argument is a `Param`.
   An instrument argument is refused: an analysis touches no instrument.
 
-Add the file to `entries` in `pyproject.toml` and run `python -m nanoapp_sdk sync`, as for an experiment.
+In the app it is listed once it is **Ready**{.ui}; [try it](#app) on saved IV curves. In a terminal, this
+makes the same plugin and prints its folder (skip it if you made it in the app):
+
+```sh
+nanoapp new peak-current "My peaks"
+```
+
+After a change to the declaration, run `uv run python -m nanoapp_sdk sync` in the plugin folder, as for an
+experiment.
 
 ## Declare the input columns {#columns}
 
 ```python
+from nanoapp_sdk import Inputs
+
 runs = Inputs(vg="V", ids="A", vds=("V", None), min=1, max=None)
 ```
 
@@ -141,6 +132,8 @@ This is how the FET analyses read the transconductance, sweep by sweep:
 A parameter that is a property of the sample, not of the analysis, takes `remember="sample"`:
 
 ```python
+from nanoapp_sdk import Param
+
 length: float | None = Param(None, unit="m", label="Channel length", remember="sample")
 ```
 
@@ -191,18 +184,14 @@ of numbers and, if needed, `name`, `parameters` and `sample`; or the result (`.w
 experiment, whose points become the columns.
 
 ```python
+from nanoapp_sdk import testing
+
 result = testing.start(
-    peak,
-    runs=[
-        {
-            "name": "S12",
-            "columns": {"vg": [0.0, 1.0, 2.0], "ids": [1e-9, 3e-6, 2e-6]},
-            "parameters": {"vds": 0.1},
-        }
-    ],
+    peak_current,
+    runs=[{"name": "S12", "columns": {"v": [0.0, 0.5, 1.0], "i": [1e-9, 3e-6, 2e-6]}}],
 ).wait()
 assert result.state == "done"
-assert result.points == [{"run": "S12", "vds": 0.1, "peak": 3e-06}]
+assert result.points == [{"run": "S12", "v": 0.5, "peak": 3e-06}]
 ```
 
 The result is the same object as for an experiment; `points` are the rows. The tests of `fet-analyses` feed the
@@ -217,19 +206,6 @@ and check the numbers against what the model was given:
 ```python
 --8<-- "plugins/fet-analyses/test_fet_analyses.py:test"
 ```
-
-For runs stored on disk, without a test:
-
-```sh
-uv run python -m nanoapp_sdk run --runs path/to/run-1 path/to/run-2
-```
-
-Each folder holds `run.json` and `points.csv` (the CSV that **Export as CSV**{.ui} writes into a run's
-`exports` folder: copy it next to `run.json`). The command reads the columns the analysis names and prints
-the rows. `--set NAME=VALUE` changes a parameter, as for an experiment. `--field FOLDER NAME=VALUE` sets a
-sample field for the run in that folder (repeatable); runs with different values are analysed in separate
-calls. The SDK reads no other format; the Parquet table the app stores needs the app, and from a checkout
-`python -m nanoapp_core analyse` reads it.
 
 ## Read the worked example: fet-analyses {#fet}
 
@@ -252,5 +228,30 @@ skipped: the experiment still works, and `python -m nanoapp_core plugins` prints
 
 ## Try it in the app {#app}
 
-Add the plugin as in [Your first experiment](first-experiment.md#sync-run). Select a run that records the
-columns read, on the **Runs**{.ui} screen, and press <kbd>Shift A</kbd>.
+Select one or more IV curves on the **Runs**{.ui} screen and press <kbd>Shift A</kbd>: the list offers the
+analyses whose columns those runs have. A plugin made while the app is open is read at once; after an edit,
+close NanoApp and open it again.
+
+From a terminal, go to the folder of **My peaks** and save this as `diode.toml`:
+
+```toml title="diode.toml"
+[instruments.meter]
+plugin = "sim-source-meter"
+address = "SIM::1"
+limits = { max_voltage = 5, current_limit = 0.01 }
+
+[roles]
+smu = "meter:c"
+```
+
+Save a run with `--data` (any folder), list the runs, and give the analysis the run's folder. `nanoapp run`
+prints it after `run folder:`, relative to where you typed it; type it in place of `RUN_FOLDER`:
+
+```sh
+nanoapp run diode-test --instruments diode.toml --data ../trial-data --user ada --project Diodes --set points=5
+nanoapp runs --data ../trial-data
+nanoapp analyse my-peaks RUN_FOLDER
+```
+
+The rows of the analysis are printed and saved as a new run. `--set NAME=VALUE` changes a parameter, as for
+an experiment.

@@ -42,7 +42,7 @@ does not count. Use `run.sleep`, never `time.sleep`.
 A loop with no `run` call and no instrument call needs `run.check()` inside, or Stop waits for the
 loop to end.
 
-Without the app, Ctrl+C is Stop. In the folder `plugins/fet-sweeps`, `settle=1` leaves a second between points, enough to try it, and
+Without the app, Ctrl+C is Stop. In the folder `plugins/fet-sweeps` of a copy of NanoApp's repository, `settle=1` leaves a second between points, enough to try it, and
 the plugin has three experiments, so the command names the one to run:
 
 ```sh

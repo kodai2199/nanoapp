@@ -8,10 +8,75 @@ on it unchanged.
     - A driver is a class built on one or more kinds, marked `@driver`; the plugin's entry names the class.
     - Methods take `channel` first; the experiment calls them without it.
     - `connect` opens the link and changes nothing on the instrument.
-    - A plugin can offer experiments and drivers together, and declare kinds of its own.
+    - Keep a driver in a plugin of its own: a mistake then stops only that instrument.
 
-A driver plugin has the same folder as an experiment plugin: `pyproject.toml`, a Python file, tests.
-The entry names a class, for example `entries = ["sim_source_meter:SimSourceMeter"]`.
+## Start from one that works {#start}
+
+In **Settings**{.ui}, **Plugins**{.ui}, press **New plugin…**, choose **Pretend meter**, type `My meter` and press
+**Create**{.ui}. In a terminal the same is:
+
+```sh
+nanoapp new pretend-meter "My meter"
+```
+
+It is a complete source meter with one channel, and no cable: the class `Link` stands in for the cable
+and the instrument behind it, with a 10 MΩ resistor on the output. `pretend_meter.py`, whole:
+
+```python
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/pretend-meter/pretend_meter.py"
+```
+
+Try it before you change it. In the app, turn on **Simulated instruments**{.ui} (it is declared
+`simulated=True`), press **Add instrument**{.ui} on **Instruments**{.ui} and choose **My meter**. An open
+app lists a new driver after **Refresh**{.ui} on the plugin's row in **Settings**{.ui}. From a terminal, go to the folder that
+`nanoapp new` printed, save this as `meter.toml` and run the IV curve of
+[your first experiment](first-experiment.md#sync-run) on it:
+
+```toml title="meter.toml"
+[instruments.meter]
+plugin = "my-meter"              # the folder's name, as `nanoapp plugins` lists it
+address = "PRETEND::1"
+limits = { max_voltage = 5, current_limit = 1e-6 }
+
+[roles]
+smu = "meter:main"               # "main" is the driver's channel
+```
+
+```sh
+nanoapp instruments meter.toml
+nanoapp run diode-test --instruments meter.toml --set points=5
+```
+
+The first command connects, prints the instrument's answer to `identify` and disconnects.
+
+## Replace Link with your instrument {#replace}
+
+1. Write your own `Link` with `write(command)`, `query(command)` (the answer, without the line ending),
+   `close()` and its `ADDRESS`, over VISA or a serial port. `Link(address)` must raise `ConnectionError`
+   when nothing answers there.
+2. Change the commands in `PretendMeter` to your instrument's, and what `discover` lists.
+3. Remove `simulated=True`, so that its runs count as real ones.
+4. Rename the class and the `name` if you like. A new class or file name must also be written in
+   `entries` in `pyproject.toml`.
+
+A link that needs a library, such as `pyvisa`, is added to the plugin with `uv add pyvisa`, typed in its
+folder; the app fetches it the next time it opens.
+
+The plugin's `test_pretend_meter.py` drives the output of the pretend link. Its tests skip themselves once
+`Link.ADDRESS` is not `PRETEND::1`: test a real driver against a fake of its own ([below](#fake)).
+
+After a change to the declaration (name, channels, kinds), write the generated part again before
+`nanoapp` or the tests use it, typed in the plugin's folder:
+
+```sh
+uv run python -m nanoapp_sdk sync
+uv run pytest
+```
+
+The app reads a plugin once, when it opens. **Close NanoApp and open it again** after you edit a driver:
+**Refresh**{.ui} reconnects the instruments but reads no file again. If NanoApp runs from a copy of its
+repository and you edit a driver under its `plugins` folder while that instrument is connected, reopen the
+app as well.
 
 ## Kind and channels {#kind}
 
@@ -19,14 +84,16 @@ A **kind** lists what an experiment can ask of an instrument. The SDK has three:
 
 - `kinds.SourceMeter`: one channel sets a voltage and reads voltage and current
   (`set_voltage`, `measure_voltage`, `measure_current`, `set_current_limit`). The safety limits (largest voltage, largest
-  step, wait between steps) belong to it, and it returns the channel to 0 V at the end of a run.
+  step, wait between steps, current limit) belong to it, and it returns the channel to 0 V at the end of a run.
 - `kinds.Raw`: a whole instrument spoken to in its own commands, `write(command)` and `query(command)`.
   Nothing is checked, so raw commands bypass the limits, and there is no safe state. Each call is
   written to the run log as `raw write: <command>` or `raw query: <command>`.
-- `kinds.TemperatureController`: one channel sets a temperature and reads it back (`set_temperature(kelvin)`,
-  `read_temperature()`, and `read_setpoint()` for the temperature asked for). Its limits are the largest temperature (`max_temperature`, in K) and the largest rate (`max_rate`, in K/min);
-  a set point beyond the first is refused, and the second walks it in steps. In the driver, `read_setpoint` asks the controller for the set point in force, because a walk
-  starts from there. While the control loop is on, do not answer the sample's temperature, which may be far from it; with the loop
+- `kinds.TemperatureController`: one channel sets a temperature and reads it back. The driver writes
+  `set_temperature(channel, kelvin)`, `read_temperature(channel)` and `read_setpoint(channel)`, which all
+  three are needed. Its limits are the largest temperature (`max_temperature`, in K) and the largest rate
+  (`max_rate`, in K/min); a set point beyond the first is refused, and the second walks it in steps.
+  `read_setpoint` asks the controller for the set point in force, because a walk starts from there. While
+  the control loop is on, do not answer the sample's temperature, which may be far from it; with the loop
   off, answer the measured temperature. The kind has no safe state: at the end of a run the controller
   is kept where it is. `testing.SimCryostat` is its simulated driver.
 
@@ -34,19 +101,39 @@ A plugin can declare more kinds (lock-in, voltmeter): see [A kind of your own](#
 
 The driver class builds on a kind and writes its methods with `channel` first, because one instrument
 often has several channels: `set_voltage(self, channel, volts)`. The experiment writes the call without
-it; the instruments already chose it. `@driver` takes:
+it; the form already chose it. `@driver` takes:
 
 - `name`: what the app shows, as text or one text per language ([Labels in several languages](languages.md)).
 - `channels`: the names of the instrument's channels, for example `("a", "b")`, all different. The user
   gives a role a channel by one of them.
 - `simulated=True`: the driver only pretends. The app tags it **Simulated**{.ui}.
 
-The simulated source meter that ships with the app builds on the SDK's simulator, which supplies the
-three methods, and adds an address, a seed and `discover`:
+## Two channels {#two-channels}
+
+With more than one channel, every method uses `channel` to say which one it means, and anything the
+driver remembers is kept for each channel. A fragment for an instrument whose commands count the
+channels as 1 and 2:
 
 ```python
---8<-- "plugins/sim-source-meter/sim_source_meter.py"
+NUMBER = {"a": 1, "b": 2}
+
+
+@driver(name="Acme P200", channels=("a", "b"))
+class AcmeP200(kinds.SourceMeter):
+    def connect(self, address):
+        self.link = Link(address)
+        self.on = {"a": False, "b": False}
+
+    def set_voltage(self, channel, volts):
+        self.link.write(f":SOUR{NUMBER[channel]}:VOLT {volts}")
+        if volts != 0.0 and not self.on[channel]:
+            self.link.write(f":OUTP{NUMBER[channel]} ON")
+            self.on[channel] = True
 ```
+
+Send the current limit, ask for readings and ask whether the output is on for that channel too.
+
+## The methods {#methods}
 
 The app builds the class with no arguments, so `__init__` cannot rely on any. Setting up goes in the
 methods the app calls:
@@ -63,47 +150,9 @@ methods the app calls:
   description, so the app can offer a list when the user adds an instrument. It needs no connection and
   must answer within a few seconds: after 15 s the app gives up on the driver.
 
-A skeleton to start from. Each `...` stands for code that talks to the instrument; the comments say what
-the real code would send, and the commands are the instrument manual's business.
-
-```python
-from nanoapp_sdk import driver, kinds
-
-
-@driver(name="Acme P100", channels=("a",))
-class AcmeP100(kinds.SourceMeter):
-    def connect(self, address):
-        # open the link at `address` and ask who is there; do not switch anything on
-        ...
-
-    def identify(self):
-        # return the instrument's answer to "*IDN?", one line of text
-        ...
-
-    def disconnect(self):
-        # let go of the link
-        ...
-
-    def set_current_limit(self, channel, amps):
-        # tell the instrument not to pass more than `amps` (either sign) on `channel`;
-        # the kind calls this once per run, before the first voltage
-        ...
-
-    def set_voltage(self, channel, volts):
-        # send the command that sets the voltage of `channel` to `volts`
-        ...
-
-    def measure_voltage(self, channel):
-        # ask for the voltage of `channel`; return it as a number
-        ...
-
-    def measure_current(self, channel):
-        # ask for the current of `channel`; return it as a number
-        ...
-```
-
-`measure_voltage` has to be honest: before the first `set_voltage` of a run the kind asks it where the
-channel stands and walks from there.
+`set_current_limit` is the first call of a run, before the first voltage. `measure_voltage` has to be
+honest: before the first `set_voltage` of a run the kind asks it where the channel stands and walks from
+there.
 
 The app connects an instrument as soon as the project opens, before anyone has chosen a voltage. So
 `connect` opens the link and asks who is there, nothing more: never switch an output on, reset the
@@ -120,8 +169,12 @@ class AcmeT100:
 ```
 
 A mistake in the declaration is refused when the file loads, with a message that names file and line and
-says what to write. For a complete driver over a pretend link, read `help(nanoapp_sdk.driver)`. After
-changing a driver, run `sync` as for an experiment ([Sync, run, see it in the app](first-experiment.md#sync-run)).
+says what to write. The simulated source meter that ships with NanoApp builds on the SDK's simulator,
+which supplies the methods, and adds an address, a seed and `discover`:
+
+```python
+--8<-- "plugins/sim-source-meter/sim_source_meter.py"
+```
 
 ## A kind of your own {#own-kind}
 

@@ -139,6 +139,20 @@ qualsiasi momento, a strumento connesso o no.
 NanoApp non riprova da solo dopo un errore: si rimuove la causa (cavo, alimentazione, indirizzo) e poi si preme **Connetti di nuovo**{.ui}. La frase intera del motivo è a un passo: basta fermare il puntatore sulla riga, oppure aprire il menu della
 scheda. Si veda [Uno strumento non risponde](problems.md#instruments-instruments).
 
+## Aggiornare gli strumenti {#refresh}
+
+Un driver installato mentre gli strumenti sono aperti offre **Aggiorna**{.ui} sulla riga del suo plugin in
+**Impostazioni**{.ui}, **Plugin**{.ui}. Il pulsante chiude gli strumenti e li riapre, ed elenca i driver installati da quando erano stati aperti. Non rilegge
+il codice di alcun plugin: dopo aver modificato un driver si chiude NanoApp e la si riapre.
+
+Prima porta ogni uscita a 0 V, chiedendo come sempre se una è accesa. Se un’uscita non si riesce a portare a zero, gli
+strumenti restano aperti e non si riconnette nulla: si sceglie **Riprova**{.ui}; oppure **Annulla**{.ui}, si connette di
+nuovo lo strumento perso, se ne porta l’uscita a zero e si aggiorna.
+
+L’aggiornamento è rifiutato mentre una misura è in corso, e mentre ci sono misure in coda, perché chiudere gli strumenti le
+perderebbe: prima si eseguono o si svuota la coda. Anche attivare o disattivare gli strumenti simulati li riapre, ed è
+rifiutato allo stesso modo.
+
 ## Dare ai canali una parola e dei limiti {#wired-to}
 
 Ogni riga di canale ha una casella **Collegato a**{.ui}: la parola con cui si indica ciò a cui il canale è collegato, scritta

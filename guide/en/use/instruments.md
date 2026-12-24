@@ -128,6 +128,19 @@ NanoApp does not retry a failure by itself: fix the cause (cable, power, address
 reason is one step away: rest the pointer on the line, or open the card's menu. See
 [An instrument does not answer](problems.md#instruments-instruments).
 
+## Refresh the instruments {#refresh}
+
+A driver installed while the instruments are open offers **Refresh**{.ui} on its plugin's row in **Settings**{.ui},
+**Plugins**{.ui}. It closes the instruments and opens them again, and lists the drivers installed since they were opened. It reads
+no plugin's code again: after you edit a driver, close NanoApp and open it again.
+
+It first brings every output to 0 V, asking as usual if one is on. If an output cannot be brought to zero, the instruments stay
+open and nothing is reconnected: choose **Try again**{.ui}; or **Cancel**{.ui}, connect the lost instrument again, bring its
+output to zero and refresh.
+
+Refresh is refused while a run goes, and while runs wait in the queue, since closing the instruments would lose them: run them
+or clear the queue first. Turning simulated instruments on or off reopens the instruments too, and is refused the same way.
+
 ## Give the channels a word and limits {#wired-to}
 
 Each channel row has a box **Wired to**{.ui}: your own word for what the channel is connected to, typed once ("back gate",

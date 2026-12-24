@@ -19,7 +19,7 @@ from nanoapp_core import copies, create, environments, reading, sources
 from nanoapp_core.names import SystemFolders
 
 from nanoapp import bridges
-from nanoapp.bridges import AppContext, Bridges
+from nanoapp.bridges import AppContext, Bridges, authors
 from tests.bridges_support import enter_project, until
 
 pytestmark = [needs_uv, pytest.mark.usefixtures("fresh")]
@@ -344,12 +344,21 @@ def test_a_disk_error_stops_neither_start_nor_close(
     app.close()
 
 
-def test_changes_are_said_on_the_windows_thread(app: App) -> None:
+def test_what_the_reader_says_is_heard_on_the_windows_thread(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
     heard: list[threading.Thread] = []
+    hear = authors.Authors._hear
+
+    def note(self: Any, home: str, progress: dict | None) -> None:
+        heard.append(threading.current_thread())
+        hear(self, home, progress)
+
+    monkeypatch.setattr(authors.Authors, "_hear", note)
     app.start()
-    app.made.authors.changed.connect(lambda _: heard.append(threading.current_thread()))
     app.state(app.create("iv-curve", "Mine"), "ready")
-    assert heard and set(heard) == {threading.main_thread()}
+    until(lambda: heard, what="the reader")
+    assert set(heard) == {threading.main_thread()}
 
 
 def test_a_bridge_that_fails_while_closing_leaves_no_copy(

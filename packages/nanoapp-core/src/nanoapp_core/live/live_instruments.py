@@ -25,7 +25,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from nanoapp_core.instruments import Instruments
+from nanoapp_core.instruments import Instruments, State
 from nanoapp_core.live.channels import Channels
 from nanoapp_core.live.connections import Connections
 from nanoapp_core.live.life import Lifecycle
@@ -40,6 +40,12 @@ from nanoapp_core.problems import Problem
 from nanoapp_sdk.spec import RoleSpec
 
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
+_THERE = (  # states in which an instrument's worker is, or may be, there
+    State.CONNECTED,
+    State.CONNECTING,
+    State.PREPARING,
+    State.NOT_RESPONDING,
+)
 
 
 class LiveInstruments:
@@ -155,6 +161,19 @@ class LiveInstruments:
     def instruments(self) -> Instruments:
         """The instruments, for the run screen: it runs on the same connections."""
         return self.connections.instruments
+
+    def uses(self, plugin: str) -> bool:
+        """An instrument whose driver is of `plugin` is connected, connecting, preparing or
+        not responding, or has a channel lost, away from zero or left on."""
+        with self._lock:
+            return any(
+                str(item.driver).partition(":")[0] == plugin
+                and (
+                    self.connections.state_of(name) in _THERE
+                    or self.channels.holds(name)
+                )
+                for name, item in self.connections.file.items()
+            )
 
     def pids(self) -> list[int]:
         """The process ids of the driver workers running (for diagnostics and tests)."""

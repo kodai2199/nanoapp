@@ -46,13 +46,14 @@ def opened(tmp_path, make_rig, monkeypatch):
     shown = reading.read(made, plugin, **support.ENV)
     assert shown.problem is None, shown.problem
     meter = support.instrument(tmp_path, "m")
-    meter = type(meter)(
-        "m", "mine", "PRETEND::1", {}, {}, **{"check_every": 0.0}
-    )
+    meter = type(meter)("m", "mine", "PRETEND::1", {}, {}, **{"check_every": 0.0})
     rig = make_rig(
         instruments=[meter],
         roles=support.project(gate=("m:main", support.FULL)),
-        plugins_=[*support.all_plugins(), plugins.at(shown.copy.folder)],  # for the roles
+        plugins_=[
+            *support.all_plugins(),
+            plugins.at(shown.copy.folder),
+        ],  # for the roles
         simulated=True,
         waits=support.Waits("real"),
     ).open()

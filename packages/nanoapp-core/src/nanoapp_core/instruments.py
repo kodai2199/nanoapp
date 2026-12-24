@@ -10,6 +10,7 @@ only the instrument they name.
 import collections
 import enum
 import hashlib
+import os
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -113,8 +114,13 @@ class InstrumentExists(KeyError):
 
 
 def locks_folder() -> Path:
-    """Where the locks of instrument addresses are: the same for the app and the command line."""
-    return names.author_root() / "locks"
+    """Where the locks of instrument addresses are: the same for the app and the command line.
+
+    One folder for a user account: a terminal that moves XDG_DATA_HOME (a snap, a flatpak)
+    must not take locks of its own.
+    """
+    usual = {**os.environ, "XDG_DATA_HOME": ""}
+    return names.local_data(usual) / "authors" / "locks"
 
 
 def _lock_of(address: str) -> str:

@@ -65,6 +65,12 @@ def test_a_second_app_is_refused_until_the_first_has_ended(make, tmp_path):
     connected(second)
 
 
+def test_another_data_home_takes_the_same_lock(make, tmp_path, monkeypatch):
+    connected(make(m=spec(tmp_path / "m")))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))  # a snap's terminal
+    refused(make(m=spec(tmp_path / "m")).connect("m"))
+
+
 def test_one_address_under_two_names_is_refused_the_second_time(make, tmp_path):
     address = tmp_path / "Meter"
     one = make(a=spec(address), b=spec(f"  {str(address).upper()} "))

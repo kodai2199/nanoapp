@@ -18,7 +18,7 @@ from nanoapp_sdk.file import File
 from nanoapp_sdk.values import convert_values
 from nanoapp_sdk.kinds import by_name
 
-from nanoapp_core import environments, plugins
+from nanoapp_core import copies, environments, plugins
 
 from nanoapp_core.instruments import State
 from nanoapp_core.live.views import InstrumentsView
@@ -44,6 +44,7 @@ _ORDER = (
     "driver-replaced",
     "not-safe",
     "preparing",
+    "environment",
     "missing-role",
     "wrong-shape",
     "list-too-short",
@@ -163,6 +164,7 @@ def offers(
                     _seen_for(entry, view, trial),
                     running=running,
                     prepared=check,
+                    copied=copies.copy_of(plugin.folder) is not None,
                 )
             except Exception as error:  # one bad offer never hides the others
                 log.exception("%s:%s cannot be read", plugin.name, entry.ref)
@@ -212,6 +214,7 @@ def blockers(
     *,
     running: str | None = None,
     prepared: Callable[[str], bool] | None = None,
+    copied: bool = False,
     roles: Mapping[str, object] | None = None,
     scope: str | None = None,
 ) -> tuple[Problem, ...]:
@@ -221,7 +224,8 @@ def blockers(
     (a `PluginEntry` does not know its folder; `offers` supplies it). `roles` is the request's
     `roles` (role -> None, a pick or a tuple of picks, read by their `.channel`): a kept
     channel blocks unless the request would use it; `None`, or a role it does not name,
-    means every instruments channel of the role. `scope` is whose bindings are read
+    means every instruments channel of the role. `copied`: an author's plugin, which runs from a
+    copy and is not prepared again while the app is open. `scope` is whose bindings are read
     (default: the experiment's page).
     """
     found: list[Problem] = []
@@ -233,7 +237,8 @@ def blockers(
                 Problem("not-safe", {"role": item.role, "channel": item.channel})
             )
     if prepared is not None and not prepared(entry.plugin):
-        found.append(Problem("preparing", {"plugin": entry.plugin}))
+        preparing = Problem("preparing", {"plugin": entry.plugin})
+        found.append(plugins.environment_gone(entry.plugin) if copied else preparing)
     scope = scope or f"{entry.plugin}:{entry.ref}"
     seen: dict[str, list] = {}
     for item in scoped_roles(view, scope):

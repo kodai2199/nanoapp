@@ -292,7 +292,7 @@ no-connection = "No connection to the package index."
 network-timeout = "The download timed out."
 "network-timeout+some" = "The download timed out. uv says: “{detail:tool}”"
 build-failed = "The plugin’s environment could not be built."
-not-prepared = "The plugin’s environment is not prepared. Prepare the plugin again."
+not-prepared = "The plugin’s environment is gone. Close NanoApp and open it again to prepare it."
 "build-failed+some" = "The plugin’s environment could not be built. uv says: “{detail:tool}”"
 not-written = "A file of the plugin’s environment could not be read or written: {detail}"
 cancelled = "Preparing was stopped."
@@ -314,7 +314,7 @@ no-connection = "Nessuna connessione all’indice dei pacchetti."
 network-timeout = "Il download è scaduto."
 "network-timeout+some" = "Il download è scaduto. uv riporta: “{detail:tool}”"
 build-failed = "Non si è potuto costruire l’ambiente del plugin."
-not-prepared = "L’ambiente del plugin non è pronto. Preparare di nuovo il plugin."
+not-prepared = "L’ambiente del plugin non c’è più. Chiudere e riaprire NanoApp per prepararlo."
 "build-failed+some" = "Non si è potuto costruire l’ambiente del plugin. uv riporta: “{detail:tool}”"
 not-written = "Non si è potuto leggere o scrivere un file dell’ambiente del plugin: {detail}"
 cancelled = "Preparazione interrotta."
@@ -1553,6 +1553,21 @@ it = "Git non ci è riuscito: {detail}"
 [not-git]
 en = "This plugin did not come from Git, so it has nothing to update."
 it = "Questo plugin non viene da Git, quindi non c’è nulla da aggiornare."
+
+[update-files]
+by = "more"
+
+[update-files.en]
+none = "Not updated: you changed or added files in the plugin’s folder: {names}. Copy your changes elsewhere, then remove the plugin (its folder goes to the trash) and add it again from {url}"
+some = "Not updated: you changed or added files in the plugin’s folder: {names} and {more} more. Copy your changes elsewhere, then remove the plugin (its folder goes to the trash) and add it again from {url}"
+
+[update-files.it]
+none = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names}. Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo da {url}"
+some = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names} (e {more} in più). Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo da {url}"
+
+[update-lost]
+en = "The new version could not be put in the plugin’s place: {detail}. The old folder is in the trash: restore it from there, then Update again."
+it = "Non si è potuta mettere la nuova versione al posto del plugin: {detail}. La vecchia cartella è nel cestino: ripristinarla da lì, poi Aggiorna di nuovo."
 
 [added-folder]
 en = "This plugin is in a folder you added, so it is not removed. Use Forget: the folder stays as it is."

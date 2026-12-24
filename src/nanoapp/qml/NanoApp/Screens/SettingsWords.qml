@@ -248,6 +248,7 @@ QtObject {
         case "env-lock-outdated":
         case "env-lock-missing":
         case "env-uv-missing":
+        case "env-not-prepared":
             return { title: plugin, text: Messages.said(entry.problem) }
         case "env-unknown":
             return { title: plugin, text: qsTr("Its environment cannot be told from here.") }

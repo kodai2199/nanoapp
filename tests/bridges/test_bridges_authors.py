@@ -3,6 +3,7 @@ real reader, real uv offline and real processes. Every wait is for an event."""
 
 import contextlib
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -17,9 +18,12 @@ from core_support.copies import fresh  # noqa: F401
 from core_support.envs import needs_uv
 from nanoapp_core import copies, create, environments, reading, sources
 from nanoapp_core.names import SystemFolders
+from nanoapp_core.problems import sentence
 
 from nanoapp import bridges
 from nanoapp.bridges import AppContext, Bridges, authors
+from nanoapp.bridges.base import source_problem
+from tests.plugins_support import Remote
 from tests.bridges_support import enter_project, until
 
 pytestmark = [needs_uv, pytest.mark.usefixtures("fresh")]
@@ -584,3 +588,84 @@ def test_refresh_reads_a_folder_put_in_by_hand(app: App) -> None:
     created("iv-curve", "Mine", app.plugins)
     app.made.experiments.reload()
     app.offer("mine", ready)
+
+
+def told(app: App, slot: str, *args: str) -> str:
+    """What the Plugins slot answered: the refusal's code, or "done"."""
+    said: list[str] = []
+    plugins = app.made.plugins
+    refused = plugins.refusedProblem.connect(lambda a, p: said.append(p["code"]))
+    done = plugins.done.connect(lambda a, d: said.append("done"))
+    getattr(plugins, slot)(*args)
+    until(lambda: bool(said), timeout=60, what=slot)
+    plugins.refusedProblem.disconnect(refused)  # the app's own stay
+    plugins.done.disconnect(done)
+    return said[0]
+
+
+@pytest.mark.parametrize("door", ["create", "addGit"])
+def test_a_folder_about_to_be_made_takes_nothing_over(
+    app: App, tmp_path: Path, door: str
+) -> None:
+    home = app.create("iv-curve", "foo")
+    edit(home / "pyproject.toml", '\nname = "foo"\n', '\nname = "bar"\n')
+    args = ["peak-current", "foo"]
+    if door == "addGit":
+        args = [Remote(tmp_path, "foo").url, ""]
+    app.start()
+    app.open_project()
+    app.offer("bar", ready)
+    shutil.rmtree(home)  # deleted in the file manager: it stays loaded
+    app.made.plugins.analysing = lambda name: name == "bar"
+    assert told(app, door, *args) == "in-use" and not home.exists()
+    app.made.plugins.analysing = lambda name: False
+    assert told(app, door, *args) == "done"
+    shown = copies.shown(home)
+    assert shown is None or not (
+        shown.copy and (shown.copy.folder / "iv_curve.py").exists()
+    )
+
+
+def test_a_loaded_plugin_whose_environment_went_says_to_reopen(app: App) -> None:
+    home = app.create("iv-curve", "mine")
+    app.start()
+    app.open_project()
+    app.offer("mine", ready)
+    shutil.rmtree(environments.env_path(copies.shown(home).copy.folder))
+    app.made.plugins.refresh()
+    app.made.experiments.reload()
+    app.offer("mine", lambda o: "environment" in codes(o))
+    assert "preparing" not in codes(app.offers()["mine"])  # no "Prepare" button
+    row = next(i for i in app.made.plugins.items if i["name"] == "mine")
+    assert row["why"]["facts"]["cause"] == "not-prepared" and not row["again"]
+    assert row["envProblem"] == row["why"]  # what the Health page says
+
+
+def test_more_than_three_files_in_the_way_are_counted() -> None:
+    error = sources.SourceError("update-files", "u\na\nb\nc\nd\ne")
+    said = source_problem(error)
+    assert "a, b, c and 2 more." in sentence(said)
+    one = source_problem(sources.SourceError("update-files", "u\na"))
+    assert "folder: a. " in sentence(one)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege there")
+def test_a_loaded_plugin_nothing_leads_to_is_forgotten(
+    app: App, tmp_path: Path
+) -> None:
+    (tmp_path / "work" / "w").mkdir(parents=True)
+    real = created("iv-curve", "far", tmp_path / "work" / "w")
+    app.plugins.mkdir(parents=True, exist_ok=True)
+    (app.plugins / "far").symlink_to(real)
+    app.start()
+    app.open_project()
+    app.offer("far", ready)
+    (app.plugins / "far").unlink()
+    app.made.plugins.refresh()
+    app.made.plugins.analysing = lambda name: True
+    assert told(app, "forget", str(real)) == "in-use"
+    app.made.plugins.analysing = lambda name: False
+    assert told(app, "forget", str(real)) == "done"
+    assert not [i for i in app.made.plugins.items if i["name"] == "far"]
+    assert copies.shown(real) is None or not copies.shown(real).copy
+    assert (real / "iv_curve.py").is_file()

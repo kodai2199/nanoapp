@@ -4,6 +4,7 @@ it is changed (M7 review fixes: Plugins, Experiments, Run and Queue share the ru
 from __future__ import annotations
 
 import threading
+import os
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -226,14 +227,17 @@ def test_the_leftovers_of_a_cut_short_add_are_removed_when_the_bridge_starts(
     from nanoapp.bridges.plugins import Plugins
 
     ps = plugins_set
-    half = ps.settings / "plugins" / ".incoming" / "tmpabc" / "clone" / ".git"
+    half = ps.settings / "plugins" / ".incoming" / "tmpabc" / ".clone" / ".git"
     half.mkdir(parents=True)
     (half / "pack").write_text("x")
     (half / "pack").chmod(0o444)
     kept = make_plugin(ps.settings / "plugins" / "kept", "kept")
+    young = ps.settings / "plugins" / ".incoming" / "tmpnew"
+    young.mkdir()  # another app may be making it
+    os.utime(half.parents[1], times=(0, 0))
     rs = ps.rs
     Plugins(rs.base.context, rs.base.instruments, rs.experiments).release()
-    assert not (ps.settings / "plugins" / ".incoming").exists()
+    assert list((ps.settings / "plugins" / ".incoming").iterdir()) == [young]
     assert kept.is_dir()  # only .incoming is touched
 
 
@@ -252,3 +256,11 @@ def test_a_linked_incoming_folder_is_not_followed(
     )
     clear_incoming(ps.settings)
     assert (outside / "file").is_file()
+    (ps.settings / "plugins" / ".incoming").unlink()
+    inside = ps.settings / "plugins" / ".incoming" / "tmpabc"
+    inside.parent.mkdir()
+    inside.symlink_to(outside, target_is_directory=True)
+    os.utime(inside, times=(0, 0), follow_symlinks=False)
+    outside.chmod(0o755)
+    clear_incoming(ps.settings)
+    assert (outside / "file").is_file() and outside.stat().st_mode & 0o777 == 0o755

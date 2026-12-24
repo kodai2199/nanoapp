@@ -144,6 +144,12 @@ def environment_problem(error: EnvironmentProblem) -> Problem:
     )
 
 
+def environment_gone(plugin: str) -> Problem:
+    """Why a loaded plugin whose environment is gone cannot run: the app builds it at a start."""
+    facts = {"plugin": plugin, "cause": "not-prepared", "detail": ""}
+    return Problem("environment", facts)
+
+
 def wrong_system(plugin: Plugin, system: str) -> Problem | None:
     """Why `plugin` is not for `system` (``wrong-system``: `plugin`, `system`, `systems`), or None."""
     if system in plugin.systems:
@@ -190,7 +196,7 @@ def find(
             listed[root] = Plugin(root.name, "", root, (), (), (), why, ())
             continue
         for folder in inside:
-            if folder.name.startswith(".") or not (alone or folder.is_dir()):
+            if not alone and (folder.name.startswith(".") or not folder.is_dir()):
                 continue
             plugin = _used(folder, system)
             if plugin is not None:

@@ -863,3 +863,50 @@ def test_a_start_that_fails_leaves_nothing_to_wait_for(app, home):
 def test_a_program_that_ended_says_what_to_do(detail):
     facts = {"file": "a.py", "code": 3} | ({"detail": detail} if detail else {})
     assert "press Prepare again" in sentence(Problem("program-ended", facts))
+
+
+def test_a_dot_folder_added_by_hand_is_listed_and_read(opened, tmp_path):
+    settings = tmp_path / "settings"
+    home = plugin(tmp_path / "work" / ".mine").resolve()
+    plugin(settings / "plugins" / ".skipped")
+    sources.add_folder(settings, home)
+    folders = plugin_folders(settings, None)
+    assert [p.folder for p in plugins.find(folders)] == [home]
+    assert sources.authors(settings, shipped=None, checkout=None) == [home]
+    assert opened(lambda: [home]).state(home) == "ready"
+
+
+def test_at_most_four_are_read_at_once_and_a_build_holds_no_place(
+    app, tmp_path, monkeypatch
+):
+    slow = [f"build{n}" for n in range(4)]
+    names = [*slow, *(f"plug{n}" for n in range(6))]
+    homes = [plugin(tmp_path / name / name).resolve() for name in names]
+    going, built = [], threading.Event()
+    let = threading.Event()
+
+    def described(copy, *_):
+        going.append(copy.home)
+        let.wait(WAIT)
+        return Problem("plugin-mistake", {"text": "x"})
+
+    monkeypatch.setattr(reading, "_describe", described)
+    env = reading.environments
+    monkeypatch.setattr(env, "is_current", lambda folder: folder.name not in slow)
+    monkeypatch.setattr(env, "lock", lambda *a, **k: built.wait(3 * WAIT))
+    monkeypatch.setattr(env, "prepare", lambda *a, **k: None)
+    reader = Reader(app, lambda: homes, lambda _: None)
+    reader.start()
+    try:
+        reader.wait(threading.Event(), lambda: len(going) >= 4)
+        time.sleep(0.2)  # time for a fifth that must not come
+        assert len(going) == 4
+    finally:
+        let.set()
+    for home in homes[4:]:
+        done(reader, home)
+    assert all(reader.state(home) != "mistake" for home in homes[:4])  # still building
+    built.set()
+    for home in homes[:4]:
+        done(reader, home)
+    reader.close()

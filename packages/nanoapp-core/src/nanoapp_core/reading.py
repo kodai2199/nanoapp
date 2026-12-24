@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 
 _POLL = 0.1  # how often `stop` and a time limit are looked at
 _TRIES = 3  # dependencies edited again while their environment is made
+_AT_ONCE = 4  # readings that go on together: each runs uv and Python
 _TAIL = 4000  # bytes of stderr kept: a plugin may print without end
 _LINE = 100_000
 
@@ -227,6 +228,7 @@ def _attempt(
     stop: threading.Event,
     progress: Callable | None,
     timeout: float,
+    slots: contextlib.AbstractContextManager,
     env: Mapping,
 ) -> Shown:
     plugin = environments.folder_name(home)
@@ -247,7 +249,8 @@ def _attempt(
         except environments.ChangedMeanwhile:
             continue
         python = environments.python_path(copy.folder)
-        problem = _describe(copy, python, stop, timeout)
+        with slots:  # the plugin's own code, which the time limit counts
+            problem = None if stop.is_set() else _describe(copy, python, stop, timeout)
         return Shown(None, problem) if problem else Shown(copy, None)
     return Shown(None, Problem("kept-changing", {"plugin": plugin}))
 
@@ -259,17 +262,20 @@ def read(
     stop: threading.Event | None = None,
     progress: Callable | None = None,
     timeout: float = 60.0,
+    slots: contextlib.AbstractContextManager | None = None,
     **env: object,
 ) -> Shown:
     """Copy, prepare and describe the plugin in `home`; nothing is shown. Every failure is the
     problem of what it gives. `timeout` is what describing may take; `env` goes to
-    `environments.lock` and `prepare` (`uv`, `python`, `offline`)."""
+    `environments.lock` and `prepare` (`uv`, `python`, `offline`); `slots` is held while
+    the plugin's code runs."""
     home = resolved(home)
     stop = stop or threading.Event()
     plugin = environments.folder_name(home)
     unread = Shown(None, Problem("plugin-reading", {"plugin": plugin}))
     try:
-        found = _attempt(copies, home, stop, progress, timeout, env)
+        slots = slots or contextlib.nullcontext()
+        found = _attempt(copies, home, stop, progress, timeout, slots, env)
     except environments.EnvironmentProblem as error:
         if error.cause == "cancelled":
             return unread
@@ -318,6 +324,7 @@ class Reader:
         self._lock = threading.Lock()  # what follows, and what is shown of a plugin
         self._readings: dict[Path, _Reading] = {}  # the ones going on, by home
         self._threads: list[threading.Thread] = []
+        self._slots = threading.Semaphore(_AT_ONCE)
         self._started = self._closed = False
         self._begun = False  # `start` has listed and asked for every plugin
 
@@ -422,6 +429,7 @@ class Reader:
             stop=reading.stop,
             progress=progress,
             timeout=self._timeout,
+            slots=self._slots,
             **self._env,
         )
         with self._lock:

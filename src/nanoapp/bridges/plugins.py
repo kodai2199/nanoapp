@@ -17,6 +17,7 @@ import re
 import shutil
 import stat
 import threading
+import time
 from datetime import date
 from collections.abc import Callable
 from pathlib import Path
@@ -33,7 +34,7 @@ from nanoapp_core import (
 from nanoapp_core import index as plugin_index
 from nanoapp_core.settings import plugin_folders
 from nanoapp_core.errors import Refused
-from nanoapp_core.plugins import environment_problem
+from nanoapp_core.plugins import environment_gone, environment_problem
 from nanoapp_core.problems import Problem
 from nanoapp_core.sources import Source, SourceError, git_command
 from nanoapp_core.store import resolved
@@ -61,11 +62,13 @@ log = logging.getLogger("nanoapp.plugins")
 JOIN_WAIT = 5.0  # seconds closing the app waits for a job
 INDEX_CACHE = "plugins-index.json"  # in the settings folder
 GIT_TIMEOUT = 120.0  # seconds one Git command may take (the core's own limit)
+INCOMING_KEPT = 3600.0  # seconds a clone is left alone: another app may be making it
 
 
 def clear_incoming(settings: Path) -> None:
-    """Remove what an add that never ended left in `<settings>/plugins/.incoming`, where the core
-    clones first (a half-made clone is never on record). Only that folder is touched."""
+    """Remove what an add or update that never ended left in `<settings>/plugins/.incoming`,
+    where the core clones first (a half-made clone is never on record). Only that folder is
+    touched, and in it only what is older than `INCOMING_KEPT`."""
     root = settings / "plugins"
     incoming = root / ".incoming"
     try:
@@ -78,7 +81,12 @@ def clear_incoming(settings: Path) -> None:
             os.chmod(path, stat.S_IWRITE)  # Git's pack files are read-only on Windows
             function(path)
 
-        shutil.rmtree(incoming, onexc=writable)
+        for left in incoming.iterdir():
+            old = time.time() - left.lstat().st_mtime > INCOMING_KEPT
+            if old and not left.is_symlink():
+                shutil.rmtree(left, onexc=writable)
+        with contextlib.suppress(OSError):  # not empty: a clone still being made
+            incoming.rmdir()
     except OSError:
         log.exception("The leftovers of an unfinished add were not removed")
 
@@ -260,6 +268,10 @@ class Plugins(Bridge):
         else:
             env = "to-prepare"
         waits = not hidden and self._waits(plugin, path, env)
+        why = _why(problem)
+        loaded = shown is not None and shown.copy
+        if env == "to-prepare" and loaded and problem is None:  # no button builds it
+            why = failure = said(environment_gone(plugin.name))
         return {
             "name": plugin.name,
             "author": author,
@@ -281,7 +293,7 @@ class Plugins(Bridge):
             "hidden": hidden,
             "systems": list(plugin.systems),
             "problem": said(problem),
-            "why": _why(problem),
+            "why": why,
             "notes": [said(note) for note in plugin.notes],
             "env": env,
             "envProblem": failure,
@@ -488,7 +500,9 @@ class Plugins(Bridge):
         # here, not in the job: the record has no lock
         if making.check_name(name, parent, taken) is None:
             folder = parent / making.plugin_name(name)
+            self._still_needed(folder)
             sources.drop_dead(self._context.folders.settings, folder)
+            self._drop_gone(folder)
 
         def work() -> Path:
             with contextlib.suppress(OSError):  # `create` says what is wrong with it
@@ -521,11 +535,14 @@ class Plugins(Bridge):
         """Drop a folder plugin from the list; the folder is left as it is."""
         self.message = {}
         self._free_to_drop(self._name_at(path))
-        sources.forget(
-            self._context.folders.settings,
-            self._record(path, "folder"),
-            shipped=shipped_plugins(),
-        )
+        record, shown = self._record(path, ""), copies.shown(Path(path))
+        # one with no record that nothing leads to any more: its copy is all there is to drop
+        if record.kind or shown is None or shown.copy is None:
+            sources.forget(
+                self._context.folders.settings,
+                self._record(path, "folder"),
+                shipped=shipped_plugins(),
+            )
         self._drop(path)
         self._updates.pop(str(Path(path)), None)
         self._changed("forget", path)
@@ -597,6 +614,20 @@ class Plugins(Bridge):
             refuse("cannot-open", path=item["path"])
         self.done.emit("showFolder", item["path"])
 
+    def _still_needed(self, folder: Path) -> None:
+        """Refuse to make `folder` anew while the plugin loaded from it may not go. One that
+        is there is not about to be made: its door says so itself."""
+        shown = None if os.path.lexists(folder) else copies.shown(folder)
+        if shown is None or shown.copy is None:
+            return
+        if code := self._needed(plugins.at(shown.copy.folder).name):
+            refuse(code)
+
+    def _drop_gone(self, folder: Path, made: bool = False) -> None:
+        """What was read of a plugin that was at `folder` is nothing of what is made there."""
+        if (made or not os.path.lexists(folder)) and copies.shown(folder):
+            self._drop(str(folder))
+
     def _drop(self, path: str) -> None:
         """Removed or forgotten: added again, it is read anew, and its forms are made anew."""
         if self._authors is not None:
@@ -620,10 +651,17 @@ class Plugins(Bridge):
 
         def work() -> Any:
             return sources.add_git(
-                settings, url, ref, git=git, timeout=GIT_TIMEOUT, taken=taken
+                settings,
+                url,
+                ref,
+                git=git,
+                timeout=GIT_TIMEOUT,
+                taken=taken,
+                claim=self._still_needed,
             )
 
         def done(source: Source) -> None:
+            self._drop_gone(source.path, made=True)
             self._changed("addGit", str(source.path))
 
         self._start("addGit", "", work, done)
@@ -666,8 +704,8 @@ class Plugins(Bridge):
 
     @action("update", str)
     def update(self, path: str) -> None:
-        """Fetch a Git plugin and check out its newest tag (or its branch's head), build its
-        environment again, in a job. When Git fails the previous commit is checked out again."""
+        """Put a Git plugin's newest tag (or its branch's head) in the place of its folder,
+        which goes to the trash, and build its environment, in a job."""
         self.message = {}
         item = self._item_at(path)
         name = item["name"] if item is not None else Path(path).name
@@ -684,6 +722,7 @@ class Plugins(Bridge):
             sources.update(
                 settings,
                 source,
+                trash.move_to_trash,  # looked up at call time: tests replace it
                 git=git,
                 timeout=GIT_TIMEOUT,
                 in_use=lambda plugin: bool(self._needed(plugin)),
@@ -801,6 +840,8 @@ class Plugins(Bridge):
         self._changing = ""
 
     def _job_failed(self, kind: str, path: str, error: BaseException) -> None:
+        if isinstance(error, SourceError) and error.code == "update-lost":
+            self._reload(changed=True)  # it is in the trash: off every list
         try:
             if isinstance(error, SourceError) and error.code == "in-use":
                 # the job asked again whether a run uses the plugin: the code, not the core's words

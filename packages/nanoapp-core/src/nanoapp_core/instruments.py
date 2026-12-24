@@ -9,14 +9,24 @@ only the instrument they name.
 
 import collections
 import enum
+import hashlib
+import os
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
+from pathlib import Path
 
-from nanoapp_sdk.wire import Connect, Disconnect, Identify, Message, RemoteError
+from nanoapp_sdk.wire import (
+    LOCK_WAIT,
+    Connect,
+    Disconnect,
+    Identify,
+    Message,
+    RemoteError,
+)
 
-from nanoapp_core import environments, plugins
+from nanoapp_core import environments, names, plugins
 from nanoapp_core.instrument_files import InstrumentSet, Instrument
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import ProblemError
@@ -101,6 +111,43 @@ class InstrumentExists(KeyError):
 
     def __str__(self) -> str:
         return str(self.args[0])
+
+
+def locks_folder() -> Path:
+    """Where the locks of instrument addresses are: the same for the app and the command line.
+
+    One folder for a user account: a terminal that moves XDG_DATA_HOME (a snap, a flatpak)
+    must not take locks of its own.
+    """
+    usual = {**os.environ, "XDG_DATA_HOME": ""}
+    return names.local_data(usual) / "authors" / "locks"
+
+
+def _lock_of(address: str) -> str:
+    """The lock file of the instrument at `address`, whatever its driver; its folder is made.
+
+    Two spellings of one address are two files (blanks around it and case aside).
+    """
+    try:
+        folder = locks_folder()
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as error:  # never connect without
+        raise _Failed(Problem("instrument-lock", {"detail": str(error)})) from None
+    key = _same_address(address).encode("utf-8", "surrogatepass")
+    return str(folder / hashlib.sha256(key).hexdigest())
+
+
+def _same_address(address: str) -> str:
+    return address.strip().casefold()
+
+
+def _refusal(error: RemoteError) -> Problem:
+    """A worker's error reply to `connect`, as a `Problem`."""
+    if error.type == "InstrumentHeld":
+        return Problem("instrument-in-use")
+    if error.type == "LockFailed":
+        return Problem("instrument-lock", {"detail": error.message})
+    return Problem("driver-said", {"detail": error.message})  # the driver's own words
 
 
 def _connection_key(instrument: Instrument) -> tuple:
@@ -538,10 +585,12 @@ class Instruments:
             self._open_or_fail(
                 attempt
             )  # the last look before the instrument is touched
+            lock = None if entry.simulated else _lock_of(instrument.address)
             try:
                 answer = conn.worker.ask(
-                    Connect(address=instrument.address),
-                    timeout=instrument.connect_timeout,
+                    Connect(address=instrument.address, lock=lock),
+                    # the worker's own wait must end first, or its refusal is never read
+                    timeout=instrument.connect_timeout + (LOCK_WAIT if lock else 0),
                 )
             except WorkerTimeout:
                 raise _Failed(
@@ -562,10 +611,11 @@ class Instruments:
             WorkerTimeout,
         ) as exc:
             return self._failed(slot, conn, said(exc))
-        except RemoteError as exc:  # the driver's own words
-            return self._failed(
-                slot, conn, Problem("driver-said", {"detail": exc.message})
-            )
+        except RemoteError as exc:
+            reason = _refusal(exc)
+            if reason.code == "instrument-in-use" and (other := self._held_by(slot)):
+                reason = Problem("address-held", {"name": other})
+            return self._failed(slot, conn, reason)
         except Exception as exc:
             return self._failed(
                 slot,
@@ -580,6 +630,22 @@ class Instruments:
             self._exited(slot, conn, conn.worker.exit_code)
         self._start_checker()
         return self._peek(slot)
+
+    def _held_by(self, slot: _Slot) -> str | None:
+        """Our own instrument on the address of `slot`, under another name: waiting does not
+        free it."""
+        with self._lock:  # only a connected one holds its lock for sure
+            open_now = [
+                s.instrument
+                for s in self._slots.values()
+                if s.status.state is State.CONNECTED
+            ]
+        mine = _same_address(slot.instrument.address)
+        for other in open_now:
+            if other is not slot.instrument and _same_address(other.address) == mine:
+                if not self._driver_of(other)[0].simulated:  # that one takes no lock
+                    return other.name
+        return None
 
     def _driver_of(self, instrument: Instrument) -> tuple[PluginEntry, Plugin]:
         entry = plugins.resolve(self._plugins, instrument.driver, "driver")

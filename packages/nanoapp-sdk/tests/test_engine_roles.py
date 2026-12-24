@@ -387,3 +387,25 @@ def test_output_off_fails_run_with_role_name():
     assert result.state == "failed" and result.error.type == "OutputOff"
     assert result.error.message == "The gate's output was switched off during the run"
     assert on.levels["a"] == 0.0  # walked back as on any error
+
+
+def test_one_channel_is_not_bound_as_two_kinds_in_a_run():
+    class Meter(kinds.Kind):
+        methods = ("read",)
+
+    @driver(name="Both", channels=("c1",))
+    class Both(DC, Meter):
+        def connect(self, address=None):
+            pass
+
+        set_level = level = read = connect
+
+    @experiment(name="Both", columns={"v": "V"})
+    def both(run, gate: DC, probe: Meter):
+        pass
+
+    one = Both()
+    roles = {"gate": (one, "c1"), "probe": (one, "c1")}
+    assert "bind each channel once" in refused(
+        lambda: bind(both.__nanoapp__, roles, {})
+    )

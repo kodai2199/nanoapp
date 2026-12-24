@@ -343,7 +343,7 @@ def test_tab_reaches_every_interactive_item_each_at_least_28_high_with_a_name(
     ):  # Tab walks inside the card the grid is on
         grid.setProperty("currentIndex", index)
         screen.focus_on(grid)
-        for _ in range(40):
+        for _ in range(50):  # the walk from a card round the window and back
             screen.shown.tab()
             item = screen.shown.focus_item()
             assert item is not None

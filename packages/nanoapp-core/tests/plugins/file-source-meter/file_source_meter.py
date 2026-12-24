@@ -11,6 +11,7 @@ again (connection n + 1) behaves normally.
 """
 
 import json
+import os
 import time
 from pathlib import Path
 
@@ -61,6 +62,8 @@ class FileSourceMeter(kinds.SourceMeter, DCMeter):
         if method in flags.get("hang", ()):
             while True:
                 time.sleep(0.05)
+        if method in flags.get("exit", ()):
+            os._exit(1)  # the worker is lost in this very call
         if method in flags.get("fail", ()):
             raise RuntimeError(f"file-source-meter: {method} told to fail")
         return flags
@@ -137,7 +140,7 @@ class FileSourceMeter(kinds.SourceMeter, DCMeter):
         return self.measure_voltage(channel)
 
     def end_meter(self, channel):
-        pass  # "as is": nothing was changed, nothing to put back
+        self._flags("end_meter")  # "as is": nothing was changed, nothing to put back
 
     def measure_current(self, channel):
         self._flags("measure_current")

@@ -361,7 +361,7 @@ def test_a_failing_flush_at_safe_changes_neither_the_reply_nor_the_results():
             raise ValueError("the notice cannot be written")
 
     worker.send = notify
-    worker._connect(Connect(address="x"))
+    worker._connect(Connect(address="x", lock=None))
     bound = {"name": "gate", "channel": "a", "kind": "SourceMeter", "limits": {}}
     worker._begin(RunBegin.from_json({"run": 1, "bindings": [bound]}))
     worker._call(

@@ -744,9 +744,11 @@ def test_a_refresh_asked_about_a_kept_output_keeps_its_words(
     settle()
     assert leave.run.leaveFacts["refresh"] is True
     # no run starts under the question, so its answer never stops one
+    refused = collect_codes(leave.run.refusedProblem)
+    assert leave.qs.queue.leaving()
     leave.run.start()
-    settle()
-    assert leave.control.called("start") == []
+    until(lambda: refused, what="the start refused")
+    assert refused == [("start", "leaving")] and leave.control.called("start") == []
     leave.run.leaveConfirm()
     assert leave.run.leaving == "" and leave.control.called("abandon") == []
 

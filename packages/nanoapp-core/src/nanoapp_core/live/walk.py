@@ -428,7 +428,10 @@ class Walks(Part):
 
     def call(self, a: _Agent, role: str, method: str, *args: object) -> object:
         reply = self._connections.instruments.ask(
-            a.iname, Call(run=a.run_id, name=role, method=method, args=list(args))
+            a.iname,
+            Call(run=a.run_id, name=role, method=method, args=list(args)),
+            # may walk to zero itself: no time limit while it moves
+            quiet=self._zeroing.call_timeout(a) if method == "_look" else None,
         )
         return reply.get("value") if isinstance(reply, dict) else reply
 
@@ -666,9 +669,10 @@ class Walks(Part):
                 raise RuntimeError(f"{kind.name} declares no level to start from")
             if kind.level is not None:
                 # read as a new run would; refused: nothing is lost
-                value = self.call(a, role, "_look")
+                to_zero = walk.target == self._channels.zero_of(role)
+                value = self.call(a, role, "_look", to_zero)
                 # Stop and a set to zero go down anyway: no bound holds them back
-                down = walk.target == self._channels.zero_of(role) and not walk.zero
+                down = to_zero and not walk.zero
                 try:
                     start = usable_level(
                         value,

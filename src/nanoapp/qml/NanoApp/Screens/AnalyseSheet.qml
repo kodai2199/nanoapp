@@ -29,6 +29,7 @@ AppDialog {
     readonly property alias search: search
     readonly property alias list: list
     readonly property Item rows: list.list
+    readonly property Item unusableRows: unusableRepeater
     readonly property alias emptyLine: emptyLine
     readonly property alias errorLine: errorLine
     readonly property alias cancelButton: cancelButton
@@ -313,12 +314,16 @@ AppDialog {
     }
 
     Repeater {
+        id: unusableRepeater
         model: root.unusable
 
         RowLayout {
             id: broken
 
             required property var modelData
+            readonly property alias why: why
+            readonly property alias again: again
+            readonly property alias copy: copy
 
             spacing: Theme.space2
             Layout.fillWidth: true
@@ -332,7 +337,7 @@ AppDialog {
                     role: "name"
                 }
                 AppLabel {
-                    objectName: "analyseUnusableWhy"
+                    id: why
                     text: Messages.said(broken.modelData.problem)
                     role: "detail"
                     wrap: true
@@ -340,7 +345,7 @@ AppDialog {
                 }
             }
             AppButton {
-                objectName: "analyseAgain"
+                id: again
                 Layout.minimumWidth: implicitWidth // the words wrap, a button is never cut
                 visible: broken.modelData.again
                 text: qsTr("Prepare again")
@@ -351,9 +356,9 @@ AppDialog {
                 }
             }
             AppCopyButton {
-                objectName: "analyseCopy"
+                id: copy
                 Layout.minimumWidth: implicitWidth
-                visible: broken.modelData.problem.code === "sdk-old" // lint-ok: a code, not shown
+                visible: broken.modelData.problem.code === "sdk-old"
                 value: broken.modelData.problem.facts?.lines ?? ""
                 small: true
             }

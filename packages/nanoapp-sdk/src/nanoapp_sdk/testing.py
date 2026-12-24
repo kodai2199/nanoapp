@@ -654,8 +654,9 @@ class SimSourceMeter(_kinds.SourceMeter, DCMeter):
         return self.measure_current(channel)
 
     def end_meter(self, channel):
-        if self.meters.pop(channel, None) == "ammeter":
+        if self.meters.get(channel) == "ammeter":
             self._walk_to_zero(channel)
+        self.meters.pop(channel, None)  # only once undone: a failure is tried again
 
     def _meter_walker(self, channel, walk):
         self._walkers[channel] = walk

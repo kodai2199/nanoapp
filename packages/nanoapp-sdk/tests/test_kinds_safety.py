@@ -22,6 +22,9 @@ class Link:
     def sent(self):
         return [c[1] for c in self.calls if c[0] == "set_voltage"]
 
+    def has(self, method):
+        return False
+
     def send(self, method, *args):
         self.calls.append((method, *args))
         if method == "measure_voltage":

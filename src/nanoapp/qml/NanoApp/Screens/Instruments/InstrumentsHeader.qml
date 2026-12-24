@@ -16,6 +16,8 @@ AppContentHeader {
 
     // A run has the instruments: the zero button is off then.
     required property bool inRun
+    // The title row needs the room: the buttons say less.
+    readonly property bool narrow: root.width < 900
     // What the state line says: why the instruments are not ready.
     required property var reasons
     readonly property alias zeroButton: zeroButton
@@ -93,7 +95,8 @@ AppContentHeader {
     AppButton {
         id: zeroButton
         text: Instruments.zeroing && Instruments.zeroRemaining > 0
-            ? qsTr("All outputs to 0 V · %1").arg(InstrumentsWords.estimate(Instruments.zeroRemaining)) : qsTr("All outputs to 0 V")
+            ? (root.narrow ? qsTr("To 0 V · %1") : qsTr("All outputs to 0 V · %1")).arg(InstrumentsWords.estimate(Instruments.zeroRemaining))
+            : qsTr("All outputs to 0 V")
         large: true
         enabled: Instruments.canZero && !Instruments.zeroing && !root.inRun
         busy: Instruments.zeroing
@@ -132,7 +135,7 @@ AppContentHeader {
         variant: "accent"
         large: true
         enabled: !root.inRun && Instruments.active  // the add sheet needs the instruments open; the status line says "Opening…"
-        keys: root.width < 900 ? [] : [KeyLabels.ctrlI]  // narrow, the title row needs the room; the hints say the key
+        keys: root.narrow ? [] : [KeyLabels.ctrlI]  // the hints say the key
         onClicked: root.addRequested()
     }
 }

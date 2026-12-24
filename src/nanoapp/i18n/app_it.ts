@@ -1819,6 +1819,10 @@
         <translation>Tutte le uscite a 0 V · %1</translation>
     </message>
     <message>
+        <source>To 0 V · %1</source>
+        <translation>A 0 V · %1</translation>
+    </message>
+    <message>
         <source>All outputs to 0 V</source>
         <translation>Tutte le uscite a 0 V</translation>
     </message>

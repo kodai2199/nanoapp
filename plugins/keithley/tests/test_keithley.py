@@ -503,7 +503,8 @@ def test_output_check_off_goes_on(connect, model):
     # the state is asked while the output is off, never again per reading once it is on
     after = fake.all_lines()[before:]
     on = next(i for i, t in enumerate(after) if "OUTP ON" in t or "OUTPUT_ON" in t)
-    assert not any(asked in t for t in after[on:])
+    read = max(i for i, t in enumerate(after) if ":READ?" in t or "measure.v" in t)
+    assert not any(asked in t for t in after[on:read])  # the run's end asks once more
 
 
 # --- what a walk finds: the level of an output that is off is not at its terminals -------------
@@ -601,7 +602,7 @@ def test_a_read_after_a_voltmeter_run_asks_and_finds_the_output_off(connect, mod
     meter.set_current_limit(channel, 1e-6)
     meter.set_voltage(channel, 1.0)
     fake.output[channel] = False
-    meter._held.clear()
+    meter._level.clear()
     meter.start_meter(channel, "voltmeter", 10.0)
     meter.end_meter(channel)
     assert meter.measure_voltage(channel) == 0.0 and not fake.output[channel]
@@ -669,13 +670,16 @@ def test_zero_written_unasked_does_not_record_the_output_as_off(connect, model):
     meter, fake, link_ = live_never_looked(connect, model)
     asked, real = [], fake.query
 
+    def silent(command):
+        raise OSError("no reply")
+
     def query(command):
         asked.append(command)
         return real(command)
 
-    fake.query = query
+    fake.query = silent  # 0 V goes to an instrument that does not answer
     meter.set_voltage(CHANNEL[model], 0.0)
-    assert not asked
+    fake.query = query
     meter.set_voltage(CHANNEL[model], 4.0)
     assert asked  # still unknown: asked before writing
 
@@ -708,3 +712,45 @@ def test_an_older_larger_limit_does_not_keep_a_high_output_on(connect, model, as
     with pytest.raises((LimitError, InstrumentError)):
         kinds.SourceMeter.make_safe(Link(binding, Control(), None))
     assert fake.level[channel] == 0.0
+
+
+# --- a channel only read is not a source ------------------------------------------------------
+
+
+@pytest.mark.parametrize("levels", [(), (0.0,), (1.0, 0.0)])
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_a_channel_never_set_or_walked_back_can_be_a_voltmeter(connect, model, levels):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    meter.set_current_limit(channel, 1e-6)
+    meter.measure_voltage(channel)  # a periodic reading
+    for volts in levels:
+        meter.set_voltage(channel, volts)
+    meter.set_current_limit(channel, 1e-6)  # a look
+    meter.measure_voltage(channel)
+    if fake.output[channel]:  # switched on by the run: the refusal says what to do
+        with pytest.raises(LiveOutputError, match="Switch the output off"):
+            meter.start_meter(channel, "voltmeter", 10.0)
+        fake.output[channel] = False
+    meter.start_meter(channel, "voltmeter", 10.0)
+
+
+@pytest.mark.parametrize("lost", [False, True])
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_a_channel_set_away_from_zero_is_a_source(connect, model, lost):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    meter.set_current_limit(channel, 1e-6)
+    if lost:  # the set raised: the level may be on the terminals all the same
+
+        def deaf(command):
+            raise OSError("no reply")
+
+        write, fake.write = fake.write, deaf
+        with pytest.raises(OSError):
+            meter.set_voltage(channel, 1.0)
+        fake.write = write
+    else:
+        meter.set_voltage(channel, 1.0)
+    with pytest.raises(RuntimeError, match="already a source"):
+        meter.start_meter(channel, "voltmeter", 10.0)

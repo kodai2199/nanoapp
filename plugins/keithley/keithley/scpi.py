@@ -29,6 +29,9 @@ class KeithleySCPI(Keithley):
     def _programmed(self, channel):
         return _number(self._link.query(":SOUR:VOLT?"))
 
+    def _programmed_current(self, channel):
+        return _number(self._link.query(":SOUR:CURR:LEV?"))
+
     def _configure(self, channel, amps, switch_function=True):
         for command in (
             ":SOUR:FUNC VOLT",

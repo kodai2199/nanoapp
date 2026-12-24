@@ -93,7 +93,7 @@ class FakeWorkerProcess:
     def stderr_tail(self):
         return []
 
-    def check_declared(self, expected, timeout=10.0):
+    def check_declared(self, expected, timeout=10.0, plugin=""):
         pass
 
     def refuse_start(self):

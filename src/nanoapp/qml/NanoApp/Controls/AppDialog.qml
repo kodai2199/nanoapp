@@ -63,8 +63,10 @@ Popup {
         focusReturn.save()
         keyboard = hasRing(focusReturn.previous)
         lastInside = null
+        up = true
     }
     onAboutToHide: {
+        up = false
         const inside = root.parent ? root.parent.Window.activeFocusItem : null
         if (hasRing(inside))
             keyboard = true
@@ -78,10 +80,12 @@ Popup {
             first.forceActiveFocus(Qt.TabFocusReason)
         }
     }
-    // A popup that closed a moment ago gives its focus back late (when its fade ends), and that can
-    // land on an item behind this dialog while it is open, so that the keys miss it. The focus
-    // then goes back to where it was in the dialog.
+    // A popup that closed a moment ago gives its focus back late (when its fade ends), and so does a
+    // page still coming in: that can land on an item behind this dialog, also while it fades in, so
+    // that the keys miss it (Esc would leave the page). The focus then goes back to where it was in
+    // the dialog.
     property Item lastInside
+    property bool up: false // from the start of its fade in to the start of its fade out
 
     function holds(item: var): bool {
         for (let p = item; p; p = p.parent) {
@@ -99,14 +103,14 @@ Popup {
     }
     function keepFocus(): void {
         const item = root.parent ? root.parent.Window.activeFocusItem : null
-        if (root.opened && root.lastInside && !holds(item) && !inAPopup(item))
-            root.lastInside.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
+        if (root.up && !holds(item) && !inAPopup(item))
+            (root.lastInside ?? root.contentItem).forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
     }
     Connections {
         target: root.parent ? root.parent.Window.window : null
         function onActiveFocusItemChanged() {
             const item = root.parent.Window.activeFocusItem
-            if (!root.opened)
+            if (!root.up)
                 return
             if (root.holds(item))
                 root.lastInside = item

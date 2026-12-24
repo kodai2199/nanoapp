@@ -9,6 +9,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from PySide6.QtCore import QCoreApplication
+
 from tests.bridges_support import (  # noqa: F401
     enter_project,
     gone,
@@ -17,6 +19,7 @@ from tests.bridges_support import (  # noqa: F401
     worker_token,
 )
 from tests.conftest import ShownApp
+from tests.harness.items import Handle
 from tests.harness.keys import Keys
 from tests.screens.test_experiment_page_real import make_context
 from tests.bridges.test_bridges_run_real import REF
@@ -197,4 +200,25 @@ def test_a_channel_with_limits_shows_them_read_only_under_its_box(
         ]
 
     keys.wait(lambda: lines() == ["1 V"], "the limits line")
+    finish(keys)
+
+
+def test_escape_closes_the_warning_when_the_page_took_the_focus_as_it_opened(
+    start_app: Start,
+    tmp_path: Path,
+    worker_token: str,  # noqa: F811
+) -> None:
+    """The dialog is still fading in: Escape is its key, not the page's way back to the list."""
+    keys, _ = open_without_limits(start_app, tmp_path, warning=60.0)
+    keys.wait(lambda: keys.run.blocker.get("code") == "no-limits", "the refusal")
+    keys.shown.click(buttons(keys)[0].item())
+    dialog = keys.handle("form.noLimitsDialog")
+    keys.wait(dialog.shown, "the dialog")
+    assert not dialog.item().property("opened")
+    Handle.object(keys.shown.window, "experimentPage").item().forceActiveFocus()
+    QCoreApplication.processEvents()  # as between any two things a person does
+    assert not dialog.item().property("opened")
+    keys.key(keys_escape())
+    keys.wait(lambda: not dialog.shown(), "closed")
+    assert keys.page_shown()
     finish(keys)

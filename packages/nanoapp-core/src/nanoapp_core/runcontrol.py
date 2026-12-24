@@ -127,7 +127,7 @@ class Request:
     series: Mapping[str, object] | None = None
     # the copy the form showed (`Offer.copy`): the run uses it whatever is saved since
     copy: Path | None = None
-    # a queued run without a copy: what its numbers were typed under (`RunQueue` sets it)
+    # without a copy: what its numbers were typed under (the form's, else `RunQueue`'s at add)
     described: Described | None = field(default=None, compare=False, repr=False)
 
 
@@ -139,6 +139,20 @@ class Described:
     parameters: tuple[ParamSpec, ...]
     in_name: tuple[str, ...]
     roles: tuple[RoleSpec, ...] = ()
+
+    def moved(self, request: Request, parameters, roles) -> bool:
+        """A number `request` carries, typed under this description, would be read under
+        another name, type or unit in `parameters` and `roles`."""
+        carried = [(self.parameters, parameters, request.values)]
+        old = {r.name: r.settings for r in self.roles}
+        new = {r.name: r.settings for r in roles}
+        for role, picks in (request.roles or {}).items():
+            for pick in (picks,) if isinstance(picks, Pick) else picks or ():
+                carried.append((old.get(role, ()), new.get(role, ()), pick.settings))
+        return any(
+            len(experiments.keep_typed(was, now, held or {})) < len(held or {})
+            for was, now, held in carried
+        )
 
 
 @dataclass(frozen=True)
@@ -1808,7 +1822,9 @@ class RunControl:
             prepared=lambda name: environments.is_ready(name, plugin.folder),
             roles=request.roles,
         )
-        if self._other_driver(plugin):
+        typed = request.described
+        moved = typed and typed.moved(request, entry.spec.parameters, entry.spec.roles)
+        if moved or self._other_driver(plugin):
             blockers = (Problem("plugin-reading", {"plugin": plugin.name}), *blockers)
         if (
             request.roles is not None

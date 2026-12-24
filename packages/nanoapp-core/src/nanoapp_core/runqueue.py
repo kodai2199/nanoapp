@@ -27,7 +27,6 @@ from nanoapp_sdk.values import as_number, parse_number, shown_values
 from nanoapp_core import awake
 from nanoapp_core.actor import Actor, Effectors, LaneEffectors
 from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
-from nanoapp_core.experiments import keep_typed
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Described, Request, RunControl
 from nanoapp_core.queuestate import (
@@ -955,16 +954,7 @@ class RunQueue:
         now = self._read(request) if then else None
         if then is None or now is None:  # a copy, or gone: the check's blockers say it
             return False
-        carried = [(then.parameters, now.parameters, request.values)]
-        old = {r.name: r.settings for r in then.roles}
-        new = {r.name: r.settings for r in now.roles}
-        for role, picks in (request.roles or {}).items():
-            for pick in (picks,) if isinstance(picks, Pick) else picks or ():
-                carried.append((old.get(role, ()), new.get(role, ()), pick.settings))
-        return any(
-            len(keep_typed(was, is_, held or {})) < len(held or {})
-            for was, is_, held in carried
-        )
+        return then.moved(request, now.parameters, now.roles)
 
     def _read(self, request: Request) -> Described | None:
         """The experiment of `request` now: its copy's manifest, else the control's offer."""

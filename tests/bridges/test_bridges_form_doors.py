@@ -168,7 +168,7 @@ def other(run, source: kinds.SourceMeter, gain: float = Param(1.0, unit="V")):
 """
 
 
-def plain(page: Page, text: str) -> None:
+def plain(page: Page, text: str, reload: bool = True) -> None:
     """The plugin folder as a Git clone has it: generated, locked, not copied."""
     author = page.author
     shown = author.save({"exp.py": text})
@@ -179,6 +179,8 @@ def plain(page: Page, text: str) -> None:
         if found.is_file():
             (author.home / name).write_bytes(found.read_bytes())
     environments.ensure("plug", author.home)
+    if not reload:
+        return
     page.rs.experiments.reload()
 
     def read() -> bool:
@@ -516,3 +518,29 @@ def test_choices_of_the_old_code_go_until_the_new_hook_answers(
     assert level() == "number"
     (tmp_path / "new").touch()
     until(lambda: level() == "choice", timeout=60, what="the new choices")
+
+
+@pytest.mark.parametrize("how", ["start", "add"])
+def test_a_plain_plugin_edited_behind_an_open_form_is_read_before_a_run(
+    page: Page, real_queue_set: QueueSet, how: str
+) -> None:
+    """Nobody watches that folder: the form still shows mV when Start or Add is pressed."""
+    plain(page, GATE.format(default=100.0, unit="mV"))
+    until(lambda: page.run.experiment["parameters"][0]["unit"] == "mV", what="mV")
+    page.run.setValue("start", "500")
+    page.startable()
+    plain(page, GATE.format(default=0.1, unit="V"), reload=False)
+    queue, refused = real_queue_set.queue, collect_refusals(page.run.refusedProblem)
+    if how == "start":
+        page.run.start()
+        until(lambda: refused, timeout=60, what="the refusal")
+        assert refused[0][:2] == ("start", "plugin-reading")
+    else:
+        queue.add()
+        until(lambda: queue.waiting == 1, what="waiting")
+        queue.run()
+        until(lambda: queue.held, timeout=60, what="the queue held")
+        assert queue.waiting == 1 and "entry-changed" in str(queue.held), queue.held
+        page.run.setValue("start", "501")  # any check of the form finds out
+    until(lambda: page.run.values["start"] == "0.1", timeout=60, what="the form in V")
+    page.startable()

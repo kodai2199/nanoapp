@@ -15,7 +15,7 @@ from nanoapp_core.experiments import Offer, keep_typed
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec
 from nanoapp_core.plotmodel import say
 from nanoapp_core.problems import LANGUAGES, Problem
-from nanoapp_core.runcontrol import Request
+from nanoapp_core.runcontrol import Described, Request
 from PySide6.QtCore import QObject
 
 from nanoapp.bridges.base import said
@@ -610,6 +610,9 @@ class RunForm:
             roles=self.picks.roles_of(form),
             confirmation=tuple(confirmation),
             copy=offer.copy,
+            described=None
+            if offer.copy
+            else Described(offer.name, form.specs, offer.in_name, form.decls),
         )
 
     def refresh_roles(self) -> None:

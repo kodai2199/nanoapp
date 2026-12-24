@@ -113,6 +113,27 @@ AppRow {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
             }
+
+            // Under the reason: beside it they would be cut, and they are the next action.
+            RowLayout {
+                visible: root.againText !== ""
+                spacing: Theme.space2
+
+                AppButton {
+                    objectName: "pluginAgain"
+                    text: root.againText
+                    variant: "accent"
+                    small: true
+                    onClicked: root.againRequested()
+                }
+
+                AppButton {
+                    objectName: "pluginFolder"
+                    text: root.folderText
+                    small: true
+                    onClicked: root.folderRequested()
+                }
+            }
         }
 
         AppStateDot {
@@ -120,25 +141,6 @@ AppRow {
             text: root.stateText
             Layout.preferredWidth: Math.min(naturalWidth, Theme.settingChoiceWidth)
             Layout.alignment: Qt.AlignVCenter
-        }
-
-        AppButton {
-            objectName: "pluginAgain"
-            visible: root.againText !== ""
-            text: root.againText
-            variant: "accent"
-            small: true
-            Layout.alignment: Qt.AlignVCenter
-            onClicked: root.againRequested()
-        }
-
-        AppButton {
-            objectName: "pluginFolder"
-            visible: root.againText !== ""
-            text: root.folderText
-            small: true
-            Layout.alignment: Qt.AlignVCenter
-            onClicked: root.folderRequested()
         }
 
         AppButton {

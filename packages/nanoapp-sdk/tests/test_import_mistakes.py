@@ -1,5 +1,8 @@
 """A mistake met while importing names the plugin's file and line (M10 R22)."""
 
+import subprocess
+import sys
+
 import pytest
 from nanoapp_sdk.spec import ManifestError
 from nanoapp_sdk.tooling import manifest
@@ -73,6 +76,17 @@ def test_a_file_that_is_no_source_is_named(tmp_path, data):
     text = said(folder)
     assert text.startswith("exp.py") and "SyntaxError" in text
     assert "None" not in text and ":0:" not in text
+
+
+@pytest.mark.parametrize(
+    "line", ["import ast; ast.literal_eval('1 +')", "raise SyntaxError('boom')"]
+)
+def test_the_worker_keeps_the_traceback_of_a_syntax_error_with_no_file(tmp_path, line):
+    plugin(tmp_path, f"x = 1\n{line}\n")
+    command = [sys.executable, "-m", "nanoapp_sdk", "worker", "exp:demo"]
+    run = subprocess.run(command, cwd=tmp_path, input=b"", capture_output=True)
+    said = run.stderr.decode(errors="replace")
+    assert "Traceback" in said and 'exp.py", line 2' in said
 
 
 def test_a_mistake_in_a_helper_names_the_helper(tmp_path):

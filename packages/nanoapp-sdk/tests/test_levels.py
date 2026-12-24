@@ -729,3 +729,24 @@ def test_a_first_command_that_is_lost_does_not_narrow_the_doubt():
     inst.fail = None
     kinds.SourceMeter.call(link, "set_voltage", 0.0)
     assert all(new <= old for _, _, old, new, *_ in commands(inst.log))
+
+
+@pytest.mark.parametrize("method, left", [("jump", 5.0), ("set_voltage", 5.5)])
+def test_a_set_the_driver_refuses_leaves_the_channel_as_it_was(method, left):
+    """The jump, or the second step of a walk, refused before anything is sent."""
+    inst = Instrument()
+    kind = kinds.SourceMeter
+    link = linked(kind, inst, LIMITS["stepped"], inst.log)
+    kind.call(link, "set_voltage", 5.0)
+    send = inst.set_voltage
+
+    def refusing(channel, volts):
+        if volts != 5.5:
+            raise kinds.LimitError("refused")
+        send(channel, volts)
+
+    inst.set_voltage = refusing
+    with pytest.raises(kinds.LimitError):
+        kind.call(link, method, 6.0)
+    assert inst.register == left
+    assert kept_state(kind, link) == {"value": left, "unit": "V"}

@@ -180,6 +180,7 @@ AppRow {
         AppStateDot {
             status: root.status
             text: root.stateText
+            maxLines: 3 // the progress of a preparation, with its count, is not cut
             Layout.preferredWidth: Math.min(Math.ceil(naturalWidth) + 1, Theme.settingChoiceWidth) // a pixel of slack: "Ready" fits
             Layout.minimumWidth: Layout.preferredWidth // the state never breaks inside a word
             Layout.fillWidth: false

@@ -876,16 +876,25 @@ def test_a_dot_folder_added_by_hand_is_listed_and_read(opened, tmp_path):
     assert opened(lambda: [home]).state(home) == "ready"
 
 
-def test_at_most_four_are_read_at_once(app, tmp_path, monkeypatch):
-    homes = [plugin(tmp_path / str(n) / "plug").resolve() for n in range(6)]
-    going, let = [], threading.Event()
+def test_at_most_four_are_read_at_once_and_a_build_holds_no_place(
+    app, tmp_path, monkeypatch
+):
+    slow = [f"build{n}" for n in range(4)]
+    names = [*slow, *(f"plug{n}" for n in range(6))]
+    homes = [plugin(tmp_path / name / name).resolve() for name in names]
+    going, built = [], threading.Event()
+    let = threading.Event()
 
-    def slow(made, home, **_):
-        going.append(home)
+    def described(copy, *_):
+        going.append(copy.home)
         let.wait(WAIT)
-        return copies.Shown(None, Problem("plugin-mistake", {"text": "x"}))
+        return Problem("plugin-mistake", {"text": "x"})
 
-    monkeypatch.setattr(reading, "read", slow)
+    monkeypatch.setattr(reading, "_describe", described)
+    env = reading.environments
+    monkeypatch.setattr(env, "is_current", lambda folder: folder.name not in slow)
+    monkeypatch.setattr(env, "lock", lambda *a, **k: built.wait(3 * WAIT))
+    monkeypatch.setattr(env, "prepare", lambda *a, **k: None)
     reader = Reader(app, lambda: homes, lambda _: None)
     reader.start()
     try:
@@ -894,6 +903,10 @@ def test_at_most_four_are_read_at_once(app, tmp_path, monkeypatch):
         assert len(going) == 4
     finally:
         let.set()
-    for home in homes:
+    for home in homes[4:]:
+        done(reader, home)
+    assert all(reader.state(home) != "mistake" for home in homes[:4])  # still building
+    built.set()
+    for home in homes[:4]:
         done(reader, home)
     reader.close()

@@ -227,17 +227,21 @@ def test_the_leftovers_of_a_cut_short_add_are_removed_when_the_bridge_starts(
     from nanoapp.bridges.plugins import Plugins
 
     ps = plugins_set
-    half = ps.settings / "plugins" / ".incoming" / "tmpabc" / "clone" / ".git"
+    half = ps.settings / "plugins" / ".incoming" / "tmpabc" / ".clone" / ".git"
     half.mkdir(parents=True)
     (half / "pack").write_text("x")
     (half / "pack").chmod(0o444)
     kept = make_plugin(ps.settings / "plugins" / "kept", "kept")
     young = ps.settings / "plugins" / ".incoming" / "tmpnew"
     young.mkdir()  # another app may be making it
-    os.utime(half.parents[1], times=(0, 0))
+    parked = ps.settings / "plugins" / ".incoming" / "tmpold"
+    (parked / "mine").mkdir(parents=True)  # an old folder an update could not put back
+    for work in (half.parents[1], parked):
+        os.utime(work, times=(0, 0))
     rs = ps.rs
     Plugins(rs.base.context, rs.base.instruments, rs.experiments).release()
-    assert list((ps.settings / "plugins" / ".incoming").iterdir()) == [young]
+    left = (ps.settings / "plugins" / ".incoming").iterdir()
+    assert sorted(left) == [young, parked] and (parked / "mine").is_dir()
     assert kept.is_dir()  # only .incoming is touched
 
 

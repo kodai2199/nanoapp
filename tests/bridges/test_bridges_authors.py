@@ -18,10 +18,12 @@ from core_support.copies import fresh  # noqa: F401
 from core_support.envs import needs_uv
 from nanoapp_core import copies, create, environments, reading, sources
 from nanoapp_core.names import SystemFolders
-from nanoapp_sdk.tooling import manifest
+from nanoapp_core.problems import sentence
 
 from nanoapp import bridges
 from nanoapp.bridges import AppContext, Bridges, authors
+from nanoapp.bridges.base import source_problem
+from tests.plugins_support import Remote
 from tests.bridges_support import enter_project, until
 
 pytestmark = [needs_uv, pytest.mark.usefixtures("fresh")]
@@ -609,13 +611,7 @@ def test_a_folder_about_to_be_made_takes_nothing_over(
     edit(home / "pyproject.toml", '\nname = "foo"\n', '\nname = "bar"\n')
     args = ["peak-current", "foo"]
     if door == "addGit":
-        (tmp_path / "upstream" / "w").mkdir(parents=True)
-        repo = created("pretend-meter", "foo", tmp_path / "upstream" / "w")
-        manifest.sync(repo)  # a published plugin carries its generated part
-        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
-        for more in (["init", "-q"], ["add", "."], ["commit", "-qm", "one"]):
-            subprocess.run([*git, *more], cwd=repo, check=True, capture_output=True)
-        args = [str(repo), ""]
+        args = [Remote(tmp_path, "foo").url, ""]
     app.start()
     app.open_project()
     app.offer("bar", ready)
@@ -634,18 +630,23 @@ def test_a_loaded_plugin_whose_environment_went_says_to_reopen(app: App) -> None
     home = app.create("iv-curve", "mine")
     app.start()
     app.open_project()
-    offer = app.offer("mine", ready)
+    app.offer("mine", ready)
     shutil.rmtree(environments.env_path(copies.shown(home).copy.folder))
     app.made.plugins.refresh()
     app.made.experiments.reload()
-    app.offer("mine", lambda o: "environment-gone" in codes(o))
+    app.offer("mine", lambda o: "environment" in codes(o))
     assert "preparing" not in codes(app.offers()["mine"])  # no "Prepare" button
     row = next(i for i in app.made.plugins.items if i["name"] == "mine")
-    assert row["why"]["code"] == "environment-gone" and not row["again"]
-    with pytest.raises(environments.EnvironmentProblem, match="not prepared"):
-        environments.ensure(
-            "mine", Path(app.made.experiments.offer(offer["ref"]).folder)
-        )
+    assert row["why"]["facts"]["cause"] == "not-prepared" and not row["again"]
+    assert row["envProblem"] == row["why"]  # what the Health page says
+
+
+def test_more_than_three_files_in_the_way_are_counted() -> None:
+    error = sources.SourceError("update-files", "a\0b\0c\0d\0e")
+    said = source_problem(error)
+    assert "a, b, c and 2 more." in sentence(said)
+    one = source_problem(sources.SourceError("update-files", "a"))
+    assert "folder: a. " in sentence(one)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege there")

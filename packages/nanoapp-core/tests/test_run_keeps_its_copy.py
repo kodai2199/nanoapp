@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 
 import pytest
-from nanoapp_core import copies, plugins, reading
+from nanoapp_core import environments, copies, plugins, reading
 from nanoapp_core.copies import Copies, Shown
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.formcheck import Pick
@@ -290,6 +290,15 @@ def test_confirm_plan_and_form_ask_the_new_code_of_a_replaced_plugin(
     assert b.rc.confirm(asked).lines == ("second",)
     assert b.rc.plan(asked).levels == {"source": (2.0,)}
     assert b.rc.form(asked).ok
+
+
+def test_a_run_says_a_gone_environment_needs_a_reopen(app, station, tmp_path):
+    author = Author(tmp_path, app)
+    b = station(tmp_path / "mine")
+    offer = b.offer()
+    shutil.rmtree(environments.env_path(copies.copy_of(author.home).folder))
+    (problem, *_) = b.rc.check(request(offer))[2]
+    assert problem.facts["cause"] == "not-prepared"
 
 
 def test_not_read_yet(app, tmp_path):

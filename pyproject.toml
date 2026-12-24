@@ -41,6 +41,7 @@ nanoapp-core = { workspace = true }
 nanoapp-sdk = { workspace = true }
 
 [tool.pytest.ini_options]
+tmp_path_retention_policy = "failed"
 testpaths = ["tests", "packages"]
 addopts = ["--import-mode=importlib"]
 pythonpath = [".", "packages/nanoapp-core/tests", "packages/nanoapp-sdk/tests"]

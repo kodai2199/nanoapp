@@ -1562,10 +1562,11 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
         from tools.fakes import run as run_fake
 
         name = step[5:]
-        folder = Path(tempfile.mkdtemp(prefix="nanoapp-shots-"))
-        (folder / "pulses.csv").write_bytes(run_fake.PULSE_CSV)
-        run.chooseFile(name, str(folder / "pulses.csv"))
-        _wait(lambda: run.files.get(name) is not None, "the file was not read")
+        with tempfile.TemporaryDirectory(prefix="nanoapp-shots-") as folder:
+            chosen = Path(folder) / "pulses.csv"
+            chosen.write_bytes(run_fake.PULSE_CSV)
+            run.chooseFile(name, str(chosen))
+            _wait(lambda: run.files.get(name) is not None, "the file was not read")
         _wait(
             lambda: run.values.get("column") == "Vg", "the file's fields did not come"
         )

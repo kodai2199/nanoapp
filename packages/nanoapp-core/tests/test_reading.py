@@ -834,3 +834,25 @@ def test_a_loaded_plugin_is_found_in_no_folder_given(opened, tmp_path):
     folders = plugin_folders(tmp_path / "settings", None)
     home.rename(tmp_path / "gone")
     assert [p.folder for p in plugins.find(folders)] == [copies.shown(home).copy.folder]
+
+
+def test_until_it_has_started_every_plugin_is_still_to_be_read(app, home):
+    """An opening of the instruments waits for this: old environments may still be moving."""
+    reader = Reader(app, lambda: [home], lambda _: None, **HOW)
+    try:
+        assert reader.pending(home) == "reading"
+    finally:
+        reader.close()
+
+
+def test_a_start_that_fails_leaves_nothing_to_wait_for(app, home):
+    def homes():
+        raise OSError("gone")
+
+    reader = Reader(app, homes, lambda _: None, **HOW)
+    try:
+        with pytest.raises(OSError):
+            reader.start()
+        assert reader.pending(home) == ""
+    finally:
+        reader.close()

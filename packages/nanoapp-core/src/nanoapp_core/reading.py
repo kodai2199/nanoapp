@@ -239,6 +239,8 @@ def _attempt(
             return Shown(None, Problem("manifest", facts))
         try:
             if not environments.is_current(copy.folder):
+                if progress:  # from here it is "preparing": uv may take minutes
+                    progress(environments.Progress("resolving"))
                 environments.lock(plugin, home, stop=stop, **env)
                 copy = _take(copies, home)  # with its uv.lock
                 environments.prepare(plugin, copy, stop=stop, progress=progress, **env)
@@ -326,14 +328,13 @@ class Reader:
             if self._started or self._closed:
                 return
             self._started = True
-        homes = [resolved(home) for home in self._homes()]
-        # each takes its place before any is read: of two with one name the first listed wins,
-        # whichever reading ends first
-        for home in homes:
-            copying.show(home, copying.unread(home))
-        for home in homes:
-            self.read(home)
-        self._begun = True
+        try:
+            # `read` shows each as unread before the next: of two with one name the first
+            # listed wins, whichever reading ends first
+            for home in self._homes():
+                self.read(home)
+        finally:  # also when it fails: nothing is left "to be read" for the opening to wait on
+            self._begun = True
 
     def read(self, home: Path) -> None:
         """Read the plugin in `home`, unless it is loaded or being read."""

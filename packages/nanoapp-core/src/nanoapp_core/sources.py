@@ -258,7 +258,7 @@ def remove(
 ) -> None:
     """Move a plugin of ``<settings>/plugins`` to the trash (``trash`` says whether it worked)
     and drop its record: a Git clone, or one the user made or put there. Where a link stands
-    there, the link goes and never its target.
+    there, the link alone is removed, never its target.
 
     The record decides what is trashed, not ``source``: a folder added from elsewhere is
     only ever forgotten.
@@ -272,14 +272,21 @@ def remove(
         paths = _own(settings, source.path, recorded, shipped)
     _refuse_in_use(source.path, in_use)
     for path in paths:
-        if path.is_junction():  # only the junction itself, whatever a trash would take
-            os.rmdir(path)
-        elif os.path.lexists(path):
+        if path.is_symlink() or path.is_junction():
+            _unlink(path)  # never through a trash, which might take what it leads to
+        elif path.exists():
             done, detail = trash(path)
             if not done:
                 raise SourceError("trash-failed", detail or f"Could not trash {path}.")
     if recorded is not None:
         _drop(settings, source)
+
+
+def _unlink(link: Path) -> None:
+    try:
+        os.unlink(link)
+    except OSError as error:
+        raise SourceError("trash-failed", error.strerror or str(error)) from error
 
 
 def entries_to(settings: Path, folder: Path) -> list[Path]:

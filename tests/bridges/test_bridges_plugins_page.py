@@ -4,8 +4,10 @@ removal and what each row says, through the real bridges and reader."""
 # ruff: noqa: F811 - the fixtures of test_bridges_authors
 import errno
 import os
+import subprocess
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -19,6 +21,8 @@ from nanoapp.bridges import plugins as plugins_bridge
 
 from tests.bridges.test_bridges_authors import App, app, offline, ready  # noqa: F401
 from tests.bridges.test_bridges_authors import created, edit
+from tests.bridges.test_bridges_wiring import item
+from tests.plugins_support import git
 from tests.bridges_support import until
 
 pytestmark = [needs_uv, pytest.mark.usefixtures("fresh")]
@@ -49,10 +53,6 @@ def tree(*roots: Path) -> dict[str, bytes | str]:
     return found
 
 
-def item(app: App, name: str) -> dict:
-    return next((i for i in app.made.plugins.items if i["name"] == name), {})
-
-
 def install(app: App, example: str, name: str) -> Path:
     """Through the dialog, and read."""
     page = app.made.plugins
@@ -65,7 +65,7 @@ def install(app: App, example: str, name: str) -> Path:
     return path
 
 
-def refusals(app: App) -> list[str]:
+def refusals(app: App) -> str:
     return app.made.plugins.message.get("code", "")
 
 
@@ -238,6 +238,9 @@ def test_a_folder_added_from_elsewhere_is_only_forgotten(
     until(lambda: not page.busy, what="refused")
     assert refusals(app) == "not-git" and item(app, "far")["sourceKind"] == "folder"
     page.forget(str(far))
+    page.remove(str(app.plugins))  # nor the plugins folder itself
+    until(lambda: not page.busy, what="refused")
+    assert refusals(app) == "not-found" and app.plugins.is_dir()
     assert not item(app, "far") and trashed == [] and tree(far.parent) == before
 
 
@@ -255,7 +258,7 @@ def test_of_a_link_the_link_goes(app: App, tmp_path: Path, trashed: list) -> Non
     page.remove(item(app, "far")["path"])
     until(lambda: not page.busy, what="removed")
     assert not item(app, "far") and tree(far.parent) == before
-    assert [p.name for p in trashed] == ["0-far"] and trashed[0].is_symlink()
+    assert not (app.plugins / "far").is_symlink() and trashed == []
 
 
 def test_a_driver_installed_while_open_waits_for_a_refresh(app: App) -> None:
@@ -274,3 +277,36 @@ def test_a_driver_installed_while_open_waits_for_a_refresh(app: App) -> None:
         lambda: app.made.instruments.active and not item(app, "second")["needsRefresh"],
         what="opened again",
     )
+
+
+def test_a_git_driver_prepared_or_updated_while_open_waits(
+    app: App, tmp_path: Path
+) -> None:
+    repo = created("pretend-meter", "Meter", tmp_path)
+    python = [sys.executable, "-m", "nanoapp_sdk", "sync"]
+    subprocess.run(python, cwd=repo, check=True, capture_output=True)
+    environments.lock("meter", repo)  # a Git plugin brings its own lock file
+    git(repo, "init", "-q")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "one")
+    git(repo, "tag", "v1")
+    app.start()
+    app.open_project()
+    page = app.made.plugins
+
+    def job(start: Callable[[], None], waits: bool) -> None:
+        start()
+        until(lambda: not page.busy, timeout=60, what="the job")
+        until(lambda: item(app, "meter")["needsRefresh"] is waits, what=f"{waits}")
+
+    job(lambda: page.addGit(repo.as_uri(), ""), False)  # to prepare: its next step
+    job(lambda: page.prepare(item(app, "meter")["path"]), True)
+    app.made.instruments.reload()
+    until(
+        lambda: app.made.instruments.active and not item(app, "meter")["needsRefresh"],
+        what="opened again",
+    )
+    edit(repo / "pretend_meter.py", "import", "# two\nimport")
+    git(repo, "commit", "-qam", "two")
+    git(repo, "tag", "v2")
+    job(lambda: page.update(item(app, "meter")["path"]), True)

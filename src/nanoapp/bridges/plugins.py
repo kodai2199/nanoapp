@@ -18,7 +18,7 @@ import shutil
 import stat
 import threading
 from datetime import date
-from collections.abc import Callable, Collection
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -193,8 +193,8 @@ class Plugins(Bridge):
             {"id": e.id, "kind": e.kind, "name": e.name, "sentence": dict(e.sentence)}
             for e in making.EXAMPLES
         ]
-        # folders of drivers updated while the instruments were open
-        self._updated: set[str] = set()
+        # drivers updated or first prepared while the instruments were open
+        self._stale: set[str] = set()
         instruments.activeChanged.connect(self._instruments_changed)
         self.refusedProblem.connect(self._remember)
         clear_incoming(context.folders.settings)  # an add that was cut short by a quit
@@ -212,11 +212,8 @@ class Plugins(Bridge):
         )
         records = [(resolved(record.path), record) for record in sources.read(settings)]
         hidden = {where for where, record in records if record.hidden}
-        authors = self._authors
-        theirs = {resolved(h) for h in authors.homes()} if authors else set()
-        opened = self._hub.opened_plugins()
         found = [
-            self._item(p, records, shipped, theirs, opened)
+            self._item(p, records, shipped)
             for p in plugins.find(folders, hidden=hidden)
         ]
         found.sort(key=lambda item: (item["label"].casefold(), item["path"]))
@@ -231,8 +228,6 @@ class Plugins(Bridge):
         plugin: plugins.Plugin,
         records: list[tuple[Path, Source]],
         shipped: Path | None,
-        theirs: set[Path],
-        opened: Collection[plugins.Plugin],
     ) -> dict[str, Any]:
         home = plugin.home or plugin.folder  # an author's own folder, never the copy
         folder = resolved(home)
@@ -244,7 +239,7 @@ class Plugins(Bridge):
             kind = record.kind
         else:
             kind = self._kind_of(folder, shipped)
-        author = shown is not None or folder in theirs
+        author = shown is not None
         reading = self._authors.state(path) if author and self._authors else ""
         hidden = bool(record is not None and record.hidden)
         failure: dict[str, Any] = {}
@@ -257,11 +252,12 @@ class Plugins(Bridge):
             failure = said(self._failed[path])
         else:
             env = "to-prepare"
+        waits = not hidden and self._waits(plugin, path, env)
         return {
             "name": plugin.name,
             "author": author,
             "reading": reading,
-            "needsRefresh": not hidden and self._waits(plugin, path, opened),
+            "needsRefresh": waits,
             # it never loaded: it can be read again
             "again": unread is not None and unread.code != "plugin-reading",
             "label": _label(plugin.name),
@@ -295,14 +291,18 @@ class Plugins(Bridge):
             return "user"
         return "folder"
 
-    def _waits(
-        self, plugin: plugins.Plugin, path: str, opened: Collection[plugins.Plugin]
-    ) -> bool:
-        """Whether the open instruments do not have the driver of `plugin` as it is now."""
+    def _waits(self, plugin: plugins.Plugin, path: str, env: str) -> bool:
+        """Whether the open instruments do not have the driver of `plugin` as it is now. One
+        with no environment yet waits from the moment it gets one."""
         if not self._instruments.active or plugin.problem is not None:
             return False
         if not any(entry.kind == "driver" for entry in plugin.entries):
             return False
+        if env != "ready":
+            if env != "preparing":  # a build of one they already have changes nothing
+                self._stale.add(path)
+            return False
+        opened = self._hub.opened_plugins()
         had = next(
             (p for p in opened if p.name == plugin.name and p.problem is None), None
         )
@@ -310,12 +310,12 @@ class Plugins(Bridge):
             had is None
             or resolved(had.folder) != resolved(plugin.folder)  # read anew: a new copy
             or (not plugin.code and had.entries != plugin.entries)
-            or path in self._updated
+            or path in self._stale
         )
 
     def _instruments_changed(self) -> None:
         if not self._instruments.active:
-            self._updated.clear()
+            self._stale.clear()
         self.follow()
 
     @staticmethod
@@ -463,7 +463,8 @@ class Plugins(Bridge):
     @action("nameProblem", str, result="QVariantMap", nothing={})
     def nameProblem(self, name: str) -> dict[str, Any]:
         """Asked at each key, so of the list as it is."""
-        return said(making.check_name(name, self._own_folder(), self._listed_names()))
+        taken = [item["name"] for item in self.items]
+        return said(making.check_name(name, self._own_folder(), taken))
 
     @action("folderFor", str, result=str, nothing="")
     def folderFor(self, name: str) -> str:
@@ -681,7 +682,7 @@ class Plugins(Bridge):
             self._failed.pop(str(folder), None)
             self.replaced.emit(str(folder))  # also when the new code cannot be prepared
             if self._instruments.active:
-                self._updated.add(str(folder))
+                self._stale.add(str(folder))
             if problem is None:
                 self._changed("update", str(folder))
                 return
@@ -702,7 +703,8 @@ class Plugins(Bridge):
         if item is None:
             refuse("not-found", what="plugin")
         # an author's plugin is prepared by reading it, never built in its own folder
-        if item["author"] and self._authors and (item["again"] or not item["problem"]):
+        read = item["again"] or (item["author"] and not item["problem"])
+        if read and self._authors is not None:
             self._authors.read(item["path"])
             self._reload()
             return

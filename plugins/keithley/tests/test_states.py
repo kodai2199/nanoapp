@@ -803,6 +803,63 @@ def test_a_shorted_device_reads_zero_and_the_next_walk_starts_at_the_level(
     assert seen[-1] == 8.5 and min(seen) == 8.0
 
 
+@pytest.mark.parametrize("way", ["end", "zero", "stop", "death"])
+@pytest.mark.parametrize("hand,shorted", [(2.0, False), (12.0, False), (8.0, True)])
+@pytest.mark.parametrize("kind", ["DCMeter", "SourceMeter"])
+@pytest.mark.parametrize("model", MODELS)
+def test_a_way_down_starts_from_the_level_the_instrument_is_programmed_to(
+    connect, monkeypatch, model, kind, hand, shorted, way
+):
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    assert press(meter, channel, 8.0, kind, **STEPS)[0] is None
+    fake.level[channel] = hand  # at the panel
+    if shorted:  # 0 V at the terminals, whatever is programmed
+        monkeypatch.setattr(meter, "_read", lambda channel: (0.0, 1e-6))
+    seen = levels(fake, channel)
+    if way == "end":
+        meter.live[0]._safe(Safe.from_json({"run": 1}))
+    elif way == "death":
+        meter.live[0]._end_of_input()
+    else:
+        press(meter, channel, 0.0, kind, way == "stop", **STEPS)
+    assert (max(seen), seen[-1]) == (hand, 0.0)
+    assert largest_move(seen) <= 0.5
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_mute_instrument_costs_one_more_time_out_at_a_runs_end(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 8.0, "SourceMeter", **STEPS)
+    asked = []
+
+    def silent(command):
+        asked.append(command)
+        raise OSError("no reply")
+
+    fake.query = silent
+    meter.live[0]._safe(Safe.from_json({"run": 1}))
+    assert fake.level[channel] == 0.0
+    assert len(asked) == 1, asked  # the level's question, and no other
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_runs_end_writes_nothing_to_a_current_source_switched_on_since(
+    connect, model
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 8.0, "SourceMeter", **STEPS)
+    fake.ilevel[channel] = 1e-3
+    fake.preset(channel, on=True, func="CURR", level=8.0)  # at the panel
+    before = len(fake.writes)
+    reply = meter.live[0]._safe(Safe.from_json({"run": 1}))
+    assert fake.writes[before:] == []
+    assert "sourcing current" in reply["results"]["m"]
+
+
 class Faulty:
     """Fails some of the instrument's lines, and notes each move of a live voltage output."""
 
@@ -915,10 +972,13 @@ def one_action(random, meter, fake, link, channel):
         # a 2400 switched off by hand is switched on by the reading of an app that dies
         byhand = link.touched and action == "death"
         assert was or byhand or not fake.output[channel], "a way down switched it on"
-        assert link.touched or not link.raised, "a way down went up"
-    if faults not in ("mute", "readings") and not link.touched:
-        # one that cannot be read may be sent its zero directly, and one a hand has moved
-        # may be walked from what was asked last
+        # a way down asks the level first: where it answers, a hand's change is no excuse
+        asked = faults in ("none", "readings")
+        assert (link.touched and not asked) or not link.raised, "a way down went up"
+    asked = action in ("zero", "stop", "death") and faults in ("none", "readings")
+    if asked or (faults not in ("mute", "readings") and not link.touched):
+        # one that cannot be read may be sent its zero directly, and one a hand moved
+        # may be walked from what was asked of it last, when it cannot say its level
         assert max(link.moves, default=0.0) <= 0.5 + 1e-9, "a jump"
     if faults == "none" and action in ("zero", "stop", "set"):  # it was read
         link.touched = False

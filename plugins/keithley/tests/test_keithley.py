@@ -503,7 +503,8 @@ def test_output_check_off_goes_on(connect, model):
     # the state is asked while the output is off, never again per reading once it is on
     after = fake.all_lines()[before:]
     on = next(i for i, t in enumerate(after) if "OUTP ON" in t or "OUTPUT_ON" in t)
-    assert not any(asked in t for t in after[on:])
+    read = max(i for i, t in enumerate(after) if ":READ?" in t or "measure.v" in t)
+    assert not any(asked in t for t in after[on:read])  # the run's end asks once more
 
 
 # --- what a walk finds: the level of an output that is off is not at its terminals -------------

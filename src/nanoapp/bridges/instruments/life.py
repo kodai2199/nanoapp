@@ -338,7 +338,7 @@ class Life:
         """The close is over: the instruments are gone, the pending change is made, and a close that
         left channels unsafe (or failed) is said once, afterwards."""
         reopens = isinstance(self._pending, Reopen)
-        if reopens and entries and not any(e["channel"] for e in entries):
+        if reopens and entries and not any(e["role"] or e["channel"] for e in entries):
             # nothing is known and the fresh instruments will know less: name every channel
             entries = _connected_entries(self._ports.view()) or entries
         self._live = None

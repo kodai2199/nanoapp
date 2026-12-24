@@ -154,7 +154,11 @@ Item {
                         visible: root.win.inProject && root.win.instrumentsMessage !== ""
                         text: root.win.instrumentsMessage
                         actionLabel: qsTr("Close")
-                        onAction: root.win.instrumentsMessage = ""
+                        onAction: {
+                            if (root.win.message === root.win.instrumentsMessage)
+                                root.win.message = ""  // read: not shown again outside the project
+                            root.win.instrumentsMessage = ""
+                        }
                         Layout.fillWidth: true
                     }
 

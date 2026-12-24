@@ -229,7 +229,7 @@ def _leave_said(entries: list[dict[str, Any]]) -> dict[str, Any]:
     channels = [
         f"{entry['role']} {entry['channel']}".strip()
         for entry in entries
-        if entry["channel"]
+        if entry["role"] or entry["channel"]
     ]
     if channels:
         return said(Problem("close-unconfirmed", {"channels": channels}))

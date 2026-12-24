@@ -27,7 +27,10 @@ def test_two_presses_start_nothing_that_was_never_on_screen(
         spec = ExperimentSpec.from_data(
             {"entry": "mod:exp", "kind": "experiment", "name": "x", "confirm": True}
         )
-    control.specs[ref] = dataclasses.replace(spec, confirm=True)
+    (offer,) = [o for o in control.offers() if o.ref == ref]
+    control.specs[ref] = dataclasses.replace(
+        spec, confirm=True, parameters=offer.parameters
+    )
     control.confirm_lines = ["gate up to 1 V"]
     run.setName("a")
     queue.add()

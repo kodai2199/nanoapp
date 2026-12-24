@@ -1,4 +1,4 @@
-"""A queue row is the run's own copy's (M10 R15): its labels, units and "edited since"."""
+"""A waiting run whose experiment left its plugin."""
 
 from typing import Any
 
@@ -28,7 +28,7 @@ def queued(page: Page, queue: Any) -> None:  # noqa: F811
     until(lambda: queue.waiting == waiting + 1, what="the entry waiting")
 
 
-def test_a_gone_experiment_keeps_the_entry_and_says_edited(
+def test_a_gone_experiment_keeps_the_entry(
     page: Page,  # noqa: F811
     real_queue_set: QueueSet,
 ) -> None:
@@ -42,4 +42,3 @@ def test_a_gone_experiment_keeps_the_entry_and_says_edited(
     queue.edit(queue.entries[0]["id"])
     assert [code for _, code, _ in seen] == ["unknown-experiment"]
     assert queue.waiting == 1
-    until(lambda: queue.entries[0]["edited"], what="edited since")

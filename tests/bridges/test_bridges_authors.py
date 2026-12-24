@@ -567,3 +567,12 @@ def test_the_apps_own_start_and_close_leave_no_copy(tmp_path: Path) -> None:
         timeout=120,
     )
     assert done.returncode == 0, done.stderr[-3000:]
+
+
+def test_refresh_reads_a_folder_put_in_by_hand(app: App) -> None:
+    app.start()
+    app.open_project()
+    app.plugins.mkdir(parents=True, exist_ok=True)
+    created("iv-curve", "Mine", app.plugins)
+    app.made.experiments.reload()
+    app.offer("mine", ready)

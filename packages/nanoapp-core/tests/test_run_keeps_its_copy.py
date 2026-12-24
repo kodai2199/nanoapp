@@ -1,11 +1,10 @@
-"""A run keeps the copy the form showed (M10 R15, R18, R20, R23): real uv, offline, real
+"""A run of an author's plugin, also one replaced through Settings (M10 R18, R20): real uv, offline, real
 workers, a file source meter; every wait is for an event."""
 
 import dataclasses
 import json
 import shutil
 import threading
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -14,14 +13,16 @@ from nanoapp_core.copies import Copies, Shown
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.reading import read
-from nanoapp_core.runcontrol import Request, RunControl
+from nanoapp_core.runcontrol import Described, Request, RunControl
 from nanoapp_core.runner import RunSettings, SaveTo
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.table import read_points
+from nanoapp_sdk.problem import Problem
 
 from core_support import live as support
 from core_support.copies import fresh, write  # noqa: F401
 from core_support.envs import make_thing, needs_uv
+from core_support.queue_requests import hold
 from core_support.runcontrol_rig import FakeAwake, Watch
 from core_support.saving import USER
 
@@ -75,7 +76,7 @@ class Author:
         self.save({**files, "exp.py": code()})
 
     def save(self, files=(), thing=None) -> Shown:
-        """Write, read and show, as the watcher does."""
+        """The plugin replaced, as Settings does it: written, read and shown in a new copy."""
         self.thing = thing or self.thing
         text = project(self.thing, self.entries)
         write(self.home, {"pyproject.toml": text, **dict(files)})
@@ -85,8 +86,7 @@ class Author:
 
 
 @pytest.fixture
-def app(tmp_path, monkeypatch):
-    monkeypatch.setattr(reading, "_outcomes", {})
+def app(tmp_path):
     made = Copies(tmp_path / "data")
     yield made
     made.close()
@@ -166,8 +166,19 @@ def station(make_rig, tmp_path):
         one.rc.close()
 
 
-def request(offer, role="source", **values) -> Request:
-    return Request(offer.ref, values, roles={role: Pick("m:a")}, copy=offer.copy)
+def request(offer, **values) -> Request:
+    return Request(offer.ref, values, roles={"source": Pick("m:a")})
+
+
+def typed(station, offer, **values) -> Request:
+    """`request` as a form filled from `offer` makes it: with what it was typed under."""
+    roles = station.rc.spec(REF).roles
+    described = Described(offer.name, offer.parameters, offer.in_name, roles)
+    return dataclasses.replace(request(offer, **values), described=described)
+
+
+def codes(station, asked) -> list[str]:
+    return [p.code for p in station.rc.check(asked)[2]]
 
 
 def record(result) -> dict:
@@ -181,31 +192,76 @@ def row(result) -> tuple[float, float]:
     return x, dep
 
 
-def test_queued_runs_use_the_old_code_and_packages(app, station, queued, tmp_path):
+@pytest.mark.parametrize("unit", ["V", "mV"])
+def test_a_waiting_run_of_a_replaced_plugin(app, station, queued, tmp_path, unit):
+    """Its numbers typed in V run the new code only while it reads them in V."""
     author = Author(tmp_path, app)
     b = station(tmp_path / "mine")
-    old = b.offer()
     queue = queued(b)
-    entries = [queue.add(request(old)), queue.add(request(old, start=2))]
-    assert [e.confirmation for e in entries] == [("first",), ("first",)]
-    # the loop, the summary, a parameter and a dependency
-    author.save(
-        {"exp.py": code(20, "second", extra=', stop: float = Param(2.0, unit="V")')},
-        thing=make_thing(tmp_path, "thing", "2.0"),
-    )
-    new = b.offer()
-    assert new.copy != old.copy
-    assert [p.name for p in new.parameters] == ["start", "stop"]
+    queue.add(request(b.offer(), start=2))
+    author.save({"exp.py": code(20, unit=unit)})  # the same summary
     queue.run()
-    first, second = b.results(2)
-    assert queue.view().held is None
-    assert [row(first), row(second)] == [(11.0, 1.0), (12.0, 1.0)]
-    assert record(first)["made_by"]["code"] == copies.copy_of(old.copy).code
-    assert record(second)["made_by"]["code"] == copies.copy_of(old.copy).code
-    assert row(b.run(request(new))) == (21.0, 2.0)
+    if unit == "V":
+        assert row(b.results(1)[0])[0] == 22.0
+    else:
+        assert queue.view().held == hold(problems={"": Problem("entry-changed")})
+        assert b.ended == []
 
 
-def test_reading_between_check_and_start(app, station, tmp_path, monkeypatch):
+@pytest.mark.parametrize("broken", [False, True])
+def test_waiting_runs_keep_the_code_and_packages_that_were_read(
+    app, station, queued, tmp_path, broken
+):
+    """An edit on disk while runs wait, also one that cannot be read: nothing looks at it."""
+    author = Author(tmp_path, app)
+    b = station(tmp_path / "mine")
+    queue = queued(b)
+    old = copies.copy_of(b.offer().folder).code
+    for start in (1, 2):
+        queue.add(request(b.offer(), start=start))
+    other = make_thing(tmp_path / "other", "thing", "2.0")
+    new = code(20, "second", extra=", more: int = Param(1)")
+    write(
+        author.home,
+        {
+            "pyproject.toml": project(other),
+            "exp.py": "def (" if broken else new,
+        },
+    )
+    queue.run()
+    done = b.results(2)
+    assert [row(r) for r in done] == [(11.0, 1.0), (12.0, 1.0)]
+    assert [record(r)["made_by"]["code"] for r in done] == [old, old]
+
+
+@pytest.mark.parametrize("plain_folder", [False, True])
+def test_numbers_typed_under_another_unit_do_not_start(
+    app, station, tmp_path, plain_folder
+):
+    """Also a folder that is not copied and was changed on disk. Typing them again, from
+    what the plugin says now, cures it."""
+    author = Author(tmp_path, app)
+    if plain_folder:
+        home = plain(tmp_path, copies.shown(author.home).copy.folder)
+        copies.forget(author.home)
+        b = station(tmp_path / "plain")
+    else:
+        b = station(tmp_path / "mine")
+    asked = typed(b, b.offer(), start=500)
+    if plain_folder:
+        edited(home, "pyproject.toml", '"V"', '"mV"')
+        edited(home, "exp.py", 'unit="V"', 'unit="mV"')
+    else:
+        author.save({"exp.py": code(unit="mV")})
+    assert codes(b, asked) == ["form-outdated"]
+    with pytest.raises(RunRefused):
+        b.rc.start(asked)
+    assert b.ended == []
+    assert codes(b, typed(b, b.offer(), start=5)) == []
+
+
+def test_replaced_between_check_and_start(app, station, tmp_path, monkeypatch):
+    """The start looks the plugin up once: check, lend and run have the same one."""
     author = Author(tmp_path, app)
     b = station(tmp_path / "mine")
     old = b.offer()
@@ -218,74 +274,22 @@ def test_reading_between_check_and_start(app, station, tmp_path, monkeypatch):
     monkeypatch.setattr(channels, "bind_scope", saved_now)
     result = b.run(request(old))
     assert row(result)[0] == 11.0
-    assert record(result)["made_by"]["code"] == copies.copy_of(old.copy).code
+    assert record(result)["made_by"]["code"] == copies.copy_of(old.folder).code
 
 
-def test_no_look_in_the_folders_once_requested(
-    app, station, queued, tmp_path, monkeypatch
+def test_confirm_plan_and_form_ask_the_new_code_of_a_replaced_plugin(
+    app, station, tmp_path
 ):
-    author = Author(tmp_path, app)
-    b = station(tmp_path / "mine")
-    asked = request(b.offer())
-    author.save({"exp.py": code(20, "second")})
-
-    def forbidden(*args, **kwargs):
-        raise AssertionError("looked the plugin up in the folders")
-
-    monkeypatch.setattr(plugins, "find", forbidden)
-    assert b.rc.check(asked)[1:] == ({}, ())
-    kept = {"source": Pick("m:a", at_end="keep")}  # its driver is asked too
-    assert b.rc.check(dataclasses.replace(asked, roles=kept))[1:] == ({}, ())
-    assert b.rc.form(asked).ok
-    assert b.rc.confirm(asked).lines == ("first",)
-    assert b.rc.plan(asked).error is None
-    assert b.rc.spec(REF, asked.copy).name == "Demo first"
-    assert "demo-first" in b.rc.folder_name(asked)
-    queue = queued(b)
-    entry = queue.add(asked)
-    assert entry.title == "Demo first"
-    assert queue.view().entries[0].title == "Demo first"
-    queue.run()
-    assert row(b.results(1)[0])[0] == 11.0
-
-
-def test_confirm_and_plan_ask_the_pinned_copy(app, station, tmp_path):
     author = Author(tmp_path, app)
     planned = ', plan=lambda form: {{"source": [{}]}}'
     author.save({"exp.py": code(hooks=planned.format(1.0))})
     b = station(tmp_path / "mine")
-    old = b.offer()
-    assert b.rc.confirm(request(old)).lines == ("first",)
+    asked = request(b.offer())
+    assert b.rc.confirm(asked).lines == ("first",)
     author.save({"exp.py": code(20, "second", hooks=planned.format(2.0))})
-    new = b.offer()
-    for offer, line in ((new, "second"), (old, "first"), (new, "second")):
-        assert b.rc.confirm(request(offer)).lines == (line,)
-        level = 1.0 if offer is old else 2.0
-        assert b.rc.plan(request(offer)).levels == {"source": (level,)}
-        assert b.rc.form(request(offer)).ok
-    # the queue asks about the old copy while a form asks about the new one
-    with ThreadPoolExecutor(4) as pool:
-        asked = pool.map(lambda o: b.rc.confirm(request(o)).lines, [old, new] * 4)
-        assert list(asked) == [("first",), ("second",)] * 4
-
-
-def test_queue_runs_while_the_newest_save_is_broken(app, station, queued, tmp_path):
-    author = Author(tmp_path, app)
-    b = station(tmp_path / "mine")
-    old = b.offer()
-    queue = queued(b)
-    queue.add(request(old))
-    shown = author.save({"exp.py": "def ("})
-    broken = b.offer()
-    assert shown.problem is not None and shown.problem in broken.blockers
-    assert broken.copy == old.copy and broken.parameters == old.parameters
-    (found,) = plugins.find([tmp_path / "mine"])
-    assert found.newer == shown.problem and found.problem is None
-    # the manifest file itself broken: the plugin stays listed
-    write(author.home, {"pyproject.toml": "[tool"})
-    assert b.offer().copy == old.copy
-    queue.run()
-    assert row(b.results(1)[0])[0] == 11.0
+    assert b.rc.confirm(asked).lines == ("second",)
+    assert b.rc.plan(asked).levels == {"source": (2.0,)}
+    assert b.rc.form(asked).ok
 
 
 def test_not_read_yet(app, tmp_path):
@@ -296,50 +300,6 @@ def test_not_read_yet(app, tmp_path):
     assert found.problem.code == "plugin-reading" and found.entries == ()
 
 
-def test_renamed_role_runs_from_the_old_copy(app, station, queued, tmp_path):
-    author = Author(tmp_path, app)
-    b = station(tmp_path / "mine")
-    queue = queued(b)
-    queue.add(request(b.offer()))
-    author.save({"exp.py": code(20, "second", role="smu")})
-    new = b.offer()
-    decls = b.rc.spec(REF, new.copy).roles
-    b.rig.live.channels.bind_scope(REF, {"smu": "m:a"}, decls)  # the new form's page
-    queue.add(request(new, role="smu"))
-    queue.run()
-    assert [row(result)[0] for result in b.results(2)] == [11.0, 21.0]
-    assert queue.view().held is None
-
-
-def test_close_finds_the_worker_another_copy_waits_for(app, station, tmp_path):
-    author = Author(tmp_path, app)
-    b = station(tmp_path / "mine")
-    old = b.offer()
-    b.rc.confirm(request(old))
-    forms = b.rc._forms
-    ((pid,), (slot,)) = forms.pids(), forms._slots.values()
-    author.save({"exp.py": code(20, "second")})
-    new, lock, reached = b.offer(), slot.held.lock, threading.Event()
-
-    class Watched:
-        def __enter__(self):
-            reached.set()
-            lock.acquire()
-
-        def __exit__(self, *exc):
-            lock.release()
-
-    with lock:  # a call on the old copy is in flight
-        slot.held.lock = Watched()
-        asking = threading.Thread(target=b.rc.confirm, args=(request(new),))
-        asking.start()
-        assert reached.wait(WAIT)
-        assert forms.pids() == [pid]
-        forms.close()
-    asking.join(WAIT)
-    assert not asking.is_alive() and forms.pids() == []
-
-
 def test_a_plugin_made_after_the_instruments_opened(app, station, tmp_path):
     (tmp_path / "mine").mkdir()
     b = station(tmp_path / "mine")
@@ -348,7 +308,10 @@ def test_a_plugin_made_after_the_instruments_opened(app, station, tmp_path):
 
 
 @pytest.mark.parametrize("had, has", [(True, True), (True, False), (False, True)])
-def test_driver_plugin_from_another_opening_refused(app, station, tmp_path, had, has):
+def test_driver_plugin_from_another_opening_refused(
+    app, station, tmp_path, monkeypatch, had, has
+):
+    """The open instruments hold the old driver: refused before anything is lent."""
     author = Author(tmp_path, app, driver=had)
     b = station(tmp_path / "mine", driver="plug" if had else "file-source-meter")
     old = b.offer()
@@ -356,11 +319,13 @@ def test_driver_plugin_from_another_opening_refused(app, station, tmp_path, had,
         shutil.copy(DRIVER, author.home / "meter.py")
     author.entries = ["exp:demo", "meter:FileSourceMeter"][: 2 if has else 1]
     author.save({"exp.py": code(20, "second")})
-    new = b.offer()
-    assert new.copy != old.copy
-    assert "plugin-reading" in [p.code for p in b.rc.check(request(new))[2]]
-    if had:  # what the instruments were opened with still runs
-        assert row(b.run(request(old)))[0] == 11.0
+    assert b.offer().folder != old.folder
+    asked = request(b.offer())
+    assert codes(b, asked) == ["driver-replaced"]
+    monkeypatch.setattr(b.rig.live.loans, "lend", None)  # not reached
+    with pytest.raises(RunRefused) as refused:
+        b.rc.start(asked)
+    assert [p.code for p in refused.value.blockers] == ["driver-replaced"]
 
 
 def test_record_names_code_and_drivers(app, station, tmp_path):
@@ -401,7 +366,6 @@ def test_plugins_without_copies_unchanged(app, station, tmp_path):
     copies.forget(author.home)
     b = station(tmp_path / "plain")
     offer = b.offer()
-    assert offer.copy is None
     result = record(b.run(request(offer)))
     assert "code" not in result["made_by"]
     (meter,) = result["source"]["bench"]["instruments"]
@@ -432,12 +396,10 @@ def test_record_names_an_updated_driver_that_is_not_copied(app, station, tmp_pat
 def test_another_plugin_of_the_drivers_name_refused(app, station, tmp_path):
     author = Author(tmp_path, app, driver=True)
     b = station(tmp_path / "mine", tmp_path / "plain", driver="plug")
-    plain(tmp_path, b.offer().copy)
+    plain(tmp_path, b.offer().folder)
     shutil.rmtree(author.home)
     copies.forget(author.home)
-    offer = b.offer()
-    assert offer.copy is None
-    assert "plugin-reading" in [p.code for p in b.rc.check(request(offer))[2]]
+    assert codes(b, request(b.offer())) == ["driver-replaced"]
 
 
 def test_driver_row_of_another_plugin_has_no_code(app, station, tmp_path):
@@ -463,26 +425,6 @@ def test_no_series_over_a_field_of_two_units(app, station, queued, tmp_path):
     assert [e.id for e in queue.view().entries] == ids
 
 
-def test_a_call_whose_worker_another_copy_took(app, station, tmp_path, monkeypatch):
-    author = Author(tmp_path, app)
-    b = station(tmp_path / "mine")
-    old = b.offer()
-    author.save({"exp.py": code(20, "second")})
-    new, forms, taken = b.offer(), b.rc._forms, []
-    real = forms._worker
-
-    def worker(key, plugin, entry):
-        held = real(key, plugin, entry)
-        if plugin.folder == old.copy and not taken:  # before this call's turn
-            taken.append(b.rc.confirm(request(new)).lines)
-        return held
-
-    monkeypatch.setattr(forms, "_worker", worker)
-    result = b.rc.confirm(request(old))
-    assert (result.lines, result.error) == (("first",), None)
-    assert taken == [("second",)]
-
-
 def test_the_layout_kept_for_a_problem_is_of_its_copy(app, station, tmp_path):
     author = Author(tmp_path, app)
     drawn = ', layout=lambda form: Layout({{"{}": "V"}})'
@@ -493,14 +435,6 @@ def test_the_layout_kept_for_a_problem_is_of_its_copy(app, station, tmp_path):
     author.save({"exp.py": code(20, "second", hooks=drawn.format("new"))})
     wrong = b.rc.form(request(b.offer(), start="x"))
     assert not wrong.ok and "old" not in str(wrong.layout)
-
-
-def test_a_newer_save_does_not_block_a_driver_plugin(app, station, tmp_path):
-    author = Author(tmp_path, app, driver=True)
-    b = station(tmp_path / "mine", driver="plug")
-    author.save({"exp.py": "def ("})
-    (found,) = plugins.find([tmp_path / "mine"])
-    assert found.newer is not None and found.newer not in b.offer().blockers
 
 
 def test_problems_name_the_authors_folder(app, tmp_path):
@@ -515,3 +449,41 @@ def test_problems_name_the_authors_folder(app, tmp_path):
     (found,) = plugins.find([tmp_path / "mine"])
     assert found.problem.code == "not-generated"
     assert found.problem.facts["folder"] == str(author.home)
+
+
+def test_a_changed_driver_folder_that_is_not_copied_is_refused(app, station, tmp_path):
+    """The open instruments hold the driver as it was declared then."""
+    author = Author(tmp_path, app, driver=True)
+    home = plain(tmp_path, copies.shown(author.home).copy.folder)
+    copies.forget(author.home)
+    b = station(tmp_path / "plain", driver="plug")
+    assert codes(b, request(b.offer())) == []
+    edited(home, "pyproject.toml", '"V"', '"mV"')
+    edited(home, "exp.py", 'unit="V"', 'unit="mV"')
+    assert codes(b, request(b.offer())) == ["driver-replaced"]
+
+
+@pytest.mark.parametrize("what", ["form-outdated", "driver-replaced"])
+def test_nothing_new_is_queued_that_cannot_start(app, station, queued, tmp_path, what):
+    """An entry the form gave back is not new: it goes back, to be held at its turn."""
+    author = Author(tmp_path, app, driver=what == "driver-replaced")
+    b = station(
+        tmp_path / "mine",
+        driver="plug" if what == "driver-replaced" else "file-source-meter",
+    )
+    queue = queued(b)
+    asked = typed(b, b.offer(), start=1)
+    first = queue.add(asked).id
+    author.save({"exp.py": code(20, unit="mV" if what == "form-outdated" else "V")})
+    if what == "driver-replaced":
+        asked = typed(b, b.offer(), start=1)
+    for add in (
+        lambda: queue.add(asked),
+        lambda: queue.add_series(asked, "start", "2, 3"),
+    ):
+        with pytest.raises(RunRefused) as refused:
+            add()
+        assert [p.code for p in refused.value.blockers] == [what]
+    assert [e.id for e in queue.view().entries] == [first]
+    queue.add(queue.take(first), back=True)
+    assert len(queue.view().entries) == 1

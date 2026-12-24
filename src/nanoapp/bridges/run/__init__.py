@@ -48,7 +48,6 @@ from nanoapp.bridges.run.fields import (
     _field,
     _Form,
     notes_of,
-    spec_of,
 )
 from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
@@ -218,6 +217,7 @@ class Run(Bridge):
             instruments_roles=lambda: self._instruments_roles(),
             form=lambda: self._form,
             offer=lambda: self._offer,
+            unlisted=lambda: self._edit.unlisted,
             request=self._edit.request,
             off_instruments=self._edit.picks.off_instruments,
             refresh_roles=self._edit.refresh_roles,
@@ -290,6 +290,7 @@ class Run(Bridge):
             request=self._edit.request,
             spec=lambda: self._spec(self._offer),
             offer=lambda: self._offer,
+            unlisted=lambda: self._edit.unlisted,
             view=self._view,
             launch=self.launch,
             refused=self._refuse,
@@ -403,7 +404,7 @@ class Run(Bridge):
         can = (
             self._check.form_ok
             and self._offer is not None
-            and self._offer.newer is None
+            and self._edit.unlisted is None
             and not (
                 self.view["busy"] or self.locked or self.confirming or self._start.going
             )
@@ -452,7 +453,7 @@ class Run(Bridge):
         return self._connections.rows() if self._connections is not None else []
 
     def _spec(self, offer: Offer | None) -> ExperimentSpec | None:
-        return spec_of(self._experiments, offer) if offer is not None else None
+        return self._experiments.spec(offer.ref) if offer is not None else None
 
     @Slot(int, result="QVariantMap")
     def formLayout(self, width: int) -> dict[str, Any]:
@@ -662,10 +663,9 @@ class Run(Bridge):
         return self._edit.request()
 
     @property
-    def newer(self) -> Problem | None:
-        """Why the form on show is not its plugin's newest (`Offer.newer`)."""
-        offer = self._edit.offer
-        return offer.newer if offer is not None else None
+    def unlisted(self) -> Problem | None:
+        """Why the form on show has no offer in the list any more."""
+        return self._edit.unlisted
 
     def fill_form(self, request: Request) -> Problem | None:
         """Give the form a request taken back from the queue and show its experiment.

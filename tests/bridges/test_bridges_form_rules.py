@@ -7,9 +7,9 @@ from typing import Any
 
 import pytest
 from nanoapp_sdk.problem import Problem
-from tools.fakes.run import FORM_PARAMETERS, make_offer
+from tools.fakes.run import make_offer
 
-from tests.bridges.test_bridges_run_file import TABLE, opened, write
+from tests.bridges.test_bridges_run_file import opened, write
 from tests.bridges.test_bridges_run_form_files import landed, slow_reads
 from tests.bridges_support import until
 from tests.run_support import RunSet, open_project
@@ -102,16 +102,3 @@ def test_a_next_run_copy_does_not_outlive_its_project(run_set: RunSet) -> None:
     run_set.experiments.open(REF)
     run_set.run.setNext(False)
     assert run_set.run.values["n"] == default
-
-
-def test_a_broken_save_is_named_before_an_invalid_field(run_set: RunSet) -> None:
-    newer = Problem("plugin-mistake", {"detail": "x"})
-    control = opened(run_set)
-    control.problems = {"n": Problem("above-max", {"max": 1, "unit": ""})}
-    listed(
-        run_set,
-        control,
-        replace(make_offer(parameters=(*FORM_PARAMETERS, TABLE)), newer=newer),
-    )
-    until(lambda: "n" in run_set.run.problems, what="the check")
-    assert run_set.run.ownBlocker["code"] == "plugin-mistake"

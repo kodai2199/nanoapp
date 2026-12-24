@@ -125,9 +125,8 @@ class Request:
     ] = ()  # the lines the user confirmed (F9), for the record
     # which series this run is part of: {"id", "step", "of", "value": {"name", "unit", "set"}}
     series: Mapping[str, object] | None = None
-    # the copy the form showed (`Offer.copy`): the run uses it whatever is saved since
-    copy: Path | None = None
-    # without a copy: what its numbers were typed under (the form's, else `RunQueue`'s at add)
+    # what its numbers were typed under (the form's, else `RunQueue`'s at add): a plugin
+    # replaced since must still read them the same way
     described: Described | None = field(default=None, compare=False, repr=False)
 
 
@@ -527,10 +526,10 @@ class RunControl:
         file was not seen before). May block like `form`."""
         return self._forms.file_fields(request, file, new)
 
-    def spec(self, ref: str, copy: Path | None = None) -> ExperimentSpec | None:
+    def spec(self, ref: str) -> ExperimentSpec | None:
         """The manifest spec of an experiment (`Offer.ref`), None when unknown: the queue
         reads the settings of its roles from it."""
-        found = self._find(ref, copy)
+        found = self._find(ref)
         return None if found is None else found[1].spec
 
     def channels_of(self, kind: str) -> tuple[str, ...]:
@@ -558,7 +557,7 @@ class RunControl:
     def folder_name(self, request: Request) -> str:
         """The name the run folder would get, its date and time left as `names.START_STAMP`
         (they are the start's; "" for an unknown experiment)."""
-        found = self._find(request.experiment, request.copy)
+        found = self._find(request.experiment)
         if found is None:
             return ""
         _, entry = found
@@ -1753,8 +1752,8 @@ class RunControl:
         key = self._live.channels.channel_key
         return [key(name) if ":" in name else name for name in names]
 
-    def _find(self, ref: str, copy: Path | None = None):
-        return plugins.find_experiment(self._folders, ref, copy)
+    def _find(self, ref: str):
+        return plugins.find_experiment(self._folders, ref)
 
     def _opened(self) -> list[plugins.Plugin]:
         """The plugins the instruments connect from: a copy as it was opened; one that is
@@ -1766,7 +1765,8 @@ class RunControl:
 
     def _other_driver(self, plugin) -> bool:
         """Whether a plugin with a driver is not the one the instruments were opened with:
-        it would be described by one and run from the other."""
+        it would be described by one and run from the other. A folder that is not copied can
+        also change where it is."""
         opened = next(
             (
                 p
@@ -1783,11 +1783,14 @@ class RunControl:
         )
         if opened is None:  # one that is not copied can come after the opening
             return drives and bool(plugin.code)
-        return drives and resolved(opened.folder) != resolved(plugin.folder)
+        return drives and (
+            resolved(opened.folder) != resolved(plugin.folder)
+            or (not plugin.code and opened.entries != plugin.entries)
+        )
 
     def _check(self, request: Request, running: str | None):
         """`check`'s answer, then the `(plugin, entry)` it was made about."""
-        found = self._find(request.experiment, request.copy)
+        found = self._find(request.experiment)
         if found is None:
             return (
                 {},
@@ -1823,9 +1826,10 @@ class RunControl:
             roles=request.roles,
         )
         typed = request.described
-        moved = typed and typed.moved(request, entry.spec.parameters, entry.spec.roles)
-        if moved or self._other_driver(plugin):
-            blockers = (Problem("plugin-reading", {"plugin": plugin.name}), *blockers)
+        if self._other_driver(plugin):
+            blockers = (Problem("driver-replaced", {"plugin": plugin.name}), *blockers)
+        if typed and typed.moved(request, entry.spec.parameters, entry.spec.roles):
+            blockers = (Problem("form-outdated", {"plugin": plugin.name}), *blockers)
         if (
             request.roles is not None
         ):  # the picks, not the instruments' whole list, are counted

@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from nanoapp_core.problems import Problem
 from PySide6.QtCore import Qt
 
 from nanoapp.bridges import analyses as analyses_module
@@ -250,34 +249,3 @@ def test_the_sample_cards_draw_the_device_fields_and_their_values_reach_the_requ
         assert all(v == want for v in per_sample.values())
     else:
         assert per_sample == {"chip 4": want}
-
-
-def test_a_newer_save_stops_start_and_never_changes_the_open_form(
-    runs_screen: Make,
-    install: Callable[..., None],  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    install(lab=[analysis_block("a:cond", "Conductance", FIT, parameters=[WIDTH])])
-    screen = runs_screen(world)
-    open_form(screen)
-    fill(screen, "width", "2")
-    screen.wait(lambda: start_enabled(screen), "Start enabled")
-    analyses = screen.shown.bridges.analyses
-    kept = analyses._form
-    mistake = [Problem("plugin-mistake", {"text": "line 3"})]
-    monkeypatch.setattr(
-        analyses, "_newer_problem", lambda _: mistake[0] if mistake else None
-    )
-    analyses.pluginsChanged.emit()
-    screen.wait(lambda: not start_enabled(screen), "Start off")
-    line = screen.handle("analyseForm.errorLine")
-    assert line.property("visible") and "line 3" in line.property("text")
-    mistake.clear()
-    analyses.pluginsChanged.emit()
-    screen.wait(lambda: start_enabled(screen), "Start on again")
-    assert not line.property("visible")
-    # the words and the defaults come from the form as it was opened
-    form(screen).invoke("defaults")
-    assert screen.shown.bridges.language.setLanguage("it")
-    screen.shown.settle()
-    assert analyses._form is kept

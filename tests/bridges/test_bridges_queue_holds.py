@@ -28,7 +28,6 @@ def test_a_hold_entry_has_kind_hold_and_no_title(queue_set: QueueSet) -> None:
         "title": "",
         "experiment": "",
         "differs": [],
-        "edited": False,
         "confirmation": [],
         "next": False,
     }

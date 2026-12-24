@@ -16,7 +16,7 @@ from nanoapp_core.settings import MIN_SHARE, write_settings
 from nanoapp_core.problems import Problem
 from nanoapp.bridges.base import Bridge, action, problem_of, reason, refuse, said
 from nanoapp.bridges.context import AppContext, no_writer
-from nanoapp.bridges.shell import Shell
+from nanoapp.bridges.shell import Reopen, Shell
 from nanoapp.bridges.users import Users
 
 
@@ -254,7 +254,8 @@ class Settings(Bridge):
             if self.report is not None:  # set with `reopen_loses`
                 self.report("setShowSimulated", Problem("runs-waiting"))
             return
-        if self._shell.gated(lambda: self._save_simulated(value)):
+        save = Reopen("setShowSimulated", lambda: self._save_simulated(value))
+        if self._shell.gated(save):
             return
         self._save_simulated(value)
 

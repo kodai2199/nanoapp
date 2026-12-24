@@ -148,6 +148,20 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
+                    AppBanner {
+                        objectName: "leftBanner"
+                        rightInset: runBar.visible ? 0 : Theme.titleInsetRight
+                        visible: root.win.inProject && root.win.instrumentsMessage !== ""
+                        text: root.win.instrumentsMessage
+                        actionLabel: qsTr("Close")
+                        onAction: {
+                            if (root.win.message === root.win.instrumentsMessage)
+                                root.win.message = ""  // read: not shown again outside the project
+                            root.win.instrumentsMessage = ""
+                        }
+                        Layout.fillWidth: true
+                    }
+
                     // The instruments live on under the other sections: a NOT safe stays on top of each of them.
                     AppBanner {
                         id: notSafeBanner

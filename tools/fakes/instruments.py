@@ -108,6 +108,7 @@ class FakeLive:
         self.open_error: Exception | None = None
         self.close_error: Exception | None = None
         self.worker_pids: list[int] = []
+        self.held: set[str] = set()  # instruments with a channel lost, away or left on
         self.opened = threading.Event()
         self.closed = threading.Event()
         self.closing = threading.Event()
@@ -160,6 +161,16 @@ class FakeLive:
 
     def pids(self) -> list[int]:
         return list(self.worker_pids)
+
+    def uses(self, plugin: str) -> bool:
+        return any(
+            i.driver.partition(":")[0] == plugin
+            and (
+                i.state in ("connected", "connecting", "preparing", "not responding")
+                or i.name in self.held
+            )
+            for i in self.view().instruments
+        )
 
     def peek(self, scope: str, roles: Any, decls: Any) -> InstrumentsView:
         """What the view would say with `scope` bound: the fake's own view says what it says."""
@@ -272,7 +283,7 @@ def instrument(**changes: Any) -> InstrumentView:
         state="connected",
         reason=None,
         identity=None,
-        channels=("smu1:a", "smu1:b"),
+        channels=("a", "b"),
         in_use=True,
         problem=None,
         kind_labels=(("SourceMeter", "Source meter"),),

@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject, QTimer
 from nanoapp.bridges.base import said
 
 from nanoapp.bridges.run.parts import Face, drop_callbacks
+from nanoapp.bridges.shell import Reopen
 
 log = logging.getLogger("nanoapp.run")
 
@@ -176,6 +177,10 @@ class RunLeave:
         thread never waits for it); the way out goes on through the instruments once nothing is busy."""
         if self._get("leaving") != "asking":
             raise Refused(Problem("impossible-state"))
+        kept = self._kept
+        if kept and isinstance(kept[0], Reopen) and self._hub.queue_has_work():
+            self._hand_over()  # an Undo put runs back: the instruments refuse, none is lost
+            return
         core_queue = self._hub.queue  # (named so: not a call on the Queue bridge)
         if core_queue is not None:
             try:

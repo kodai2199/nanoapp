@@ -282,7 +282,7 @@ serve la connessione a internet. Se non riesce, la scheda e la pagina Plugin del
     | "Git non è installato. Installarlo (la pagina Stato spiega come), poi riprovare." | Per aggiungere, aggiornare o controllare un plugin da Git serve il programma `git`. | Installare Git, poi ripetere. |
     | "Git non ci è riuscito: %1" | Git è partito ma non è riuscito; %1 è il suo messaggio, per esempio un indirizzo sbagliato o la rete assente. | Correggere l’indirizzo o la connessione, poi ripetere. |
     | "Si sta ancora facendo altro. Riprovare quando finisce." | La pagina Plugin svolge un lavoro alla volta, e uno è già in corso (un download, una costruzione, un controllo degli aggiornamenti). | Attendere che finisca, poi ripetere. |
-    | "Una misura o la coda sta usando questo plugin. Riprovare quando finisce." | Un plugin non si può modificare mentre lo usa una misura, una voce in coda o, per un driver, uno strumento connesso agli strumenti. | Lasciar finire misura e coda; per un driver, uscire dal progetto così che gli strumenti si chiudano. Poi ripetere. |
+    | "Una misura, la coda, un’analisi o uno strumento sta usando questo plugin. Riprovare quando finisce." | Un plugin non si può modificare mentre lo usa una misura, una voce in coda, un’analisi o, per un driver, uno strumento connesso o lasciato acceso. | Lasciar finire misura, coda e analisi; per un driver, uscire dal progetto così che gli strumenti si chiudano. Poi ripetere. |
 
 ## Un aggiornamento non è riuscito {#update-problems}
 

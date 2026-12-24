@@ -1534,8 +1534,8 @@ en = "A plugin that comes with NanoApp cannot be removed. Hide it instead."
 it = "Un plugin incluso in NanoApp non si può rimuovere. Nasconderlo."
 
 [in-use]
-en = "A run or the queue is using this plugin. Try again when it ends."
-it = "Una misura o la coda sta usando questo plugin. Riprovare quando finisce."
+en = "A run, the queue, an analysis or an instrument is using this plugin. Try again when it ends."
+it = "Una misura, la coda, un’analisi o uno strumento sta usando questo plugin. Riprovare quando finisce."
 
 [plugins-busy]
 en = "Something else is still being done. Try again when it ends."

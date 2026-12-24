@@ -310,7 +310,8 @@ Module {
         Property { name: "kept"; type: "QVariantList"; notify: "keptChanged"; index: 21; isReadonly: true }
         Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 22; isReadonly: true }
         Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 23; isReadonly: true }
-        Property { name: "pluginFolders"; type: "QVariantList"; index: 24; isReadonly: true; isConstant: true }
+        Property { name: "canLeaveAnyway"; type: "bool"; notify: "canLeaveAnywayChanged"; index: 24; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 25; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -341,6 +342,7 @@ Module {
         Signal { name: "keptChanged" }
         Signal { name: "zeroRemainingChanged" }
         Signal { name: "notSafeChanged" }
+        Signal { name: "canLeaveAnywayChanged" }
         Method { name: "leave" }
         Method { name: "leaveAnyway" }
         Method { name: "cancelLeave" }

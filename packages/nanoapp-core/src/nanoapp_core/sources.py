@@ -214,9 +214,12 @@ def update(
             folder,
             timeout,
         )
+        _refuse_in_use(folder, in_use)  # again: the fetch is slow
         _check_out(git, folder, source.ref, timeout, remote=True)
         _plugin_in(folder)
     except (SourceError, OSError) as error:
+        if isinstance(error, SourceError) and error.code == "in-use":
+            raise  # nothing was checked out: a checkout would rewrite files in use
         try:
             _git(
                 git,

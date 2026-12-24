@@ -119,8 +119,8 @@ si possono aggiornare, oppure che **Ogni plugin da Git è aggiornato.** I plugin
 
 ## Quando una misura usa il plugin {#in-use}
 
-Un plugin che una misura o la coda stanno usando non si può modificare: se si prova ad aggiornarlo, rimuoverlo o prepararlo di
-nuovo, NanoApp risponde **Una misura o la coda sta usando questo plugin. Riprovare quando finisce.** Lo stesso vale mentre è
+Un plugin usato da una misura, dalla coda, da un’analisi o da uno strumento non si può modificare: se si prova ad aggiornarlo, rimuoverlo o prepararlo di
+nuovo, NanoApp risponde **Una misura, la coda, un’analisi o uno strumento sta usando questo plugin. Riprovare quando finisce.** Lo stesso vale mentre è
 ancora in corso un’altra operazione: in quel caso basta aspettare che l’indicatore di attività si fermi.
 
 ??? note "Dettagli: i messaggi di errore della sezione Plugin"

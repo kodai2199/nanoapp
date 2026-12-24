@@ -110,8 +110,8 @@ The three dots on a row (or right click, or the menu key) open its menu, which o
 
 ## While a run uses a plugin {#in-use}
 
-A plugin that a run or the queue is using is not changed: updating, removing or preparing it again says
-**A run or the queue is using this plugin. Try again when it ends.** Likewise while something else is still being done: wait
+A plugin that a run, the queue, an analysis or an instrument is using is not changed: updating, removing or preparing it again says
+**A run, the queue, an analysis or an instrument is using this plugin. Try again when it ends.** Likewise while something else is still being done: wait
 until the busy sign stops.
 
 ??? note "Details: refusals and failures of the Plugins page"

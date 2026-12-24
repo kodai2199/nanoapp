@@ -231,6 +231,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     plugins = Plugins(context, instruments, experiments)
     health = Health(context, plugins, instruments)
     analyses = Analyses(context, shell)
+    plugins.analysing = analyses.uses_plugin
     compare = Compare(context, shell)
     navigator = Navigator(
         context, shell, users, settings, instruments, run, experiments, runs

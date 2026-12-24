@@ -4811,6 +4811,10 @@
 <context>
     <name>WindowShell</name>
     <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
         <source>All outputs to 0 V</source>
         <translation>Tutte le uscite a 0 V</translation>
     </message>
@@ -4877,6 +4881,10 @@
     <message>
         <source>The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the instruments, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.</source>
         <translation>Gli strumenti sono ancora connessi. “Riprova” porta di nuovo le uscite a zero, “Resta” torna agli strumenti e “Esci comunque” si scollega dagli strumenti: ciascuno tenterà un’ultima volta di portarsi a zero.</translation>
+    </message>
+    <message>
+        <source>Nothing was reconnected. Connect the instrument again and bring its output to zero, then try again.</source>
+        <translation>Non è stato riconnesso nulla. Connettere di nuovo lo strumento e portare l’uscita a zero, poi riprovare.</translation>
     </message>
     <message>
         <source>Stay</source>

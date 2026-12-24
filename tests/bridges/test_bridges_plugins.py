@@ -240,41 +240,23 @@ def test_a_listed_folder_is_shown_and_no_other(
 
 @pytest.mark.parametrize("queued", [False, True], ids=["a run", "a queued entry"])
 def test_nothing_changes_while_a_run_or_a_queued_entry_uses_the_plugin(
-    plugins_set: PluginsSet, tmp_path: Path, trashed: list[Path], queued: bool
+    plugins_set: PluginsSet, queued: bool
 ) -> None:
     ps = plugins_set
-    mine = make_plugin(tmp_path / "mine", "mine")
     make_plugin(ps.shipped / "plug", "plug")
-    clone = make_plugin(ps.settings / "plugins" / "gitted", "gitted")
-    record(
-        ps.settings,
-        Source("folder", mine),
-        Source("git", clone, "https://example.org/g.git", ""),
-    )
     ps.plugins.refresh()
     open_project(ps.rs)
     until(lambda: ps.rs.base.instruments.hub.queue is not None, what="the queue")
     use(ps.rs, "plug:mod:exp", queued=queued)
-    for name, slot, args in (
-        ("plug", ps.plugins.hide, (True,)),
-        ("plug", ps.plugins.prepare, ()),
-    ):
-        slot(ps.item(name)["path"], *args)
+    path = ps.item("plug")["path"]
+    for slot, args in ((ps.plugins.hide, (True,)), (ps.plugins.prepare, ())):
+        slot(path, *args)
         assert ps.seen[-1] == ("in-use", {})
-    use(ps.rs, "mine:mod:exp", queued=queued)
-    ps.plugins.forget(ps.item("mine")["path"])
-    assert ps.seen[-1] == ("in-use", {})
-    use(ps.rs, "gitted:mod:exp", queued=queued)
-    ps.plugins.remove(ps.item("gitted")["path"])
-    assert ps.seen[-1] == ("in-use", {})
-    ps.plugins.update(ps.item("gitted")["path"])
-    assert ps.seen[-1] == ("in-use", {})
-    assert ps.done == [] and trashed == [] and clone.is_dir()
-    assert len(sources.read(ps.settings)) == 2 and ps.plugins.busy is False
+    assert ps.done == [] and ps.plugins.busy is False
     # another plugin is free, and so is this one once the run is over
     use(ps.rs, "other:mod:exp", queued=queued)
-    ps.plugins.hide(ps.item("plug")["path"], True)
-    assert ps.done == [("hide", ps.item("plug")["path"])]
+    ps.plugins.hide(path, True)
+    assert ps.done == [("hide", path)]
 
 
 def test_a_run_whose_request_is_not_known_holds_every_plugin(

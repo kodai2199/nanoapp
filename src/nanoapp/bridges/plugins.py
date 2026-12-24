@@ -21,7 +21,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core import environments, plugins, sources, updates
+from nanoapp_core import copies, environments, plugins, sources, updates
 from nanoapp_core import index as plugin_index
 from nanoapp_core.settings import plugin_folders
 from nanoapp_core.errors import Refused
@@ -122,6 +122,8 @@ class Plugins(Bridge):
     was asked emits `done(action, detail)`; one that could not emits `refusedProblem(action, said)`.
     Everything that changes a plugin is
     refused with `in-use` while a run or a queued entry uses it, and with `busy` while a job runs.
+    The app reads a plugin once, so `forget`, `remove` and `update` are also refused while an
+    analysis of it runs, and while it is not yet known what uses it.
     """
 
     items = state("QVariantList", [])
@@ -139,7 +141,10 @@ class Plugins(Bridge):
         parent: QObject | None = None,
     ) -> None:
         super().__init__(context, parent)
+        self._instruments = instruments
         self._hub = instruments.hub
+        # whether an analysis of a plugin runs: `make_bridges` gives the Analyses bridge's answer
+        self.analysing: Callable[[str], bool] = lambda name: False
         self._experiments: Experiments | None = experiments
         self._updates: dict[str, str] = {}  # plugin folder -> a newer tag
         # plugin folder -> why its environment failed (an `environment` problem)
@@ -316,6 +321,28 @@ class Plugins(Bridge):
         if name and self._hub.instruments_uses_plugin(name):
             refuse("in-use")
 
+    def _needed(self, name: str) -> str:
+        """Why the loaded plugin `name` may not be dropped or replaced now: a code, or ""."""
+        hub = self._hub
+        if (
+            hub.uses_plugin(name)
+            or hub.instruments_uses_plugin(name)
+            or self.analysing(name)
+        ):
+            return "in-use"
+        # instruments opening or closing, or an entry on its way into the queue: who they use
+        # is unknown
+        instruments = self._instruments
+        if instruments.opening or instruments.closing or hub.lining_up:
+            return "plugins-busy"
+        return ""
+
+    def _free_to_drop(self, name: str, touches: bool = False) -> None:
+        """`_free`, and nothing keeps the plugin `name` loaded."""
+        self._free(name, touches)
+        if code := self._needed(name):
+            refuse(code)
+
     def _name_at(self, path: str) -> str:
         """The plugin's name at `path`, or what the core reads from the folder."""
         item = self._item_at(path)
@@ -343,23 +370,24 @@ class Plugins(Bridge):
     def forget(self, path: str) -> None:
         """Drop a folder plugin from the list; the folder is left as it is."""
         self.message = {}
-        self._free(self._name_at(path))
+        self._free_to_drop(self._name_at(path))
         sources.forget(
             self._context.folders.settings,
             self._record(path, "folder"),
             shipped=shipped_plugins(),
         )
+        copies.forget(Path(path))  # added again, it is read anew
         self._updates.pop(str(Path(path)), None)
         self._changed("forget", path)
 
     @action("remove", str)
     def remove(self, path: str) -> None:
         """Move a Git plugin's clone to the trash and drop it from the list, in a job. Whether
-        a run or the instruments use it is asked again, in the job, right before the folder moves."""
+        it is in use is asked again, in the job, right before the folder moves."""
         self.message = {}
         name = self._name_at(path)
-        self._free(name, touches=True)
-        settings, hub = self._context.folders.settings, self._hub
+        self._free_to_drop(name, touches=True)
+        settings = self._context.folders.settings
         record, shipped = self._record(path, "git"), shipped_plugins()
         folder = str(Path(path))
 
@@ -368,13 +396,12 @@ class Plugins(Bridge):
                 settings,
                 record,
                 trash.move_to_trash,  # looked up at call time: tests replace it
-                in_use=lambda plugin: (
-                    hub.uses_plugin(plugin) or hub.instruments_uses_plugin(plugin)
-                ),
+                in_use=lambda plugin: bool(self._needed(plugin)),
                 shipped=shipped,
             )
 
         def done(_: Any) -> None:
+            copies.forget(Path(folder))
             self._updates.pop(folder, None)
             self._failed.pop(folder, None)
             self._changed("remove", folder)
@@ -469,7 +496,7 @@ class Plugins(Bridge):
         self.message = {}
         item = self._item_at(path)
         name = item["name"] if item is not None else Path(path).name
-        self._free(name, touches=True)
+        self._free_to_drop(name, touches=True)
         settings, git = self._context.folders.settings, self.git
         source = self._record(path, "git")
         shipped = shipped_plugins()
@@ -478,7 +505,12 @@ class Plugins(Bridge):
 
         def work() -> Any:
             sources.update(
-                settings, source, git=git, timeout=GIT_TIMEOUT, shipped=shipped
+                settings,
+                source,
+                git=git,
+                timeout=GIT_TIMEOUT,
+                in_use=lambda plugin: bool(self._needed(plugin)),
+                shipped=shipped,
             )
             try:
                 environments.ensure(name, folder, stop=stop, progress=tell)

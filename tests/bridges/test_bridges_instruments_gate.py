@@ -175,8 +175,13 @@ def test_a_stuck_zero_keeps_the_instruments_open_and_the_change_pending(
     # Open and connected: nothing was closed, released or opened again.
     assert instruments_.active and instruments_.stuck and not instruments_.closing
     assert live.called("close") == [] and len(fake_live.made) == 1
-    # Leave anyway: the instruments close (once) and the change is made.
+    # Leave anyway: the instruments close (once) and the change is made. The simulated switch
+    # opens the same project again, so it has no way past the zero: Try again.
     instruments_.leaveAnyway()
+    if not way.project:
+        assert live.called("close") == [] and instruments_.stuck
+        live.zero_not_safe = ()
+        instruments_.leave()
     until(lambda: way.made(instruments_set, tmp_path), what="the way out")
     gone_for_good(instruments_set, fake_live, live)
     assert instruments_.notSafe == [] and not instruments_.stuck

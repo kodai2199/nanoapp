@@ -488,6 +488,21 @@ class Channels(Part):
             return False
         return bool(ends) and "zero" not in ends
 
+    def holds(self, name: str) -> bool:
+        """Some channel of the instrument is lost, away from zero or left on. Caller holds
+        the lock."""
+        if any(instrument == name for instrument, _ in self._kept):
+            return True
+        lost = {
+            role
+            for role in self._lost
+            if (target := self.target(role)) is not None and target.instrument == name
+        }
+        return any(
+            self.away(role) or self.is_lost(role)
+            for role in lost.union(self.roles_on(name))
+        )
+
     def check_detach(self, names: Sequence[str]) -> None:
         """Nothing is taken from the channels of these instruments while one is not
         at zero: "busy" while it walks, "output-not-zero" while it is away from zero."""

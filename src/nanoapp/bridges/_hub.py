@@ -33,11 +33,6 @@ log = logging.getLogger("nanoapp.run")
 
 LEAVE_WAIT = 75.0  # longest a closing instruments wait for a run to end (the core's own bound is 70)
 ABANDON_REASON = "The run did not end in time and was abandoned."
-INSTRUMENTS_RUNNING = (
-    "connected",
-    "connecting",
-    "preparing",
-)  # an instrument's worker is there
 
 
 def _sentence(error: BaseException) -> str:
@@ -168,6 +163,7 @@ class RunHub:
         self.on_changing: Callable[[], None] | None = None
         self._building: set[str] = set()  # plugins Experiments is preparing
         self.checking: Any = None  # the request of a form check in flight (Run bridge)
+        self.starting: Any = None  # the request of a start the control has not taken up
         self.lining_up = False  # a job of the Queue bridge goes or waits its turn
         self._retry = False  # a plugin folders change waits for the hub to go idle
         self._retrying = False  # that retry is scheduled
@@ -209,6 +205,11 @@ class RunHub:
         """The live instruments just opened: make its control (none when no project or user is open)."""
         self._live = live
         self._build(live)
+
+    def closed(self) -> None:
+        """The instruments closed cleanly: nothing of theirs is on or loaded any more. Not said
+        after a forced or late close, whose set goes on answering for what it lost (R19)."""
+        self._live = None
 
     def renew(self) -> None:
         """The instruments stay open (a cancel at the outputs-to-zero sheet) after the run bridge
@@ -288,11 +289,16 @@ class RunHub:
             self._announce(None, before)
 
     def uses_plugin(self, name: str) -> bool:
-        """True while a run going (or ending), an entry waiting in the queue or being started,
-        or a form check in flight uses the plugin `name`: its experiment, or the driver of an
+        """True while a run starting, going or ending, an entry waiting in the queue or being
+        started, or a form check in flight uses the plugin `name`: its experiment, or the driver of an
         instrument it picked or has lent. A run whose request is not known counts as using every
-        plugin."""
-        instruments = self._instruments()
+        plugin, and so does anything that cannot be read."""
+        live = self._live
+        try:
+            instruments = tuple(live.view().instruments) if live else ()
+        except Exception:
+            log.exception("The instruments were not asked about a plugin")
+            return True
         drivers = {i.name: str(i.driver).partition(":")[0] for i in instruments}
         lent = [i.name for i in instruments if i.in_use]
         for control in [self._control, *self._ending]:
@@ -301,15 +307,17 @@ class RunHub:
             try:
                 view = control.view()
             except Exception:
-                continue
+                log.exception("The run was not read")
+                return True
             if not view.busy:
                 continue
             if view.request is None or _request_uses(view.request, name, drivers):
                 return True
             if any(drivers.get(one) == name for one in lent):
                 return True
-        if self.checking is not None and _request_uses(self.checking, name, drivers):
-            return True
+        for request in (self.checking, self.starting):
+            if request is not None and _request_uses(request, name, drivers):
+                return True
         queue = self.queue
         if queue is not None:
             if self._queue_starting():
@@ -318,7 +326,7 @@ class RunHub:
                 entries = queue.view().entries
             except Exception:
                 log.exception("The run queue was not read")
-                return False
+                return True
             for entry in entries:
                 if entry.request is not None and _request_uses(
                     entry.request, name, drivers
@@ -327,12 +335,14 @@ class RunHub:
         return False
 
     def instruments_uses_plugin(self, name: str) -> bool:
-        """True while an instrument of the open project's live instruments, whose driver comes from the
-        plugin `name`, is connected (or connecting): its worker runs in the plugin's environment."""
-        return any(
-            str(i.driver).partition(":")[0] == name and i.state in INSTRUMENTS_RUNNING
-            for i in self._instruments()
-        )
+        """The open project's instruments need the plugin `name` (see `LiveInstruments.uses`).
+        Asked off the GUI thread too."""
+        live = self._live
+        try:
+            return live is not None and bool(live.uses(name))
+        except Exception:
+            log.exception("The instruments were not asked about a plugin")
+            return True  # not knowing, it says yes
 
     def _queue_starting(self) -> bool:
         """The queue is checking or starting an entry it popped (`RunQueue.starting`)."""
@@ -416,8 +426,9 @@ class RunHub:
 
     def _instruments(self) -> tuple[Any, ...]:
         """The instruments the live instruments show (none when it cannot say)."""
+        live = self._live  # one read: a clean close drops it, also while a job asks
         try:
-            return tuple(self._live.view().instruments) if self._live else ()
+            return tuple(live.view().instruments) if live else ()
         except Exception:
             return ()
 

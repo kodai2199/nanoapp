@@ -54,6 +54,8 @@ class Instruments(Bridge):
     open instruments; `leaveAnyway()` closes it (each driver makes its own last attempt at zero) and
     makes the change. A close that then reports channels, or raises, is said once, after the
     change, as `refusedProblem("leave", problem)`.
+    A reload and the simulated switch open the same project again (`shell.Reopen`): no
+    `leaveAnyway()` then (`canLeaveAnyway` false), and waiting runs refuse them.
     """
 
     # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
@@ -96,6 +98,9 @@ class Instruments(Bridge):
     # About how many seconds a zero in progress still takes, at most; -1 when none runs.
     zeroRemaining = state(int, -1)
     notSafe = state("QVariantList", [])
+    # False while the same project is to open again (a reload, the simulated switch): no
+    # "Leave anyway" then.
+    canLeaveAnyway = state(bool, True)
 
     def __init__(
         self,
@@ -325,7 +330,8 @@ class Instruments(Bridge):
 
     @action("connectInstrument", str)
     def connectInstrument(self, name: str) -> None:
-        self._calls.act("connectInstrument", "connections.connect", name)
+        if not self._plugin_changing("connectInstrument", name):
+            self._calls.act("connectInstrument", "connections.connect", name)
 
     @action("disconnectInstrument", str)
     def disconnectInstrument(self, name: str) -> None:
@@ -333,7 +339,8 @@ class Instruments(Bridge):
 
     @action("connectAll")
     def connectAll(self) -> None:
-        self._calls.act("connectAll", "connections.connect", None)
+        if not self._plugin_changing("connectAll"):
+            self._calls.act("connectAll", "connections.connect", None)
 
     @action("disconnectAll")
     def disconnectAll(self) -> None:
@@ -420,6 +427,16 @@ class Instruments(Bridge):
     @action("cancelWarning", str)
     def cancelWarning(self, role: str) -> None:
         self._calls.act("cancelWarning", "channels.cancel_warning", role)
+
+    def _plugin_changing(self, action: str, name: str | None = None) -> bool:
+        """Refused: Settings is changing the plugin of the driver of `name` (None: of any)."""
+        view = self._feed.view
+        for item in view.instruments if view else ():
+            plugin = str(item.driver).partition(":")[0]
+            if name in (None, item.name) and self.hub.changing(plugin):
+                self._refuse(action, Problem("plugin-changing", {"plugin": plugin}))
+                return True
+        return False
 
     def _refuse(self, name: str, problem: Problem) -> None:
         """A refusal of the core, told with the roles in the screen's words."""

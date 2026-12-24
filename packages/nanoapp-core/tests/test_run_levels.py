@@ -4,6 +4,8 @@ is shown of it."""
 import dataclasses
 
 import pytest
+
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.errors import Refused
 from nanoapp_core.runner import Pick
 from nanoapp_sdk.wire import RemoteError
@@ -428,12 +430,15 @@ def test_every_door_to_zero_works_under_a_limit_lowered_below_the_output(
     rig = two_rig(make_rig, tmp_path, limits=limits)
     live, folder = rig.live, tmp_path / "m"
     set_to(live, folder, 5.0)
-    live.channels.set_channel_limit("m", None, "max_voltage", "2")  # the instrument's
+    # as a file written elsewhere: the app itself refuses a maximum below the output
+    live.channels._connections.set_limit("m", None, "max_voltage", 2.0)
     before = len(filemeter.voltages(folder))
     live.walks.set("m:a", "1")  # read back beyond its bound: refused, nothing sent
     until(lambda: live.channels.is_lost("m:a"), "the refusal")
     still(live)
     assert len(filemeter.voltages(folder)) == before
+    why = live.channels._lost_why["m:a"]
+    assert why == Problem("beyond-bound", {"value": 5.0, "max": 2.0, "unit": "V"})
     if then == "set":
         live.walks.set("m:a", "0")
     elif then == "stop":

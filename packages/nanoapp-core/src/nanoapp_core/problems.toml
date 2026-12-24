@@ -58,19 +58,27 @@ none = "almeno {min:short}"
 some = "almeno {min:short} {unit}"
 
 [below-output]
-by = "value"
+by = "value,channel"
 
 [below-output.en]
 none = "Below what the channel is at now."
 some = "Below what the channel is at now ({value:short})."
+"none+some" = "Below what channel {channel} is at now."
+"some+some" = "Below what channel {channel} is at now ({value:short})."
 
 [below-output.it]
 none = "Sotto il valore attuale del canale."
 some = "Sotto il valore attuale del canale ({value:short})."
+"none+some" = "Sotto il valore attuale del canale {channel}."
+"some+some" = "Sotto il valore attuale del canale {channel} ({value:short})."
 
 [instruments-busy]
 en = "The instruments are busy"
 it = "Gli strumenti sono occupati"
+
+[beyond-bound]
+en = "It reads {value:short} {unit}, beyond the limit of {max:short} {unit}. Press Zero to bring it to 0."
+it = "Legge {value:short} {unit}, oltre il limite di {max:short} {unit}. Premere Azzera per portarlo a 0."
 
 [beyond-limit]
 en = "Beyond the safety limit ({value:short})."

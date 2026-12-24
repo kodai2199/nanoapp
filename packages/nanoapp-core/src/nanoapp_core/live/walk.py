@@ -30,6 +30,8 @@ from nanoapp_sdk.problem import Problem
 def _why(error: BaseException) -> Problem:
     """Why a step or a zero failed: the driver's words, the worker's, or the cause an
     instrument was lost for."""
+    if isinstance(error, BeyondBound) and hasattr(error, "problem"):
+        return error.problem  # the core's own words
     told = getattr(error, "message", None)
     if told:  # the driver's own words: the app labels them as the plugin's
         return Problem("driver-said", {"detail": told})
@@ -677,6 +679,11 @@ class Walks(Part):
                         bound=kind.bound or "",
                     )
                 except LimitError as error:  # nothing sent: level unknown
+                    if isinstance(error, BeyondBound):
+                        facts = {"value": float(value), "max": limits[kind.bound]}
+                        error.problem = Problem(
+                            "beyond-bound", {**facts, "unit": kind.setting[1]}
+                        )
                     self.lose_unknown(a, role, _why(error))
                     raise
             try:

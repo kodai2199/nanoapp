@@ -556,7 +556,6 @@ class Channels(Part):
                 except _Invalid as error:
                     raise Refused(error.problem) from None
             self._walks.check_still(role)
-            out = self.out_of(role)
             if value is None and self.away(role):
                 raise Refused(
                     Problem(
@@ -564,13 +563,7 @@ class Channels(Part):
                         {"role": role, "value": self.away_value(role)},
                     )
                 )
-            if _below_output(self.kind_for(info.name), limit, value, out) or (
-                out is None  # lost, level not known: no bound can be checked against it
-                and self.is_lost(role)
-                and limit == self.kind_for(info.name).bound
-                and value is not None
-            ):
-                raise Refused(Problem("below-output", {"value": out}))
+            self._refuse_below(role, limit, value)
             target = self.target(role)
             if target is not None and target.usable:  # the channel carries its limits
                 self._connections.set_limit(
@@ -596,6 +589,20 @@ class Channels(Part):
             return fitting(shown, self._connections.plugins, kind)
 
     # what the instruments know of each channel's level, below
+    def _refuse_below(
+        self, role: str, limit: str, value: float | None, **named: str
+    ) -> None:
+        """Refused "below-output" for a maximum under what the role's channel is at."""
+        kind = self.kind_for(self.role_info(role).name)
+        out = self.out_of(role)
+        if _below_output(kind, limit, value, out) or (
+            out is None  # lost, level not known: no bound can be checked against it
+            and self.is_lost(role)
+            and limit == kind.bound
+            and value is not None
+        ):
+            raise Refused(Problem("below-output", {"value": out, **named}))
+
     def set_channel_limit(
         self, instrument: str, channel: str | None, limit: str, text: str | None
     ) -> None:
@@ -626,6 +633,12 @@ class Channels(Part):
                     value = _parse_limit(limit, text, units[limit])
                 except _Invalid as error:
                     raise Refused(error.problem) from None
+            if channel is None:  # it holds for every channel with none of its own
+                for role, target in self.bound().items():
+                    own = item.channel_limits.get(target.channel, {})
+                    if target.instrument == instrument and limit not in own:
+                        self._walks.check_still(role)
+                        self._refuse_below(role, limit, value, channel=target.channel)
             self._connections.set_limit(instrument, channel, limit, value)
             self._notify.mark("instruments", "roles", "ready")
 

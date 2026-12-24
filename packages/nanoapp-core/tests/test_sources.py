@@ -600,14 +600,14 @@ def test_update_with_nothing_new_changes_nothing(
     moved: list = []
     assert sources.update(settings, added, trashing(moved))
     assert len(moved) == 1
-    (added.path / "gain.txt").write_text("measured here\n")  # nor is it in the way
+    (added.path / "mine.txt").write_text("measured here\n")  # nor is it in the way
     assert sources.update(settings, added, trashing(moved)) is False
     assert len(moved) == 1
-    assert (added.path / "gain.txt").read_text() == "measured here\n"
+    assert (added.path / "mine.txt").read_text() == "measured here\n"
     remote.release("v2.0")
     with pytest.raises(SourceError) as error:
         sources.update(settings, added, trashing(moved))
-    assert error.value.detail == f"{remote.url}\ngain.txt"
+    assert error.value.detail == f"{remote.url}\nmine.txt"
 
 
 @needs_git

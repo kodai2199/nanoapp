@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import json
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -495,3 +496,18 @@ def test_a_damaged_table_with_nothing_beside_it_is_left(tmp_path):
     (tmp_path / POINTS).write_bytes(b"not a table")
     open_run(tmp_path)
     assert (tmp_path / POINTS).read_bytes() == b"not a table"
+
+
+def test_a_look_at_the_same_moment_costs_neither_side_the_lock(tmp_path, monkeypatch):
+    real, busy = record.lock_file, [None, None]
+    monkeypatch.setattr(
+        record, "lock_file", lambda path: busy.pop() if busy else real(path)
+    )
+    writer = RecordWriter(tmp_path, RECORD)
+    assert is_recording(tmp_path)  # the writer tried again
+    writer.close(state="done")
+    (tmp_path / record.LOCK).touch()
+    held = [True, False, False]  # two who look at once, on Windows
+    monkeypatch.setattr(record, "_lock", lambda fd: held.pop())
+    monkeypatch.setattr(record, "unlock", os.close)
+    assert not is_recording(tmp_path)

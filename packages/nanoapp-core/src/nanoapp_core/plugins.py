@@ -181,7 +181,14 @@ def find(
         alone = [root] if _used(root, system) is not None else None
         if alone is None and not root.is_dir():
             continue
-        for folder in alone or sorted(root.iterdir(), key=lambda path: path.name):
+        try:
+            inside = alone or sorted(root.iterdir(), key=lambda path: path.name)
+        except OSError as error:  # said as a plugin of its own; the other folders go on
+            facts = {"plugin": root.name, "cause": "not-written", "detail": str(error)}
+            why = Problem("environment", facts)
+            listed[root] = Plugin(root.name, "", root, (), (), (), why, ())
+            continue
+        for folder in inside:
             if folder.name.startswith(".") or not (alone or folder.is_dir()):
                 continue
             plugin = _used(folder, system)

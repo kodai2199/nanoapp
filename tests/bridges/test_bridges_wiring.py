@@ -2,6 +2,7 @@
 real bridges and reader, pressed as the screens press them."""
 
 # ruff: noqa: F811 - the fixtures of test_bridges_authors
+import os
 import subprocess
 import sys
 import threading
@@ -13,7 +14,7 @@ from typing import Any
 import pytest
 from core_support.copies import fresh  # noqa: F401
 from core_support.envs import needs_uv
-from nanoapp_core import copies, environments, reading
+from nanoapp_core import cli, copies, environments, reading, sources
 
 from nanoapp.bridges.instruments import jobs
 from tests.bridges.test_bridges_authors import (  # noqa: F401
@@ -329,3 +330,25 @@ def test_a_driver_mistake_keeps_only_its_instrument_off(
         ),
         what=lambda: str(app.made.instruments.instruments),
     )
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs chmod to bite")
+def test_a_plugins_folder_that_cannot_be_read_is_said_and_the_app_opens(
+    app: App, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    far = created("iv-curve", "Far", tmp_path / "elsewhere")
+    sources.add_folder(app.context.folders.settings, far)
+    app.plugins.mkdir(parents=True, exist_ok=True)
+    app.plugins.chmod(0)
+    try:
+        app.start()
+        app.open_project()
+        app.offer("far", ready)
+        app.made.plugins.refresh()
+        said = item(app, "plugins")["why"]["words"]["en"]
+        assert "could not be read" in said
+        assert cli.main(["plugins"], plugins=[app.plugins]) == 0
+        assert "could not be read" in capsys.readouterr().out
+    finally:
+        app.plugins.chmod(0o755)

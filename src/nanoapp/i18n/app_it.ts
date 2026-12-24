@@ -462,6 +462,10 @@
 <context>
     <name>CompareView</name>
     <message>
+        <source>Exporting…</source>
+        <translation>Esportazione…</translation>
+    </message>
+    <message>
         <source>Runs</source>
         <translation>Misure</translation>
     </message>

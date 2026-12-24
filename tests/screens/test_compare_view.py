@@ -109,6 +109,7 @@ def test_export_png_and_csv_write_into_the_first_runs_exports_and_say_so(view) -
     exports = one.folders[0] / "exports"
     assert not one.handle("showFolder").property("enabled")
     one.shown.click(one.handle("exportPng"))
+    assert one.text("noteLine") == "Exporting…"  # the first figure may take a while
     until(lambda: (exports / "compare-vg-ig.png").is_file(), what="the PNGs")
     one.shown.wait_until(lambda: "Exported" in one.text("noteLine"), "the note")
     assert (exports / "compare-vg-i.png").is_file()

@@ -259,6 +259,7 @@ VIEWS: dict[str, AppView] = {
             "menu",
             "down",
             "enter",
+            "compared",
         ),  # the menu opens on Analyse, then Compare
         runs="selected",
         height=800,
@@ -621,7 +622,7 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         ("pick:", "none:", "add:", "value:", "file:")
     ):  # done by `_after_run_step`: the form's picks
         return
-    if step in ("page", "leave"):  # done by `_after_run_step`, not by a key
+    if step in ("page", "leave", "compared"):  # done after the step, not by a key
         return
     if step.startswith(
         "press:"
@@ -1503,6 +1504,8 @@ def _after_runs_step(window, running, view: AppView, step: str) -> None:  # noqa
         _wait(lambda: _find(window, "runResult", visible=True), "no result line")
         _wait(lambda: _in_runs(window, "runView"), "the focus did not reach the run")
         _wait(lambda: not bridges.runs.opened.get("loading", False), "still reading")
+    elif step == "compared":  # the runs are read on a thread, the plots come after
+        _wait(lambda: _find(window, "compareTitle", visible=True), "no plot to compare")
     elif step == "type:zzz":
         _wait(lambda: _find(window, "nothingFound", visible=True), "nothing found")
     elif step == "delete":

@@ -33,13 +33,15 @@ FocusScope {
     readonly property alias nothingLine: nothingLine
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     readonly property int pad: Theme.space2
-    // what the last export or refusal said (`told`: {done, action, problem or detail}, null for nothing; the
+    // what the last export or refusal said (`told`: {done, action, problem or detail}, or {writing: true} until the
+    // export ends; null for nothing; the
     // words are derived so a language switch re-words them), and whether there is a folder to show
     property var told: null
     readonly property string note: root.told === null ? ""
+        : root.told.writing ? qsTr("Exporting…")
         : root.told.done ? RunWords.done(root.told.action, root.told.detail)
         : Messages.refusal(root.told.action, root.told.problem)
-    readonly property bool noteIsDone: root.told !== null && root.told.done
+    readonly property bool noteIsDone: root.told !== null && (root.told.done || root.told.writing === true)
     property bool exported: false
     signal back
 
@@ -131,7 +133,10 @@ FocusScope {
                 iconName: "external-link"
                 small: true
                 enabled: Compare.shared > 0
-                onClicked: Compare.exportPng("")
+                onClicked: {
+                    root.told = { writing: true }
+                    Compare.exportPng("")
+                }
             }
             AppButton {
                 id: csvButton
@@ -139,7 +144,10 @@ FocusScope {
                 iconName: "external-link"
                 small: true
                 enabled: Compare.shared > 0
-                onClicked: Compare.exportCsv("")
+                onClicked: {
+                    root.told = { writing: true }
+                    Compare.exportCsv("")
+                }
             }
             AppButton {
                 id: showButton

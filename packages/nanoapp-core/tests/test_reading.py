@@ -91,11 +91,11 @@ def opened(app):
     """A reader as the app has it: started, and every home read."""
     made = []
 
-    def make(homes, **more) -> Reader:
+    def make(homes, wait=True, **more) -> Reader:
         reader = Reader(app, homes, lambda _: None, **HOW, **more)
         made.append(reader)
         reader.start()
-        for folder in homes():
+        for folder in homes() if wait else ():
             done(reader, folder)
         return reader
 
@@ -627,7 +627,8 @@ def entries(settings: Path) -> dict[Path, str]:
 
 
 @pytest.mark.parametrize("how", ["copied", "renamed", "added elsewhere"])
-def test_the_first_loaded_keeps_the_name(opened, tmp_path, how):
+def test_the_first_loaded_keeps_the_name(opened, tmp_path, how, monkeypatch):
+    monkeypatch.setattr(copies, "_is_author", lambda home: True)
     settings = tmp_path / "settings"
     first = plugin(settings / "plugins" / "plug").resolve()
     reader = opened(lambda: [first])
@@ -787,3 +788,49 @@ def test_dependencies_that_keep_changing_end_as_a_mistake(
     assert opened(lambda: [home]).state(home) == state
     if state == "mistake":
         assert copies.shown(home).problem.code == "kept-changing"
+
+
+def test_two_of_one_name_at_the_opening_go_by_the_list(opened, tmp_path, monkeypatch):
+    """R6: the first listed wins, also when the other is read first."""
+    monkeypatch.setattr(copies, "_is_author", lambda home: True)
+    settings = tmp_path / "settings"
+    first = plugin(settings / "plugins" / "plug").resolve()
+    second = plugin(tmp_path / "mine" / "plug", ADDED).resolve()
+    sources.add_folder(settings, second)
+    gate, real = threading.Event(), reading._describe
+
+    def slow(copy, *args):
+        if copy.home == first:
+            gate.wait(30)
+        return real(copy, *args)
+
+    monkeypatch.setattr(reading, "_describe", slow)
+    reader = opened(lambda: [first, second], wait=False)
+    done(reader, second)
+    assert copies.shown(first).problem.code == "plugin-reading"
+    assert entries(settings)[second] == "duplicate"
+    gate.set()
+    done(reader, first)
+    assert entries(settings) == {first: "ready", second: "duplicate"}
+
+
+@pytest.mark.parametrize("copied", [True, False])
+def test_an_uncopied_plugin_keeps_its_name(opened, tmp_path, monkeypatch, copied):
+    """R5: what came with the app, a checkout or Git is not replaced by an author's one."""
+    theirs = plugin(tmp_path / "git" / "plug").resolve()
+    mine = plugin(tmp_path / "settings" / "plugins" / "plug", ADDED).resolve()
+    monkeypatch.setattr(copies, "_is_author", lambda home: home == mine)
+    if copied:
+        opened(lambda: [mine])
+    found = plugins.find([tmp_path / "settings" / "plugins", tmp_path / "git"])
+    duplicates = {p.home for p in found if p.problem and p.problem.code == "duplicate"}
+    assert duplicates == {mine}
+
+
+def test_a_loaded_plugin_is_found_in_no_folder_given(opened, tmp_path):
+    """R7: whoever keeps the folders it was made with still finds a plugin moved away."""
+    home = plugin(tmp_path / "settings" / "plugins" / "plug").resolve()
+    opened(lambda: [home])
+    folders = plugin_folders(tmp_path / "settings", None)
+    home.rename(tmp_path / "gone")
+    assert [p.folder for p in plugins.find(folders)] == [copies.shown(home).copy.folder]

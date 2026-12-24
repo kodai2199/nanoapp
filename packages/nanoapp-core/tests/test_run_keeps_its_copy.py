@@ -437,10 +437,11 @@ def test_the_layout_kept_for_a_problem_is_of_its_copy(app, station, tmp_path):
     assert not wrong.ok and "old" not in str(wrong.layout)
 
 
-def test_problems_name_the_authors_folder(app, tmp_path):
+def test_problems_name_the_authors_folder(app, tmp_path, monkeypatch):
     author = Author(tmp_path, app)
     copy = copies.shown(author.home).copy.folder
-    plain(tmp_path, copy)
+    other = plain(tmp_path, copy)
+    monkeypatch.setattr(copies, "_is_author", lambda home: home == other.resolve())
     twin = plugins.find([tmp_path / "mine", tmp_path / "plain"])[1]
     assert twin.problem.code == "duplicate"
     assert twin.problem.facts["other"] == str(author.home)

@@ -49,7 +49,7 @@ RECORD = {
     "source": {"bench": InstrumentsSnapshot(safe=True).to_json()},
 }
 INTERRUPTED = (
-    "The run was interrupted: the app stopped before it ended. "
+    "The run was interrupted: its ending was never written. "
     "Its points up to then are kept."
 )
 TORN = "The last point was cut off when the app stopped; it was left out."
@@ -463,3 +463,35 @@ def test_a_disk_that_cannot_lock_is_recorded_on_without_one(tmp_path, monkeypatc
     writer.points([{"vg": 1.0}])
     assert not is_recording(tmp_path)
     assert writer.close(state="done")["points"] == 1
+
+
+def test_a_table_with_fewer_rows_than_were_recorded_is_said(tmp_path):
+    make_run(tmp_path, [{"vg": 1.0}], end={"state": "done"})
+    short = ["The points table holds 1 of the 2 points recorded."]
+    record = {**read_json(tmp_path / RUN_FILE), "points": 2}
+    assert seal(tmp_path, record) == short  # from the journal
+    assert seal(tmp_path, record) == short  # the journal gone, the table as it is
+
+
+@pytest.mark.parametrize("state", ["done", "running"])
+def test_a_damaged_table_is_made_again_from_the_journal_beside_it(tmp_path, state):
+    make_run(
+        tmp_path,
+        [{"vg": 1.0}, {"vg": 2.0}],
+        crash=state == "running",
+        end={"state": state} if state == "done" else None,
+    )
+    (tmp_path / POINTS).write_bytes(b"not a table")
+    stored = open_run(tmp_path)
+    assert stored.table().num_rows == 2 and not (tmp_path / JOURNAL).exists()
+    assert (tmp_path / (POINTS + ".damaged")).read_bytes() == b"not a table"
+    assert any(
+        "points.parquet.damaged" in x["message"] for x in read_log(tmp_path / LOG)
+    )
+
+
+def test_a_damaged_table_with_nothing_beside_it_is_left(tmp_path):
+    make_run(tmp_path, [], end={"state": "done"})
+    (tmp_path / POINTS).write_bytes(b"not a table")
+    open_run(tmp_path)
+    assert (tmp_path / POINTS).read_bytes() == b"not a table"

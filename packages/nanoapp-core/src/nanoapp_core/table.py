@@ -33,7 +33,7 @@ POINTS = "points.parquet"
 _RECORD_KEY = b"nanoapp.run"
 _TORN = "The last point was cut off when the app stopped; it was left out."
 _INTERRUPTED = (
-    "The run was interrupted: the app stopped before it ended. "
+    "The run was interrupted: its ending was never written. "
     "Its points up to then are kept."
 )
 
@@ -97,14 +97,35 @@ def _seal(folder: Path, record: Mapping) -> tuple[list[str], int]:
     if not points and (folder / POINTS).exists():
         # the journal went once this table held its points: never write nothing over them
         unlink(folder / JOURNAL)
-        return [], pq.read_metadata(folder / POINTS).num_rows
+        rows = pq.read_metadata(folder / POINTS).num_rows
+        return _short(rows, record), rows
+    aside = []
+    if (folder / POINTS).exists() and _damaged(folder / POINTS):
+        kept = Store(folder / POINTS, None).set_aside()
+        aside = [f"The points table was damaged: it is kept as {kept.name}."]
     table, warnings = build_table(points, record)
     if torn:
         warnings.insert(0, _TORN)
     with Store(folder / POINTS, None).writing() as part:
         pq.write_table(table, part)
     unlink(folder / JOURNAL)
-    return warnings, table.num_rows
+    return [*aside, *warnings, *_short(table.num_rows, record)], table.num_rows
+
+
+def _short(rows: int, record: Mapping) -> list[str]:
+    recorded = record.get("points") or 0
+    if rows >= recorded:
+        return []
+    return [f"The points table holds {rows} of the {recorded} points recorded."]
+
+
+def _damaged(path: Path) -> bool:
+    """The table cannot be parsed; one that only cannot be read now is not called damaged."""
+    try:
+        pq.read_table(path)
+    except pa.ArrowInvalid:
+        return True
+    return False
 
 
 def seal(folder: Path, record: Mapping) -> list[str]:
@@ -257,7 +278,14 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
         Store(path, None).write(record)
         drop_lock(folder)
         return StoredRun(folder, record, True)
-    if (folder / JOURNAL).exists() and not (folder / POINTS).exists():
+    if (
+        not recording
+        and (folder / JOURNAL).exists()
+        and (
+            not (folder / POINTS).exists()
+            or (_damaged(folder / POINTS) and read_journal(folder / JOURNAL)[0])
+        )
+    ):
         warnings, _ = _seal(folder, record)
         if warnings:
             append_log(folder, warnings)

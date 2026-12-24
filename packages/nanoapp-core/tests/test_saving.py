@@ -7,8 +7,15 @@ from datetime import datetime
 
 import pytest
 
-from nanoapp_core import table
-from nanoapp_core.record import RECORD_FORMAT, RecordError, RecordWriter
+from nanoapp_core import record, table
+from nanoapp_core.record import (
+    JOURNAL,
+    RECORD_FORMAT,
+    RUN_FILE,
+    RecordError,
+    RecordWriter,
+)
+from nanoapp_core.store import Store
 from nanoapp_core.runstate import RunState
 from nanoapp_core.errors import Refused
 from nanoapp_core.problems import sentence
@@ -341,3 +348,42 @@ def test_a_runner_without_save_writes_nothing(make, tmp_path):
     assert rig.runner.run_folder() is None
     assert list(data.iterdir()) == []
     assert not any(e.data.get("level") for e in rig.of_kind("log"))
+
+
+@pytest.mark.parametrize("refused", ["the ending once", "every ending", "the journal"])
+def test_an_ending_that_could_not_be_written_is_told_the_same_everywhere(
+    make, tmp_path, monkeypatch, refused
+):
+    write, close = Store.write, record._Out.close
+    tries = []
+
+    def refusing(self, data):
+        if self.path.name == RUN_FILE and data["state"] != "running":
+            tries.append(data["state"])
+            if refused == "every ending" or (
+                refused == "the ending once" and len(tries) == 1
+            ):
+                raise OSError(28, "No space left on device")
+        write(self, data)
+
+    def unsynced(self):
+        close(self)
+        if refused == "the journal" and self.path.name == JOURNAL:
+            raise OSError(5, "Input/output error")
+
+    monkeypatch.setattr(Store, "write", refusing)
+    monkeypatch.setattr(record._Out, "close", unsynced)
+    rig = slow_rig(make, tmp_path)
+    rig.runner.start(exp("sweep"), {"stop": 1.0, "step": 0.5}, save=target(tmp_path))
+    result = rig.finish()
+    assert result.state is RunState.FAILED
+    assert result.error.startswith("The run's ending could not be written: ")
+    monkeypatch.setattr(Store, "write", write)
+    run = table.open_run(result.folder)
+    assert run.table().num_rows == result.points > 0
+    assert result.error in lines(run)
+    if refused == "every ending":
+        assert run.record["state"] == "interrupted"
+        assert any("never written" in line for line in lines(run, level="warning"))
+    else:
+        assert (run.record["state"], run.record["error"]) == ("failed", result.error)

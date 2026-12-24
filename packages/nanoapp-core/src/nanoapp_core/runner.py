@@ -7,6 +7,7 @@ what the workers tell into events, and always makes the instruments safe at the 
 Nothing of a plugin is imported here.
 """
 
+import contextlib
 import hashlib
 import importlib.metadata
 import platform
@@ -58,6 +59,7 @@ from nanoapp_core.plugins import Plugin, PluginNotFound, environment_problem
 from nanoapp_core.problems import reason_text, sentence
 from nanoapp_core.record import (
     INPUTS_DIR,
+    RUN_FILE,
     Input,
     Inputs,
     RecordError,
@@ -104,6 +106,7 @@ from nanoapp_core.runstate import (
     WorkerUp,
 )
 from nanoapp_core.runstate import InstrumentLost as LostEvent
+from nanoapp_core.store import Store
 from nanoapp_core.worker import (
     HELLO_TIMEOUT,
     WorkerDied,
@@ -1835,15 +1838,23 @@ class Runner:
         )
         folder = run.folder
         assert folder is not None
+        warnings = []
+        if writer.failed is not None:  # the run failed, whatever the ending said
+            if run.save_error is None:  # the ending itself was refused
+                run.save_error = _unended(writer.failed)
+                warnings.append(run.save_error)
+            if record.get("state") != "failed":
+                record.pop("error_code", None)
+                record.pop("error_facts", None)
+                record.update(state="failed", error=run.save_error)
+            with contextlib.suppress(OSError):  # once more: the disk may be back
+                Store(folder / RUN_FILE, None).write(record)
         try:
-            warnings = table.seal(folder, record)
+            warnings += table.seal(folder, record)
         except Exception as exc:  # the journal stays; the run's outcome does not change
-            warnings = [
+            warnings.append(
                 f"The points table could not be made: {exc}. The journal is kept."
-            ]
-        if writer.failed is not None and run.save_error is None:
-            run.save_error = _unsaved(writer.failed)  # the ending itself was refused
-            warnings.append(run.save_error)
+            )
         if warnings:
             try:
                 table.append_log(folder, warnings)
@@ -2716,6 +2727,10 @@ def _core_version() -> str:
         return importlib.metadata.version("nanoapp-core")
     except importlib.metadata.PackageNotFoundError:
         return "unknown"
+
+
+def _unended(exc: RecordError) -> str:
+    return f"The run's ending could not be written: {exc}. Its points are kept."
 
 
 def _unsaved(exc: RecordError) -> str:

@@ -372,7 +372,7 @@ def test_a_run_whose_last_record_write_is_refused_is_failed_and_keeps_its_points
         b.settled()
     view = b.rc.view()
     assert (result.state, view.state) == (RunState.FAILED, "failed")
-    assert "could not be saved" in result.error and view.error == result.error
+    assert "ending could not be written" in result.error and view.error == result.error
     assert result.error in [
         line["message"] for line in record.read_log(view.folder / record.LOG)
     ]

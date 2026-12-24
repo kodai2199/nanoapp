@@ -911,7 +911,7 @@ def test_show_completes_a_run_the_app_left_running(env, tmp_path):
     )
     code, out, err = cli_run(env, "show", folder)
     assert code == 0, err
-    assert "interrupted: the app stopped before it ended" in out
+    assert "interrupted: its ending was never written" in out
     assert read_json(folder / RUN_FILE)["state"] == "interrupted"
 
 

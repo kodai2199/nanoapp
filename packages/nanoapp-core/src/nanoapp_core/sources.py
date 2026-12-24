@@ -188,9 +188,9 @@ def update(
     in_use: Callable[[str], bool] | None = None,
     shipped: Path | None = None,
     taken: Collection[str] = (),
-) -> Source:
+) -> bool:
     """Get a Git plugin's newest tag (or its branch's head) as `add_git` does; then the folder
-    goes to ``trash`` whole and the new one takes its place. With nothing new, nothing changes.
+    goes to ``trash`` whole and the new one takes its place. False, and nothing is changed, when it is what the folder already has.
 
     The record decides what is updated, not ``source``, and neither it nor the folder's path
     changes. Refused ("update-files": the url, then one name a line) while the folder holds
@@ -206,20 +206,17 @@ def update(
     if link or not (folder / ".git").exists():
         raise SourceError("not-git", f"{folder} is not a Git clone.")
 
-    def ready() -> None:
-        _refuse_in_use(folder, in_use)
-        _refuse_users_work(git, folder, source.url, timeout)
-
-    ready()
+    _refuse_in_use(folder, in_use)
     old = _name_of(folder)
     try:
         with _release(settings, source.url, source.ref, git, timeout) as release:
             clone, found = release
             if _head(git, clone, timeout) == _head(git, folder, timeout):
-                return source
+                return False
             if found.name != old and found.name in taken:
                 raise SourceError("plugin-name-taken", found.name)
-            ready()  # again: the clone is slow
+            _refuse_in_use(folder, in_use)  # again: the clone is slow
+            _refuse_users_work(git, folder, source.url, timeout)
             done, detail = trash(folder)
             if not done:
                 raise SourceError(
@@ -235,7 +232,7 @@ def update(
         raise SourceError(
             "git-failed", f"Could not update {folder}: {error}"
         ) from error
-    return source
+    return True
 
 
 @contextlib.contextmanager

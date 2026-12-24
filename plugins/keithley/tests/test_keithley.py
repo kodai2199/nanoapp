@@ -754,3 +754,30 @@ def test_a_channel_set_away_from_zero_is_a_source(connect, model, lost):
         meter.set_voltage(channel, 1.0)
     with pytest.raises(RuntimeError, match="already a source"):
         meter.start_meter(channel, "voltmeter", 10.0)
+
+
+@pytest.mark.parametrize("behind", [1, 2, "*IDN?"])
+def test_a_reply_that_comes_late_answers_no_other_question(connect, behind):
+    meter, fake = connect("2612")
+    fake.preset("a", on=True, level=6.0)
+    for _ in range(1 if behind == "*IDN?" else behind):
+        fake.late = True
+        with pytest.raises(TimeoutError):
+            meter.identify() if behind == "*IDN?" else meter._read("a")
+    assert meter._programmed("a") == 6.0
+
+
+def test_old_replies_and_no_answer_is_a_time_out(connect, monkeypatch):
+    meter, fake = connect("2612")
+    monkeypatch.setattr(fake, "query", lambda command: "")
+    fake.unread = ["0.00000e+00\t6.00000e+00"]
+    with pytest.raises(TimeoutError):
+        meter._programmed("a")
+
+
+def test_the_visa_link_reads_the_next_reply():
+    class Resource:
+        def read(self):
+            return "1.00000e+00\t2\n"
+
+    assert link.VisaLink(Resource()).read() == "1.00000e+00\t2"

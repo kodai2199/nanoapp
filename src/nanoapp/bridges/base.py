@@ -104,6 +104,7 @@ def source_problem(error: SourceError) -> Problem:
         return Problem(error.code, {"what": "plugin"})
     if error.code == "update-files":  # three names, and how many more
         url, *names = error.detail.split("\n")
+        url = re.sub(r"^(https?://)[^/]*@", r"\1", url)  # a token is not for the screen
         more = str(len(names) - 3) if len(names) > 3 else ""
         return Problem(
             error.code, {"url": url, "names": ", ".join(names[:3]), "more": more}

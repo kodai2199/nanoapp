@@ -83,7 +83,7 @@ def clear_incoming(settings: Path) -> None:
 
         for left in incoming.iterdir():
             old = time.time() - left.lstat().st_mtime > INCOMING_KEPT
-            if old and not left.is_symlink():
+            if old and left.is_dir() and not left.is_symlink():
                 shutil.rmtree(left, onexc=writable)
         with contextlib.suppress(OSError):  # not empty: a clone still being made
             incoming.rmdir()
@@ -719,7 +719,7 @@ class Plugins(Bridge):
         taken = self._names_held(path)
 
         def work() -> Any:
-            sources.update(
+            newer = sources.update(
                 settings,
                 source,
                 trash.move_to_trash,  # looked up at call time: tests replace it
@@ -729,14 +729,19 @@ class Plugins(Bridge):
                 shipped=shipped,
                 taken=taken,
             )
+            if not newer:
+                return "nothingNewer"
             try:
                 environments.ensure(name, folder, stop=stop, progress=tell)
             except environments.EnvironmentProblem as problem:
                 return problem  # the update worked; the environment says why not
             return None
 
-        def done(problem: environments.EnvironmentProblem | None) -> None:
+        def done(problem: environments.EnvironmentProblem | str | None) -> None:
             self._updates.pop(str(folder), None)
+            if isinstance(problem, str):
+                self._changed(problem, str(folder), reread=False)
+                return
             self._failed.pop(str(folder), None)
             self.replaced.emit(str(folder))  # also when the new code cannot be prepared
             if self._instruments.active:

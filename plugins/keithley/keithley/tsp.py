@@ -1,9 +1,16 @@
 """The Keithley 2612: TSP over GPIB, channels ``a`` and ``b`` (``smua`` and ``smub``)."""
 
+import contextlib
+import itertools
+import random
+
 from nanoapp_sdk import driver
 
 from keithley.base import OUTPUT_CHECK, Keithley
 from keithley.models import TSP_MODELS
+
+# one count for every connection: a new one does not start on an old one's numbers
+_NUMBERS = itertools.count(random.randrange(999))
 
 
 @driver(name="Keithley 2612", channels=("a", "b"), switches=OUTPUT_CHECK)
@@ -15,8 +22,20 @@ class Keithley2612(Keithley):
     def _probe_note(self, probe, idn):
         return ""
 
+    def _ask(self, expression):
+        """The reply to this question and no other: the instrument gives its number back
+        first. One that came too late for an older question is dropped."""
+        number = next(_NUMBERS) % 999 + 1  # short: print rounds to a few digits
+        reply = self._link.query(f"print({number}, {expression})")
+        while True:
+            head, _, rest = reply.partition("\t")
+            with contextlib.suppress(ValueError):
+                if float(head) == number:
+                    return rest
+            reply = self._link.read()  # until the time-out
+
     def _get(self, channel, what):
-        return float(self._link.query(f"print(smu{channel}.{what})").split("\t")[0])
+        return float(self._ask(f"smu{channel}.{what}").split("\t")[0])
 
     def _state(self, channel):
         on = self._get(channel, "source.output") == 1
@@ -45,8 +64,8 @@ class Keithley2612(Keithley):
 
     def _errors(self, channel):
         found = []
-        for _ in range(int(float(self._link.query("print(errorqueue.count)")))):
-            code, _, rest = self._link.query("print(errorqueue.next())").partition("\t")
+        for _ in range(int(float(self._ask("errorqueue.count")))):
+            code, _, rest = self._ask("errorqueue.next()").partition("\t")
             found.append(f"{float(code):g}, {rest.split(chr(9))[0]}")
         return found
 

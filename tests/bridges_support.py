@@ -126,6 +126,26 @@ def bridges(make_set: Callable[..., Set]) -> Set:
     return make_set()
 
 
+@pytest.fixture(autouse=True)
+def no_real_trash(request: pytest.FixtureRequest, monkeypatch: Any) -> None:
+    """A test that reaches the trash without `trashed` fails: on Windows and macOS it is the
+    user's own, whatever home the tests run in."""
+    if request.node.path.name == "test_trash_real.py":
+        return
+
+    def refuse(path: Path) -> tuple[bool, str]:
+        reached.append(path)
+        return False, "a test must not use the real trash"
+
+    reached: list[Path] = []
+    request.addfinalizer(lambda: _none_reached(reached))
+    monkeypatch.setattr(trash, "move_to_trash", refuse)
+
+
+def _none_reached(reached: list[Path]) -> None:
+    assert not reached, f"the real trash was asked for {reached}: use `trashed`"
+
+
 @pytest.fixture
 def trashed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[Path]:
     """Replace the trash by one that moves the folder into ``tmp_path/trash``."""

@@ -446,17 +446,14 @@ def test_update_puts_the_new_release_in_place_and_trashes_the_old_folder(
     added = sources.add_git(settings, remote.url)
     (added.path / ".git" / "info" / "exclude").write_text("mine.txt\n")
     (added.path / "mine.txt").write_text("ignored")
-    for made in (
-        ".venv",
-        "src/__pycache__",
-        "src/pulse.egg-info",
-        ".DS_Store",
-    ):  # by the app
+    for made in (".venv", "src/__pycache__", "src/pulse.egg-info"):  # by the app
         (added.path / made).mkdir(parents=True)
         (added.path / made / "made").write_text("x")
+    for left in (".DS_Store", "desktop.ini", "Thumbs.db"):  # by a file manager
+        (added.path / left).write_text("x")
     remote.release("v2.0")
     record = sources.record_path(settings).read_bytes()
-    assert sources.update(settings, added, binned(tmp_path)) == added
+    assert sources.update(settings, added, binned(tmp_path))
     assert (added.path / "notes.txt").read_text() == "v2.0"
     assert not (added.path / "mine.txt").exists()
     assert (tmp_path / "bin" / "mine.txt").read_text() == "ignored"
@@ -477,6 +474,13 @@ def staged(folder: Path) -> None:
     (folder / "gain.txt").write_bytes(before)
 
 
+def in_a_build_folder(folder: Path) -> None:
+    """Only what nobody committed there is the app's own."""
+    (folder / "__pycache__").mkdir()
+    (folder / "__pycache__" / "mine.txt").write_text("x")
+    git(folder, "add", "-f", "__pycache__")
+
+
 def on_a_branch(folder: Path) -> None:
     """Committed on a branch of the user's, and the release checked out again."""
     there = git(folder, "rev-parse", "HEAD")
@@ -494,8 +498,9 @@ def on_a_branch(folder: Path) -> None:
         (lambda f: (f / "new.toml").write_text("x"), "new.toml"),
         (committed, "gain.txt"),
         (on_a_branch, "gain.txt"),
+        (in_a_build_folder, "__pycache__/mine.txt"),
     ],
-    ids=["edited", "staged", "untracked", "committed", "branch"],
+    ids=["edited", "staged", "untracked", "committed", "branch", "build folder"],
 )
 def test_update_changes_nothing_where_the_user_has_work(
     settings: Path, remote: Remote, tmp_path: Path, work, names: str
@@ -521,6 +526,7 @@ def test_update_is_refused_when_git_cannot_say_what_is_there(
     settings: Path, remote: Remote
 ) -> None:
     added = sources.add_git(settings, remote.url)
+    remote.release("v2.0")
     (added.path / ".git" / "index").write_bytes(b"not an index")
     with pytest.raises(SourceError) as error:
         sources.update(settings, added, trashing([]))
@@ -586,15 +592,22 @@ def test_update_with_nothing_new_changes_nothing(
     settings: Path, remote: Remote
 ) -> None:
     added = sources.add_git(settings, remote.url)
-    git(remote.work, "commit", "-q", "--allow-empty", "-m", "off every branch")
+    (remote.work / "gain.txt").write_text("1\n")
+    git(remote.work, "add", "gain.txt")
+    git(remote.work, "commit", "-q", "-m", "off every branch")
     git(remote.work, "tag", "v1.5")  # a release on a tag alone
     git(remote.work, "push", "-q", "origin", "v1.5")
     moved: list = []
-    sources.update(settings, added, trashing(moved))
-    first = head(added)
+    assert sources.update(settings, added, trashing(moved))
     assert len(moved) == 1
-    sources.update(settings, added, trashing(moved))
-    assert len(moved) == 1 and head(added) == first
+    (added.path / "mine.txt").write_text("measured here\n")  # nor is it in the way
+    assert sources.update(settings, added, trashing(moved)) is False
+    assert len(moved) == 1
+    assert (added.path / "mine.txt").read_text() == "measured here\n"
+    remote.release("v2.0")
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, added, trashing(moved))
+    assert error.value.detail == f"{remote.url}\nmine.txt"
 
 
 @needs_git

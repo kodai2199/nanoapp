@@ -336,12 +336,16 @@ class Kind:
             raise failed
 
     @classmethod
-    def _ask_level(cls, link):
-        """Hold the level the instrument says it is programmed to; with none, keep ours."""
-        with contextlib.suppress(Exception):
-            if link.has("_programmed_level"):
-                level = usable_level(link.send("_programmed_level"))
-                link.state[cls.setting[0]] = level
+    def _ask_level(cls, link, tries=1):
+        """Hold the level the instrument says it is programmed to; with none, keep ours.
+        ``tries``: how often a question that raises is put."""
+        for _ in range(tries):
+            with contextlib.suppress(Exception):
+                if link.has("_programmed_level"):
+                    level = link.send("_programmed_level")
+                    with contextlib.suppress(LimitError):  # None: no live output
+                        link.state[cls.setting[0]] = usable_level(level)
+                return
 
     @classmethod
     def _zero_at_once(cls, link):

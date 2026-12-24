@@ -474,3 +474,33 @@ def test_a_plugin_changed_behind_an_open_form_is_cured_by_opening_it_again(
     page.rs.experiments.open(REF)
     until(lambda: page.run.values == {"start": "0.1"}, timeout=60, what="made anew")
     page.startable()
+
+
+def test_edit_after_a_hold_reads_a_folder_changed_on_disk(
+    page: Page, real_queue_set: QueueSet
+) -> None:
+    """Nothing else reads the list again: Edit would fill the old form, and opening the
+    experiment again would then lose what the entry held."""
+
+    def text(unit: str, default: float) -> str:
+        start = f"start: float = Param({default}, unit={unit!r}), "
+        return source(start + 'kept: float = Param(3.0, unit="V")')
+
+    queue = real_queue_set.queue
+    plain(page, text("mV", 100.0))
+    until(lambda: page.run.experiment["parameters"][0]["unit"] == "mV", what="mV")
+    page.run.setValue("start", "500")
+    page.run.setValue("kept", "7")
+    page.startable()
+    queue.add()
+    until(lambda: queue.waiting == 1, what="waiting")
+    plain(page, text("V", 0.1), reload=False)
+    queue.run()
+    until(lambda: queue.held, timeout=60, what="held")
+    until(
+        lambda: page.rs.experiments.offer(REF).parameters[0].unit == "V",
+        timeout=60,
+        what="the list read again",
+    )
+    queue.edit(queue.entries[0]["id"])
+    assert page.run.values == {"start": "0.1", "kept": "7"}

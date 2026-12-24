@@ -45,6 +45,21 @@ class InstrumentsError(ValueError):
     """The instruments file is wrong. The message starts with the source and names the key."""
 
 
+def known_limits(kind, limits: Mapping, driver=None) -> dict:
+    """The `limits` a `kind` (a driver's `KindSpec`; None: not known, all) declares: a channel
+    may carry another kind's too, and one of those would refuse a run or the instruments'.
+    With `driver` (its `DriverSpec`), a name no kind of it declares stays, to be refused:
+    what is sent for a run must not lose a misspelt limit in silence."""
+    if kind is None:
+        return dict(limits)
+    others = None if driver is None else {n for k in driver.kinds for n in k.limits}
+    return {
+        k: v
+        for k, v in limits.items()
+        if k in kind.limits or (others is not None and k not in others)
+    }
+
+
 @dataclass(frozen=True)
 class Instrument:
     """One instrument of the instruments. Times are in seconds; ``check_every`` 0 means never."""
@@ -116,14 +131,16 @@ class InstrumentSet:
     # keeps its place in ``lists`` (as that name and channel), so indices never shift
     absent: Mapping[str, str] = field(default_factory=dict)
 
-    def without_limits_at(self, targets: Iterable[tuple[str, str | None]]) -> list[str]:
-        """The ``"instrument:channel"`` texts of ``targets``, ``(instrument, channel)``
-        pairs as a run binds them, that have no limit at all, sorted, each once."""
+    def without_limits_at(self, targets: Iterable[tuple]) -> list[str]:
+        """The ``"instrument:channel"`` texts of ``targets``, ``(instrument, channel[, kind])``
+        as a run binds them, that have no limit their kind knows, sorted, each once."""
         found: set[str] = set()
-        for name, channel in targets:
+        for name, channel, *kind in targets:  # no kind: every limit counts
             if name not in self.instruments:  # an absent list item
                 continue
-            if not self.instruments[name].limits_for(channel):
+            if not known_limits(
+                *(kind or [None]), self.instruments[name].limits_for(channel)
+            ):
                 found.add(name if channel is None else f"{name}:{channel}")
         return sorted(found)
 

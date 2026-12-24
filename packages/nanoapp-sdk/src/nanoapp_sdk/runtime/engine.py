@@ -5,6 +5,7 @@ One set of code for the dev mode (one process) and, in M2, the worker.
 
 from __future__ import annotations
 
+import contextlib
 import math
 import os
 import traceback
@@ -95,26 +96,37 @@ class Link:
         self.limits = dict(binding.limits)
         self.name = binding.argument
         self.state = {}
-        self.sent = {}  # setting name -> the last value the setter was given
         self.at_end = getattr(binding, "at_end", "zero")
 
     def send(self, method, *args):
         driver = getattr(self._binding.driver, method)
-        try:
-            if self._binding.kind.whole_instrument:
-                value = driver(*args)
-            else:
-                value = driver(self._binding.channel, *args)
-        except OutputOff:
-            raise OutputOff(
-                f"The {self.name}'s output was switched off during the run"
-            ) from None
         setting = self._binding.kind.setting
-        if setting and method == setting[2] and len(args) == 1:
-            number = _number(args[0])
-            if number is not None:
-                self.sent[setting[0]] = number
-        return value
+        sets = setting and method == setting[2] and len(args) == 1
+        with self.setting(args[0]) if sets else contextlib.nullcontext():
+            try:
+                if self._binding.kind.whole_instrument:
+                    return driver(*args)
+                return driver(self._binding.channel, *args)
+            except OutputOff:
+                raise OutputOff(
+                    f"The {self.name}'s output was switched off during the run"
+                ) from None
+
+    @contextlib.contextmanager
+    def setting(self, value):
+        """Around whatever moves the setting to ``value``: it may apply it and then raise,
+        so until it returns ``state`` holds ``(low, high)``, the level somewhere between."""
+        name, number = self._binding.kind.setting[0], _number(value)
+        held = self.state.get(name)
+        if held is None or number is None:
+            low, high = -math.inf, math.inf
+        else:
+            low, high = held if isinstance(held, tuple) else (held, held)
+            low, high = min(low, number), max(high, number)
+        self.state[name] = low, high
+        yield
+        if number is not None:
+            self.state[name] = number
 
     def has(self, method):
         return callable(getattr(self._binding.driver, method, None))
@@ -644,17 +656,15 @@ def _number(value):
 def kept_state(kind, link):
     """What a kept channel is left at: ``{"value": float | None, "unit": text}``.
 
-    None when the kind has no setting. The value is the one the run set (the walk's state,
-    else the last value the setter was given), else what the kind's ``level`` reads, else
-    None; a failing read gives None.
+    None when the kind has no setting. The value is the one the run set, or None after a set
+    that raised. A channel never set: what the kind's ``level`` reads; a failing read gives
+    None.
     """
     if not kind.setting:
         return None
     name, unit, _setter = kind.setting
     value = link.state.get(name)
-    if value is None:
-        value = link.sent.get(name)
-    if value is None and kind.level:
+    if value is None and kind.level:  # never set
         try:
             value = link.send(kind.level)
         except Exception:

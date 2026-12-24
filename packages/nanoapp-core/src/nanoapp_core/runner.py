@@ -393,6 +393,8 @@ class _Run:
         self.kinds: dict[str, str] = {}  # binding name -> its kind
         # binding name -> {"value", "unit"} of a channel a driver left as it is at the end
         self.kept_channels: dict[str, dict] = {}
+        # binding name -> where `safe` left a channel: its zero, or None when not known
+        self.left_channels: dict[str, float | None] = {}
         self.started_kept: tuple[str, ...] = ()  # bindings taken over already kept
         self.problems: tuple[
             Mapping, ...
@@ -824,9 +826,7 @@ class Runner:
             if save is not None:
                 missing = (
                     self._without_limits(
-                        bound,
-                        accept_no_limits,
-                        self._kinds_without_limits(entry, bound),
+                        bound, accept_no_limits, self._kind_decls(entry, bound)
                     )
                     if accept_no_limits
                     else []
@@ -981,13 +981,13 @@ class Runner:
             accepted = set()  # a string is not a collection of names
         else:
             accepted = set(accept_no_limits)
-        unlimited = self._kinds_without_limits(entry, roles)
+        decls = self._kind_decls(entry, roles)
         missing = instrument_set.without_limits_at(
-            target
+            (*target, decls[name][0] if name in decls else None)
             for name, target in roles.items()
             if target[1] is not None
             and name not in accepted
-            and name not in unlimited
+            and not (name in decls and not decls[name][0].limits)  # none to give
             and f"{target[0]}:{target[1]}" not in accepted
         )
         if missing:
@@ -1092,19 +1092,11 @@ class Runner:
                 )
             )
 
-    def _kinds_without_limits(self, entry, roles) -> set[str]:
-        """The roles whose kind has no limit to give (a lock-in, a voltmeter): none to set."""
-        return {
-            name
-            for name, (decl, _) in self._kind_decls(entry, roles).items()
-            if not decl.limits
-        }
-
     def _without_limits(
         self,
         roles: Mapping[str, tuple[str, str | None]],
         accept_no_limits: bool | Collection[str],
-        unlimited: Collection[str] = (),
+        decls: Mapping[str, tuple[KindSpec, str | None]],
     ) -> list[str]:
         """The `instrument:channel` texts the record names as accepted without limits:
         those with none at all, and any role named in `accept_no_limits` (a loan
@@ -1112,9 +1104,15 @@ class Runner:
         channeled = {
             name: target
             for name, target in roles.items()
-            if target[1] and name not in unlimited
+            # a kind with no limit to give (a lock-in, a voltmeter) has none to set
+            if target[1] and not (name in decls and not decls[name][0].limits)
         }
-        found = set(self._instrument_set.without_limits_at(channeled.values()))
+        found = set(
+            self._instrument_set.without_limits_at(
+                (*target, decls[name][0] if name in decls else None)
+                for name, target in channeled.items()
+            )
+        )
         if not isinstance(accept_no_limits, bool | str):
             for name, target in channeled.items():
                 text = f"{target[0]}:{target[1]}"
@@ -1188,6 +1186,8 @@ class Runner:
             run.lent = False  # nothing was lent
             raise
         for name in used:
+            item = self._instrument_set.instruments[name]
+            spec = plugins.resolve(self.plugins, item.driver, "driver").spec
             bindings = [
                 {
                     "name": argument,
@@ -1195,7 +1195,11 @@ class Runner:
                     "kind": kinds[argument],
                     # a whole-instrument role has no limits of its own to give
                     "limits": (
-                        self._instrument_set.instruments[name].limits_for(channel)
+                        instrument_files.known_limits(
+                            spec.kind_named(kinds[argument]),
+                            item.limits_for(channel),
+                            spec,
+                        )
                         if channel is not None
                         else {}
                     ),
@@ -1416,7 +1420,10 @@ class Runner:
             instrument = self._instrument_set.instruments[name]
             driver = plugins.resolve(self.plugins, instrument.driver, "driver")
             limits = {
-                argument: instrument.limits_for(channel)
+                argument: instrument_files.known_limits(
+                    driver.spec.kind_named(kinds[argument]),
+                    instrument.limits_for(channel),
+                )
                 for argument, (owner, channel) in run.roles.items()
                 if owner == name and channel is not None
             }
@@ -1591,7 +1598,10 @@ class Runner:
                     "instrument": owner,
                     "channel": channel,
                     "wired_to": wired.wired_to.get(channel or "", "") if wired else "",
-                    "limits": wired.limits_for(channel) if wired else {},
+                    "limits": instrument_files.known_limits(
+                        kind_decl[0] if kind_decl else None,
+                        wired.limits_for(channel) if wired else {},
+                    ),
                     "settings": settings,
                     "at_end": at_end,
                     "limit_units": dict(kind_decl[0].limit_units) if kind_decl else {},
@@ -2151,6 +2161,7 @@ class Runner:
                 not_safe=unsafe,
                 folder=run.folder,
                 kept=dict(run.kept_channels),
+                left=dict(run.left_channels),
                 keep_zeroed=tuple(
                     argument
                     for argument, _decl, at_end in _brought_to_zero(run)
@@ -2308,6 +2319,7 @@ class Runner:
         results = reply.get("results") if isinstance(reply, dict) else None
         if isinstance(reply, dict):  # channels the driver left as they are (step 3b-2)
             run.kept_channels.update(reply.get("kept") or {})
+            run.left_channels.update(reply.get("left") or {})
         texts = []
         for argument, message in (results or {}).items():
             if message is None:

@@ -136,7 +136,7 @@ def test_make_safe_starts_from_the_state_without_reading():
     ]
 
 
-def test_a_failing_setter_mid_walk_still_zeroes_calls_safe_and_raises_the_first_error():
+def test_a_failing_setter_mid_walk_walks_again_calls_safe_and_raises_the_first_error():
     link = Link({"max_step": 1.0}, fail_on={2})
     link.state["voltage"] = 3.0
     with pytest.raises(OSError, match="dropped 2"):
@@ -144,7 +144,8 @@ def test_a_failing_setter_mid_walk_still_zeroes_calls_safe_and_raises_the_first_
     assert link.calls == [
         ("set_voltage", 2.0),
         ("set_voltage", 1.0),  # fails
-        ("set_voltage", 0.0),  # the one direct try
+        ("set_voltage", 1.0),  # walked again, in steps
+        ("set_voltage", 0.0),
         ("output_off",),
     ]
 
@@ -155,7 +156,7 @@ def test_errors_in_the_fallback_do_not_hide_the_first_one():
     with pytest.raises(OSError, match="dropped 2"):
         Safe.make_safe(link)
     assert link.calls[-1] == ("output_off",)
-    assert link.attempts == 3
+    assert link.sent == [2.0, 1.0, 1.0, 1.0, 0.0]
 
 
 def test_a_failing_safe_method_is_raised_after_a_clean_walk():
@@ -184,6 +185,7 @@ def test_an_unusable_read_back_sends_zero_directly_then_safe(read):
         Safe.make_safe(link)
     assert link.calls == [
         ("measure_voltage",),
+        ("measure_voltage",),  # asked again before the one direct zero
         ("set_voltage", 0.0),
         ("output_off",),
     ]
@@ -195,17 +197,18 @@ def test_a_read_back_that_raises_sends_zero_directly_then_safe_and_raises_it():
         Safe.make_safe(link)
     assert link.calls == [
         ("measure_voltage",),
+        ("measure_voltage",),  # asked again before the one direct zero
         ("set_voltage", 0.0),
         ("output_off",),
     ]
 
 
-def test_a_kind_without_a_safe_method_still_zeroes_when_its_walk_fails():
+def test_a_kind_without_a_safe_method_walks_again_when_its_walk_fails():
     link = Link({"max_step": 1.0}, fail_on={1})
     link.state["voltage"] = 2.0
     with pytest.raises(OSError, match="dropped 1"):
         kinds.SourceMeter.make_safe(link)
-    assert link.sent == [1.0, 0.0]
+    assert link.sent == [1.0, 1.0, 0.0]
 
 
 def test_the_kinds_own_zero_is_exempt_from_the_bound():

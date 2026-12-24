@@ -32,6 +32,8 @@ entries = [
   "keeps:check_hangs",
   "keeps:file_hangs",
   "keeps:facts",
+  "keeps:no_roles",
+  "keeps:meter_pokes",
 ]
 
 # >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.
@@ -311,4 +313,32 @@ columns = [
 plots = []
 check = true
 parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "keeps:no_roles"
+kind = "experiment"
+format = 4
+name = "No instrument"
+roles = []
+columns = [
+  { name = "x", unit = "", label = "X" },
+]
+plots = []
+parameters = []
+
+[[tool.nanoapp.declared]]
+entry = "keeps:meter_pokes"
+kind = "experiment"
+format = 4
+name = "Meter pokes"
+roles = [
+  { name = "poked", kind = "DCMeter", methods = ["meter_voltage", "end_meter", "set_voltage", "measure_voltage"] },
+]
+columns = [
+  { name = "v", unit = "V", label = "V" },
+]
+plots = []
+parameters = [
+  { name = "volts", type = "float", default = 0.1, label = "Volts" },
+]
 # <<< nanoapp

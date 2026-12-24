@@ -164,7 +164,8 @@ configurazione più comune si collega da sola.
 
 Ogni canale che si può impostare (un source meter, un generatore di tensione) ha **Valore**{.ui} sotto i suoi campi: si scrive un
 valore e si preme **Imposta**{.ui} oppure <kbd>↵</kbd>. Il canale ci va nei suoi limiti, con il suo salto massimo e la sua attesa
-tra i passi; la riga dice "va a 1 V · circa 4 s" e **Imposta**{.ui} diventa **Ferma**{.ui}, che riporta il canale a zero. Un valore
+tra i passi; la riga dice "va a 1 V · circa 4 s" e **Imposta**{.ui} diventa **Ferma**{.ui}, che riporta il canale a zero (una
+temperatura o una frequenza non ha uno zero a cui tornare: resta dov’era arrivata). Un valore
 che i limiti rifiutano (oltre la tensione massima, non un numero) è detto a parole sotto il campo e nulla si muove; <kbd>Esc</kbd>
 riporta il testo di prima e cancella le parole. I comandi sono spenti mentre una misura usa gli strumenti e mentre lo strumento
 non è collegato; fermando il puntatore su di essi si legge il motivo. Un canale che legge soltanto non li ha.
@@ -263,6 +264,10 @@ strumenti»), e lo stesso vale per la coda, finché il canale non viene azzerato
 **Tutte le uscite a 0 V**{.ui} (nella riga del titolo) riporta a zero ogni canale che si può azzerare, a passi non più grandi
 del **Salto massimo**{.ui}, con una stima del tempo. Un canale che può solo restare acceso, come il riferimento di un lock-in,
 viene saltato.
+
+Non toccare uno strumento durante una misura: l’app potrebbe non accorgersene. Un limite di corrente più alto su un’uscita
+ferma al limite lascia salire la tensione. Per spegnere a mano un’uscita, prima portarla a zero dall’app, poi usare il
+pannello.
 
 Anche lasciare il progetto fa la stessa cosa (**Uscite a zero in corso…**{.ui}). Se un canale non si riesce a mettere in
 sicurezza, il pannello «Alcune uscite non sono a zero» offre **Resta**{.ui}, **Riprova**{.ui} e **Esci comunque**{.ui}, che

@@ -22,7 +22,7 @@ class Link:
 
     def send(self, method, *args):
         self.calls.append((method, *args))
-        return self.read if method == "read_temperature" else None
+        return self.read if method == "read_setpoint" else None
 
     def sleep(self, seconds):
         self.slept.append(seconds)
@@ -36,13 +36,17 @@ class Link:
 
 def test_the_kind_declares_what_the_spec_says():
     data = kinds.TemperatureController.describe()
-    assert data["methods"] == ["set_temperature", "read_temperature"]
+    assert data["methods"] == [
+        "set_temperature",
+        "read_temperature",
+        "read_setpoint",
+    ]
     assert data["limits"] == ["max_temperature", "max_rate"]
     assert data["limit_units"] == {"max_temperature": "K", "max_rate": "K/min"}
     assert data["readings"] == [["temperature", "K", "read_temperature"]]
     assert data["setting"] == ["temperature", "K", "set_temperature"]
     assert (data["level"], data["bound"], data["at_end"]) == (
-        "read_temperature",
+        "read_setpoint",
         "max_temperature",
         ["keep"],
     )
@@ -58,7 +62,7 @@ def test_the_set_point_is_walked_at_max_rate_a_sixtieth_of_it_every_second():
     kinds.TemperatureController.call(link, "set_temperature", 303.0)
     assert link.sent == [301.0, 302.0, 303.0]
     assert link.slept == [1.0, 1.0]
-    assert link.calls[0] == ("read_temperature",)  # the walk starts from the read-back
+    assert link.calls[0] == ("read_setpoint",)  # not the sample's temperature
 
 
 def test_a_slower_rate_takes_smaller_steps():
@@ -92,7 +96,7 @@ def test_a_value_above_max_temperature_is_refused_before_anything_is_sent():
 
 def test_a_read_back_beyond_max_temperature_refuses_the_walk():
     link = Link({"max_temperature": 400.0}, read=450.0)
-    with pytest.raises(LimitError, match="read_temperature"):
+    with pytest.raises(LimitError, match="read_setpoint"):
         kinds.TemperatureController.call(link, "set_temperature", 300.0)
     assert link.sent == []
 

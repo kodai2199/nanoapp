@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import math
 
 from nanoapp_sdk.spec import KindSpec
@@ -27,6 +28,10 @@ class _TooManySteps(LimitError):
     """A walk refused for its length: ``make_safe`` must not turn it into a jump."""
 
 
+class BeyondBound(LimitError):
+    """A level read back beyond its limit: a walk refuses it, never another level instead."""
+
+
 def usable_level(value, largest=None, *, who="", unit="", name="", bound=""):
     """A level read back from an instrument, as a float, or ``LimitError`` when it cannot
     start a walk: not a number (a bool or a text is not one), not finite, an overload's
@@ -45,7 +50,7 @@ def usable_level(value, largest=None, *, who="", unit="", name="", bound=""):
             f"{name}"
         )
     if largest is not None and abs(value) > largest * 1.01:
-        raise LimitError(
+        raise BeyondBound(
             f"{who}read back {value} {unit}, beyond the limit "
             f"of {largest} {unit} ({bound}); check the instrument (an "
             f"overload?) before setting the {name}"
@@ -161,7 +166,8 @@ class Kind:
         The safe value of the setting (default 0.0).
     ``safe``
         A driver method (one of ``methods``) called to make the channel safe, after
-        the walk to ``zero``.
+        the walk to ``zero``. A ``make_safe`` of your own must move the output with the
+        setter or ``walker``: what is shown after a run is the level they were last given.
     ``at_end``
         The values a run may give the channel, the first the default: ``"zero"``
         (walk to ``zero`` and call ``safe``) or ``"keep"`` (leave it). Never empty.
@@ -171,7 +177,11 @@ class Kind:
     ``link.send(method, *args)``  one call of the driver's own method
     ``link.limits``               the limits of this run, as a dict (``default_limits`` filled in); a missing key is no limit
     ``link.name``                 the experiment's argument name, for messages
-    ``link.state``                a dict the kind may use; empty at the start of each run
+    ``link.state``                a dict the kind may use; empty at the start of each run. The key
+                                  named like the setting is the SDK's: the level, or
+                                  ``(low, high)`` after a set that raised. It is empty at
+                                  the start of a run and, but for that level, of each walk
+                                  the app takes
     ``link.sleep(seconds)``       a wait between two instructions
     ``link.checkpoint()``         lets Stop and Pause act in the middle of a long call
     ``link.log(message)``         a line in the run log
@@ -235,26 +245,25 @@ class Kind:
         """Bring the channel to its safe state: walk to ``zero``, then call ``safe``.
 
         A kind whose ``at_end`` lacks ``"zero"`` is not walked to ``zero``: its zero may
-        be one its setter refuses. ``safe`` is never skipped. When the walk fails (the read-back is unusable, the
-        setter raises), ``zero`` is sent once, directly, before ``safe``; a walk refused
-        for needing more than ``MAX_STEPS`` steps is not sent as one jump: the channel
-        stays where it is. The first error is the one raised, after everything has
-        been tried.
+        be one its setter refuses. ``safe`` is never skipped.
+
+        A failed walk is tried again, from a new reading, one ``step_delay`` later, as
+        long as it gets nearer ``zero``; two tries in a row that do not end it. ``zero``
+        is sent once, directly, only when the instrument cannot be read and there is no
+        level to walk from, or the walk is given up: an output left on with nobody there
+        is worse than one edge. Ctrl+C sends that one zero and goes on up.
+        A walk refused for needing more than ``MAX_STEPS`` steps is never sent as one
+        jump. The first error is raised, after everything has been tried.
         """
         cls._refuse_unwalkable()
         first = None
         if cls._walks() and "zero" in cls.at_end:  # a keep-only kind may refuse zero
             try:
-                cls._walk(link, cls.zero, bounded=False)
+                cls._to_zero(link)
             except BaseException as error:
                 first = error
-                if not isinstance(error, _TooManySteps):  # that would be the jump
-                    try:
-                        link.send(cls.setting[2], float(cls.zero))
-                    except Exception:
-                        pass
-                    else:
-                        link.state[cls.setting[0]] = float(cls.zero)
+                if not isinstance(error, Exception):
+                    cls._zero_at_once(link)
         if cls.safe:
             try:
                 link.send(cls.safe)
@@ -262,6 +271,48 @@ class Kind:
                 first = first or error
         if first is not None:
             raise first
+
+    @classmethod
+    def _to_zero(cls, link):
+        """The walk of ``make_safe`` and its retries; raises the first failure."""
+        zero, delay = float(cls.zero), pace(link.limits)[1]
+        failed, idle, best, returned = None, 0, None, []
+        try:
+            cls._first_touch(link)
+        except Exception as error:  # nearer zero is safer with or without it
+            failed = error
+        while True:
+            start = None
+            try:
+                start, blind = cls._start(link, zero, bounded=False)
+                away = abs(start - zero)
+                # the last try got somewhere: a command returned and no start was nearer
+                # (than the one before is not enough: a noisy reading would never end)
+                if best is not None:
+                    idle = 0 if returned and away < best else idle + 1
+                if idle < 2:
+                    best, returned = away if best is None else min(best, away), []
+                    cls._drive(link, start, zero, blind, returned)
+                at_once = blind and idle >= 2
+                break
+            except _TooManySteps as error:
+                raise failed or error  # as one command it would be the jump refused
+            except Exception as error:
+                failed = failed or error
+                if start is None:  # not read, and no level to go by
+                    at_once = True
+                    break
+            if delay > 0:
+                link.sleep(delay)
+        if at_once:
+            cls._zero_at_once(link)
+        if failed:
+            raise failed
+
+    @classmethod
+    def _zero_at_once(cls, link):
+        with contextlib.suppress(Exception):
+            link.send(cls.setting[2], float(cls.zero))
 
     @classmethod
     def _first_touch(cls, link):
@@ -298,8 +349,16 @@ class Kind:
 
         The walk to safety (``bounded=False``) does not compare it with the bound: it
         goes down from wherever the channel is. An ordinary walk tolerates 1 % over
-        the bound, for the noise of a channel parked at it.
+        the bound, for the noise of a channel parked at it. The walk to safety asks a
+        reading that failed once more: one lost reply is no reason to jump to zero.
         """
+        if not bounded:
+            with contextlib.suppress(Exception):
+                return cls._read_once(link, bounded)
+        return cls._read_once(link, bounded)
+
+    @classmethod
+    def _read_once(cls, link, bounded) -> float:
         name, unit, _ = cls.setting
         value = link.send(cls.level)
         largest = link.limits.get(cls.bound) if cls.bound and bounded else None
@@ -332,15 +391,59 @@ class Kind:
                 f"({cls.bound})"
             )
         cls._first_touch(link)
-        start = link.state.get(name)
-        if start is None:
-            start = cls._read_back(link, bounded)
+        start, blind = cls._start(link, value, bounded)
+        cls._drive(link, start, value, blind)
+
+    @classmethod
+    def _drive(cls, link, start, value, blind, returned=None):
+        """Walk from ``start`` to ``value``; ``blind`` as ``_start`` says. ``returned``
+        gets each level whose command returned."""
+        name, _unit, setter = cls.setting
 
         def send(level):
             link.send(setter, level)
             link.state[name] = level
+            if returned is not None:
+                returned.append(level)
 
-        cls._steps(link, start, value, send)
+        cls._steps(link, start, value, send, blind)
+
+    @classmethod
+    def _start(cls, link, target, bounded):
+        """``(start, blind)``: where a walk to ``target`` starts.
+
+        A level set before is the start. Never set, or in doubt after a set that raised:
+        the instrument is read. ``blind``: in doubt and not read, so the start is the
+        possible level nearest ``target`` and is sent first. Raises when there is no
+        start.
+        """
+        held = link.state.get(cls.setting[0])
+        if held is not None and not isinstance(held, tuple):
+            return held, False
+        try:
+            return cls._read_back(link, bounded), False
+        except BeyondBound:
+            raise
+        except Exception:
+            near = cls._near(link, target)
+            if near is None:
+                raise
+            return near, True
+
+    @classmethod
+    def _near(cls, link, target):
+        """The possible level nearest ``target``, safe to send without a reading; None:
+        never set, or in doubt over more than a step."""
+        held = link.state.get(cls.setting[0])
+        if not isinstance(held, tuple):
+            return held
+        step = pace(link.limits)[0]
+        if step is None:
+            return target
+        low, high = held
+        if high - low > step * (1 + 1e-9):
+            return None
+        return min(max(target, low), high)
 
     @classmethod
     def walker(cls, link):
@@ -351,11 +454,20 @@ class Kind:
         and calls ``send(level)`` once per step. The kind hands it to the driver
         before a call that moves the setting itself, so that move keeps the channel's steps.
         """
-        return lambda start, target, send: cls._steps(link, start, target, send)
+
+        def walk(start, target, send):
+            def noting(level):
+                with link.setting(level):
+                    send(level)
+
+            cls._steps(link, start, target, noting)
+
+        return walk
 
     @classmethod
-    def _steps(cls, link, start, value, send):
-        """``send`` each level of the walk from ``start`` to ``value`` under the link's limits."""
+    def _steps(cls, link, start, value, send, blind=False):
+        """``send`` each level of the walk from ``start`` to ``value`` under the link's
+        limits; a ``blind`` start is sent itself before them."""
         largest, delay = pace(link.limits)
         steps = Stepper(
             start,
@@ -365,8 +477,13 @@ class Kind:
             unit=cls.setting[1],
             limit=paced_by(link.limits),
         )
+        if not blind:  # read or set: held from the first command, should one raise
+            link.state[cls.setting[0]] = float(start)
+        first = blind and start != value
+        if first:
+            send(start)
         while steps.left:
-            if steps.done:
+            if first or steps.done:
                 link.checkpoint()
                 if delay > 0:
                     link.sleep(delay)
@@ -625,8 +742,11 @@ class SourceMeter(Kind):
     nothing is sent), ``max_step`` (largest single change; a larger one is walked in
     steps, the last of which lands exactly on the target) and ``step_delay`` (wait
     between two steps of a walk; none before the first or after the last). The walk
-    starts from the last voltage set on this channel in this run; before the first one
-    the driver is asked with ``measure_voltage``. Each step is a checkpoint.
+    starts from the last voltage set on this channel in this run. Before the first one,
+    and after a set that raised, the driver is asked with ``measure_voltage``; if it
+    cannot answer after a set that raised, the walk first sends the possible voltage
+    nearest the target, or is refused when the possible ones are more than a step apart.
+    Each step is a checkpoint.
 
     ``current_limit`` (largest current the instrument lets through, either sign; the instruments set
     it per channel, 1 uA when it does not) is not a refusal: the kind sends
@@ -706,12 +826,14 @@ class SourceMeter(Kind):
         if largest is not None and abs(volts) > largest:
             raise LimitError(f"{link.name}: {volts} V beyond limit {largest} V")
         cls._first_touch(link)
-        start = link.state.get("voltage")
-        change = abs(volts - (cls._read_back(link) if start is None else start))
+        level = link.state.get("voltage")
+        if level is None or isinstance(level, tuple):  # never set, or in doubt
+            level = cls._read_back(link)
+        change = abs(volts - level)
         if change > edge * (1 + 1e-9):
             raise LimitError(f"a {change:g} V jump; the {link.name} allows {edge:g} V")
+        link.state["voltage"] = level  # where it was, should this raise
         link.send("set_voltage", volts)
-        link.state["voltage"] = volts
 
     @classmethod
     def _check_level(cls, link, *args):
@@ -736,14 +858,18 @@ class SourceMeter(Kind):
 class TemperatureController(Kind):
     """One controller sets a temperature and reads it back.
 
-    The experiment calls ``set_temperature(kelvin)`` and ``read_temperature()``. The
-    driver writes both with the ``channel`` first.
+    The experiment calls ``set_temperature(kelvin)`` and ``read_temperature()``, the
+    sample's temperature; ``read_setpoint()`` is the temperature asked for. The driver
+    writes the three with the ``channel`` first. ``read_setpoint`` asks the controller for
+    the set point in force; with its control loop off there is none, and it answers the
+    measured temperature.
 
     Limits: ``max_temperature`` (largest set point, in K; beyond it ``LimitError`` and
     nothing is sent) and ``max_rate`` (K/min; the set point is walked in steps of a
     sixtieth of it, one every second, the last landing on the target exactly). Each step
-    is a checkpoint. A walk starts from the last set point in the run; before the first one
-    the driver is asked ``read_temperature``.
+    is a checkpoint. A walk starts from the last set point in the run; before the first
+    one, and after a set that raised, the driver is asked ``read_setpoint``: the
+    sample's temperature may be far from it.
 
     Ending a run keeps the controller where it is: there is no safe state to walk to.
 
@@ -759,12 +885,12 @@ class TemperatureController(Kind):
         [('sample', 280.0)]
     """
 
-    methods = ("set_temperature", "read_temperature")
+    methods = ("set_temperature", "read_temperature", "read_setpoint")
     limits = ("max_temperature", "max_rate")
     limit_units = {"max_temperature": "K", "max_rate": "K/min"}
     readings = (("temperature", "K", "read_temperature"),)
     setting = ("temperature", "K", "set_temperature")
-    level = "read_temperature"
+    level = "read_setpoint"
     bound = "max_temperature"
     label = {"en": "Temperature controller", "it": "Controllore di temperatura"}
     at_end = ("keep",)

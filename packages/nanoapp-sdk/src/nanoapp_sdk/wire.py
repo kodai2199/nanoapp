@@ -324,7 +324,10 @@ class RunBegin(Message):
 @dataclass(frozen=True)
 class Call(Message):
     """Request: call ``method`` of the kind on the binding called ``name``. Reply
-    ``{"value": ...}``."""
+    ``{"value": ...}``.
+
+    ``_look``: the level of the setting read as a new run would, for a walk the core
+    takes; answers what ``level`` answered."""
 
     run: RunId
     name: str
@@ -338,7 +341,10 @@ class Safe(Message):
     """Request: bring every binding of the run to its safe state. Reply
     ``{"results": {name: None | reason}}`` and, when something was left on,
     ``"kept": {name: {"value", "unit"}}``. ``failed`` says the run ended failed: then
-    nothing is kept and every channel goes to zero."""
+    nothing is kept and every channel goes to zero.
+
+    ``left``: ``{name: value | None}``, where a channel made safe now is; None: not
+    known; no entry: the run never set it."""
 
     run: RunId
     failed: bool = False

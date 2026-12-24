@@ -756,6 +756,10 @@ class SimCryostat(_kinds.TemperatureController):
         self._setpoint = kelvin
         self.history.append((channel, kelvin))
 
+    def read_setpoint(self, channel):
+        self._channel(channel)
+        return self._setpoint
+
     def read_temperature(self, channel):
         self._channel(channel)
         reading = self._temperature()

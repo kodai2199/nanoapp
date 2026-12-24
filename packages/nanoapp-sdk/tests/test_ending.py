@@ -1,9 +1,12 @@
 """M6.4 F8: how a run ends an instrument: walk to zero, or keep it on, and say what is kept."""
 
 import io
+import math
+import threading
 
+import pytest
 
-from nanoapp_sdk.wire import Connect, Call, RunBegin, Safe
+from nanoapp_sdk.wire import Connect, Call, RunBegin, RunEnd, Safe
 from nanoapp_sdk import Role, Roles, driver, experiment, kinds, testing
 from nanoapp_sdk.transport import driver_dispatch
 from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
@@ -224,6 +227,7 @@ def test_safe_keeps_what_the_binding_says_and_reports_it():
     assert reply == {
         "results": {"a": None, "b": None},
         "kept": {"b": {"value": 2.0, "unit": "V"}},
+        "left": {"a": 0.0},
     }
     assert rack.levels == {"c1": 0.0, "c2": 2.0} and rack.parked == ["c1"]
 
@@ -231,12 +235,15 @@ def test_safe_keeps_what_the_binding_says_and_reports_it():
 def test_a_reply_without_a_keep_has_no_kept_key():
     made = worker(Rack)
     made._begin(RunBegin.from_json({"run": 1, "bindings": [item("a")]}))
-    assert made._safe(Safe.from_json({"run": 1})) == {"results": {"a": None}}
+    assert made._safe(Safe.from_json({"run": 1})) == {
+        "results": {"a": None},
+        "left": {"a": 0.0},
+    }
 
 
 def test_the_end_of_input_makes_a_kept_channel_safe_too(monkeypatch, capsys):
     # only the core remembers a kept channel, and at the end of input the core is gone
-    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 3600)
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
     made = worker(Rack)
     made._begin(
         RunBegin.from_json(
@@ -259,7 +266,7 @@ class _DeadPipe(io.TextIOBase):
 
 def test_the_end_of_input_makes_a_kept_channel_safe_with_stderr_gone(monkeypatch):
     # the owner died: its pipes close together, and the complaint must not stop the walk
-    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 3600)
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
     monkeypatch.setattr(driver_dispatch.sys, "stderr", _DeadPipe())
     made = worker(Rack)
     made._begin(
@@ -270,3 +277,190 @@ def test_the_end_of_input_makes_a_kept_channel_safe_with_stderr_gone(monkeypatch
     call(made, "b", "set_level", 2.0)
     made._end_of_input()
     assert made._driver.levels == {"c1": 0.0, "c2": 0.0}
+
+
+# --- where a channel made safe is: ``left`` -----------------------------------------------
+
+
+def test_an_ammeter_that_zeroes_inside_the_driver_is_left_at_zero():
+    made = worker(testing.SimSourceMeter)
+    begin = item("a", "DCMeter", "a", limits={"max_step": 0.1, "step_delay": 0.0})
+    made._begin(RunBegin.from_json({"run": 1, "bindings": [begin]}))
+    made._driver.set_voltage("a", 0.5)  # kept from a run before
+    call(made, "a", "start_meter", "ammeter", 1.0)
+    assert made._driver.voltages["a"] == 0.0
+    assert made._safe(Safe.from_json({"run": 1}))["left"] == {"a": 0.0}
+
+
+def meter(kind="SourceMeter", limits=None, **extra):
+    """A worker on the simulated meter with a run begun on channel ``a``, and what the
+    driver was asked, in order."""
+    made = worker(testing.SimSourceMeter)
+    asked, sim = [], made._driver
+    for name in ("set_current_limit", "measure_voltage", "set_voltage"):
+        real = getattr(sim, name)
+
+        def noting(*args, name=name, real=real):
+            asked.append(name)
+            return real(*args)
+
+        setattr(sim, name, noting)
+    bound = item("a", kind, "a", limits=limits or {}, **extra)
+    made._begin(RunBegin.from_json({"run": 1, "bindings": [bound]}))
+    return made, sim, asked
+
+
+def fails(*args):
+    raise OSError("VISA timeout")
+
+
+def safe_of(made):
+    return made._safe(Safe.from_json({"run": 1}))
+
+
+@pytest.mark.parametrize("mode", ["voltmeter", "as_is", None])
+def test_a_channel_the_run_never_set_has_no_entry_in_left(mode):
+    made, _sim, _asked = meter("DCMeter")
+    if mode:
+        call(made, "a", "start_meter", mode, 1.0)
+    assert "left" not in safe_of(made)
+
+
+@pytest.mark.parametrize("raised", [False, True])
+def test_a_meter_the_author_set_is_left_where_it_was_set_or_not_known(raised):
+    made, sim, _asked = meter("DCMeter")
+    call(made, "a", "set_voltage", 0.1)
+    if raised:
+        sim.set_voltage = fails
+        with pytest.raises(OSError):
+            call(made, "a", "set_voltage", 0.2)
+    assert safe_of(made)["left"] == {"a": None if raised else 0.1}
+
+
+def test_a_make_safe_that_raises_says_nothing_about_left():
+    made, sim, _asked = meter()
+    call(made, "a", "set_voltage", 1.0)
+    sim.set_voltage = fails
+    reply = safe_of(made)
+    assert reply["results"]["a"] == "VISA timeout" and "left" not in reply
+
+
+@pytest.mark.parametrize("raised", [False, True])
+def test_a_keep_only_channel_is_left_at_the_last_set_value(raised):
+    made = worker(Gen)
+    made._begin(RunBegin.from_json({"run": 1, "bindings": [item("a", "Sine", "g")]}))
+    call(made, "a", "set_frequency", 10.0)
+    if raised:
+        made._driver.set_frequency = fails
+        with pytest.raises(OSError):
+            call(made, "a", "set_frequency", 20.0)
+    reply = made._safe(Safe.from_json({"run": 1, "failed": raised}))
+    shown = reply["left"]["a"] if raised else reply["kept"]["a"]["value"]
+    assert shown == (None if raised else 10.0)
+
+
+def test_a_new_run_reads_and_remembers_no_doubt_of_the_last():
+    made, sim, asked = meter()
+    real, sim.set_voltage = sim.set_voltage, fails
+    with pytest.raises(OSError):
+        call(made, "a", "set_voltage", 1.0)
+    made._end(RunEnd.from_json({"run": 1}))
+    sim.set_voltage = real
+    made._begin(
+        RunBegin.from_json({"run": 2, "bindings": [item("a", "SourceMeter", "a")]})
+    )
+    asked.clear()
+    call(made, "a", "set_voltage", 0.5, run=2)
+    assert asked == ["set_current_limit", "measure_voltage", "set_voltage"]
+
+
+# --- ``_look``: a walk the core takes starts as a new run's does ---------------------------
+
+
+def test_a_look_sends_the_current_limit_again_and_reads():
+    made, sim, asked = meter()
+    call(made, "a", "set_voltage", 1.0)
+    sim.voltages["a"] = 0.25  # touched at the panel
+    asked.clear()
+    assert call(made, "a", "_look") == {"value": 0.25}
+    assert asked == ["set_current_limit", "measure_voltage"]
+    call(made, "a", "set_voltage", 0.25)
+    assert asked[2:] == ["set_voltage"]  # held: not read again
+
+
+def test_a_look_refused_at_first_touch_sends_nothing_and_holds_what_it_held():
+    made, sim, asked = meter()
+    call(made, "a", "set_voltage", 1.0)
+    real, sim.set_current_limit = sim.set_current_limit, fails
+    asked.clear()
+    with pytest.raises(OSError):
+        call(made, "a", "_look")
+    assert asked == []
+    sim.set_current_limit = real
+    call(made, "a", "set_voltage", 1.0)
+    assert asked == ["set_current_limit", "set_voltage"]  # held: not read again
+
+
+def test_a_look_at_a_channel_never_set_is_held():
+    made, _sim, asked = meter()
+    call(made, "a", "_look")
+    call(made, "a", "set_voltage", 0.5)
+    assert asked == ["set_current_limit", "measure_voltage", "set_voltage"]
+
+
+@pytest.mark.parametrize("held", ["set", "never", "doubt"])
+@pytest.mark.parametrize("answer", ["raises", "nan"])
+def test_a_look_that_cannot_read(held, answer):
+    made, sim, _asked = meter()
+    if held != "never":
+        call(made, "a", "set_voltage", 1.0)
+    if held == "doubt":
+        real, sim.set_voltage = sim.set_voltage, fails
+        with pytest.raises(OSError):
+            call(made, "a", "set_voltage", 2.0)
+        sim.set_voltage = real
+    sim.measure_voltage = fails if answer == "raises" else lambda channel: math.nan
+    if held == "set":
+        assert call(made, "a", "_look") == {"value": 1.0}
+    elif answer == "raises":
+        with pytest.raises(OSError):
+            call(made, "a", "_look")
+    else:
+        assert math.isnan(call(made, "a", "_look")["value"])
+
+
+def test_a_look_asks_again_after_one_lost_reply():
+    made, sim, _asked = meter()
+    call(made, "a", "set_voltage", 1.0)
+    sim.voltages["a"] = 0.0  # power cycled
+    real, lost = sim.measure_voltage, []
+
+    def lose_one(channel):
+        if not lost:
+            lost.append(channel)
+            raise OSError("no reply")
+        return real(channel)
+
+    sim.measure_voltage = lose_one
+    assert call(made, "a", "_look") == {"value": 0.0}
+
+
+@pytest.mark.parametrize("stuck", [False, True])
+def test_the_end_of_input_lets_a_slow_walk_finish_but_not_a_stuck_call(
+    monkeypatch, stuck
+):
+    left, later = threading.Event(), []
+    monkeypatch.setattr(driver_dispatch, "_exit", later.append)
+    limits = {"max_step": 0.25, "step_delay": 0.2, "max_voltage": 20.0}
+    made, sim, _asked = meter(limits=limits)
+    sim.voltages["a"] = 2.0  # eight steps: longer than the last resort
+    if stuck:
+        sim.set_voltage = lambda *args: left.wait(5)
+    with monkeypatch.context() as patched:
+        patched.setattr(driver_dispatch, "_LAST_RESORT", 1.0)
+        patched.setattr(driver_dispatch, "_exit", lambda code: left.set())
+        made._end_of_input()
+        assert left.is_set() == stuck
+    assert stuck or sim.voltages["a"] == 0.0
+    # it still watches the process leave, by what was set when it began: here, the test's
+    assert left.wait(5) and not later

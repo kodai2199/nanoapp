@@ -23,6 +23,7 @@ from nanoapp_sdk.wire import Confirm, FileFields, Form, Plan, RemoteError
 from nanoapp_sdk.spec import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
+from nanoapp_core.plugins import PluginEntry
 from nanoapp_core.problems import sentence
 from nanoapp_core.worker import (
     HELLO_TIMEOUT,
@@ -469,7 +470,7 @@ class _Slot:
 class FormCheck:
     """One long-lived experiment worker per entry, for `form` and `confirm`.
 
-    `folders` are the plugin folders; `offered()` gives each role's instruments channels
+    `folders` are the plugin folders; `offered(entry)` gives each of its roles' instruments channels
     (`{role: [channel text, ...]}`) for the picks' check; `at_ends(role, channel)` the at_end values
     the bound driver's kind allows. Workers start on first use, are reused, and are killed by
     `close()` and when the plugin's environment changes. A call may block up to `timeout`
@@ -480,7 +481,7 @@ class FormCheck:
         self,
         folders: Sequence[Path],
         *,
-        offered: Callable[[], Mapping[str, Sequence[str]]] | None = None,
+        offered: Callable[[PluginEntry], Mapping[str, Sequence[str]]] | None = None,
         at_ends: Callable[[RoleSpec, str], Sequence[str]] | None = None,
         facts: Callable[[str], Mapping[str, object]] | None = None,
         env: Mapping[str, object] | None = None,
@@ -625,12 +626,12 @@ class FormCheck:
         roles = getattr(request, "roles", None)
         decls = entry.spec.roles
         if roles is None:
-            offered = self._offered() if self._offered is not None else {}
+            offered = self._offered(entry) if self._offered is not None else {}
             # no picks asked for: every instruments channel, and the instruments' blockers speak
             chosen, _ = check_roles(decls, offered, {}, at_ends=self._at_ends)
             problems = []
         else:
-            offered = self._offered() if self._offered is not None else None
+            offered = self._offered(entry) if self._offered is not None else None
             if offered is None:
                 offered = {
                     name: [p.channel for p in _flat(value)]

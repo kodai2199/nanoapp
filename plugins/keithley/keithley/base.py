@@ -62,7 +62,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
                 f"{address} is not a model this driver speaks: it answers {idn!r}"
             )
         self._limit = {}  # channel -> the current limit in force
-        self._on = {}  # channel -> whether the output is on
+        self._on = {}  # channel -> whether the output is on; absent: ask
         self._held = (
             set()
         )  # channels a source holds: set up, not yet walked back to 0 V
@@ -96,6 +96,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
 
     def set_current_limit(self, channel, amps):
         """First use of the channel in a run: look, refuse a live current source, configure."""
+        self._limit.pop(channel, None)  # refused below, an older one no longer counts
         self._model.check_limit(amps)
         if channel in self._meter:
             raise RuntimeError(
@@ -123,10 +124,9 @@ class Keithley(kinds.SourceMeter, DCMeter):
 
     # --8<-- [start:check_level]
     def check_level(self, channel, volts):
-        """Refuse a level outside the model's envelope with the channel's current limit."""
-        self._model.check_level(
-            volts, self._limit.get(channel, self._model.limit_range[1])
-        )
+        """Refuse a level outside the model's envelope with the channel's current limit.
+        With no limit set the instrument judges: a walk to 0 V passes when it was refused."""
+        self._model.check_level(volts, self._limit.get(channel, 0.0))
 
     # --8<-- [end:check_level]
 
@@ -136,13 +136,19 @@ class Keithley(kinds.SourceMeter, DCMeter):
                 f"channel {channel} is a meter in this run: a channel is a source or a meter"
             )
         self.check_level(channel, volts)
+        # not known until everything returned: a set that raised leaves it to be asked
+        on = self._on.pop(channel, None)
+        if on is None and volts != 0.0:  # 0 V switches nothing on: it needs no answer
+            on = self._output_is_on(channel)
         self._set_level(channel, volts)
         if volts == 0.0:
             self._held.discard(channel)  # walked back: the source's run is over
-        if not self._on.get(channel) and volts != 0.0:
+        if not on and volts != 0.0:
             # 0 V on an output that is off is the walk back of a run that only measured
             self._output_on(channel)
-            self._on[channel] = True
+            on = True
+        if on is not None:
+            self._on[channel] = on
 
     # --8<-- [start:checked]
     def _checked(self, channel):
@@ -153,16 +159,22 @@ class Keithley(kinds.SourceMeter, DCMeter):
 
     # --8<-- [end:checked]
 
-    def measure_voltage(self, channel):
+    def _is_on(self, channel):
+        """Whether a reading may be taken: it would switch an output that is off on."""
         if not self._on.get(channel):
-            return self._programmed(channel)  # a reading would switch the output on
+            self._on[channel] = self._output_is_on(channel)
+            return self._on[channel]
         self._checked(channel)
+        return True
+
+    def measure_voltage(self, channel):
+        if not self._is_on(channel):
+            return 0.0  # at the terminals, whatever level is programmed
         return self._read(channel)[0]
 
     def measure_current(self, channel):
-        if not self._on.get(channel):
+        if not self._is_on(channel):
             return 0.0
-        self._checked(channel)
         return self._read(channel)[1]
 
     def start_meter(self, channel, mode, limit):
@@ -225,6 +237,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
     def end_meter(self, channel):
         """Put the channel back as found: switched on by the run, 0 and off; found on, 0 V."""
         mode, switched_on = self._meter.pop(channel, ("as_is", False))
+        self._on.pop(channel, None)  # it may be switched off here
         if mode == "as_is":
             return  # nothing was changed, nothing to put back
         if not switched_on:

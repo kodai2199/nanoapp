@@ -459,7 +459,9 @@ class RunControl:
             running=self._running_name(),
             trial=None
             if picks is None
-            else lambda scope, roles: self._live.peek(scope, picks(scope, roles)),
+            else lambda scope, roles: self._live.peek(
+                scope, picks(scope, roles), roles
+            ),
         )
 
     def check(
@@ -673,10 +675,16 @@ class RunControl:
             raise RunRefused(_sentence(blockers, problems), blockers, problems)
         plugin, entry = self._find(request.experiment)  # type: ignore[misc]
         go.title = names.plain_text(entry.name) or entry.ref
+        # the run's own scope: what it is lent stays held whatever the page does. The
+        # loan's end lets it go; a start that gets no loan does so here
+        scope = _run_scope(plugin, entry)
+        channels = self._live.channels
+        loan = None
         try:
-            scope = f"{plugin.name}:{entry.ref}"
+            held = self._run_roles(plugin, entry, request)
+            channels.bind_scope(scope, held, entry.spec.roles)
             loan = self._live.loans.lend(
-                self._lend_names(scope, entry, request), scope=scope
+                self._lend_names(entry, held, request), scope=scope
             )
         except Refused as error:
             if error.problem is None:
@@ -687,6 +695,9 @@ class RunControl:
             raise RunRefused(
                 f"The instruments cannot lend the instruments: {error}", (blocker,)
             ) from None
+        finally:
+            if loan is None:
+                channels.release_scope(scope)
         go.loan = loan
         self._show(
             go,
@@ -1650,12 +1661,12 @@ class RunControl:
             return None
         return go.title
 
-    def _offered_channels(self) -> dict[str, list[str]]:
+    def _offered_channels(self, entry) -> dict[str, list[str]]:
         """Each role's channels on this PC (texts, in instruments order): those that fit its kind."""
         channels = self._live.channels
         return {
-            role: [item.channel for item in channels.fitting(kind)]
-            for role, (kind, _) in list(channels.declared.items())
+            role.name: [item.channel for item in channels.fitting(role.kind)]
+            for role in entry.spec.roles
         }
 
     def _at_ends_of(self, role, channel: str) -> tuple[str, ...]:
@@ -1670,29 +1681,33 @@ class RunControl:
             return ("zero", "keep")  # the start's own check says what is wrong
         return decl.at_end if decl is not None else ()
 
-    def _lend_names(self, scope: str, entry, request: Request) -> list[str]:
-        """The channels to lend for the experiment `scope`: the picks of the request, bound
-        for the experiment first (a list role's in pick order: the run numbers its bindings
-        in that order and `Loans.lend` follows it), or what the experiment has bound. A role
-        with no channel is named as it is, so the lend refuses it ("not-bound")."""
-        channels = self._live.channels
-        have = channels.scope_of(scope)
-        if request.roles is not None:
-            for decl in entry.spec.roles:
-                if decl.name not in request.roles:
-                    continue
+    def _run_roles(self, plugin, entry, request: Request, skip=()) -> dict:
+        """What the run of `request` binds, by role: its picks (a list role's in pick order:
+        the run numbers its bindings in that order and `Loans.lend` follows it), and for a
+        role it has none for, what the experiment's page bound."""
+        page = self._live.channels.scope_of(f"{plugin.name}:{entry.ref}")
+        held = {}
+        for decl in entry.spec.roles:
+            picked = request.roles is not None and decl.name in request.roles
+            if picked and decl.name not in skip:
                 given = request.roles[decl.name]
                 if given is None:
-                    have.pop(decl.name, None)
                     continue
                 picks = given if isinstance(given, (tuple, list)) else (given,)
                 texts = [pick.channel for pick in picks]
-                have[decl.name] = texts if decl.shape == "list" else texts[0]
-            channels.bind_scope(scope, have)
-            have = channels.scope_of(scope)
+                held[decl.name] = (
+                    texts if decl.shape == "list" else next(iter(texts), None)
+                )
+            elif decl.name in page:
+                held[decl.name] = page[decl.name]
+        return held
+
+    def _lend_names(self, entry, held: Mapping, request: Request) -> list[str]:
+        """The channels to lend for `held`. A role with no channel is named as it is, so
+        the lend refuses it ("not-bound")."""
         names: list[str] = []
         for decl in entry.spec.roles:
-            given = have.get(decl.name)
+            given = held.get(decl.name)
             if given is None:
                 if decl.shape == "one" and not (
                     request.roles is not None and decl.name in request.roles
@@ -1700,7 +1715,8 @@ class RunControl:
                     names.append(decl.name)  # the instruments say why it cannot be lent
                 continue
             names += [given] if isinstance(given, str) else list(given)
-        return [channels.channel_key(name) if ":" in name else name for name in names]
+        key = self._live.channels.channel_key
+        return [key(name) if ":" in name else name for name in names]
 
     def _find(self, ref: str):
         return plugins.find_experiment(self._folders, ref)
@@ -1718,7 +1734,7 @@ class RunControl:
         if request.roles is not None:
             _, found = check_roles(
                 entry.spec.roles,
-                self._offered_channels(),
+                self._offered_channels(entry),
                 request.roles,
                 at_ends=self._at_ends_of,
             )
@@ -1727,9 +1743,15 @@ class RunControl:
                     item["field"] or "roles",
                     Problem(item["code"], dict(item["facts"])),
                 )
+        scope = _run_scope(plugin, entry)
+        # a pick with a problem is told as that; the instruments are asked about the rest
+        held = self._run_roles(
+            plugin, entry, request, skip={k.partition("[")[0] for k in problems}
+        )
         blockers = experiments.blockers(
             entry,
-            self._live.view(),
+            self._live.peek(scope, held, entry.spec.roles),
+            scope=scope,
             running=running,
             prepared=lambda name: environments.is_ready(name, plugin.folder),
             roles=request.roles,
@@ -1756,6 +1778,11 @@ class RunControl:
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
         return converted, problems, blockers
+
+
+def _run_scope(plugin, entry) -> str:
+    """The scope a run of the experiment holds its channels in."""
+    return f"{plugin.name}:{entry.ref}#run"
 
 
 def _sentence(blockers: Iterable[Problem], problems: Mapping[str, Problem]) -> str:

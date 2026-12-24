@@ -103,20 +103,25 @@ class Zeroing(Part):
                     Safe(run=a.run_id),
                     quiet=self._call_timeout(a),
                 )
-                results = reply.get("results") if isinstance(reply, dict) else None
+                reply = reply if isinstance(reply, dict) else {}
+                results, left = reply.get("results"), dict(reply.get("left") or {})
+                for role, item in (reply.get("kept") or {}).items():  # keep-only kinds
+                    left[role] = item.get("value")
                 for role, message in (results or {}).items():
                     binding = a.bindings.get(role)
                     if message:
-                        failed.setdefault(
-                            role,
-                            Problem("driver-said", {"detail": str(message)}),
-                        )
+                        why = Problem("driver-said", {"detail": str(message)})
+                        self._unmade(a, role, failed.setdefault(role, why))
                     elif binding is not None:
                         if self._channels.kind_for(role, binding["kind"]).zeroable:
+                            zero = self._channels.zero_of(role, binding["kind"])
                             if role not in failed:  # a failed walk stays flagged
-                                zero = self._channels.zero_of(role, binding["kind"])
-                                self._walks.level_known(a, role, zero)
-                                self._channels.set_out(role, zero)
+                                if left.get(role) == zero:
+                                    self._walks.level_known(a, role, zero)
+                                    self._channels.set_out(role, zero)
+                                else:
+                                    why = failed[role] = Problem("level-unknown")
+                                    self._unmade(a, role, why)
                             self._channels.clear_kept(
                                 role
                             )  # the run's keep is over either way
@@ -131,7 +136,7 @@ class Zeroing(Part):
             except Exception as error:
                 text = _why(error)
                 for role in a.bindings:
-                    failed.setdefault(role, text)
+                    self._unmade(a, role, failed.setdefault(role, text))
         else:
             for role in self._channels.bindings(a.name):
                 failed.setdefault(role, Problem("no-run-begun"))
@@ -146,6 +151,17 @@ class Zeroing(Part):
             for role, reason in failed.items()
         ]
         self._zero_done(a.name, report)
+
+    def _unmade(self, a: _Agent, role: str, why: Problem) -> None:
+        """`safe` failed on the channel: it may have moved it either way, so its level
+        is not known, and the next zero reads it."""
+        binding = a.bindings.get(role)
+        if binding and self._channels.kind_for(role, binding["kind"]).zeroable:
+            self._walks.lose_unknown(a, role, why)
+
+    def holds(self, name: str) -> bool:
+        """The zero of instrument `name` is not over: `safe` may still be on its way."""
+        return name in self._open
 
     def _zero_read_back(self, a: _Agent, role: str) -> bool:
         """After `safe` on a channel the zero found past its bound: at its zero now, it is
@@ -187,30 +203,28 @@ class Zeroing(Part):
         """A zero is asked of an instrument that cannot be reached, or whose thread
         ends: say which of its channels are not known to be at zero, and end it."""
         asked, failed = self._walks.zero_cut_short(a)
-        if not asked:
+        if not asked and a.name not in self._open:  # `_open`: `end` itself failed
             return
         self._walks.zero_inactive(a)
-        with self._lock:
-            roles = self._channels.roles_on(a.name)
-            values = {role: self._channels.out_of(role) for role in roles}
         report = []
-        for role in roles:
-            if role in failed:
-                reason = failed[role]
-            elif self._channels.off(role, values[role]):
-                reason = Problem("lost")
-            else:
-                continue
-            report.append(
-                NotSafe(
-                    role,
-                    self._channel_text(role, a),
-                    reason,
-                    values[role],
-                    self.unit_of(role),
-                )
-            )
-        self._zero_done(a.name, report)
+        try:
+            with self._lock:  # one look: a role cannot be let go halfway
+                for role in self._channels.roles_on(a.name):
+                    value = self._channels.out_of(role)
+                    if role in failed:
+                        reason = failed[role]
+                    elif self._channels.off(role, value):
+                        reason = Problem("lost")
+                    else:
+                        continue
+                    text = self._channel_text(role, a)
+                    unit = self.unit_of(role)
+                    report.append(NotSafe(role, text, reason, value, unit))
+        except Exception as error:  # the zero ends all the same, and not as a clean one
+            report.append(NotSafe(a.name, a.name, _why(error), None, ""))
+            raise
+        finally:
+            self._zero_done(a.name, report)
 
     def _zero_done(self, name: str, report: list[NotSafe]) -> None:
         with self._lock:

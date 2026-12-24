@@ -771,7 +771,10 @@ def test_a_walk_step_that_fails_in_a_zero_is_reported_not_safe(
     (entry,) = view.zero.not_safe
     assert entry.value is None  # a failed step may have been applied
     assert rig.role("gate").output is None and rig.role("drain").output == 0.0
-    # the close's zero reads the level back: the driver's own safe had put it at zero
+    # the bus answers again: the close's zero sends 0 to the lost channel
+    instruments = rig.live.instruments
+    answering = type(instruments).request.__get__(instruments)
+    monkeypatch.setattr(instruments, "request", answering)
     assert rig.close() == ()
 
 

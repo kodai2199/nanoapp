@@ -499,10 +499,6 @@ it = "{role} ha limiti incompleti"
 en = "{role} has limits already."
 it = "{role} ha già dei limiti."
 
-[list-shape-conflict]
-en = "Experiments disagree on how many channels {role} takes ({low} to {high}). Change one of them."
-it = "Gli esperimenti non concordano su quanti canali prende {role} (da {low} a {high}). Cambiare uno dei due."
-
 [list-too-long]
 en = "{role} takes at most {max} channels; the instruments give {have}"
 it = "{role} accetta al massimo {max} canali; gli strumenti ne danno {have}"
@@ -510,6 +506,10 @@ it = "{role} accetta al massimo {max} canali; gli strumenti ne danno {have}"
 [list-too-short]
 en = "{role} needs at least {min} channels; the instruments give {have}"
 it = "{role} richiede almeno {min} canali; gli strumenti ne danno {have}"
+
+[level-unknown]
+en = "Its level is not known: a command to it failed."
+it = "Il suo livello non è noto: un comando è fallito."
 
 [lost]
 en = "Its instrument was lost while it was not at zero."
@@ -861,14 +861,6 @@ it = "Il registro è in un formato che questa versione non legge ({found})."
 [role-driver]
 en = "{role} points at {instrument}, whose driver cannot be used: {cause}"
 it = "{role} indica {instrument}, il cui driver non si può usare: {cause}"
-
-[role-kind-conflict]
-en = "{role} is declared as two different kinds: {kinds:commas}."
-it = "Per {role} sono dichiarati due tipi diversi: {kinds:commas}."
-
-[role-shape-conflict]
-en = "{role} is one channel in one experiment and a list in another. Change one of them."
-it = "{role} è un canale in un esperimento e un elenco in un altro. Cambiare uno dei due."
 
 [run-active]
 by = "experiment"

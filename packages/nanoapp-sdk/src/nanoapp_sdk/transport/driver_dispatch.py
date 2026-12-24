@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import collections
+import contextlib
 import math
 import sys
 import threading
@@ -52,7 +53,7 @@ from nanoapp_sdk.transport.supervision import (
 
 READINGS_EVERY = 0.25  # fewest seconds between two ``run.readings`` notices
 _QUIET_WAIT = 10  # most seconds the end of input waits for a call that was stopped
-_LAST_RESORT = 30  # seconds after which the end of input leaves whatever is stuck
+_LAST_RESORT = 60  # seconds in one driver call after which the end of input gives up
 
 
 class _LogSink:
@@ -232,12 +233,16 @@ class _Readings:
 class _NotingLink(Link):
     """A ``Link`` that tells ``_Readings`` of each call that sets or reads a quantity."""
 
-    def __init__(self, binding, control, sink, readings):
+    def __init__(self, binding, control, sink, readings, alive):
         super().__init__(binding, control, sink)
         self._readings = readings
+        self._alive = alive
 
     def send(self, method, *args):
-        value = super().send(method, *args)
+        try:
+            value = super().send(method, *args)
+        finally:
+            self._alive()  # answered or failed: the driver is not stuck
         kind = self._binding.kind
         setting = kind.setting
         if setting and method == setting[2] and args:
@@ -251,8 +256,9 @@ class _NotingLink(Link):
 class _DriverRun:
     """One run seen by a driver worker: its control and one link for each binding."""
 
-    def __init__(self, run, control, watcher, readings):
+    def __init__(self, run, control, watcher, readings, alive):
         self.id = run
+        self.alive = alive
         self.readings = readings
         self.control = control
         self.watcher = watcher
@@ -416,14 +422,12 @@ class _DriverWorker(_Worker):
                 alive,
             )
             readings = _Readings(self.send, run)
-            active = _DriverRun(run, control, watcher, readings)
+            active = _DriverRun(run, control, watcher, readings, alive)
             sink = _LogSink(self.send, run)
             beat = _Beat(control, alive)
             for binding in bindings:
-                active.links[binding.argument] = (
-                    binding.kind,
-                    _NotingLink(binding, beat, sink, readings),
-                )
+                link = _NotingLink(binding, beat, sink, readings, alive)
+                active.links[binding.argument] = (binding.kind, link)
             watcher.start()
             with self._state:
                 self._active = active
@@ -451,6 +455,8 @@ class _DriverWorker(_Worker):
             kind, link = active.links[name]
             method = message.method
             args = message.args
+            if method == "_look":
+                return {"value": _look(kind, link)}
             if method not in (*kind.methods, *kind.extra):
                 raise AttributeError(
                     f"{kind.__name__} has no method '{method}'; "
@@ -463,7 +469,7 @@ class _DriverWorker(_Worker):
             self._guard()
             active = self._the_run(message)
             active.control.disarm()
-            results, kept = {}, {}
+            results, kept, left = {}, {}, {}
             failed = message.failed  # a failed run keeps nothing on
             for name, (kind, link) in active.links.items():
                 if not self._connected:
@@ -478,11 +484,16 @@ class _DriverWorker(_Worker):
                             kept[name] = state
                     else:
                         kind.make_safe(link)
+                        if kind.setting and kind.setting[0] in link.state:
+                            left[name] = kept_state(kind, link)["value"]
                     results[name] = None
                 except Exception as exc:
                     results[name] = str(exc) or type(exc).__name__
             active.readings.flush_quietly()  # the true last state: after the walk, 0 V
-            return {"results": results, "kept": kept} if kept else {"results": results}
+            reply = {"results": results, "kept": kept, "left": left}
+            return {
+                key: value for key, value in reply.items() if value or key == "results"
+            }
 
     def _end(self, message):
         with self._busy:
@@ -507,10 +518,21 @@ class _DriverWorker(_Worker):
             active.control.request_stop()  # a call in progress ends at its next step
 
     def _end_of_input(self) -> None:
-        last_resort = threading.Timer(_LAST_RESORT, _exit, args=(0,))
-        last_resort.daemon = True
-        last_resort.start()
         run = self._active or self._last
+        began = time.monotonic()
+        leave, limit = _exit, _LAST_RESORT
+
+        def last_resort():
+            """A slow walk to zero is let finish; a driver call that never ends is not."""
+            while True:
+                last = max(began, run.alive.last if run is not None else began)
+                left = last + limit - time.monotonic()
+                if left <= 0:
+                    leave(0)
+                    return
+                time.sleep(left)
+
+        threading.Thread(target=last_resort, daemon=True).start()
         got = self._busy.acquire(timeout=_QUIET_WAIT)  # else a driver method is stuck
         try:
             if run is not None and self._connected:
@@ -538,6 +560,31 @@ class _DriverWorker(_Worker):
         finally:
             if got:
                 self._busy.release()
+
+
+def _look(kind, link):
+    """The setting's level read as a new run would, for a walk the core takes: what
+    ``level`` answered, or the level held when it gives none twice."""
+    name = kind.setting[0]
+    held = link.state.get(name)
+    link.state.clear()  # the current limit is sent again
+    if held is not None:
+        link.state[name] = held
+    kind._first_touch(link)  # refused: nothing is sent and nothing changes
+    for _ in range(2):  # one lost reply is no reason to believe the level held
+        try:
+            value, error = kind.call(link, kind.level), None
+        except Exception as raised:
+            value, error = None, raised
+            continue
+        with contextlib.suppress(kinds.LimitError):
+            link.state[name] = level = kinds.usable_level(value)
+            return level
+    if held is not None and not isinstance(held, tuple):
+        return held
+    if error is not None:
+        raise error
+    return value  # the core judges what was read
 
 
 def _complain(message: str, trace: bool = False) -> None:

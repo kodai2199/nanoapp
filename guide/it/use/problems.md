@@ -63,8 +63,6 @@ non ne toglie i limiti e non scollega né rimuove il suo strumento. Si veda [Imp
     | "questo canale è già usato" | Un canale serve un solo collegamento, e lo ha già un altro collegamento. | Scegliere un altro canale. |
     | "Lo strumento non ha ciò che serve all’esperimento: …" | Il modello dello strumento non offre ciò che serve al collegamento. | Scegliere il canale di uno strumento adatto. |
     | "Leggere prima l’avviso." / "Non ancora: attendere il conto alla rovescia." | Per lavorare senza limiti bisogna leggere l’avviso: il suo pulsante si attiva solo a fine conto alla rovescia ("Disponibile tra 7 s"), e se nel frattempo i limiti cambiano l’avviso riparte. | Riaprire **Lavora senza limiti…**{.ui} e attendere la fine del conto alla rovescia. |
-    | "Gli esperimenti non concordano su quanti canali prende %1 (da %2 a %3). Cambiare uno dei due." | Tra gli esperimenti installati, uno chiede per il ruolo a elenco %1 almeno %2 canali e un altro al massimo %3: nessun elenco va bene per entrambi. | Chi gestisce i plugin modifica o rimuove uno dei due esperimenti. |
-    | "%1 è un canale in un esperimento e un elenco in un altro. Cambiare uno dei due." | Due esperimenti installati dichiarano il ruolo %1 in due forme diverse. | Come sopra: uno dei due esperimenti va modificato. |
 
 ### Gli strumenti sono occupati {#instruments-busy}
 

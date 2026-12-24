@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.spec import RoleSpec
 from nanoapp_core import instrument_files
 from nanoapp_core.instrument_files import Instrument
 from nanoapp_core.instruments import State
@@ -45,14 +46,17 @@ class Viewing(Part):
                 or self._channels.has_warnings()
                 or self._timed()
             ):
+                self._channels.release_settled()  # never inside a `peek`'s trial
                 self.cache = self._build()
                 self.cache_version = self._notify.version
             return self.cache
 
-    def peek(self, scope: str, roles: Mapping[str, Any]) -> InstrumentsView:
+    def peek(
+        self, scope: str, roles: Mapping[str, Any], decls: Sequence[RoleSpec]
+    ) -> InstrumentsView:
         """The picture the instruments would give with `scope` bound to `roles`, built apart:
         nothing binds, connects or is cached."""
-        with self._lock, self._channels.trying(scope, roles):
+        with self._lock, self._channels.trying(scope, roles, decls):
             return self._build()
 
     def _timed(self) -> bool:
@@ -62,7 +66,6 @@ class Viewing(Part):
         )
 
     def _build(self) -> InstrumentsView:
-        self._channels.release_settled()
         bound = self._channels.bound()
         used = {target.instrument for target in bound.values()}
         owners: dict[tuple[str, str | None], str] = {}
@@ -379,7 +382,6 @@ class Viewing(Part):
         return RoleView(
             name=info.name,
             kind=info.kind,
-            needed_by=info.needed_by,
             channel=channel,
             choices=self._choices(info, owners, shown),
             missing=missing,
@@ -406,5 +408,5 @@ class Viewing(Part):
             kind_label=kind.label,
             at_ends=tuple(kind.at_end or ()),
             field_labels=dict(kind.field_labels),
-            label=self._channels.labels.get(info.uses[0][1]) if info.uses else None,
+            label=info.label,
         )

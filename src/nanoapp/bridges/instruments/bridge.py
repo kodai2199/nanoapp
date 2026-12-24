@@ -90,9 +90,6 @@ class Instruments(Bridge):
     # channels bound without the limits their kind needs, by "instrument:channel":
     # {accepted, remaining: seconds the 10-second warning still takes, -1 none open}
     noLimits = state("QVariantMap", {})
-    # list roles, by role name: {kind, kindLabel, min, max (-1: no limit), neededBy, count, order
-    # (from 0: the place the experiments' declaration gives it), choices: the channels the list may still take};
-    # its channels are in `roles` as entries with `role` and an `index` from 0.
     # channels a run left on and the instruments have not taken back, the question asked when
     # leaving: [{instrument, channel, role, value, unit, run}].
     kept = state("QVariantList", [])

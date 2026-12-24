@@ -132,7 +132,10 @@ class FakeChannels:
     def scope_of(self, scope):
         return {}
 
-    def bind_scope(self, scope, roles):
+    def bind_scope(self, scope, roles, decls):
+        pass
+
+    def release_scope(self, scope):
         pass
 
     def channel_key(self, text):
@@ -157,6 +160,12 @@ class FakeLive:
         self.taken = 0
         self.reclaims = 0
         self.problems: list[str] = []
+
+    def peek(self, scope, roles, decls):
+        view = self.view()
+        for role in view.roles:
+            role.uses = ((scope, role.name, None),)
+        return view
 
     def view(self):
         """The instruments as a start reads it: two roles on one fake instrument, so a start

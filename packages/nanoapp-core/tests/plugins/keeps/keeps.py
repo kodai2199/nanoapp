@@ -6,6 +6,24 @@ import time
 from nanoapp_sdk import File, Heading, Layout, Param, Plot, Role, experiment, kinds
 
 
+class DCMeter(kinds.Kind):
+    """The file meter's DC meter, by name."""
+
+    methods = ("meter_voltage", "end_meter", "set_voltage", "measure_voltage")
+    safe = "end_meter"
+    at_end = ("zero",)
+
+
+@experiment(name="Meter pokes", columns={"v": "V"})
+def meter_pokes(run, poked: DCMeter, volts: float = Param(0.1)):
+    try:
+        if volts:
+            poked.set_voltage(volts)
+    except Exception:
+        pass
+    run.emit(v=0.0)
+
+
 # --8<-- [start:at_end]
 @experiment(name="Keeps the gate on", columns={"vg": "V"})
 def keeps_gate(
@@ -231,3 +249,8 @@ def file_hangs(
     mode: str = Param("a", heading="Table"),
 ):
     pass
+
+
+@experiment(name="No instrument", columns={"x": ""})
+def no_roles(run):
+    run.emit(x=1)

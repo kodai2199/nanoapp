@@ -1,13 +1,11 @@
 """The live instruments opening: the instruments file, a damaged one, roles, simulated off."""
 
-import dataclasses
 import time
 from pathlib import Path
 
 import pytest
 from nanoapp_core import instrument_files
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.spec import RoleSpec
 
 from core_support import live as support
 from core_support.live import bound, instrument, project
@@ -29,20 +27,14 @@ def test_empty_files_give_an_empty_usable_instruments(make_rig):
     assert not rig.instruments_path.exists()
 
 
-def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(
-    make_rig, tmp_path
-):
+def test_a_bound_role_shows_its_kinds_limits_and_readings(make_rig, tmp_path):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
         roles=project(gate="m1:a", inst="m1"),
     ).open()
     gate = rig.role("gate")
     assert gate.kind == "SourceMeter"
-    # in plugin order; "Pulse check" (another plugin) also needs a source meter
-    assert {"Pulse check", "Sweep", "Transfer curve"} <= set(gate.needed_by)
-    assert gate.needed_by.index("Transfer curve") < gate.needed_by.index("Sweep")
     assert rig.role("inst").kind == "Raw"
-    assert rig.role("inst").needed_by == ("Asks",)
     assert [(c.name, c.unit, c.value) for c in gate.limits] == [
         ("max_voltage", "V", None),
         ("max_step", "V", None),
@@ -63,34 +55,6 @@ def test_the_roles_are_the_union_of_every_experiment_in_plugin_order(
         ("current", "A", None, None),
     ]
     assert (gate.setting.name, gate.setting.unit) == ("voltage", "V")
-
-
-def test_two_experiments_that_declare_different_kinds_for_a_role_are_a_problem(
-    make_rig, tmp_path
-):
-    (scenarios,) = [p for p in support.all_plugins() if p.name == "scenarios"]
-    entry = scenarios.entries[0]
-    other = dataclasses.replace(
-        entry,
-        ref="odd",
-        spec=dataclasses.replace(
-            entry.spec,
-            entry="odd",
-            name="Odd",
-            roles=(RoleSpec("gate", "Raw", ()),),
-        ),
-    )
-    odd = dataclasses.replace(scenarios, name="zzz", entries=(other,))
-    rig = make_rig(
-        plugins_=[scenarios, odd],
-        instruments=[instrument(tmp_path, "m1")],
-        roles=project(gate="m1:a"),
-    ).open()
-    (problem,) = rig.view().problems
-    assert problem.code == "role-kind-conflict"
-    assert problem.facts["role"] == "gate"
-    assert set(problem.facts["kinds"]) == {"SourceMeter", "Raw"}
-    assert rig.role("gate").kind == "SourceMeter"  # the first one counts
 
 
 def test_every_instrument_connects_by_itself_on_open_in_use_or_not(make_rig, tmp_path):

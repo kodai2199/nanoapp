@@ -133,7 +133,7 @@ class _Alive:
     """``run.alive``: a sign of life, never more often than once per ``ALIVE_EVERY``.
 
     Called only where the SDK's own code runs between two calls of the author's
-    driver (a checkpoint, a wait, a pause): never while a driver method is blocked, so
+    driver (a call that ended, a checkpoint, a wait, a pause): never while a driver method is blocked, so
     that silence means a hung driver.
     """
 
@@ -141,14 +141,17 @@ class _Alive:
         self._send = send
         self._run = run
         self._lock = threading.Lock()
-        self._last = float("-inf")
+        self._told = float("-inf")
+        self.last = (
+            time.monotonic()
+        )  # when it was last called: the end of input goes by it
 
     def __call__(self) -> None:
-        now = time.monotonic()
+        self.last = now = time.monotonic()
         with self._lock:
-            if now - self._last < ALIVE_EVERY:
+            if now - self._told < ALIVE_EVERY:
                 return
-            self._last = now
+            self._told = now
         self._send(RunAlive(run=self._run))
 
 

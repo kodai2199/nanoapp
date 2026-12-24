@@ -447,7 +447,13 @@ class Experiments(Bridge):
                 used,
             )
             found: dict[str, Any] = {n: c.channel for n, c in chosen.items()}
-            found.update({n: v for n, v in mine.items() if isinstance(v, list)})
+            found.update(  # declared now: a name the author renamed is left alone
+                {
+                    r.name: mine[r.name]
+                    for r in roles
+                    if r.shape == "list" and isinstance(mine.get(r.name), list)
+                }
+            )
             return found
 
         return picks

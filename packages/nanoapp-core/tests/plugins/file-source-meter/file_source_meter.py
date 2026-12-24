@@ -19,12 +19,29 @@ from nanoapp_sdk import Switch, driver, kinds
 CHANNELS = ("a", "b")
 
 
+class DCMeter(kinds.Kind):
+    """As the Keithley's: its own ``make_safe``, which leaves an output nothing changed."""
+
+    methods = ("meter_voltage", "end_meter", "set_voltage", "measure_voltage")
+    limits = ("max_voltage", "max_step", "step_delay")
+    limit_units = {"max_voltage": "V", "max_step": "V", "step_delay": "s"}
+    setting = ("voltage", "V", "set_voltage")
+    level = "measure_voltage"
+    bound = "max_voltage"
+    safe = "end_meter"
+    at_end = ("zero",)
+
+    @classmethod
+    def make_safe(cls, link):
+        link.send(cls.safe)
+
+
 @driver(
     name="File source meter",
     channels=CHANNELS,
     switches={"spare": Switch("A test switch", help="Does nothing; a test reads it.")},
 )
-class FileSourceMeter(kinds.SourceMeter):
+class FileSourceMeter(kinds.SourceMeter, DCMeter):
     def __init__(self):
         self._dir = None
         self._connection = 0  # which connection to the folder this is
@@ -113,7 +130,14 @@ class FileSourceMeter(kinds.SourceMeter):
             "log_reads"
         ):  # tests count the instruments' reads: no experiment asks this
             self._append("reads.jsonl", {"channel": self._channel(channel)})
-        return self._last()[self._channel(channel)]
+        level = self._last()[self._channel(channel)]
+        return min(level, flags.get("clamp", level))  # a source meter in compliance
+
+    def meter_voltage(self, channel):
+        return self.measure_voltage(channel)
+
+    def end_meter(self, channel):
+        pass  # "as is": nothing was changed, nothing to put back
 
     def measure_current(self, channel):
         self._flags("measure_current")

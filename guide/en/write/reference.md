@@ -52,7 +52,7 @@ The column name `elapsed` is reserved: NanoApp adds it, in seconds since the run
 |---|---|
 | `kinds.SourceMeter` | One channel that sets a voltage and reads voltage and current: `set_voltage(volts)`, `measure_voltage()`, `measure_current()`. Limits: `max_voltage`, `max_step`, `step_delay`, `current_limit` and, optional, `max_edge`. `jump(volts)` is one command within `max_edge`, never a walk; `check_level(volts)` refuses a level the channel cannot give ([Direct edges](pacing.md#edges)). At the end of a run the channel goes back to 0 V. |
 | `kinds.Raw` | A whole instrument spoken to in its own commands: `write(command)` and `query(command)`. Nothing is checked and there is no safe state; each call goes to the run log. |
-| `kinds.TemperatureController` | One channel that sets a temperature and reads it back: `set_temperature(kelvin)`, `read_temperature()`. Limits: `max_temperature` (K), `max_rate` (K/min). At the end of a run the controller is kept where it is. |
+| `kinds.TemperatureController` | One channel that sets a temperature and reads it back: `set_temperature(kelvin)`, `read_temperature()`, `read_setpoint()`. Limits: `max_temperature` (K), `max_rate` (K/min). At the end of a run the controller is kept where it is. |
 | `kinds.Kind` | The base to build a kind of your own. See [A kind of your own](driver.md#own-kind). `Kind.walker(link)` returns `walk(start, target, send)`: the setting's own steps, under the link's limits and with a checkpoint at each, for a driver that must move the setting in the middle of one call; the kind hands it to the driver. |
 | `kinds.from_data(data)`, `kinds.by_name(name)` | Rebuild a kind from `Kind.describe()` data; look a kind up by name (`LookupError` lists the known ones). The app and the worker use them. |
 

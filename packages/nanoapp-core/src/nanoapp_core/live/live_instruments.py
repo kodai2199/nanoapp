@@ -37,6 +37,7 @@ from nanoapp_core.live.walk import Walks
 from nanoapp_core.live.zero import Zeroing
 from nanoapp_core.plugins import Plugin
 from nanoapp_core.problems import Problem
+from nanoapp_sdk.spec import RoleSpec
 
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
 
@@ -114,7 +115,6 @@ class LiveInstruments:
 
     def _open(self) -> None:
         self.connections.load()
-        self.channels.read_roles()
         shown = self.connections.open()
         self._notify.start()
         for name in shown:
@@ -128,10 +128,13 @@ class LiveInstruments:
         return self._viewing.view()
 
     def peek(
-        self, scope: str, roles: Mapping[str, str | Sequence[str] | None]
+        self,
+        scope: str,
+        roles: Mapping[str, str | Sequence[str] | None],
+        decls: Sequence[RoleSpec],
     ) -> InstrumentsView:
         """What `view` would say with `scope` bound to `roles`; nothing is bound."""
-        return self._viewing.peek(scope, roles)
+        return self._viewing.peek(scope, roles, decls)
 
     def _wire_parts(self) -> None:
         """Tell each part the others, to call."""

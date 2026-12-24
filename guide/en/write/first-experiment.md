@@ -244,7 +244,7 @@ must then be under the folders you give.
 | A voltage is beyond the limit | `LimitError: smu: -1000.0 V is beyond the limit of 5.0 V (max_voltage)` |
 | The channel has no limits | `error: meter:c has no limits` |
 | The function or file was renamed | `pyproject.toml, line 20: “iv_curve:iv_curve” is not in the plugin. If you renamed it, write the new name there.` |
-| `nanoapp run` after changing the form without `sync` | `The manifest of “experiment” no longer matches its code (differs in: parameters).` |
+| `nanoapp run` after changing the form without `sync` | `The manifest of “diode-test” no longer matches its code (differs in: parameters). Run “uv run python -m nanoapp_sdk sync” in …/diode-test.` |
 
 Two things to know about your code:
 

@@ -1245,7 +1245,9 @@ class Runner:
         self._actor.send(WorkerSpawned(run.id))  # a Stop now arms the grace
         hello = worker.start(self._settings.hello_timeout)
         self._update_record(run, "made_by", {"sdk": hello.sdk})
-        worker.check_declared(entry.spec, timeout=self._settings.hello_timeout)
+        worker.check_declared(
+            entry.spec, self._settings.hello_timeout, plugin=entry.plugin
+        )
         sent = (
             {
                 "roles": roles_payload(

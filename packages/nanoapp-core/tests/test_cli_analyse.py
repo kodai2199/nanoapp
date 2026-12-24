@@ -189,3 +189,20 @@ def test_a_syntax_error_in_a_plugin_is_one_line_with_no_traceback(
     said = out + err
     assert f"{source}:{line}: SyntaxError: " in said, said
     assert "Traceback" not in said and 'File "' not in said
+
+
+def test_a_stale_manifest_names_the_plugin_and_the_command_to_type(env, tmp_path):
+    broken = tmp_path / "plugins"
+    for name in ("scenarios", "file-source-meter"):
+        shutil.copytree(support.TEST_PLUGINS / name, broken / name)
+    source = broken / "scenarios" / "scenarios.py"
+    code = source.read_text(encoding="utf-8")
+    source.write_text(code.replace('name="Sweep"', 'name="Renamed"'), encoding="utf-8")
+    path = write_instruments(tmp_path)
+    args = ("run", "scenarios:scenarios:sweep", "--instruments", path)
+    status, out, err = cli(env, *args, "--plugins", broken)
+    assert status == 1
+    assert (
+        "The manifest of “scenarios” no longer matches its code (differs in: name). "
+        "Run “uv run python -m nanoapp_sdk sync” in " in err
+    ), err

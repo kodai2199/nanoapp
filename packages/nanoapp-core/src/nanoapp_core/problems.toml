@@ -545,8 +545,8 @@ en = "The manifest reader says: “{detail:tool}”"
 it = "Il lettore del manifesto riporta: “{detail:tool}”"
 
 [manifest-differs]
-en = "The manifest of “{name}” no longer matches its code (differs in: {fields:commas}). Run “python -m nanoapp_sdk sync” in {folder}."
-it = "Il manifesto di “{name}” non corrisponde più al suo codice (differisce in: {fields:commas}). Va eseguito “python -m nanoapp_sdk sync” in {folder}."
+en = "The manifest of “{name}” no longer matches its code (differs in: {fields:commas}). Run “uv run python -m nanoapp_sdk sync” in {folder}."
+it = "Il manifesto di “{name}” non corrisponde più al suo codice (differisce in: {fields:commas}). Va eseguito “uv run python -m nanoapp_sdk sync” in {folder}."
 short_en = "Manifest out of date"
 short_it = "Manifesto non aggiornato"
 

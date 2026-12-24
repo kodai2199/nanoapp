@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import sys
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -62,6 +63,80 @@ class RecordError(Exception):
         super().__init__(f"Could not write {path}: {cause.strerror or cause}")
         self.path = path
         self.cause = cause
+
+
+# Held by a run's writer on its journal, so that every process knows the run is going; the
+# system frees it when the process dies. Windows refuses others the locked bytes themselves,
+# so the byte locked is far past any point.
+_LOCK_AT = 2**30
+
+
+def _lock(fd: int, *, shared: bool) -> bool:
+    """Lock without waiting; False when another holds it. OSError from a disk that cannot."""
+    try:
+        if sys.platform == "win32":  # it has no shared lock
+            import msvcrt
+
+            os.lseek(fd, _LOCK_AT, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            how = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
+            fcntl.flock(fd, how | fcntl.LOCK_NB)
+    except BlockingIOError, PermissionError:
+        return False
+    return True
+
+
+def _unlock(fd: int) -> None:
+    """Let go of a lock and close; closing alone frees it only some time later on Windows."""
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    finally:
+        os.close(fd)
+
+
+def _hold(path: Path) -> int | None:
+    """The writer's lock on its journal; None where the disk cannot lock."""
+    fd = os.open(path, os.O_RDWR)
+    try:
+        if _lock(fd, shared=False):
+            return fd
+    except OSError:
+        pass
+    os.close(fd)
+    return None
+
+
+def is_recording(folder: Path) -> bool:
+    """Whether a process, this one or another, is writing the run in `folder` now.
+
+    Ask before reading run.json: a record read first may be older than the answer.
+    """
+    try:
+        fd = os.open(Path(folder) / JOURNAL, os.O_RDONLY)
+    except OSError:
+        return False
+    for _ in range(3):  # on Windows two who look at once hold each other off
+        try:
+            if _lock(fd, shared=True):
+                _unlock(fd)
+                return False
+        except OSError:
+            os.close(fd)
+            return False
+        time.sleep(0.01)
+    os.close(fd)
+    return True
+
+
+def recording_in(folder: Path) -> bool:
+    """Whether any run below `folder` is being recorded, readable record or not."""
+    return any(is_recording(found.parent) for found in Path(folder).rglob(JOURNAL))
 
 
 def now_iso() -> str:
@@ -353,6 +428,7 @@ class _Out:
         self.path = path
         self.file: IO[str] | None = open(path, "a", encoding="utf-8", newline="\n")
         self.synced = now
+        self.lock: int | None = None
 
     def write(self, text: str, now: Callable[[], float], every: float) -> None:
         assert self.file is not None
@@ -368,8 +444,15 @@ class _Out:
             os.fsync(self.file.fileno())
             self.synced = now()
 
-    def close(self) -> None:
+    def release(self) -> None:
+        lock, self.lock = self.lock, None
+        if lock is not None:
+            _unlock(lock)
+
+    def close(self, *, release: bool = True) -> None:
         """Sync and close; the file is dropped even if that fails."""
+        if release:
+            self.release()
         file, self.file = self.file, None
         if file is None:
             return
@@ -410,15 +493,16 @@ class RecordWriter:
             "format": RECORD_FORMAT,
             "points": 0,
         }
-        path = self._folder / RUN_FILE
-        try:
-            Store(path, None).write(self._record)
-            path = self._folder / JOURNAL
+        path = self._folder / JOURNAL
+        try:  # locked before run.json says a run is here
             self._journal = _Out(path, clock())
             self._outs.append(self._journal)
+            self._journal.lock = _hold(path)
             path = self._folder / LOG
             self._log = _Out(path, clock())
             self._outs.append(self._log)
+            path = self._folder / RUN_FILE
+            Store(path, None).write(self._record)
         except OSError as error:
             for out in self._outs:
                 try:
@@ -522,7 +606,7 @@ class RecordWriter:
                 self._closed = True
                 for out in self._outs:
                     try:
-                        out.close()
+                        out.close(release=False)
                     except OSError as error:
                         self._fail(out.path, error)
                 self._record.update(
@@ -532,4 +616,5 @@ class RecordWriter:
                     self._rewrite()
                 except RecordError:
                     pass
+                self._journal.release()  # only now: run.json says how it ended
             return dict(self._record)

@@ -21,6 +21,7 @@ from nanoapp_core.record import (
     RUN_FILE,
     RecordFormatError,
     check_format,
+    is_recording,
     read_record,
 )
 from nanoapp_core.settings import (
@@ -493,7 +494,9 @@ def set_notes(run_folder: Path, notes: str, *, active: Collection[Path] = ()) ->
     """
     folder = Path(run_folder)
     path = folder / RUN_FILE
-    if resolved(folder) in {resolved(Path(one)) for one in active}:
+    if resolved(folder) in {resolved(Path(one)) for one in active} or is_recording(
+        folder
+    ):
         raise ValueError(
             f"{folder} is a run going now: change its notes through its writer"
         )

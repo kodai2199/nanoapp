@@ -5,13 +5,17 @@ from __future__ import annotations
 import errno
 import json
 import math
+import subprocess
+import sys
 from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from nanoapp_core import table
+from nanoapp_core import record, table, tidy
+from nanoapp_core.datafolder import set_notes
 from nanoapp_core.record import (
+    is_recording,
     JOURNAL,
     LOG,
     RECORD_FORMAT,
@@ -302,7 +306,7 @@ def cut_short_at(patch, step: str, failure: type[BaseException]) -> None:
         patch.setattr(
             Path,
             "unlink",
-            lambda self, **kw: fail() if self.name == JOURNAL else unlink(self, **kw),
+            lambda self, *a: fail() if self.name == JOURNAL else unlink(self, *a),
         )
     elif step == "log":  # the journal is gone
         patch.setattr(table, "append_log", fail)
@@ -377,3 +381,71 @@ def test_an_interrupted_run_without_a_known_safety_gets_none(tmp_path):
     record = {**RECORD, "source": {"bench": InstrumentsSnapshot().to_json()}}
     make_run(tmp_path, [{"vg": 1.0}], crash=True, record=record)
     assert open_run(tmp_path).record["source"]["bench"]["safe"] is None
+
+
+# the app that records a run holds a lock on it: another process leaves it alone
+
+RECORDER = """
+import json, sys
+from nanoapp_core.record import RecordWriter
+writer = RecordWriter(sys.argv[1], json.loads(sys.argv[2]))
+writer.points([{"vg": 1.0, "elapsed": 0.5}])
+print("recording", flush=True)
+sys.stdin.readline()
+"""
+
+
+def test_a_run_another_process_records_is_left_alone(tmp_path):
+    folder = tmp_path / "run"
+    folder.mkdir()
+    other = subprocess.Popen(
+        [sys.executable, "-c", RECORDER, str(folder), json.dumps(RECORD)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert other.stdout.readline() == "recording\n"
+        before = (folder / RUN_FILE).read_bytes()
+        stored = open_run(folder)
+        assert stored.record["state"] == "running" and not stored.interrupted_now
+        assert stored.table().num_rows == 1  # the points can be read meanwhile
+        with pytest.raises(ValueError, match="going"):
+            set_notes(folder, "mine")
+        with pytest.raises(tidy.Refused) as refused:
+            tidy.edit_run(folder, name="n", sample="", notes="")
+        assert refused.value.code == "in-run"
+        assert (folder / RUN_FILE).read_bytes() == before
+        assert not (folder / POINTS).exists()
+    finally:
+        other.kill()  # the lock goes with the process
+        other.wait()
+        other.stdin.close()
+        other.stdout.close()
+    assert open_run(folder).record["state"] == "interrupted"
+    assert read_points(folder).num_rows == 1
+
+
+def test_a_writer_holds_its_run_until_the_ending_is_written(tmp_path, monkeypatch):
+    writer = RecordWriter(tmp_path, RECORD)
+    write = Store.write
+    seen = []
+
+    def look(self, data):
+        seen.append(is_recording(tmp_path))  # a second handle, in this process
+        write(self, data)
+
+    monkeypatch.setattr(Store, "write", look)
+    writer.close(state="done")
+    assert seen == [True] and not is_recording(tmp_path)
+
+
+def test_a_disk_that_cannot_lock_is_recorded_on_without_one(tmp_path, monkeypatch):
+    def unable(fd, *, shared):
+        raise OSError(errno.ENOLCK, "No locks available")
+
+    monkeypatch.setattr(record, "_lock", unable)
+    writer = RecordWriter(tmp_path, RECORD)
+    writer.points([{"vg": 1.0}])
+    assert not is_recording(tmp_path)
+    assert writer.close(state="done")["points"] == 1

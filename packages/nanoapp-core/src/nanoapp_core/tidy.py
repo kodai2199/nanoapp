@@ -36,7 +36,14 @@ from nanoapp_core.datafolder import (
     User,
     is_run,
 )
-from nanoapp_core.record import RUN_FILE, RecordFormatError, check_format, read_record
+from nanoapp_core.record import (
+    RUN_FILE,
+    RecordFormatError,
+    check_format,
+    is_recording,
+    read_record,
+    recording_in,
+)
 from nanoapp_core.store import Store, read_json, rename, resolved
 
 __all__ = [
@@ -118,7 +125,10 @@ def _folder_name_of(record: Mapping, name: str) -> str:
 
 
 def _is_active(folder: Path, active: Collection[Path]) -> bool:
-    return resolved(folder) in {resolved(Path(one)) for one in active}
+    """Whether a run is going in `folder`: one of ours, or one another process records."""
+    if resolved(folder) in {resolved(Path(one)) for one in active}:
+        return True
+    return is_recording(folder)
 
 
 def _read_record(folder: Path) -> dict:
@@ -396,7 +406,7 @@ def rename_project(
     here = resolved(folder)
     if any(
         here == one or here in one.parents for one in map(resolved, map(Path, active))
-    ):
+    ) or recording_in(folder):
         raise Refused("in-run", f"A run is going in {project!r}.", folder)
     try:
         taken = any(

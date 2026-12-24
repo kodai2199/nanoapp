@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from nanoapp.bridges import settings as settings_module
 from nanoapp_core.datafolder import DataFolder
+from nanoapp_core.record import RecordWriter
 
 from tests.bridges_support import Set, collect, make_project, make_run
 
@@ -227,3 +228,19 @@ def test_the_last_used_project_comes_first_then_the_newest_run_then_by_path(
     bridges.projects.refresh()
     assert names(bridges) == ["zeta", "new", "old", "alpha"]
     assert [g["last"] for g in bridges.projects.projects][:2] == [True, False]
+
+
+def test_a_project_another_app_is_recording_in_is_neither_removed_nor_renamed(
+    bridges: Set, chosen: Path, trashed: list[Path]
+) -> None:
+    make_project(bridges, "a")
+    (chosen / "a" / "r1").mkdir()
+    writer = RecordWriter(chosen / "a" / "r1", {"name": "r1"})  # not in `active_runs`
+    try:
+        failures = collect(bridges.projects)
+        assert not bridges.projects.remove("a", 1)
+        assert not bridges.projects.rename("a", "b")
+        assert [code for code, _ in failures] == ["in-run", "project-in-run"]
+        assert trashed == [] and (chosen / "a" / "r1").is_dir()
+    finally:
+        writer.close(state="done")

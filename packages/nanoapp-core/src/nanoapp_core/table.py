@@ -19,12 +19,13 @@ from nanoapp_core.record import (
     RUN_FILE,
     RecordFormatError,  # noqa: F401  (re-exported: it is raised by open_run)
     check_format,
+    is_recording,
     now_iso,
     read_journal,
     read_log,
 )
 from nanoapp_core.errors import ProblemValueError
-from nanoapp_core.store import Store, read_json
+from nanoapp_core.store import Store, _again, read_json
 from nanoapp_sdk.problem import Problem
 
 POINTS = "points.parquet"
@@ -101,7 +102,7 @@ def _seal(folder: Path, record: Mapping) -> tuple[list[str], int]:
         warnings.insert(0, _TORN)
     with Store(folder / POINTS, None).writing() as part:
         pq.write_table(table, part)
-    (folder / JOURNAL).unlink(missing_ok=True)
+    _again((folder / JOURNAL).unlink, True)  # another app may be looking at its lock
     return warnings, table.num_rows
 
 
@@ -226,7 +227,8 @@ def _ended(folder: Path, record: Mapping) -> str:
 
 
 def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
-    """Open a run folder. A run left ``running`` that is not in ``active`` is completed.
+    """Open a run folder. A run left ``running`` that is not in ``active``, and that no
+    process is recording, is completed.
 
     Completing it seals the journal, sets ``interrupted``, its end and point count, logs
     what happened and rewrites run.json. A finished run whose journal was never sealed is
@@ -236,6 +238,7 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
     """
     folder = Path(folder)
     path = folder / RUN_FILE
+    recording = is_recording(folder)  # before the record is read
     try:
         record = read_json(path)
     except FileNotFoundError:
@@ -244,7 +247,7 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
         ) from None
     check_format(record)
     if record.get("state") == "running":
-        if record.get("run") in active:
+        if recording or record.get("run") in active:
             return StoredRun(folder, record, False)
         ended = _ended(folder, record)
         warnings, rows = _seal(folder, record)

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from pathlib import Path
 
 import pytest
+from nanoapp_core import record
 from nanoapp_core.record import RECORD_FORMAT
 from nanoapp_core.store import read_json
 from PySide6.QtCore import QCoreApplication, QEvent
@@ -511,3 +513,24 @@ def test_the_current_limit_of_an_old_record_is_in_amperes() -> None:
     limits["current_limit"] = 1e-6
     [role] = _roles(record, set())
     assert {i["name"]: i["unit"] for i in role["limitItems"]}["current_limit"] == "A"
+
+
+def test_a_run_another_app_is_recording_is_going_here_too(rig, trashed) -> None:
+    """Not in `active_runs`: its writer's lock alone says so."""
+    project = rig()
+    folder = project.real("going", state="running", points=2, ended=None)
+    held = os.open(folder / "points.jsonl", os.O_RDWR)
+    assert record._lock(held, shared=False)
+    try:
+        project.reload()
+        assert project.runs.rows[0]["outcome"] == "running"
+        assert project.open(folder) == []
+        assert not project.runs.opened["interrupted"]
+        refused, done = signals(project.runs)
+        project.runs.setNotes("changed")
+        project.runs.trash(str(folder))
+        assert [code for _, code, _ in refused] == ["in-run", "in-run"]
+        assert done == [] and trashed == []
+        assert read_json(folder / "run.json")["state"] == "running"
+    finally:
+        record._unlock(held)

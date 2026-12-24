@@ -138,6 +138,87 @@ def test_save_reaches_the_offers(app: App) -> None:
     app.offer("mine", lambda o: names(o) != before and "added" in names(o))
 
 
+def test_a_save_while_open_changes_nothing(app: App) -> None:
+    app.start()
+    app.open_project()
+    plugin = app.create("iv-curve", "Mine")
+    app.made.authors.look()
+    before = names(app.offer("mine", ready))
+    copy = copies.shown(plugin).copy
+    add_parameter(plugin)
+    app.made.authors.look()
+    app.made.authors.read(str(plugin))
+    assert app.made.authors.state(str(plugin)) == "ready"
+    assert copies.shown(plugin).copy == copy
+    assert names(app.offers()["mine"]) == before
+
+
+@pytest.mark.parametrize("away", ["", "pyproject.toml"])
+def test_a_loaded_plugin_stays_without_its_folder(
+    app: App, tmp_path: Path, away: str
+) -> None:
+    plugin = app.create("iv-curve", "Mine")
+    app.start()
+    app.open_project()
+    before = names(app.offer("mine", ready))
+    gone = plugin / away
+    gone.rename(tmp_path / "gone")
+    page = app.made.plugins
+    page.refresh()
+    app.made.experiments.refresh()
+    assert [i["name"] for i in page.items if i["name"] == "mine"] == ["mine"]
+    assert names(app.offers()["mine"]) == before
+    (tmp_path / "gone").rename(gone)
+    add_parameter(plugin)
+    page.refresh()
+    assert app.made.authors.state(str(plugin)) == "ready"
+    assert names(app.offers()["mine"]) == before
+
+
+def test_one_installed_during_the_tidying_is_read(
+    app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate = threading.Event()
+    tidy = copies.Copies.tidy
+
+    def slow(self: Any, *args: Any) -> None:
+        gate.wait()
+        tidy(self, *args)
+
+    monkeypatch.setattr(copies.Copies, "tidy", slow)
+    (tmp_path / "elsewhere").mkdir()
+    far = created("iv-curve", "Far", tmp_path / "elsewhere")
+    app.start()
+    app.open_project()
+    app.made.plugins.addFolder(str(far))
+    assert app.made.authors.state(str(far)) == "reading"
+    gate.set()
+    app.offer("far", ready)
+
+
+def test_a_failed_one_is_read_once_each_time_asked(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reads: list[Path] = []
+    real = reading.read
+
+    def counted(*args: Any, **more: Any) -> Any:
+        reads.append(args[1])
+        return real(*args, **more)
+
+    monkeypatch.setattr(reading, "read", counted)
+    plugin = app.create("iv-curve", "Mine")
+    edit(plugin / "iv_curve.py", "def iv_curve(", "def iv_curve((")
+    app.start()
+    app.state(plugin, "mistake")
+    edit(plugin / "iv_curve.py", "def iv_curve((", "def iv_curve(")
+    assert len(reads) == 1
+    app.made.authors.look()
+    app.state(plugin, "ready")
+    app.made.authors.look()
+    assert len(reads) == 2
+
+
 def test_not_read_yet_offers_nothing(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     app.create("iv-curve", "Mine")
     monkeypatch.setattr(reading.Reader, "start", lambda self: None)

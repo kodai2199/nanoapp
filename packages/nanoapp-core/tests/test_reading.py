@@ -13,10 +13,11 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from nanoapp_core import copies, create, environments, reading, sources
+from nanoapp_core import copies, create, environments, plugins, reading, sources
 from nanoapp_core.copies import Copies
 from nanoapp_core.problems import sentence
 from nanoapp_core.reading import Reader, has_driver, read
+from nanoapp_core.settings import plugin_folders
 from nanoapp_sdk.manifest import Manifest
 from nanoapp_sdk.problem import Problem
 
@@ -1082,3 +1083,146 @@ def test_a_child_that_keeps_stderr_costs_little(app, tmp_path):
         assert time.monotonic() - began < 4.0
     finally:
         os.kill(int(mark.read_text()), 9)
+
+
+# --- a plugin is read once ------------------------------------------------------------------
+
+
+@pytest.fixture
+def opened(app):
+    """A reader as the app has it: started, and every home read."""
+    made = []
+
+    def make(homes, **more) -> Reader:
+        reader = Reader(app, homes, lambda _: None, **HOW, **more)
+        made.append(reader)
+        reader.start()
+        for folder in homes():
+            done(reader, folder)
+        return reader
+
+    yield make
+    for reader in made:
+        reader.close()
+
+
+def done(reader: Reader, home: Path) -> None:
+    reader.wait(threading.Event(), lambda: reader.state(home) in ("ready", "mistake"))
+
+
+def test_a_save_while_open_changes_nothing(opened, home):
+    reader = opened(lambda: [home])
+    first = copies.shown(home)
+    write(home, {"exp.py": ADDED})
+    reader.read(home)  # loaded: nothing
+    assert reader.state(home) == "ready" and copies.shown(home) == first
+    assert parameters(first) == ["start"]
+
+
+@pytest.mark.parametrize("kind", ["user", "folder", "hidden"])
+@pytest.mark.parametrize("away", ["folder", "pyproject.toml"])
+def test_a_loaded_plugin_outlives_its_folder(opened, tmp_path, kind, away):
+    settings = tmp_path / "settings"
+    (settings / "plugins").mkdir(parents=True)
+    parent = tmp_path / "mine" if kind == "folder" else settings / "plugins"
+    home = plugin(parent / "plug").resolve()
+    if kind == "folder":
+        sources.add_folder(settings, home)
+    if kind == "hidden":  # another one of the same folder is hidden
+        other = plugin(settings / "plugins" / "other")
+        sources.hide(settings, other, True)
+    reader = opened(lambda: [home])
+    copy = copies.shown(home).copy
+    gone = home if away == "folder" else home / away
+    gone.rename(tmp_path / "gone")
+
+    def listed() -> list[tuple[str, Path]]:
+        folders = plugin_folders(settings, None)
+        return [(p.name, p.folder) for p in plugins.find(folders)]
+
+    assert listed() == [("plug", copy.folder)]
+    reader.read(home)
+    (tmp_path / "gone").rename(gone)
+    write(home, {"exp.py": ADDED})
+    reader.read(home)
+    assert copies.shown(home).copy == copy and listed() == [("plug", copy.folder)]
+    if kind == "folder":
+        gone.rename(tmp_path / "gone")
+        sources.forget(settings, sources.read(settings)[0])
+        assert listed() == []
+
+
+def test_a_failed_one_is_read_again_by_hand(opened, home):
+    write(home, {"exp.py": "x = (\n"})
+    reader = opened(lambda: [home])
+    shown = copies.shown(home)
+    assert shown.copy is None and shown.problem.code == "plugin-mistake"
+    write(home, {"exp.py": EXPERIMENT})
+    assert reader.state(home) == "mistake"
+    reader.read(home)
+    done(reader, home)
+    assert parameters(copies.shown(home)) == ["start"]
+
+
+def test_a_forgotten_one_is_read_anew(opened, home):
+    reader = opened(lambda: [home])
+    reader.forget(home)
+    assert copies.shown(home) is None
+    write(home, {"exp.py": ADDED})
+    reader.read(home)
+    done(reader, home)
+    assert parameters(copies.shown(home)) == ["start", "stop"]
+
+
+def test_nothing_is_read_before_the_start(app, home):
+    reader = Reader(app, lambda: [home], lambda _: None, **HOW)
+    reader.read(home)  # tidy may be moving old environments aside
+    assert copies.shown(home) is None and reader.state(home) == "reading"
+    reader.start()
+    done(reader, home)
+    assert reader.state(home) == "ready"
+    reader.close()
+
+
+def test_forgetting_ends_its_reading(app, home, held):
+    reader = Reader(app, lambda: [home], lambda _: None, **HOW)
+    reader.start()
+    assert held.wait(WAIT)
+    reader.forget(home)
+    assert reader.state(home) == "reading"
+    reader.close()
+    assert copies.shown(home) is None
+
+
+@pytest.mark.parametrize("who", ["stop", "close"])
+def test_wait_obeys_stop(app, home, held, who):
+    reader = Reader(app, lambda: [home], lambda _: None, **HOW)
+    reader.start()
+    assert held.wait(WAIT)
+    stop = threading.Event()
+    waiting = threading.Thread(target=reader.wait, args=(stop, lambda: False))
+    waiting.start()
+    closing = threading.Thread(target=stop.set if who == "stop" else reader.close)
+    closing.start()
+    waiting.join(WAIT)
+    assert not waiting.is_alive()
+    reader.close()
+    closing.join(WAIT)
+
+
+@pytest.mark.parametrize("times, state", [(1, "ready"), (reading._TRIES, "mistake")])
+def test_dependencies_that_keep_changing_end_as_a_mistake(
+    opened, home, monkeypatch, times, state
+):
+    real, tried = environments.prepare, []
+
+    def prepare(*args, **options):
+        tried.append(1)
+        if len(tried) <= times:
+            raise environments.ChangedMeanwhile("plug")
+        return real(*args, **options)
+
+    monkeypatch.setattr(environments, "prepare", prepare)
+    assert opened(lambda: [home]).state(home) == state
+    if state == "mistake":
+        assert copies.shown(home).problem.code == "kept-changing"

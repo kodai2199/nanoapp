@@ -54,6 +54,14 @@ class NotConnected(Exception):
     """The driver has not been connected."""
 
 
+class InstrumentHeld(Exception):
+    """Another process holds the lock of the instrument."""
+
+
+class LockFailed(Exception):
+    """The lock of the instrument cannot be taken at all."""
+
+
 class Closing(Exception):
     """The input is closed: the worker is leaving, and touches the instrument no more."""
 

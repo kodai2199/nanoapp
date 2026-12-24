@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 import traceback
+from pathlib import Path
 
 from nanoapp_sdk import kinds
 from nanoapp_sdk.runtime.control import Control
@@ -23,6 +24,8 @@ from nanoapp_sdk.declare.experiment import DeclaredExperiment
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.spec import ExperimentSpec, RoleSpec
 from nanoapp_sdk.wire import (
+    LOCK_WAIT,
+    lock_file,
     Call,
     Connect,
     Disconnect,
@@ -41,6 +44,8 @@ from nanoapp_sdk.wire import (
 from nanoapp_sdk.transport.supervision import (
     Busy,
     Closing,
+    InstrumentHeld,
+    LockFailed,
     NotConnected,
     NotSupported,
     StaleRun,
@@ -275,6 +280,7 @@ class _DriverWorker(_Worker):
         self._state = threading.Lock()
         self._connected = False
         self._closing = False
+        self._locks: dict[str, int] = {}  # never let go: the process's end frees them
         self._active: _DriverRun | None = None
         self._last: _DriverRun | None = None
         self._handlers.update(
@@ -309,9 +315,31 @@ class _DriverWorker(_Worker):
     def _identity(self):
         return self._driver.identify() if self._has("identify") else None
 
+    def _lock(self, path):
+        """Hold ``path``: one worker at a time on an instrument, whoever started it.
+
+        The holder may be a worker whose app has gone, still walking its outputs to zero.
+        """
+        if path is None or path in self._locks:
+            return
+        deadline = time.monotonic() + LOCK_WAIT
+        while True:
+            self._guard()  # a closed input ends the wait
+            try:
+                fd = lock_file(Path(path))
+            except OSError as error:
+                raise LockFailed(str(error)) from None
+            if fd is not None:
+                self._locks[path] = fd
+                return
+            if time.monotonic() >= deadline:
+                raise InstrumentHeld("another process holds this instrument")
+            time.sleep(0.05)
+
     def _connect(self, message):
         address = message.address
         with self._busy:
+            self._lock(message.lock)
             self._guard()
             self._driver.connect(address)
             self._connected = True

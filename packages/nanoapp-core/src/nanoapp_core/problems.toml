@@ -68,6 +68,18 @@ some = "Below what the channel is at now ({value:short})."
 none = "Sotto il valore attuale del canale."
 some = "Sotto il valore attuale del canale ({value:short})."
 
+[instrument-in-use]
+en = "Another NanoApp process is still using this instrument, or is bringing its outputs to zero. Wait, then press Connect."
+it = "Un altro processo di NanoApp sta ancora usando questo strumento, o ne sta portando le uscite a zero. Attendere, poi premere Connetti."
+short_en = "In use by NanoApp"
+short_it = "Usato da NanoApp"
+
+[instrument-lock]
+en = "NanoApp cannot reserve this instrument for itself, so it did not connect: {detail}"
+it = "NanoApp non riesce a riservare per sé lo strumento, quindi non si è collegato: {detail}"
+short_en = "Cannot reserve it"
+short_it = "Impossibile riservarlo"
+
 [instruments-busy]
 en = "The instruments are busy"
 it = "Gli strumenti sono occupati"

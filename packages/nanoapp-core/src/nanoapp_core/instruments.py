@@ -9,14 +9,23 @@ only the instrument they name.
 
 import collections
 import enum
+import hashlib
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
+from pathlib import Path
 
-from nanoapp_sdk.wire import Connect, Disconnect, Identify, Message, RemoteError
+from nanoapp_sdk.wire import (
+    LOCK_WAIT,
+    Connect,
+    Disconnect,
+    Identify,
+    Message,
+    RemoteError,
+)
 
-from nanoapp_core import environments, plugins
+from nanoapp_core import environments, names, plugins
 from nanoapp_core.instrument_files import InstrumentSet, Instrument
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import ProblemError
@@ -101,6 +110,34 @@ class InstrumentExists(KeyError):
 
     def __str__(self) -> str:
         return str(self.args[0])
+
+
+def locks_folder() -> Path:
+    """Where the locks of instrument addresses are: the same for the app and the command line."""
+    return names.author_root() / "locks"
+
+
+def _lock_of(address: str) -> str:
+    """The lock file of the instrument at `address`, whatever its driver; its folder is made.
+
+    Two spellings of one address are two files (blanks around it and case aside).
+    """
+    try:
+        folder = locks_folder()
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as error:  # never connect without
+        raise _Failed(Problem("instrument-lock", {"detail": str(error)})) from None
+    key = address.strip().casefold().encode("utf-8", "surrogatepass")
+    return str(folder / hashlib.sha256(key).hexdigest())
+
+
+def _refusal(error: RemoteError) -> Problem:
+    """A worker's error reply to `connect`, as a `Problem`."""
+    if error.type == "InstrumentHeld":
+        return Problem("instrument-in-use")
+    if error.type == "LockFailed":
+        return Problem("instrument-lock", {"detail": error.message})
+    return Problem("driver-said", {"detail": error.message})  # the driver's own words
 
 
 def _connection_key(instrument: Instrument) -> tuple:
@@ -538,10 +575,12 @@ class Instruments:
             self._open_or_fail(
                 attempt
             )  # the last look before the instrument is touched
+            lock = None if entry.simulated else _lock_of(instrument.address)
             try:
                 answer = conn.worker.ask(
-                    Connect(address=instrument.address),
-                    timeout=instrument.connect_timeout,
+                    Connect(address=instrument.address, lock=lock),
+                    # the worker's own wait must end first, or its refusal is never read
+                    timeout=instrument.connect_timeout + (LOCK_WAIT if lock else 0),
                 )
             except WorkerTimeout:
                 raise _Failed(
@@ -562,10 +601,8 @@ class Instruments:
             WorkerTimeout,
         ) as exc:
             return self._failed(slot, conn, said(exc))
-        except RemoteError as exc:  # the driver's own words
-            return self._failed(
-                slot, conn, Problem("driver-said", {"detail": exc.message})
-            )
+        except RemoteError as exc:
+            return self._failed(slot, conn, _refusal(exc))
         except Exception as exc:
             return self._failed(
                 slot,

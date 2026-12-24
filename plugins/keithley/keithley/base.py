@@ -65,7 +65,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._on = {}  # channel -> whether the output is on; absent: ask
         self._held = (
             set()
-        )  # channels a source holds: set up, not yet walked back to 0 V
+        )  # channels a source holds: set away from 0 V, not yet walked back
         self._meter = {}  # channel -> (mode, whether the run switched the output on)
         self._walkers = {}  # channel -> the walk the DC meter kind gave: the channel's steps
 
@@ -120,7 +120,6 @@ class Keithley(kinds.SourceMeter, DCMeter):
             )
         self._limit[channel] = amps
         self._on[channel] = on
-        self._held.add(channel)
 
     # --8<-- [start:check_level]
     def check_level(self, channel, volts):
@@ -140,6 +139,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
         on = self._on.pop(channel, None)
         if on is None and volts != 0.0:  # 0 V switches nothing on: it needs no answer
             on = self._output_is_on(channel)
+        if volts != 0.0:
+            self._held.add(channel)  # before: a set that raises may have moved it
         self._set_level(channel, volts)
         if volts == 0.0:
             self._held.discard(channel)  # walked back: the source's run is over

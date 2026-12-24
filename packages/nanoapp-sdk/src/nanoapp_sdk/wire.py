@@ -18,19 +18,24 @@ worker says so on standard error.
 """
 
 import dataclasses
+import errno
 import json
+import os
 import queue
+import sys
 import threading
 import time
 import types
 import typing
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, BinaryIO, ClassVar, Self
 
 from nanoapp_sdk.errors import ParameterError
 
-PROTOCOL = 9
+PROTOCOL = 10
+LOCK_WAIT = 3.0  # longest a driver worker waits for an instrument held by another
 
 
 class ProtocolError(Exception):
@@ -136,6 +141,58 @@ class _Call:
         self.done = threading.Event()
         self.result: Any = None
         self.error: BaseException | None = None
+
+
+# --- the lock of an instrument ------------------------------------------------------
+#
+# Held by a driver worker (``Connect.lock``); the core locks its own files the same way.
+
+
+def lock_file(path: Path, *, wait: bool = False) -> int | None:
+    """Lock `path` (made if missing) against every other holder, in this process too; the
+    system frees it when the process ends. The descriptor to `unlock`, or None when it is held
+    (with `wait`, waits for it instead)."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        while True:
+            try:
+                if sys.platform == "win32":
+                    import msvcrt
+
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    how = fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB)
+                    fcntl.flock(fd, how)
+                return fd
+            except OSError as error:
+                # only "someone holds it" may be waited for: a disk that cannot lock at all
+                # must be told, not waited for ever
+                held = isinstance(error, (BlockingIOError, PermissionError))
+                if not held and error.errno != errno.EDEADLK:
+                    raise
+                if not wait:
+                    os.close(fd)
+                    return None
+                time.sleep(0.05)  # Windows has no wait without a time limit
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def unlock(fd: int, *, inherited: bool = False) -> None:
+    """Let go. A child process that inherited the descriptor goes on holding the lock, unless
+    `inherited` frees it for them too."""
+    if sys.platform == "win32":  # closing alone frees it only some time later
+        import msvcrt
+
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    elif inherited:
+        import fcntl
+
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    os.close(fd)
 
 
 # --- the messages -------------------------------------------------------------------
@@ -285,9 +342,15 @@ class Shutdown(Message):
 @message("connect")
 @dataclass(frozen=True)
 class Connect(Message):
-    """Request: open the instrument at ``address``. Reply ``{"identity": text | None}``."""
+    """Request: open the instrument at ``address``. Reply ``{"identity": text | None}``.
+
+    ``lock`` is the file the worker holds, from before the driver touches the instrument
+    until its process ends; None takes none. Held by another for ``LOCK_WAIT``: the error
+    ``InstrumentHeld``; no lock can be taken at all: ``LockFailed``.
+    """
 
     address: str
+    lock: str | None
 
 
 @message("disconnect")

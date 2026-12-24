@@ -172,22 +172,30 @@ def test_a_loaded_plugin_stays_without_its_folder(
 def test_one_installed_during_the_tidying_is_read(
     app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    gate = threading.Event()
-    tidy = copies.Copies.tidy
+    gate, order = threading.Event(), []
+    aside, start = copies.Copies._unneeded, reading.Reader.start
 
-    def slow(self: Any, *args: Any) -> None:
+    def slow(self: Any, *args: Any) -> list[Path]:
         gate.wait()
-        tidy(self, *args)
+        doomed = aside(self, *args)
+        order.append("moved aside")
+        return doomed
 
-    monkeypatch.setattr(copies.Copies, "tidy", slow)
+    def started(self: Any) -> None:
+        order.append("reading")
+        start(self)
+
+    monkeypatch.setattr(copies.Copies, "_unneeded", slow)
+    monkeypatch.setattr(reading.Reader, "start", started)
     (tmp_path / "elsewhere").mkdir()
     far = created("iv-curve", "Far", tmp_path / "elsewhere")
     app.start()
     app.open_project()
     app.made.plugins.addFolder(str(far))
-    assert app.made.authors.state(str(far)) == "reading"
+    assert app.made.authors.state(str(far)) == "reading" and order == []
     gate.set()
     app.offer("far", ready)
+    assert order[:2] == ["moved aside", "reading"]
 
 
 def test_a_failed_one_is_read_once_each_time_asked(
@@ -206,8 +214,9 @@ def test_a_failed_one_is_read_once_each_time_asked(
     app.start()
     app.state(plugin, "mistake")
     edit(plugin / "iv_curve.py", "def iv_curve((", "def iv_curve(")
-    assert len(reads) == 1
-    app.made.authors.look()
+    app.made.authors.look()  # a failed one has its button alone
+    assert app.made.authors.state(str(plugin)) == "mistake" and len(reads) == 1
+    app.made.authors.read(str(plugin))
     app.state(plugin, "ready")
     app.made.authors.look()
     assert len(reads) == 2
@@ -257,7 +266,9 @@ def test_offline_then_again(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
 
     def locked(plugin: str, home: Path, **more: Any) -> None:
         if offline:
-            raise environments.EnvironmentProblem(plugin, "failed", "no network")
+            raise environments.EnvironmentProblem(
+                plugin, "failed", "no", network="no-connection"
+            )
         lock(plugin, home, **more)
 
     monkeypatch.setattr(environments, "lock", locked)
@@ -265,6 +276,7 @@ def test_offline_then_again(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     app.open_project()
     plugin = app.create("iv-curve", "Mine")
     offer = app.offer("mine", lambda o: o["problem"].get("code") == "environment")
+    assert offer["problem"]["facts"]["cause"] == "no-connection"
     # the file named is the author's
     assert Path(offer["file"]).parent == plugin
     offline.clear()

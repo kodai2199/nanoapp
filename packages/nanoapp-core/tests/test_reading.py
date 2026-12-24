@@ -642,7 +642,101 @@ def test_a_loaded_plugin_outlives_its_folder(opened, tmp_path, kind, away):
     if kind == "folder":
         gone.rename(tmp_path / "gone")
         sources.forget(settings, sources.read(settings)[0])
+        reader.forget(home)
         assert listed() == []
+
+
+def entries(settings: Path) -> dict[Path, str]:
+    """What is listed, by home: "ready", or the problem's code."""
+    found = plugins.find(plugin_folders(settings, None))
+    assert len(found) == len({p.home for p in found})  # one home, once
+    return {p.home: p.problem.code if p.problem else "ready" for p in found}
+
+
+@pytest.mark.parametrize("how", ["copied", "renamed", "added elsewhere"])
+def test_the_first_loaded_keeps_the_name(opened, tmp_path, how):
+    settings = tmp_path / "settings"
+    first = plugin(settings / "plugins" / "plug").resolve()
+    reader = opened(lambda: [first])
+    copy = copies.shown(first).copy
+    if how == "added elsewhere":
+        second = plugin(tmp_path / "mine" / "plug", ADDED).resolve()
+        sources.add_folder(settings, second)
+    elif how == "renamed":
+        second = first.rename(first.with_name("plug2"))
+        write(second, {"exp.py": ADDED})
+    else:  # listed before the loaded one
+        second = plugin(first.with_name("a-backup"), ADDED).resolve()
+
+    def expected() -> None:
+        assert entries(settings) == {first: "ready", second: "duplicate"}
+        (held,) = [
+            p for p in plugins.find(plugin_folders(settings, None)) if p.problem is None
+        ]
+        assert held.folder == copy.folder
+
+    expected()  # with the other not read yet
+    reader.read(second)
+    done(reader, second)
+    expected()
+    if how == "added elsewhere":
+        first.rename(tmp_path / "gone")
+        expected()
+    reader.forget(first)
+    assert entries(settings)[second] == "ready"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="links need privilege")
+@pytest.mark.parametrize("change", ["moved", "removed", "pointed elsewhere"])
+def test_a_linked_plugin_stays_with_its_copy(opened, tmp_path, change):
+    settings = tmp_path / "settings"
+    (settings / "plugins").mkdir(parents=True)
+    real = plugin(tmp_path / "real" / "far").resolve()
+    link = settings / "plugins" / "far"
+    link.symlink_to(real, target_is_directory=True)
+    reader = opened(lambda: sources.authors(settings, shipped=None, checkout=None))
+    copy = copies.shown(real).copy
+    assert entries(settings) == {real: "ready"}
+    if change == "moved":
+        real.rename(tmp_path / "gone")
+    else:
+        link.unlink()
+    if change == "pointed elsewhere":
+        other = plugin(tmp_path / "other" / "far", ADDED).resolve()
+        link.symlink_to(other, target_is_directory=True)
+        reader.read(link)
+        done(reader, other)
+        assert entries(settings) == {real: "ready", other: "duplicate"}
+    else:
+        assert entries(settings) == {real: "ready"}
+    (held,) = [
+        p for p in plugins.find(plugin_folders(settings, None)) if p.problem is None
+    ]
+    assert held.folder == copy.folder
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="links need privilege")
+def test_a_link_and_its_target_are_one_plugin(opened, tmp_path):
+    settings = tmp_path / "settings"
+    (settings / "plugins").mkdir(parents=True)
+    real = plugin(tmp_path / "real" / "far").resolve()
+    (settings / "plugins" / "far").symlink_to(real, target_is_directory=True)
+    sources.add_folder(settings, real)
+    opened(lambda: [real])
+    assert entries(settings) == {real: "ready"}
+
+
+def test_a_project_file_gone_at_the_copy_is_the_folders_trouble(app, home, monkeypatch):
+    real = app.take
+
+    def take(folder):
+        (folder / "pyproject.toml").rename(folder / "saving")
+        return real(folder)
+
+    monkeypatch.setattr(app, "take", take)
+    problem = read(app, home, **HOW).problem
+    assert problem.code == "folder-unread"
+    assert problem.facts["detail"].startswith("pyproject.toml: ")
 
 
 def test_a_failed_one_is_read_again_by_hand(opened, home):
@@ -650,6 +744,7 @@ def test_a_failed_one_is_read_again_by_hand(opened, home):
     reader = opened(lambda: [home])
     shown = copies.shown(home)
     assert shown.copy is None and shown.problem.code == "plugin-mistake"
+    assert "exp.py:1: SyntaxError" in shown.problem.facts["text"]
     write(home, {"exp.py": EXPERIMENT})
     assert reader.state(home) == "mistake"
     reader.read(home)

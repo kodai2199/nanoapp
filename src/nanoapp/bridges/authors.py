@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -118,6 +119,20 @@ class Authors(QObject):
             return self.reader.state(Path(home))
         found = copies.shown(Path(home))
         return "mistake" if found and found.problem else "ready"
+
+    def homes(self) -> list[Path]:
+        return [] if self._root is None else self._homes()
+
+    def pending(self, home: Path) -> str:
+        """`Reader.pending`; "" when nothing will read."""
+        reader = self.reader
+        return reader.pending(home) if reader is not None else ""
+
+    def wait(self, stop: threading.Event, until: Callable[[], bool]) -> None:
+        """`Reader.wait`. Never on the window's thread."""
+        reader = self.reader
+        if reader is not None:
+            reader.wait(stop, until)
 
     def progress(self, home: str) -> dict:
         return self._progress.get(str(resolved(Path(home))), {})

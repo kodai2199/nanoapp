@@ -157,8 +157,8 @@ Item {
     // Use these parameters on an analysis result: the Analyse form of its analysis, on the runs it read.
     Connections {
         target: Runs
-        function onAnalysisWanted(ref, folders, values) {
-            if (!analyseForm.show(ref, folders, null, false, values))
+        function onAnalysisWanted(ref, folders, record) {
+            if (!analyseForm.show(ref, folders, null, false, record))
                 root.analysisRefused(analyseForm.said)
         }
     }
@@ -211,7 +211,7 @@ Item {
         onChosen: item => {
             const back = analyseSheet.focusReturn.previous
             const keyboard = analyseSheet.keyboard
-            if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard, {}))
+            if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard, null))
                 analyseSheet.close()
             else
                 analyseSheet.said = analyseForm.said

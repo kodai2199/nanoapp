@@ -156,7 +156,8 @@ length: float | None = Param(None, unit="m", label="Lunghezza del canale", remem
 
 In un’analisi l’app conserva il valore per ciascun utente e campione: quando si sceglie di nuovo lo stesso campione
 il campo si compila da solo, e quando si preme **Avvia**{.ui} quello che si è scritto viene salvato. Il campo è
-identificato dal suo nome, perciò due analisi con un campo omonimo ne condividono il valore. Con `None` come valore
+identificato dal nome e dall’unità di misura: due analisi con un campo dello stesso nome e unità ne condividono il
+valore, e un numero non viene mai letto in un’altra unità. Con `None` come valore
 predefinito il campo è facoltativo (va annotato `float | None`); senza valore predefinito, invece, il modulo non parte
 finché il campo non è compilato. Anche il `Param` di un esperimento accetta `remember="sample"`, ma per ora è solo il
 modulo delle analisi a compilarlo.

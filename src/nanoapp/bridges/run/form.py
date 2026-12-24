@@ -62,7 +62,7 @@ def _recorded(
     ]
 
 
-def _still_meant(
+def still_meant(
     values: Mapping, units: Mapping, new: Sequence[ParamSpec]
 ) -> dict[str, Any]:
     """The values of a past run that still mean the same in the fields `new`."""
@@ -509,7 +509,7 @@ class RunForm:
                     role: [
                         {
                             **item,
-                            "settings": _still_meant(
+                            "settings": still_meant(
                                 item.get("settings") or {},
                                 item.get("units") or {},
                                 settings.get(role, ()),
@@ -535,7 +535,7 @@ class RunForm:
         means something else, takes its default; a file field keeps the form's file, as a
         record has no bytes."""
         fields = [s for s in offer.parameters if _kind(s) != "file"]
-        kept = _still_meant(values, units, fields)
+        kept = still_meant(values, units, fields)
         for spec in fields:
             form.values[spec.name] = _typed(spec, kept.get(spec.name, spec.default))
 

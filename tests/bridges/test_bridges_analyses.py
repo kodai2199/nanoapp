@@ -158,7 +158,7 @@ def test_the_form_holds_columns_settings_and_the_remembered_sample_fields(
     lab: Lab,
 ) -> None:
     one = lab.run("r1", sample="S1", units={"vg": "V", "Ids": "mA", "elapsed": "s"})
-    samples.remember(lab.user, "S1", {"length": 2e-6})
+    samples.remember(lab.user, "S1", {"length": 2e-6}, {"length": "m"})
     form = lab.bridge.formFor(MEAN, [one])
     assert form["name"] == "Mean current" and form["count"] == 1
     columns = {c["name"]: c for c in form["columns"]}
@@ -175,11 +175,34 @@ def test_for_runs_of_several_samples_a_sample_field_has_one_value_per_sample(
     lab: Lab,
 ) -> None:
     a, b = lab.run("r1", sample="A"), lab.run("r2", sample="B")
-    samples.remember(lab.user, "B", {"length": 4e-6})
+    samples.remember(lab.user, "B", {"length": 4e-6}, {"length": "m"})
     form = lab.bridge.formFor(MEAN, [a, b])
     assert form["samples"] == ["A", "B"]
     assert form["values"]["length"] == {"A": "", "B": "4e-06"}
     assert form["values"]["scale"] == "1"
+
+
+@pytest.mark.parametrize(
+    "now, kept",
+    [
+        ({}, {"window": "5"}),
+        ({"unit": "mV"}, {}),
+        ({"type": "int"}, {}),
+        ({"name": "span"}, {}),
+        ({"remember": "sample"}, {}),
+    ],
+)
+def test_a_past_setting_comes_back_only_as_what_it_was(
+    lab: Lab, tmp_path: Path, now: dict, kept: dict
+) -> None:
+    window = {"name": "window", "type": "float", "unit": "V", **now}
+    lab.plugin(
+        tmp_path,
+        [support.analysis_block("a:fit", "Fit", {"vg": "V"}, parameters=[window])],
+    )
+    past = {"values": {"window": 5.0}, "units": {"window": "V"}}
+    one = lab.run("r1")
+    assert lab.bridge.pastValues("ana:a:fit", [one], past) == kept
 
 
 def test_the_form_is_refused_when_the_analysis_does_not_fit(lab: Lab) -> None:
@@ -269,17 +292,17 @@ def test_start_runs_the_analysis_and_the_result_is_a_record_in_the_project(
     assert record.made_by["kind"] == "analysis"
     assert isinstance(record.source, Inputs) and len(record.source.items) == 2
     # the sample field and the column choice are remembered
-    assert samples.remembered(lab.user, "S1") == {"length": 3e-6}
+    assert samples.remembered(lab.user, "S1", {"length": "m"}) == {"length": 3e-6}
     form = lab.bridge.formFor(MEAN, [one])
     assert form["values"]["length"] == "3e-06"
 
 
 def test_a_field_left_empty_is_forgotten_and_not_filled_back(lab: Lab) -> None:
     one = lab.run("r1", sample="S1")
-    samples.remember(lab.user, "S1", {"length": 5e-6})
+    samples.remember(lab.user, "S1", {"length": 5e-6}, {"length": "m"})
     lab.bridge.start(MEAN, [one], {"scale": "1", "length": ""}, MAPPING)
     assert lab.wait_finished()[1] == "done"
-    assert samples.remembered(lab.user, "S1") == {}
+    assert samples.remembered(lab.user, "S1", {"length": "m"}) == {}
 
 
 def test_start_with_a_wrong_field_or_the_wrong_runs_is_refused(lab: Lab) -> None:
@@ -318,8 +341,8 @@ def test_two_samples_with_other_lengths_reach_the_analysis_as_two_calls(
         "Three": 5e-5,
         "Two": 1e-4,
     }
-    assert samples.remembered(lab.user, "A") == {"length": 5e-5}
-    assert samples.remembered(lab.user, "B") == {"length": 1e-4}
+    assert samples.remembered(lab.user, "A", {"length": "m"}) == {"length": 5e-5}
+    assert samples.remembered(lab.user, "B", {"length": "m"}) == {"length": 1e-4}
 
 
 def test_a_needed_field_empty_for_one_sample_disables_start_and_names_it(

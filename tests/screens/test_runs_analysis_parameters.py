@@ -315,7 +315,9 @@ def test_using_an_analysis_result_asks_for_the_form_of_its_analysis(rig: Any) ->
     project.runs.useParameters(str(project.project / "ana"))
     until(lambda: asked or refused, what="the form")
     assert refused == [] and wanted == []
-    ((ref, folders, values),) = asked
+    ((ref, folders, record),) = asked
+    values = record["values"]
+    assert record["units"]["channel_length"] == "m"
     assert ref == REF
     assert folders == [str(project.project / "in1"), str(project.project / "in2")]
     assert values["window"] == 5 and values["regime"] == "auto"

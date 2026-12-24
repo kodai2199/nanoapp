@@ -33,7 +33,12 @@ from nanoapp.bridges.runs.common import (
 from nanoapp.bridges.runs.labels import Labels
 from nanoapp.bridges.runs.listing import _read_list
 from nanoapp.bridges.runs.opened import OpenedRun
-from nanoapp.bridges.runs.reading import _picks_of, _read_opened, _read_to_use
+from nanoapp.bridges.runs.reading import (
+    _picks_of,
+    _read_opened,
+    _read_to_use,
+    _values_of,
+)
 from nanoapp.bridges.runs.rowlist import RunList
 from nanoapp.bridges.runs.selection import Selection
 from nanoapp.bridges.runs.tidying import Desk, Tidy
@@ -620,14 +625,8 @@ class Runs(Bridge):
         if path.parent != self._project_folder and not self._labels.offered(ref):
             self._tell("useParameters", Problem("not-here"))
             return
-        rows = [
-            item
-            for item in record.get("parameters") or ()
-            if isinstance(item, Mapping) and "name" in item
-        ]
         said_by_record = {
-            "values": {str(item["name"]): item.get("value") for item in rows},
-            "units": {str(item["name"]): item.get("unit") for item in rows},
+            **_values_of(record),
             "sample": str(record.get("sample") or ""),
             "picks": _picks_of(record),
         }
@@ -640,12 +639,8 @@ class Runs(Bridge):
         if not inputs or ref is None:
             self._tell("useParameters", Problem("no-inputs"))
             return
-        values = {
-            str(item["name"]): item.get("value")
-            for item in record.get("parameters") or ()
-            if isinstance(item, Mapping) and "name" in item
-        }
-        self.analysisWanted.emit(ref, [str(path) for path in inputs], values)
+        folders = [str(path) for path in inputs]
+        self.analysisWanted.emit(ref, folders, _values_of(record))
 
     @Slot(str, result=bool)
     def useBlocked(self, folder: str) -> bool:

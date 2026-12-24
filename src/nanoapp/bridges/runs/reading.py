@@ -186,6 +186,19 @@ def _roles(record: Mapping[str, Any], names_without_limits: set[str]) -> list[di
     return found
 
 
+def _values_of(record: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """`{values, units}`: the parameters a record says, by name."""
+    rows = [
+        item
+        for item in record.get("parameters") or ()
+        if isinstance(item, Mapping) and "name" in item
+    ]
+    return {
+        "values": {str(item["name"]): item.get("value") for item in rows},
+        "units": {str(item["name"]): item.get("unit") for item in rows},
+    }
+
+
 def _picks_of(record: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
     """The record's roles in the run form's `picks` shape: role -> [{channel, settings,
     atEnd}], a list role's items in order (`sources[0]`, `sources[1]` are `sources`)."""

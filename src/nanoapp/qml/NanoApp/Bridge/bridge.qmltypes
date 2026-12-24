@@ -1093,6 +1093,13 @@ Module {
             Parameter { name: "runIds"; type: "QVariantList" }
         }
         Method {
+            name: "pastValues"
+            type: "QVariantMap"
+            Parameter { name: "ref"; type: "QString" }
+            Parameter { name: "runIds"; type: "QVariantList" }
+            Parameter { name: "record"; type: "QVariantMap" }
+        }
+        Method {
             name: "check"
             type: "QVariantMap"
             Parameter { name: "ref"; type: "QString" }

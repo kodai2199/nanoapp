@@ -145,8 +145,8 @@ length: float | None = Param(None, unit="m", label="Channel length", remember="s
 ```
 
 In an analysis the app keeps the value per user and sample, fills the field when the same sample is chosen
-again, and saves what was typed when **Start**{.ui} is pressed. The field's name is its identity: two
-analyses with a field of the same name share its value. A default of `None` makes the field optional
+again, and saves what was typed when **Start**{.ui} is pressed. The field's name and unit are its identity:
+two analyses with a field of the same name and unit share its value, and a number is never read in another unit. A default of `None` makes the field optional
 (annotate it `float | None`); with no default the form does not start until it is filled. An experiment's
 `Param` accepts `remember="sample"` too, but only the analysis form fills it in today.
 

@@ -33,6 +33,7 @@ from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, said, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.run.fields import _headings, _parameter, _text, _typed
+from nanoapp.bridges.run.form import still_meant
 from nanoapp.bridges.runs.common import outcome_of
 from nanoapp.bridges.runs.wording import _local
 from nanoapp.bridges.shell import Shell
@@ -156,10 +157,6 @@ def _unfit_map(item: analyses.Unfit, language: str) -> dict[str, Any]:
         "columns": [],
         "problem": said(item.problem),
     }
-
-
-def _sample_fields(specs: Sequence[ParamSpec]) -> list[str]:
-    return [s.name for s in specs if s.remember == "sample"]
 
 
 def _checked(
@@ -311,11 +308,11 @@ class Analyses(Bridge):
         offer = self._offer_of(ref, runIds)
         language = self._context.language
         specs = list(offer.decl.parameters)
-        fields = _sample_fields(specs)
+        fields = analyses.sample_fields(specs)
         values = {s.name: _typed(s, s.default) for s in specs}
         names = [n for n in self._samples_of() if n]
         owner = self._user_folder()
-        kept = {n: samples.remembered(owner, n) for n in names} if owner else {}
+        kept = {n: samples.remembered(owner, n, fields) for n in names} if owner else {}
         if len(names) == 1:
             for field in fields:
                 if field in kept[names[0]]:
@@ -337,6 +334,26 @@ class Analyses(Bridge):
             "samples": names,
         }
 
+    @action(
+        "pastValues",
+        str,
+        "QVariantList",
+        "QVariantMap",
+        result="QVariantMap",
+        nothing={},
+    )
+    def pastValues(self, ref: str, runIds: list, record: dict) -> dict:
+        """The settings of a past result (`Runs.analysisWanted`'s `{values, units}`) for the open
+        form: only those that still have the same name, type and unit. A sample's own fields are
+        what was remembered for it."""
+        specs = {
+            s.name: s
+            for s in self._offer_of(ref, runIds).decl.parameters
+            if s.remember != "sample"
+        }
+        kept = still_meant(record["values"], record["units"], list(specs.values()))
+        return {name: _typed(specs[name], value) for name, value in kept.items()}
+
     def _problems(
         self,
         offer: analyses.Offer,
@@ -350,7 +367,7 @@ class Analyses(Bridge):
         `samples_of` (a sample with no text counts as empty): no value stands for another.
         """
         specs = list(offer.decl.parameters)
-        fields = _sample_fields(specs)
+        fields = analyses.sample_fields(specs)
         flat = {k: ("" if isinstance(x, Mapping) else x) for k, x in values.items()}
         converted, found = _checked(specs, flat)
         problems: dict[str, dict[str, Any]] = {
@@ -419,7 +436,7 @@ class Analyses(Bridge):
         if newer:
             raise Refused(newer)
         specs = list(offer.decl.parameters)
-        fields = _sample_fields(specs)
+        fields = analyses.sample_fields(specs)
         owner = self._user_folder()
         sample_values: dict[str, dict[str, object | None]] = {
             name: {} for name in self._samples_of()

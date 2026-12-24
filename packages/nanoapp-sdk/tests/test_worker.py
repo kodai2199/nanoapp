@@ -23,6 +23,7 @@ from worker_core import WAIT, Core
 DRIVER = '''
 import json
 import os
+import sys
 import time
 
 from nanoapp_sdk import OutputOff, Switch, driver, kinds
@@ -78,6 +79,9 @@ class FileMeter(kinds.SourceMeter):
         self._check("set_voltage", channel)
         self.volts[channel] = volts
         self._write({"ch": channel, "v": volts})
+        if flags().get("chatty"):
+            print("set", volts, file=sys.__stderr__, flush=True)
+            sys.stdout.buffer.write(b"set")
 
     def measure_voltage(self, channel):
         self._check("measure_voltage", channel)
@@ -1139,3 +1143,23 @@ def test_a_holder_that_lets_go_in_time_is_waited_for(worker, folder):
 
 def test_a_lock_that_cannot_be_taken_fails_the_connect(worker, folder):
     assert refusal(worker(), folder, folder / "none" / "lock") == "LockFailed"
+
+
+def test_a_driver_that_prints_is_walked_to_zero_when_nobody_reads_it(folder):
+    # the app died: the pipe of the worker's stderr has no reader left
+    (folder / "flags.json").write_text('{"print": "set", "chatty": true}')
+    reader, writer = os.pipe()
+    core = Core(folder, "file_meter:FileMeter", stderr=writer)
+    os.close(writer)
+    try:
+        core.hello()
+        path = folder / "volts.jsonl"
+        core.request("connect", address=str(path), lock=None)
+        begin(core, binding("out", max_step=0.5))
+        os.close(reader)
+        core.request("call", run=1, name="out", method="set_voltage", args=[2.0])
+        core.close_input()
+        assert core.exit_code() == 0
+    finally:
+        core.kill()
+    assert volts(path) == [0.5, 1.0, 1.5, 2.0, 1.5, 1.0, 0.5, 0.0]

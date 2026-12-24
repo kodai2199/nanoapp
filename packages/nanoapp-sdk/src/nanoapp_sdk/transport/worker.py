@@ -16,6 +16,7 @@ This module picks the worker class; ``supervision`` holds what all workers share
 from __future__ import annotations
 
 import importlib
+import io
 import os
 import signal
 import sys
@@ -28,6 +29,29 @@ from nanoapp_sdk.transport.run_dispatch import _AnalysisWorker, _ExperimentWorke
 from nanoapp_sdk.transport.supervision import _exit
 
 
+class _Quiet(io.FileIO):
+    """Writes that cannot fail: with the app gone nobody reads, and a ``print`` in a
+    driver must not stop the walk to zero."""
+
+    def write(self, data):
+        try:
+            return super().write(data)
+        except OSError:
+            return memoryview(data).nbytes
+
+
+def _quiet_output():
+    """Every Python stream of the process: unbuffered onto stderr, as the core runs it."""
+    stream = io.TextIOWrapper(
+        _Quiet(2, "w", closefd=False),
+        encoding=sys.stderr.encoding,
+        errors=sys.stderr.errors,
+        write_through=True,
+    )
+    sys.stderr.flush()
+    sys.stdout = sys.stderr = sys.__stdout__ = sys.__stderr__ = stream
+
+
 def main(entry: str) -> int:
     """Serve the entry until ``shutdown`` or the end of input. Never returns normally."""
     # A worker is controlled through its protocol only: the Ctrl+C of a terminal reaches
@@ -35,7 +59,7 @@ def main(entry: str) -> int:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     out = os.fdopen(os.dup(1), "wb")  # the protocol keeps the real standard output
     os.dup2(2, 1)  # what the author prints, or a C library writes, goes to stderr
-    sys.stdout = sys.stderr
+    _quiet_output()
     try:
         worker = _make(entry, out, sys.stdin.buffer)
     except SyntaxError as error:  # the author's mistake, one line as ``sync`` says it

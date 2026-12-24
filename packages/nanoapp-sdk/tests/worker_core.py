@@ -31,7 +31,7 @@ class Spy:
 class Core:
     """The app core, as far as a test needs it: one worker process and a Channel to it."""
 
-    def __init__(self, folder, entry):
+    def __init__(self, folder, entry, stderr=subprocess.PIPE):
         self.folder = folder
         self.entry = entry
         self.proc = subprocess.Popen(
@@ -39,13 +39,14 @@ class Core:
             cwd=folder,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=stderr,
         )
         self.notices = []
         self.cond = threading.Condition()
         self.on_call = None  # handles the worker's kind.call requests
         self.err = bytearray()
-        threading.Thread(target=self._drain, daemon=True).start()
+        if stderr == subprocess.PIPE:
+            threading.Thread(target=self._drain, daemon=True).start()
         self.spy = Spy(self.proc.stdout)
         self.channel = Channel(
             self.spy,

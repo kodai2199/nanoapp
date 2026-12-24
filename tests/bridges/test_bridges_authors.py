@@ -3,6 +3,7 @@ real reader, real uv offline and real processes. Every wait is for an event."""
 
 import contextlib
 import os
+import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -13,7 +14,7 @@ import pytest
 from core_support import analyses as record_support
 from core_support.copies import fresh  # noqa: F401
 from core_support.envs import needs_uv
-from nanoapp_core import create, environments, reading
+from nanoapp_core import copies, create, environments, reading
 from nanoapp_core.names import SystemFolders
 
 from nanoapp import bridges
@@ -126,18 +127,6 @@ def test_save_reaches_the_offers(app: App) -> None:
     app.offer("mine", lambda o: names(o) != before and "added" in names(o))
 
 
-def test_created_during_a_run_is_listed(app: App) -> None:
-    # R7: the folder is there from the start, so a plugin made once the instruments are open
-    # (a run going changes nothing in that) is looked at
-    app.start()
-    assert app.plugins.is_dir()
-    app.open_project()
-    until(lambda: not app.made.experiments.loading, what="the first list")
-    app.create("iv-curve", "Later")
-    app.made.authors.look()
-    app.offer("later", ready)
-
-
 def test_not_read_yet_offers_nothing(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     app.create("iv-curve", "Mine")
     monkeypatch.setattr(reading.Reader, "start", lambda self: None)
@@ -221,23 +210,51 @@ def test_analysis_keeps_its_copy(app: App, monkeypatch: pytest.MonkeyPatch) -> N
     edit(plugin / "peak_current.py", "def peak_current(", "def peak_current((")
     app.state(plugin, "mistake")
     until(lambda: heard, what="the page told")
-    assert (
-        analyses.check(ref, [str(run)], {}, {"v": "v", "i": "i"})["problems"]["plugin"][
-            "code"
-        ]
-        == "plugin-mistake"
-    )
+    columns = {"v": "v", "i": "i"}
+    checked = analyses.check(ref, [str(run)], {}, columns)
+    assert checked["problems"]["plugin"]["code"] == "plugin-mistake"
+    refused: list[str] = []
+    analyses.refusedProblem.connect(lambda _, problem: refused.append(problem["code"]))
+    analyses.start(ref, [str(run)], {}, columns)
+    assert refused == ["plugin-mistake"] and not analyses.running
+    # a good save that would fail when run: the form's copy is the one that runs
+    old = copies.shown(plugin).copy.folder
     edit(plugin / "peak_current.py", "def peak_current((", "def peak_current(")
-    edit(plugin / "peak_current.py", "def peak_current(", "raise_here = 1\ndef gone(")
-    app.state(plugin, "mistake")
-    edit(plugin / "peak_current.py", "raise_here = 1\ndef gone(", "def peak_current(")
-    app.state(plugin, "ready")
+    source = plugin / "peak_current.py"
+    text = source.read_text(encoding="utf-8")
+    head, found, tail = text.partition("\ndef peak_current(")
+    assert found
+    signature, colon, body = tail.partition("):\n")
+    source.write_text(
+        f"{head}{found}{signature}{colon}    raise RuntimeError('new code')\n{body}",
+        encoding="utf-8",
+    )
+
+    def saved() -> bool:
+        shown = copies.shown(plugin)
+        return shown.problem is None and shown.copy.folder != old
+
+    until(saved, what="the new copy")
     ended: list[tuple] = []
     analyses.finished.connect(lambda *got: ended.append(got))
-    analyses.start(ref, [str(run)], {}, {"v": "v", "i": "i"})
+    analyses.start(ref, [str(run)], {}, columns)
     assert analyses.uses_plugin("peaks") and not analyses.uses_plugin("other")
     until(lambda: ended, what="the analysis")
     assert ended[0][1] == "done", ended
+
+
+WAITS = """import os
+import pathlib
+import threading
+
+from nanoapp_sdk import experiment
+
+
+@experiment(name="Mine", columns={{"x": "V"}})
+def iv_curve(run):
+    pathlib.Path({pid!r}).write_text(str(os.getpid()))
+    threading.Event().wait()
+"""
 
 
 def alive(pid: int) -> bool:
@@ -283,3 +300,59 @@ def test_closing_right_after_the_start_leaves_nothing(app: App) -> None:
     app.start()
     app.close()
     assert app.copies_left() == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="os.kill(pid, 0) ends it there")
+def test_created_during_a_run_is_listed_and_closing_ends_it(
+    app: App, tmp_path: Path
+) -> None:
+    # R7, and the app closed while a worker runs inside a copy
+    app.start()
+    app.open_project()
+    plugin = app.create("iv-curve", "Mine")
+    app.offer("mine", ready)
+    pid = tmp_path / "pid"
+    (plugin / "iv_curve.py").write_text(WAITS.format(pid=str(pid)), encoding="utf-8")
+    offer = app.offer("mine", lambda o: o["canStart"] and not o["parameters"])
+    app.made.experiments.open(offer["ref"])
+    until(lambda: app.made.run.canStart, what="the form")
+    app.made.run.start()
+    until(lambda: pid.exists() and pid.read_text(), what="the run")
+    app.create("iv-curve", "Later")
+    app.offer("later", ready)
+    app.made.close()
+    app.made = None
+    assert not alive(int(pid.read_text()))
+    assert app.copies_left() == []
+
+
+START = """import sys
+from nanoapp._shipped import author_root
+from nanoapp.app import main
+from nanoapp_core import create
+from nanoapp_core.names import system_folders
+
+plugins = system_folders().settings / "plugins"
+plugins.mkdir(parents=True)
+create.create("iv-curve", "Mine", plugins)
+assert main(["--check"]) == 0
+assert (author_root() / "copies").is_dir(), "no reader"
+left = [p for p in (author_root() / "copies").iterdir() if p.is_dir()]
+sys.exit(f"left: {left}" if left else 0)
+"""
+
+
+def test_the_apps_own_start_and_close_leave_no_copy(tmp_path: Path) -> None:
+    home = str(tmp_path / "home")
+    env = {**os.environ, "HOME": home, "USERPROFILE": home}
+    env |= {"XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config"}
+    env |= {"LOCALAPPDATA": f"{home}/local", "APPDATA": f"{home}/roaming"}
+    env["QT_QPA_PLATFORM"] = "offscreen"
+    done = subprocess.run(
+        [sys.executable, "-c", START],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr[-3000:]

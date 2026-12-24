@@ -147,6 +147,17 @@ AppRow {
             elide: Text.ElideLeft
             Layout.fillWidth: true
         }
+        // under what it copies: the foot has no room for a third button
+        AppCopyButton {
+            id: copy
+            objectName: "experimentCopy"
+            visible: root.copyValue !== ""
+            value: root.copyValue
+            keys: root.selected ? ["C"] : []
+            small: true
+            focusPolicy: Qt.NoFocus
+            Layout.alignment: Qt.AlignRight
+        }
         Item {
             Layout.fillHeight: true
         }
@@ -171,7 +182,7 @@ AppRow {
             }
             RowLayout {
                 id: ways
-                visible: root.actionText !== "" || root.againText !== "" || root.copyValue !== ""
+                visible: root.actionText !== "" || root.againText !== ""
                 spacing: Theme.space1
                 Layout.alignment: foot.sideBySide ? Qt.AlignVCenter : Qt.AlignRight
 
@@ -184,15 +195,6 @@ AppRow {
                     small: true
                     focusPolicy: Qt.NoFocus
                     onClicked: root.againClicked()
-                }
-                AppCopyButton {
-                    id: copy
-                    objectName: "experimentCopy"
-                    visible: root.copyValue !== ""
-                    value: root.copyValue
-                    keys: root.selected ? ["C"] : []
-                    small: true
-                    focusPolicy: Qt.NoFocus
                 }
                 AppButton {
                     id: action

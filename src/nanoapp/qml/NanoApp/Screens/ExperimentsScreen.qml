@@ -467,7 +467,7 @@ FocusScope {
                 statusText: card.line.text
                 actionText: card.reading ? "" : card.damaged ? (card.faultShown ? qsTr("Hide details") : qsTr("Details"))
                     : card.line.action !== "" ? ExperimentWords.actionText(card.line.action) : ""
-                actionKeys: card.damaged ? ["D"] : card.line.action === "instruments" ? ["1"]
+                actionKeys: card.damaged ? ["D"] : card.line.action === "instruments" || card.line.action === "refresh" ? ["1"]
                     : card.line.action === "prepare" && card.selected ? [KeyLabels.enter] : []
                 againText: card.modelData.again ? qsTr("Prepare again") : ""
                 onAgainClicked: root.act(card.modelData, "prepare") // lint-ok: an action code, not shown

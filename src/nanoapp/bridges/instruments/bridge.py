@@ -305,6 +305,7 @@ class Instruments(Bridge):
 
     def _core_changed(self, gen: int) -> None:
         self._feed.core_changed(gen)
+        self._show_preparing()
 
     def _refresh(self) -> None:
         self._feed.refresh()

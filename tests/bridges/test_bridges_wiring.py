@@ -289,16 +289,15 @@ def test_a_driver_mistake_keeps_only_its_instrument_off(
 def test_the_opening_tells_the_progress_of_a_plugin_it_waits_for(
     app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    home = meter(app, tmp_path)
+    meter(app, tmp_path)
     gate = hold_readings(monkeypatch)
     app.start()
-    try:
-        enter(app)
+    try:  # already being prepared before the open, and no event after it
         instruments, authors = app.made.instruments, app.made.authors
-        until(lambda: instruments._life.task.waited, what="the plugins in use")
         monkeypatch.setattr(authors, "state", lambda _: "preparing")
         monkeypatch.setattr(authors, "progress", lambda _: {"step": "resolving"})
-        authors.changed.emit(str(home))
+        enter(app)
+        until(lambda: instruments.openingProgress, what="the progress")
         assert instruments.openingProgress == {"step": "resolving"}
     finally:
         gate.set()

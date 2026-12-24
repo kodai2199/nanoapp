@@ -106,7 +106,7 @@ def test_the_simulated_switch_with_runs_waiting_offers_the_queue(
     until(lambda: not sheet.property("visible"), what="Settings closed")
 
 
-def test_refresh_is_off_with_its_reason_in_a_run_and_open_after_a_failed_open(
+def test_refresh_is_off_with_its_reason_in_a_run(
     instruments_screen: Make,
 ) -> None:
     screen = ready(instruments_screen, instruments_fake.view(lent=True))
@@ -143,12 +143,16 @@ def test_a_form_that_cannot_start_has_its_way_out(
     monkeypatch.setattr(run_fake.StillControl, "check", blocked_check)
     screen = experiments_screen(LISTED, real_open=True)
     page = open_page(screen, FORM.ref)
+    opened = []
+    screen.shown.bridges.experiments.done.connect(lambda *said: opened.append(said))
     button_ = page.visible("header.startAction")
     assert button_.property("text") == action
     assert page.visible("header.startLine")
     screen.click(button_)
     where = "instruments" if code == "driver-replaced" else "experiments"
     assert screen.shown.bridges.shell.section == where
+    # opened anew, not only the page shown: that is what cures a stale form
+    assert opened == ([("open", FORM.ref)] if code == "form-outdated" else [])
 
 
 def test_a_plugin_being_read_is_not_shown_as_broken(
@@ -188,3 +192,25 @@ def test_the_opening_says_what_is_prepared(instruments_screen: Make) -> None:
     assert line.property("visible") and line.property("text").startswith("Preparing…")
     screen.instruments.assign(opening=False)
     assert not line.property("visible")
+
+
+def test_refresh_tries_an_open_that_failed_again(instruments_screen: Make) -> None:
+    tried = []
+
+    def fails_once(live: Any) -> None:
+        opens = live.open
+
+        def open_() -> None:
+            tried.append(1)
+            if len(tried) == 1:
+                raise OSError("no bus")
+            opens()
+
+        live.open = open_
+
+    screen = instruments_screen(setup=fails_once)
+    until(lambda: tried and not screen.instruments.opening, what="the failed open")
+    screen.shown.settle()
+    assert not screen.instruments.active and button(screen).property("enabled")
+    screen.shown.click(button(screen))
+    until(lambda: screen.instruments.active, what="opened")

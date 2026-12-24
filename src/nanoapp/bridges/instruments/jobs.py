@@ -77,7 +77,7 @@ def _await_readings(
     context: AppContext,
     authors: Authors,
     stop: threading.Event,
-    waited: set[Path] | None = None,
+    waited: Callable[[set[Path]], None] | None = None,
 ) -> None:
     """Wait for the plugins being read; for one whose environment is being made only when an
     instrument of this PC uses it."""
@@ -93,7 +93,7 @@ def _await_readings(
     )
     names = {p.home: p.name for p in plugins_module.find(folders) if p.home}
     if waited is not None:  # for the window: the ones an instrument here uses
-        waited.update(home for home, name in names.items() if name in used)
+        waited({home for home, name in names.items() if name in used})
 
     def read(home: Path) -> bool:
         state = authors.pending(home)
@@ -132,9 +132,13 @@ def open_work(
     names_path = instruments_path(context.folders.settings)
 
     def work(task: _Task) -> Any:
+        def waited(homes: set[Path]) -> None:
+            task.waited = homes
+            notify(gen)  # what is already being prepared shows without a new event
+
         task.names = _file_names(names_path)
         if authors is not None:
-            _await_readings(context, authors, task.stop, task.waited)
+            _await_readings(context, authors, task.stop, waited)
             if task.stop.is_set():  # the project was left: no instrument is touched
                 return None
         found = plugins_module.find(

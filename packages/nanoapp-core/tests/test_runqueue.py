@@ -109,7 +109,7 @@ def test_a_series_that_cannot_be_read_is_a_problem(made, text, code):
         ("0,5", "0.5", "0; 5"),
         ("0,1, 0,5", "0.1; 0.5", "0; 1; 0; 5"),
         ("1,2, 3", "1.2; 3", "1; 2; 3"),
-        ("0.5,1.5", None, "0.5; 1.5"),  # no decimal comma to read
+        ("1.000,5", None, "1.000; 5"),  # a thousand and a half in Italian, or a list
     ],
 )
 def test_a_series_never_guesses_what_a_comma_means(made, text, decimal, listed):
@@ -117,6 +117,11 @@ def test_a_series_never_guesses_what_a_comma_means(made, text, decimal, listed):
     facts = {"value": text, "list": listed, "decimal": decimal}
     assert values == () and problem == Problem("series-ambiguous", facts)
     assert made().series_values(sweep(), "stop", listed)[1] is None
+
+
+def test_numbers_with_a_point_are_a_list_whatever_the_spaces(made):
+    values, problem = made().series_values(sweep(), "stop", "0.5,1.5")
+    assert values == floats(0.5, 1.5) and problem is None
 
 
 def test_a_series_has_at_most_200_values(made):

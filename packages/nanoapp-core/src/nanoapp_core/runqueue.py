@@ -1034,7 +1034,10 @@ def _read_series(text: str) -> tuple[list[float], Problem | None]:
 
 def _two_ways(text: str, items: list[str]) -> Problem | None:
     """A series never guesses: commas with no space after them are a list only when there are
-    three numbers or more and every comma is like that. Else both ways to write what was typed."""
+    three numbers or more and every comma is like that, or when every number has its point.
+    Else both ways to write what was typed."""
+    if all("." in item for item in items):
+        return None
     after = text.split(",")[1:]
     tight = [not raw[0].isspace() for raw in after]
     if not any(tight) or (all(tight) and len(tight) > 1):

@@ -147,7 +147,7 @@ The message is under the parameter's field, and **Start**{.ui} stays off while a
 
 The line under **Values**{.ui} in **Add a series**{.ui} says what is wrong, and nothing is queued until it is right. A list is
 `0.1, 0.2, 0.5`; with decimal commas, separate it with semicolons: `0,1; 0,2; 0,5`. Commas with no space after them separate a
-list only when there are three values or more, as `1,2,3`: `0,5` alone is refused, and the line says both ways to write it.
+list only when there are three values or more, as `1,2,3`, or every value has its point, as `0.5,1.5`: `0,5` alone is refused, and the line says both ways to write it.
 A range is `from:to:step`, as `0.1:0.5:0.1`,
 and includes its end when
 the steps land on it. A series makes 200 runs at most, and each value must be one the parameter accepts.

@@ -184,12 +184,19 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
             plugin = _used(folder, system)
             if plugin is not None:
                 listed.setdefault(plugin.home or resolved(folder), plugin)
-    # who holds a name: the plugin loaded first under it, wherever it is listed and also
-    # when it is not; a name no loaded plugin has goes to the first one listed
-    holders: dict[str, Path] = {}
+    # a loaded plugin stays when no folder given leads to it any more
     for home in copies.loaded():
-        if loaded := _used(home, system):
-            holders.setdefault(loaded.name, home)
+        if home not in listed and (plugin := _used(home, system)):
+            listed[home] = plugin
+    # who holds a name: a plugin that is not copied (it came with the app, Git, a checkout),
+    # then the author's one loaded or asked first, then the first listed
+    holders: dict[str, Path] = {}
+    for home, plugin in listed.items():
+        if plugin.home is None:
+            holders.setdefault(plugin.name, home)
+    for home in copies.claimed():
+        if home in listed:
+            holders.setdefault(listed[home].name, home)
     found: list[Plugin] = []
     for home, plugin in listed.items():
         other = holders.setdefault(plugin.name, home)

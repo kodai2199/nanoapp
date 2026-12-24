@@ -29,11 +29,12 @@ from nanoapp_core.plugins import environment_problem
 from nanoapp_core.problems import Problem
 from nanoapp_core.sources import Source, SourceError, git_command
 from nanoapp_core.store import resolved
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from nanoapp import __version__
 from nanoapp._shipped import shipped_index, shipped_plugins
 from nanoapp.bridges import trash
+from nanoapp.bridges.authors import Authors
 from nanoapp.bridges.base import (
     Bridge,
     action,
@@ -79,6 +80,8 @@ def _why(problem: Problem | None) -> dict[str, Any]:
     its why is only the reader's words; any other problem says all of itself."""
     if problem is None:
         return {}
+    if problem.code == "plugin-mistake":  # the state says the words; here, where
+        return said(Problem("mistake-place", {"detail": problem.facts.get("text")}))
     detail = problem.facts.get("detail")
     if problem.code == "manifest" and detail:
         return said(Problem("manifest-reader", {"detail": detail}))
@@ -132,6 +135,9 @@ class Plugins(Bridge):
     prepareProgress = state("QVariantMap", {})
     index = state("QVariantMap", {})
     done = Signal(str, str)  # action, detail
+    replaced = Signal(
+        str
+    )  # the folder of a plugin that was updated, removed or forgotten
 
     def __init__(
         self,
@@ -139,8 +145,12 @@ class Plugins(Bridge):
         instruments: Instruments,
         experiments: Experiments,
         parent: QObject | None = None,
+        authors: Authors | None = None,
     ) -> None:
         super().__init__(context, parent)
+        self._authors = authors
+        self._follow = QTimer(self, singleShot=True, interval=100)
+        self._follow.timeout.connect(self._reload)
         self._instruments = instruments
         self._hub = instruments.hub
         # whether an analysis of a plugin runs: `make_bridges` gives the Analyses bridge's answer
@@ -191,6 +201,8 @@ class Plugins(Bridge):
         folder = resolved(home)
         path = str(home)
         record = next((r for where, r in records if where == folder), None)
+        shown = copies.shown(home)  # None: not an author's
+        unread = None if shown is None or shown.copy else shown.problem
         if record is not None and record.kind in ("folder", "git"):
             kind = record.kind
         else:
@@ -207,6 +219,9 @@ class Plugins(Bridge):
             env = "to-prepare"
         return {
             "name": plugin.name,
+            "author": shown is not None,
+            # it never loaded: it can be read again
+            "again": unread is not None and unread.code != "plugin-reading",
             "label": _label(plugin.name),
             "names": self._names.get(
                 plugin.name, {}
@@ -287,9 +302,17 @@ class Plugins(Bridge):
 
     @action("refresh")
     def refresh(self) -> None:
-        """Read the sources and the plugins' states again."""
+        """Read the sources and the plugins' states again, and the folders never read."""
         self.message = {}
+        if self._authors is not None:
+            self._authors.look()
         self._reload()
+        self._follow.stop()  # what `look` said is read already
+
+    def follow(self, *_: str) -> None:
+        """A reading moved on: read the list again soon (uv says a lot while it prepares)."""
+        if not self._shut and not self._follow.isActive():
+            self._follow.start()
 
     def _experiments_done(self, name: str, detail: str) -> None:
         """The Experiments bridge built an environment: the state shows here too."""
@@ -376,7 +399,7 @@ class Plugins(Bridge):
             self._record(path, "folder"),
             shipped=shipped_plugins(),
         )
-        copies.forget(Path(path))  # added again, it is read anew
+        self._drop(path)
         self._updates.pop(str(Path(path)), None)
         self._changed("forget", path)
 
@@ -401,7 +424,7 @@ class Plugins(Bridge):
             )
 
         def done(_: Any) -> None:
-            copies.forget(Path(folder))
+            self._drop(folder)
             self._updates.pop(folder, None)
             self._failed.pop(folder, None)
             self._changed("remove", folder)
@@ -432,6 +455,14 @@ class Plugins(Bridge):
             refuse("cannot-open", path=item["path"])
         self.done.emit("showFolder", item["path"])
 
+    def _drop(self, path: str) -> None:
+        """Removed or forgotten: added again, it is read anew, and its forms are made anew."""
+        if self._authors is not None:
+            self._authors.forget(path)
+        else:
+            copies.forget(Path(path))
+        self.replaced.emit(path)
+
     # --- jobs ---------------------------------------------------------------------------
 
     @action("addGit", str, str)
@@ -445,8 +476,12 @@ class Plugins(Bridge):
         self._free()
         settings, git = self._context.folders.settings, self.git
 
+        taken = {item["name"] for item in self._read()}
+
         def work() -> Any:
-            return sources.add_git(settings, url, ref, git=git, timeout=GIT_TIMEOUT)
+            return sources.add_git(
+                settings, url, ref, git=git, timeout=GIT_TIMEOUT, taken=taken
+            )
 
         def done(source: Source) -> None:
             self._changed("addGit", str(source.path))
@@ -521,6 +556,7 @@ class Plugins(Bridge):
         def done(problem: environments.EnvironmentProblem | None) -> None:
             self._updates.pop(str(folder), None)
             self._failed.pop(str(folder), None)
+            self.replaced.emit(str(folder))  # also when the new code cannot be prepared
             if problem is None:
                 self._changed("update", str(folder))
                 return
@@ -540,6 +576,10 @@ class Plugins(Bridge):
         item = self._item_at(path)
         if item is None:
             refuse("not-found", what="plugin")
+        if item["again"] and self._authors is not None:
+            self._authors.read(item["path"])
+            self._reload()
+            return
         if item["problem"]:  # it cannot be used: the plugin's own problem is the answer
             raise Refused(Problem.from_json(item["problem"]))
         self._free(item["name"], touches=True)
@@ -643,6 +683,7 @@ class Plugins(Bridge):
     def shutdown(self) -> None:
         """Stop the build and wait for the job (the app is quitting)."""
         self._shut = True
+        self._follow.stop()
         self._stop.set()
         self._unchanging()
         if self.join_launches(JOIN_WAIT):

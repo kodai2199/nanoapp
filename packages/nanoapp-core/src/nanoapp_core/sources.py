@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Callable
+from collections.abc import Collection, Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -137,8 +137,11 @@ def add_git(
     *,
     git: str = "git",
     timeout: float = 120.0,
+    taken: Collection[str] = (),
 ) -> Source:
     """Clone ``url`` (at ``ref``: a tag or a branch; empty is the newest tag, else the head).
+
+    A plugin whose name is in `taken` is refused.
 
     The clone is made in ``<settings>/plugins/.incoming`` and moved to
     ``<settings>/plugins/<name>`` only when its manifest reads; on any failure nothing is left.
@@ -163,6 +166,8 @@ def add_git(
         dest = plugins_dir / name
         if dest.exists():
             raise SourceError("exists", f"{dest} already exists.")
+        if name in taken:
+            raise SourceError("name-taken", name)
         try:
             os.rename(clone, dest)  # never into a folder that appeared since the check
         except OSError as error:

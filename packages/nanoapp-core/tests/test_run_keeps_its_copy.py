@@ -437,10 +437,11 @@ def test_the_layout_kept_for_a_problem_is_of_its_copy(app, station, tmp_path):
     assert not wrong.ok and "old" not in str(wrong.layout)
 
 
-def test_problems_name_the_authors_folder(app, tmp_path):
+def test_problems_name_the_authors_folder(app, tmp_path, monkeypatch):
     author = Author(tmp_path, app)
     copy = copies.shown(author.home).copy.folder
-    plain(tmp_path, copy)
+    other = plain(tmp_path, copy)
+    monkeypatch.setattr(copies, "_is_author", lambda home: home == other.resolve())
     twin = plugins.find([tmp_path / "mine", tmp_path / "plain"])[1]
     assert twin.problem.code == "duplicate"
     assert twin.problem.facts["other"] == str(author.home)
@@ -487,3 +488,30 @@ def test_nothing_new_is_queued_that_cannot_start(app, station, queued, tmp_path,
     assert [e.id for e in queue.view().entries] == [first]
     queue.add(queue.take(first), back=True)
     assert len(queue.view().entries) == 1
+
+
+def test_waiting_runs_of_a_folder_moved_away(app, station, queued, tmp_path):
+    """R7: the run control keeps the folders it was made with."""
+    author = Author(tmp_path, app)
+    b = station(tmp_path / "mine")
+    queue = queued(b)
+    for start in (1, 2):
+        queue.add(request(b.offer(), start=start))
+    author.home.rename(tmp_path / "gone")
+    assert codes(b, request(b.offer())) == []
+    queue.run()
+    assert [row(r)[0] for r in b.results(2)] == [11.0, 12.0]
+
+
+def test_a_twin_of_one_name_is_no_problem_of_the_holder(app, station, queued, tmp_path):
+    """R8: Edit asks for the plugin's problem; the loser's "duplicate" is not it."""
+    Author(tmp_path, app)
+    b = station(tmp_path / "mine")
+    twin = Author(tmp_path / "other", app)
+    control = queued(b)._control
+    control._folders = [*control._folders, twin.home]
+    ref = b.offer().ref
+    assert {p.problem.code for p in plugins.find(control._folders) if p.problem} == {
+        "duplicate"
+    }
+    assert control.problem(ref) is None

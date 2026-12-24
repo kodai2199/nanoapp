@@ -11,7 +11,9 @@ from typing import Any
 from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, keep_typed
+from nanoapp_core import copies
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec
+from nanoapp_core.store import resolved
 from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import Described, Request
 from PySide6.QtCore import QObject
@@ -239,6 +241,22 @@ class RunForm:
             if new:
                 self._read_last(offer, form)
         if on_show:
+            self.show()
+
+    def drop_forms(self, path: str) -> None:
+        """The plugin in `path` was updated or replaced: its forms are made anew, whatever it
+        declares now. The words typed stay."""
+        where = resolved(Path(path))
+        stale = set()
+        for ref, form in [*self.forms.items(), *([self._kept] if self._kept else [])]:
+            copy = copies.copy_of(form.folder) if form.folder else None
+            if form.folder and resolved(copy.home if copy else form.folder) == where:
+                form.folder = None  # like no offer's: `_form_for` makes another
+                stale.add(ref)
+        offer = self.offer
+        if offer is not None and offer.ref in stale:
+            form, _ = self._form_for(offer)
+            self._read_last(offer, form)
             self.show()
 
     def shaped(self, changes: dict[str, Any]) -> dict[str, Any]:

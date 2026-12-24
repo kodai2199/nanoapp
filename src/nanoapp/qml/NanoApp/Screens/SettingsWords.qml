@@ -62,6 +62,14 @@ QtObject {
     function state(item, progress) {
         if (Messages.has(item.problem)) {
             switch (item.problem.code) {
+            case "plugin-reading":
+                return { status: "busy", text: qsTr("Reading…") }
+            case "plugin-mistake":
+            case "plugin-endless":
+            case "program-ended":
+                return { status: "bad", text: qsTr("Its code has a mistake") }
+            case "environment":
+                return { status: "bad", text: qsTr("Could not be prepared") }
             case "manifest":
                 return { status: "bad", text: qsTr("Its manifest cannot be read") }
             case "not-generated":
@@ -123,7 +131,7 @@ QtObject {
         const entries = [{ id: "folder", text: qsTr("Show folder"), iconName: "folder-open" }] // lint-ok: folder, the id of a menu entry, not shown
         if (item.sourceKind === "git")
             entries.push({ id: "update", text: qsTr("Update"), iconName: "external-link" }) // lint-ok: update, the id of a menu entry, not shown
-        if (!Messages.has(item.problem))
+        if (!Messages.has(item.problem) && !item.author) // an author's: only its button, when it did not load
             entries.push({ id: "prepare", text: qsTr("Prepare again") }) // lint-ok: prepare, the id of a menu entry, not shown
         if (item.sourceKind === "shipped" || item.sourceKind === "checkout")
             entries.push({ id: item.hidden ? "show" : "hide", text: item.hidden ? qsTr("Show") : qsTr("Hide") }) // lint-ok: hide, the id of a menu entry, not shown

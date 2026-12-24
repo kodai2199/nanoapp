@@ -1649,20 +1649,24 @@ en = "What {plugin} depends on kept changing while its environment was being mad
 it = "Le dipendenze di {plugin} continuavano a cambiare mentre si preparava il suo ambiente. Salvare i file, poi prepararlo di nuovo."
 
 [plugin-mistake]
-en = "Its code has a mistake: {text:tool}"
-it = "Il suo codice ha un errore: {text:tool}"
+en = "Its code has a mistake: {text:tool}\nCorrect the file, then press Prepare again."
+it = "Il suo codice ha un errore: {text:tool}\nCorreggere il file, poi premere Prepara di nuovo."
+
+[mistake-place]
+en = "{detail:tool}\nCorrect the file, then press Prepare again."
+it = "{detail:tool}\nCorreggere il file, poi premere Prepara di nuovo."
 
 [plugin-endless]
-en = "{file} did not finish loading in {seconds} seconds. Look for a loop outside a function."
-it = "{file} non ha finito di caricarsi in {seconds} secondi. Cercare un ciclo fuori da una funzione."
+en = "{file} did not finish loading in {seconds} seconds. Look for a loop outside a function. Correct the file, then press Prepare again."
+it = "{file} non ha finito di caricarsi in {seconds} secondi. Cercare un ciclo fuori da una funzione. Correggere il file, poi premere Prepara di nuovo."
 
 [entry-missing]
 en = "pyproject.toml, line {line}: “{entry}” is not in the plugin. If you renamed it, write the new name there."
 it = "pyproject.toml, riga {line}: “{entry}” non è nel plugin. Se è stato rinominato, scrivere lì il nome nuovo."
 
 [sdk-old]
-en = "This plugin uses an SDK older than this NanoApp. In its pyproject.toml, put each line under the table named after #, in place of the old one (add the table if it is missing), and save: {lines}"
-it = "Questo plugin usa un SDK più vecchio di questo NanoApp. Nel suo pyproject.toml, mettere ogni riga sotto la tabella indicata dopo #, al posto di quella vecchia (aggiungere la tabella se manca), e salvare: {lines}"
+en = "This plugin uses an SDK older than this NanoApp. In its pyproject.toml, put each line under the table named after #, in place of the old one (add the table if it is missing), save, and press Prepare again: {lines}"
+it = "Questo plugin usa un SDK più vecchio di questo NanoApp. Nel suo pyproject.toml, mettere ogni riga sotto la tabella indicata dopo #, al posto di quella vecchia (aggiungere la tabella se manca), salvare e premere Prepara di nuovo: {lines}"
 
 [copy-path]
 en = "“{name}” holds the path of a file beside the code, which is right on one computer only. Read the file from the code, beside it, instead of putting its path in the form."
@@ -1676,11 +1680,11 @@ it = "Non è stato possibile leggere o copiare la cartella del plugin: {detail}.
 by = "detail"
 
 [program-ended.en]
-none = "{file}: the program ended while loading (exit {code})."
+none = "{file}: the program ended while loading (exit {code}). Correct the file, then press Prepare again."
 some = "{file}: the program ended while loading (exit {code}). {detail:tool}"
 
 [program-ended.it]
-none = "{file}: il programma è terminato durante il caricamento (uscita {code})."
+none = "{file}: il programma è terminato durante il caricamento (uscita {code}). Correggere il file, poi premere Prepara di nuovo."
 some = "{file}: il programma è terminato durante il caricamento (uscita {code}). {detail:tool}"
 
 [sdk-new]

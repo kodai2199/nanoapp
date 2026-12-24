@@ -81,12 +81,26 @@ def loaded() -> list[Path]:
     return [home for home, found in list(_shown.items()) if found.copy]
 
 
+def claimed() -> list[Path]:
+    """The folders that hold their plugin's name, the first first: loaded, or being read."""
+    return [
+        home
+        for home, found in list(_shown.items())
+        if found.copy or found.problem.code == "plugin-reading"
+    ]
+
+
+def unread(home: Path) -> Shown:
+    """What is shown of a plugin until it is read."""
+    return Shown(None, Problem("plugin-reading", {"plugin": home.name}))
+
+
 def shown(home: Path) -> Shown | None:
     """What to use for the plugin in `home`; None: the folder as it is."""
     home = resolved(home)
     found = _shown.get(home)
     if found is None and _is_author is not None and _is_author(home):
-        return Shown(None, Problem("plugin-reading", {"plugin": home.name}))
+        return unread(home)
     return found
 
 

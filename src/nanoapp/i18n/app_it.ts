@@ -1417,6 +1417,10 @@
         <translation>Dettagli</translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation>Prepara di nuovo</translation>
+    </message>
+    <message>
         <source>Open</source>
         <translation>Apri</translation>
     </message>
@@ -4212,6 +4216,14 @@
         <translation>Altro su %1</translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation>Prepara di nuovo</translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation>Mostra cartella</translation>
+    </message>
+    <message>
         <source>Choose the plugin’s folder</source>
         <translation>Scegliere la cartella del plugin</translation>
     </message>
@@ -4324,6 +4336,14 @@
     <message>
         <source>Show folder</source>
         <translation>Mostra cartella</translation>
+    </message>
+    <message>
+        <source>Reading…</source>
+        <translation>Lettura…</translation>
+    </message>
+    <message>
+        <source>Its code has a mistake</source>
+        <translation>Il suo codice ha un errore</translation>
     </message>
     <message>
         <source>List from %1</source>

@@ -1417,6 +1417,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Open</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4212,6 +4216,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Choose the plugin’s folder</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4323,6 +4335,14 @@
     </message>
     <message>
         <source>Show folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its code has a mistake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

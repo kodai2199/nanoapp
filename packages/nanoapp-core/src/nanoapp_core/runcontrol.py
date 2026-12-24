@@ -532,6 +532,14 @@ class RunControl:
         found = self._find(ref)
         return None if found is None else found[1].spec
 
+    def problem(self, ref: str) -> Problem | None:
+        """Why the plugin of the experiment `ref` cannot be read now, or None."""
+        name = ref.partition(":")[0]
+        found = plugins.find(self._folders)
+        named = [p.problem for p in found if p.name == name]
+        # beside one that reads well, a twin's "duplicate" says nothing of this entry
+        return named[0] if named and all(named) else None
+
     def channels_of(self, kind: str) -> tuple[str, ...]:
         """The usable instruments channels ("instrument:channel", in instruments order) for roles of
         `kind`: a series over temperature takes the first."""

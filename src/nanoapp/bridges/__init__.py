@@ -219,7 +219,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     settings = Settings(context, shell, users)
     language = Language(context, shell, Path(i18n_dir))
     finder = Finder(context, shell, users, projects)
-    instruments = Instruments(context, shell, settings)
+    instruments = Instruments(context, shell, settings, authors=authors)
     runs = Runs(context, shell)
     experiments = Experiments(context, shell, instruments, authors=authors)
     runs.declared_from(experiments)
@@ -228,7 +228,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     run.use_connections(connections)
     queue = Queue(context, shell, instruments, experiments, run)
     notifier = Notifier(lambda: context.settings)
-    plugins = Plugins(context, instruments, experiments)
+    plugins = Plugins(context, instruments, experiments, authors=authors)
     health = Health(context, plugins, instruments)
     analyses = Analyses(context, shell, hub=instruments.hub)
     plugins.analysing = analyses.uses_plugin
@@ -243,6 +243,8 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     )  # the result is a record in the list
     authors.changed.connect(experiments.refresh)
     authors.changed.connect(analyses.pluginsChanged)
+    authors.changed.connect(plugins.follow)
+    plugins.replaced.connect(run.drop_forms)
 
     def listed(action: str, _: str) -> None:  # a change of the list of folders
         if action in ("addFolder", "forget", "remove"):

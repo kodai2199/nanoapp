@@ -16,10 +16,13 @@ from nanoapp_core import doctor as core_doctor
 from nanoapp_core import plugins as core_plugins
 from nanoapp_core import sources
 from nanoapp_core import updates as core_updates
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import QObject, QUrl, Slot
 from PySide6.QtGui import QDesktopServices
 
 from nanoapp.bridges import run as run_module
+from nanoapp.bridges.authors import Authors
+from nanoapp.bridges.base import said
 from tests.bridges_support import until
 from tests.conftest import ShownApp
 from tests.harness.items import walk
@@ -490,3 +493,22 @@ def test_the_git_dialog_keeps_what_was_typed_when_the_add_is_refused(
     assert text_of(app, "gitRef") == "v2"
     assert app.find("gitAddress").property("errorText") != ""
     del plugins.launching
+
+
+def test_a_row_of_a_failed_plugin_offers_prepare_again_and_its_folder(
+    pages: Pages,
+) -> None:
+    pages.folder_plugin("alpha")
+    app = pages.open()
+    section(app, "plugins")
+    model = app.bridges.plugins
+    why = said(Problem("mistake-place", {"detail": "a.py:3: invalid syntax"}))
+    model.items = [dict(model.items[0], again=True, why=why)]
+    asked: list[str] = []
+    pages.monkeypatch.setattr(Authors, "read", lambda _, home: asked.append(home))
+    (again,) = named(app, "settingsPlugins", "pluginAgain")
+    (folder,) = named(app, "settingsPlugins", "pluginFolder")
+    assert again.property("text") == "Prepare again"
+    assert folder.property("text") == "Show folder"
+    app.click(again)
+    app.wait_until(lambda: asked == [model.items[0]["path"]], "the reading")

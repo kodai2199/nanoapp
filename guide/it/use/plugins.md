@@ -125,8 +125,9 @@ all’origine del plugin:
 
 - **Mostra cartella**{.ui} apre la cartella del plugin nel gestore di file, ed è sempre presente.
 - **Aggiorna**{.ui}, per i plugin da Git, passa al tag più recente o all’ultimo commit del ramo.
-- **Prepara di nuovo**{.ui} serve quando lo stato è **Da preparare** o **Non si è potuto preparare**, per un errore nel codice,
-  oppure quando l’ambiente si è danneggiato.
+- **Prepara di nuovo**{.ui} serve quando lo stato è **Da preparare** o **Non si è potuto preparare**, o l’ambiente si è
+  danneggiato, per un plugin da Git o incluso nell’app. Un plugin proprio che non si è potuto leggere ha invece il pulsante
+  sulla sua riga.
 - **Nascondi**{.ui} e **Mostra**{.ui}, per i plugin inclusi nell’app: un plugin nascosto non compare tra gli esperimenti e gli
   strumenti che si possono aggiungere, e la sua riga indica **Nascosto**{.ui}.
 - **Rimuovi**{.ui}, per i plugin da Git e per quelli nella propria cartella dei plugin, chiede conferma, poi toglie il plugin

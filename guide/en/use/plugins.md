@@ -118,7 +118,8 @@ The three dots on a row (or right click, or the menu key) open its menu, which o
 
 - **Show folder**{.ui}: opens the plugin's folder in the file manager. Always.
 - **Update**{.ui}: for a plugin from Git. Takes the newest tag, or the head of the branch.
-- **Prepare again**{.ui}: for **To prepare**, **Could not be prepared**, a mistake, or an environment that broke.
+- **Prepare again**{.ui}: for **To prepare**, **Could not be prepared**, or an environment that broke, of a plugin from Git or one
+  that ships with the app. A plugin of yours that could not be read has the button on its row instead.
 - **Hide**{.ui} and **Show**{.ui}: for a plugin that ships with the app. A hidden plugin stays out of the experiments and instruments
   that can be added; the row says **Hidden**{.ui}.
 - **Remove**{.ui}: for a plugin from Git, and for one in your plugins folder. It asks first, then the plugin leaves the list and its

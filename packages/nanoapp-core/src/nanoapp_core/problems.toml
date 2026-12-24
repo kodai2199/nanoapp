@@ -738,8 +738,8 @@ thing = "Questo elemento non c’è più. È stato spostato o rimosso fuori da N
 plugin = "Quel plugin non è più nell’elenco. Cercarlo di nuovo."
 
 [not-generated]
-en = "{ref} is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in {folder}."
-it = "{ref} non è nella parte generata del manifesto. Eseguire “python -m nanoapp_sdk sync” in {folder}."
+en = "{ref} is not in the generated part of its manifest. Run “uv run python -m nanoapp_sdk sync” in {folder}."
+it = "{ref} non è nella parte generata del manifesto. Eseguire “uv run python -m nanoapp_sdk sync” in {folder}."
 short_en = "Manifest not synced"
 short_it = "Manifesto non sincronizzato"
 

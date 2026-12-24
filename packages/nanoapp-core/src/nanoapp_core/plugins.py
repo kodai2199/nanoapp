@@ -60,7 +60,9 @@ _SYSTEMS = {
 # the plugin or None when the folder is not one); a re-sync changes the file and so the stamp
 _cache: dict[tuple[Path, str], tuple[tuple[int, int, bytes], Plugin | None]] = {}
 _cache_lock = threading.Lock()
-_SYNC = 'Run "python -m nanoapp_sdk sync" in {folder} to write the generated part.'
+_SYNC = (
+    'Run "uv run python -m nanoapp_sdk sync" in {folder} to write the generated part.'
+)
 
 
 @dataclass(frozen=True)

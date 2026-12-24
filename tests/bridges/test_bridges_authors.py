@@ -213,6 +213,16 @@ def test_a_failed_one_is_read_once_each_time_asked(
     assert len(reads) == 2
 
 
+def test_not_read_yet_offers_nothing(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    app.create("iv-curve", "Mine")
+    monkeypatch.setattr(reading.Reader, "start", lambda self: None)
+    app.start()
+    app.open_project()
+    offer = app.offer("mine", lambda o: True)
+    assert offer["problem"]["code"] == "plugin-reading" and not offer["canStart"]
+    assert offer["parameters"] == []
+
+
 def test_folder_dropped_in_by_hand_is_never_started_unread(app: App) -> None:
     app.start()
     app.open_project()
@@ -262,7 +272,7 @@ def test_offline_then_again(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     app.offer("mine", ready)
 
 
-def test_analysis_keeps_its_copy(app: App) -> None:
+def test_analysis_keeps_its_copy(app: App, tmp_path: Path) -> None:
     app.start()
     app.open_project()
     plugin = app.create("peak-current", "Peaks")
@@ -291,6 +301,8 @@ def test_analysis_keeps_its_copy(app: App) -> None:
         f"{head}{found}{signature}{colon}    raise RuntimeError('new code')\n{body}",
         encoding="utf-8",
     )
+    # and it starts with the whole folder gone
+    plugin.rename(tmp_path / "gone")
     app.made.authors.look()
     columns = {"v": "v", "i": "i"}
     assert (

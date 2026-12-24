@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,7 @@ class Authors(QObject):
         self.reader: Reader | None = None
         self._copies: Copies | None = None
         self._starter: threading.Thread | None = None
+        self._unusable = ""  # why no copy can be made
         self._progress: dict[str, dict] = {}
         self._heard.connect(self._hear, Qt.ConnectionType.QueuedConnection)
         if self._root is None:
@@ -54,11 +56,11 @@ class Authors(QObject):
         except OSError as error:
             log.error("The plugins folder cannot be made: %s", error)
         # plain values only: asked from jobs' threads too
-        self._homes = lambda: sources.authors(
-            settings, shipped=shipped, checkout=checkout
+        self._homes = partial(
+            sources.authors, settings, shipped=shipped, checkout=checkout
         )
         homes = self._homes
-        copies.only_copies(lambda home: home in homes())
+        copies.only_copies(lambda home: homes(only=home) != [])
 
     def start(self) -> None:
         """Make this app's copies, tidy what earlier apps left and begin to read."""
@@ -68,10 +70,8 @@ class Authors(QObject):
             self._copies = Copies(self._root)
         except OSError as error:  # no copy, so nothing of an author's can start
             log.error("No copies of the authors' plugins: %s", error)
-            for home in self._homes():
-                facts = {"plugin": folder_name(home), "cause": "not-written"}
-                problem = Problem("environment", {**facts, "detail": str(error)})
-                copies.show(home, Shown(None, problem))
+            self._unusable = str(error)
+            self._say_unusable()
             return
         self.reader = Reader(
             self._copies,
@@ -89,13 +89,20 @@ class Authors(QObject):
         )
         self._starter.start()
 
+    def _say_unusable(self) -> None:
+        for home in self._homes():
+            facts = {"plugin": folder_name(home), "cause": "not-written"}
+            problem = Problem("environment", {**facts, "detail": self._unusable})
+            copies.show(home, Shown(None, problem))
+
     @staticmethod
     def _begin(made: Copies, reader: Reader, homes: Any) -> None:
         try:
             made.tidy(homes())
         except OSError as error:
             log.warning("Old copies were not all removed: %s", error)
-        reader.start()
+        finally:  # whatever tidying met, the plugins are read
+            reader.start()
 
     def _hear(self, home: str, progress: dict | None) -> None:
         if self.reader is None:
@@ -124,6 +131,8 @@ class Authors(QObject):
 
     def look(self) -> None:
         """The list of folders changed: the reader sees it itself, the pages are told now."""
+        if self._root is not None and self.reader is None:
+            self._say_unusable()
         self.changed.emit("")
 
     def shutdown(self) -> None:

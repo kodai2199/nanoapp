@@ -563,6 +563,11 @@ def test_git_and_shipped_never_read(tmp_path):
     assert tomllib.loads(record.read_text(encoding="utf-8"))
     found = sources.authors(settings, shipped=shipped, checkout=checkout)
     assert found == sorted([dropped.resolve(), added.resolve()])
+    for folder in (dropped, added, cloned, shipped / "one", tmp_path):
+        only = sources.authors(
+            settings, shipped=shipped, checkout=checkout, only=folder.resolve()
+        )
+        assert only == [f for f in found if f == folder.resolve()]
 
 
 def old_sdk(folder: Path) -> Path:

@@ -1095,6 +1095,12 @@ Module {
             Parameter { name: "runIds"; type: "QVariantList" }
         }
         Method {
+            name: "formWords"
+            type: "QVariantMap"
+            Parameter { name: "ref"; type: "QString" }
+            Parameter { name: "runIds"; type: "QVariantList" }
+        }
+        Method {
             name: "check"
             type: "QVariantMap"
             Parameter { name: "ref"; type: "QString" }

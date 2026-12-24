@@ -197,9 +197,9 @@ class Analyses(Bridge):
     mapping)` is `{ok, problems: {field: said problem}}`; `start(ref, runIds, values, mapping)` runs the
     analysis in a job and `finished(folder, state, error)` says how it ended (`error` is a said problem, `{}` for none;
     `stop()` ends it early).
-    The form keeps the plugins it was made from: `check` and `start` use them until the next
-    `formFor`, and `check` says under `plugin` why a newer save cannot be read. `pluginsChanged`
-    says a plugin was read again. `uses_plugin(name)`: an analysis of it is going.
+    The form keeps the plugins it was made from: `formWords`, `check` and `start` use them until
+    the next `formFor`, and `check` says under `plugin` why a newer save cannot be read. `pluginsChanged`
+    says a plugin was read again or is being read. `uses_plugin(name)`: an analysis of it is going.
     `analysesOf(folder)` and `inputsOf(folder)` are the links of a record. A slot that does not do what
     was asked says `refusedProblem(action, said)`: the core's own problem when it refused (an
     analysis that does not fit the runs says why), else `form-wrong`, `analysis-running`, `stopped`
@@ -297,8 +297,17 @@ class Analyses(Bridge):
 
     @action("formFor", str, "QVariantList", result="QVariantMap", nothing={})
     def formFor(self, ref: str, runIds: list) -> dict:
-        """The form of analysis `ref` on `runIds` ({} when refused)."""
+        """The form of analysis `ref` on `runIds` ({} when refused), from the plugins as they
+        are now."""
         self._form = None
+        return self._form_map(ref, runIds)
+
+    @action("formWords", str, "QVariantList", result="QVariantMap", nothing={})
+    def formWords(self, ref: str, runIds: list) -> dict:
+        """The open form again, in the language now chosen: the same plugins stay under it."""
+        return self._form_map(ref, runIds)
+
+    def _form_map(self, ref: str, runIds: list) -> dict:
         offer = self._offer_of(ref, runIds)
         language = self._context.language
         specs = list(offer.decl.parameters)

@@ -5,6 +5,7 @@ import contextlib
 import os
 import subprocess
 import sys
+import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +15,7 @@ import pytest
 from core_support import analyses as record_support
 from core_support.copies import fresh  # noqa: F401
 from core_support.envs import needs_uv
-from nanoapp_core import copies, create, environments, reading
+from nanoapp_core import copies, create, environments, reading, sources
 from nanoapp_core.names import SystemFolders
 
 from nanoapp import bridges
@@ -235,6 +236,9 @@ def test_analysis_keeps_its_copy(app: App, monkeypatch: pytest.MonkeyPatch) -> N
         return shown.problem is None and shown.copy.folder != old
 
     until(saved, what="the new copy")
+    assert (
+        analyses.formWords(ref, [str(run)])["ref"] == ref
+    )  # another language: no new look
     ended: list[tuple] = []
     analyses.finished.connect(lambda *got: ended.append(got))
     analyses.start(ref, [str(run)], {}, columns)
@@ -258,13 +262,14 @@ def iv_curve(run):
 
 
 def alive(pid: int) -> bool:
+    if sys.platform == "win32":  # os.kill(pid, 0) would end it: the copies tell there
+        return False
     with contextlib.suppress(OSError):
         os.kill(pid, 0)
         return True
     return False
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="os.kill(pid, 0) ends it there")
 def test_shutdown_leaves_no_copy_and_no_process(app: App, tmp_path: Path) -> None:
     app.start()
     plugin = app.create("iv-curve", "Mine")
@@ -292,17 +297,134 @@ def test_a_root_that_cannot_be_used_is_said_and_the_app_still_closes(app: App) -
     app.open_project()
     offer = app.offer("mine", lambda o: o["problem"] != {})
     assert offer["problem"]["code"] == "environment" and not offer["canStart"]
-    app.close()
-
-
-def test_closing_right_after_the_start_leaves_nothing(app: App) -> None:
-    app.create("iv-curve", "Mine")
-    app.start()
+    app.create("iv-curve", "Later")
+    app.made.authors.look()
+    app.offer("later", lambda o: o["problem"].get("code") == "environment")
+    app.root.unlink()
+    app.made.experiments.prepare(offer["ref"])
+    app.offer("mine", ready)
     app.close()
     assert app.copies_left() == []
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="os.kill(pid, 0) ends it there")
+def test_closing_waits_for_the_tidying(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate, order = threading.Event(), []
+    close = copies.Copies.close
+
+    def tidy(self: Any, homes: Any) -> None:
+        gate.wait()
+        order.append("tidied")
+
+    monkeypatch.setattr(copies.Copies, "tidy", tidy)
+    monkeypatch.setattr(
+        copies.Copies, "close", lambda self: (order.append("closed"), close(self))
+    )
+    plugin = app.create("iv-curve", "Mine")
+    app.start()
+    threading.Timer(0.3, gate.set).start()
+    app.close()
+    assert order == ["tidied", "closed"]
+    assert app.copies_left() == []
+    assert copies.shown(plugin) is None and copies._is_author is None
+
+
+@pytest.mark.parametrize("step", ["tidy", "close"])
+def test_a_disk_error_stops_neither_start_nor_close(
+    app: App, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    def broken(*args: Any) -> None:
+        raise OSError("the disk says no")
+
+    monkeypatch.setattr(copies.Copies, step, broken)
+    plugin = app.create("iv-curve", "Mine")
+    app.start()
+    app.state(plugin, "ready")
+    app.close()
+
+
+def test_changes_are_said_on_the_windows_thread(app: App) -> None:
+    heard: list[threading.Thread] = []
+    app.start()
+    app.made.authors.changed.connect(lambda _: heard.append(threading.current_thread()))
+    app.state(app.create("iv-curve", "Mine"), "ready")
+    assert heard and set(heard) == {threading.main_thread()}
+
+
+def test_a_bridge_that_fails_while_closing_leaves_no_copy(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app.start()
+    app.state(app.create("iv-curve", "Mine"), "ready")
+
+    def broken() -> None:
+        raise RuntimeError("health")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(app.made.health, "shutdown", broken)
+        with pytest.raises(RuntimeError):
+            app.made.close()
+    assert app.copies_left() == [] and app.made.authors.reader is None
+
+
+OTHER = """import sys
+from pathlib import Path
+from nanoapp_core import environments
+from nanoapp_core.copies import Copies
+
+root, home = Path(sys.argv[1]), Path(sys.argv[2])
+copies = Copies(root)
+environments.lock("theirs", home)
+copy = copies.take(home)
+environments.prepare("theirs", copy)
+print(copy.folder, environments.env_path(copy.folder), sep="|", flush=True)
+sys.stdin.read()
+"""
+
+
+def test_another_app_keeps_its_copy_until_it_dies(app: App, tmp_path: Path) -> None:
+    (tmp_path / "other").mkdir()
+    theirs = create.create("iv-curve", "Theirs", tmp_path / "other").resolve()
+    other = subprocess.Popen(
+        [sys.executable, "-c", OTHER, str(app.root), str(theirs)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    mine = app.create("iv-curve", "Mine")
+    try:
+        copy, env = map(Path, other.stdout.readline().strip().split("|"))
+        app.start()
+        app.state(mine, "ready")
+        app.close()
+        assert copy.is_dir() and env.is_dir()
+    finally:
+        other.kill()
+        other.communicate()
+    app.start()
+    app.state(mine, "ready")
+    app.close()
+    assert not copy.exists() and not env.exists()
+
+
+def test_the_plugins_page_names_the_authors_folder(app: App, tmp_path: Path) -> None:
+    app.start()
+    app.open_project()
+    mine = app.create("iv-curve", "Mine")
+    (tmp_path / "elsewhere").mkdir()
+    far = create.create("iv-curve", "Far", tmp_path / "elsewhere").resolve()
+    page = app.made.plugins
+    page.addFolder(str(far))
+    for plugin, kind in ((mine, "user"), (far, "folder")):
+        app.state(plugin, "ready")
+        page.refresh()
+        (item,) = [i for i in page.items if i["name"] == plugin.name]
+        assert (item["path"], item["sourceKind"]) == (str(plugin), kind)
+    page.forget(str(far))
+    assert sources.read(app.context.folders.settings) == []
+
+
 def test_created_during_a_run_is_listed_and_closing_ends_it(
     app: App, tmp_path: Path
 ) -> None:

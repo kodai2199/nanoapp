@@ -138,9 +138,8 @@ AppDialog {
     // Defaults of the settings (not of the sample fields, those are what was remembered).
     function defaults(): void {
         const next = Object.assign({}, root.values)
-        const fresh = Analyses.formFor(root.ref, root.runIds)
         for (const field of root.settings)
-            next[field.name] = fresh.values[field.name]
+            next[field.name] = root.form.values[field.name]
         root.values = next
         root.recheck()
     }
@@ -152,7 +151,7 @@ AppDialog {
         if (!root.opened || root.ref === "")
             return
         const kept = root.said
-        const found = Analyses.formFor(root.ref, root.runIds)
+        const found = Analyses.formWords(root.ref, root.runIds)
         root.said = kept
         if (found.ref !== undefined)
             root.form = found

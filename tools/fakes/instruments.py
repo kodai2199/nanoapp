@@ -1153,7 +1153,7 @@ def diode_view() -> InstrumentsView:
     meter = instrument(
         channels=("c",),
         channel_kinds=(("c", ("SourceMeter",)),),
-        wired_to=(("c", "c"),),
+        wired_to=(),
         channel_limits=(("c", channel_limits(5.0, 0.01, 0.5, 0.05)),),
         channel_settings=(("c", "V"),),
     )

@@ -36,7 +36,7 @@ La cartella è il proprio plugin:
 4. In **Esperimenti**{.ui} si apre **Diode test**, si assegna a `smu` il canale `c`, si preme **Conferma i collegamenti**{.ui}
    e poi **Avvia**{.ui}.
 
-![Il modulo di Diode test: il collegamento, i tre parametri e Avvia](../assets/pictures/run-iv-form.png)
+![Il modulo di Diode test: il collegamento e i tre parametri](../assets/pictures/run-iv-form.png)
 
 ## Modificare, riaprire, riavviare {#edit}
 
@@ -101,9 +101,9 @@ Un parametro è un numero, un intero, un testo, un interruttore o un file che l�
 - Il primo valore di `Param` è quello che il modulo mostra.
 - `unit` compare accanto al campo. `min` e `max` limitano il valore, estremi compresi; un valore fuori viene
   rifiutato prima che parta qualsiasi cosa.
-- `label` dà il nome al campo e `help` è una frase sotto (i campi affiancati ne condividono una riga). Senza `label` il nome dell’argomento viene reso leggibile:
-  `vg_start` diventa "Vg start". I testi italiani non si scrivono qui: vanno in `strings.toml`
-  ([Etichette in più lingue](languages.md)).
+- `label` dà il nome al campo e `help` è una frase sotto (i campi affiancati ne condividono una riga). Senza `label`
+  il nome dell’argomento viene reso leggibile: `vg_start` diventa "Vg start". I testi italiani non si scrivono qui:
+  vanno in `strings.toml` ([Etichette in più lingue](languages.md)).
 
 Nella funzione un parametro è un valore normale. Tutte le firme sono nel [riferimento API](api.md).
 

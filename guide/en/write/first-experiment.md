@@ -36,7 +36,7 @@ The folder is your plugin:
 4. On **Experiments**{.ui}, open **Diode test**, give `smu` the channel `c`, press **Confirm connections**{.ui} and then
    **Start**{.ui}.
 
-![The form of Diode test: the connection, the three parameters and Start](../assets/pictures/run-iv-form.png)
+![The form of Diode test: the connection and the three parameters](../assets/pictures/run-iv-form.png)
 
 ## Change it, reopen, start again {#edit}
 
@@ -103,9 +103,9 @@ before **Start**{.ui}. Write it as an argument whose default is a `Param`:
 - The first value of `Param` is what the form shows.
 - `unit` appears beside the field. `min` and `max` bound the value, both included; a value outside
   is refused before anything runs.
-- `label` names the field and `help` is a sentence under it (fields side by side share one line of them). Without a `label` the argument's name is
-  made readable: `vg_start` shows as "Vg start". The Italian texts are not written here: they go in
-  `strings.toml` ([Labels in languages](languages.md)).
+- `label` names the field and `help` is a sentence under it (fields side by side share one line of them). Without a
+  `label` the argument's name is made readable: `vg_start` shows as "Vg start". The Italian texts are not written
+  here: they go in `strings.toml` ([Labels in languages](languages.md)).
 
 Inside the function a parameter is an ordinary value. Every signature is in the [API reference](api.md).
 

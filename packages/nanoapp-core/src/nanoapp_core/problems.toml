@@ -292,7 +292,7 @@ no-connection = "No connection to the package index."
 network-timeout = "The download timed out."
 "network-timeout+some" = "The download timed out. uv says: “{detail:tool}”"
 build-failed = "The plugin’s environment could not be built."
-not-prepared = "The plugin’s environment is not prepared. Prepare the plugin again."
+not-prepared = "The plugin’s environment is gone. Close and open NanoApp again to prepare it."
 "build-failed+some" = "The plugin’s environment could not be built. uv says: “{detail:tool}”"
 not-written = "A file of the plugin’s environment could not be read or written: {detail}"
 cancelled = "Preparing was stopped."
@@ -314,7 +314,7 @@ no-connection = "Nessuna connessione all’indice dei pacchetti."
 network-timeout = "Il download è scaduto."
 "network-timeout+some" = "Il download è scaduto. uv riporta: “{detail:tool}”"
 build-failed = "Non si è potuto costruire l’ambiente del plugin."
-not-prepared = "L’ambiente del plugin non è pronto. Preparare di nuovo il plugin."
+not-prepared = "L’ambiente del plugin non c’è più. Chiudere e riaprire NanoApp per prepararlo."
 "build-failed+some" = "Non si è potuto costruire l’ambiente del plugin. uv riporta: “{detail:tool}”"
 not-written = "Non si è potuto leggere o scrivere un file dell’ambiente del plugin: {detail}"
 cancelled = "Preparazione interrotta."
@@ -1557,6 +1557,10 @@ it = "Questo plugin non viene da Git, quindi non c’è nulla da aggiornare."
 [update-files]
 en = "Not updated: the update would write over files you changed or added in the plugin’s folder: {detail}. Move them elsewhere or undo your changes, then Update. Or remove the plugin and add it again."
 it = "Non aggiornato: l’aggiornamento sovrascriverebbe file modificati o aggiunti nella cartella del plugin: {detail}. Spostarli altrove o annullare le modifiche, poi Aggiorna. Oppure rimuovere il plugin e aggiungerlo di nuovo."
+
+[environment-gone]
+en = "The plugin’s environment is gone. Close and open NanoApp again to prepare it."
+it = "L’ambiente del plugin non c’è più. Chiudere e riaprire NanoApp per prepararlo."
 
 [added-folder]
 en = "This plugin is in a folder you added, so it is not removed. Use Forget: the folder stays as it is."

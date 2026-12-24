@@ -4,6 +4,7 @@ it is changed (M7 review fixes: Plugins, Experiments, Run and Queue share the ru
 from __future__ import annotations
 
 import threading
+import os
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -231,9 +232,12 @@ def test_the_leftovers_of_a_cut_short_add_are_removed_when_the_bridge_starts(
     (half / "pack").write_text("x")
     (half / "pack").chmod(0o444)
     kept = make_plugin(ps.settings / "plugins" / "kept", "kept")
+    young = ps.settings / "plugins" / ".incoming" / "tmpnew"
+    young.mkdir()  # another app may be making it
+    os.utime(half.parents[1], times=(0, 0))
     rs = ps.rs
     Plugins(rs.base.context, rs.base.instruments, rs.experiments).release()
-    assert not (ps.settings / "plugins" / ".incoming").exists()
+    assert list((ps.settings / "plugins" / ".incoming").iterdir()) == [young]
     assert kept.is_dir()  # only .incoming is touched
 
 

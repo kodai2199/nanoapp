@@ -24,6 +24,7 @@ from nanoapp_sdk.spec import ExperimentSpec, ParamSpec, RoleSpec
 
 from nanoapp_core import (
     awake,
+    copies,
     datafolder,
     environments,
     experiments,
@@ -1831,6 +1832,7 @@ class RunControl:
             scope=scope,
             running=running,
             prepared=lambda name: environments.is_ready(name, plugin.folder),
+            copied=copies.copy_of(plugin.folder) is not None,
             roles=request.roles,
         )
         typed = request.described

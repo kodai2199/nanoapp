@@ -1,11 +1,13 @@
 """`LiveInstruments.uses` (M10 R19): when is a driver's plugin in use."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import instrument_files
 from nanoapp_core.instruments import State
 from nanoapp_core.live import LiveInstruments
+from nanoapp_core.problems import Problem
 
 ROLE = "m:a"
 
@@ -29,6 +31,11 @@ def live_with(tmp_path: Path, monkeypatch, state: State, condition: str) -> obje
         channels._out[ROLE] = 1.0
     elif condition == "zero":
         channels._out[ROLE] = 0.0
+    elif condition == "hidden-lost":  # on a target the view shows no role for
+        channels._lost[ROLE] = None
+        monkeypatch.setattr(channels, "roles_on", lambda name: [])
+        hidden = SimpleNamespace(instrument="m")
+        monkeypatch.setattr(channels, "target", lambda role: hidden)
     elif condition == "left-on":
         channels._kept[("m", "a")] = object()
     return live
@@ -48,6 +55,7 @@ def live_with(tmp_path: Path, monkeypatch, state: State, condition: str) -> obje
         (State.NOT_REACHABLE, "lost", True),
         (State.NOT_CONNECTED, "away", True),
         (State.NOT_CONNECTED, "left-on", True),
+        (State.NOT_CONNECTED, "hidden-lost", True),
         (State.NOT_CONNECTED, "kept-only", True),  # a kind that only keeps, lost
     ],
 )
@@ -55,3 +63,23 @@ def test_uses(tmp_path, monkeypatch, state, condition, used) -> None:
     live = live_with(tmp_path, monkeypatch, state, condition)
     assert live.uses("meter") is used
     assert live.uses("other") is False
+
+
+def test_an_open_leaves_a_changing_plugins_instrument_and_says_why(tmp_path) -> None:
+    path = tmp_path / "instruments.toml"
+    item = instrument_files.Instrument("m", "meter:Meter", "x", {}, {})
+    instrument_files.save_instruments(path, {"m": item})
+    live = LiveInstruments(
+        instruments_path=path,
+        plugins=[],
+        simulated=False,
+        on_change=lambda parts: None,
+        changing={"meter"},
+    )
+    try:
+        live.open()
+        (shown,) = live.view().instruments
+        assert shown.state == "not connected"
+        assert shown.reason == Problem("plugin-changing", {"plugin": "meter"})
+    finally:
+        assert live.close() == ()

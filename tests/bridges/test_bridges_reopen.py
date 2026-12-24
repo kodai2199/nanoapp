@@ -46,31 +46,24 @@ def untouched(bridges: Set, factory: FakeFactory, live: Any) -> None:
     assert bridges.context.settings.simulated is False
 
 
-@pytest.mark.parametrize("slow", [False, True], ids=["stuck", "slow"])
 @pytest.mark.parametrize("way", AGAIN)
 def test_no_leave_anyway(
-    instruments_set: Set, fake_live: FakeFactory, way: str, slow: bool
+    instruments_set: Set, fake_live: FakeFactory, way: str
 ) -> None:
+    """Not while the zero is slow; `test_zero_failed_...` has the stuck one."""
     live = opened(instruments_set, fake_live)
     instruments_ = instruments_set.instruments
-    gate = threading.Event()
-    if slow:
-        live.zero_gate = gate
-    else:
-        live.zero_not_safe = LOST
+    live.zero_gate = gate = threading.Event()
     assert instruments_.canLeaveAnyway
     AGAIN[way][1](instruments_set)
     until(zeroed(live), what="the zero")
-    if not slow:
-        until(lambda: instruments_.stuck, what="stuck")
     assert not instruments_.canLeaveAnyway
     instruments_.leaveAnyway()
     settle()
     assert live.called("close") == [] and len(fake_live.made) == 1
     assert instruments_set.context.settings.simulated is False
-    assert instruments_.stuck is not slow
     # still on the zero: a close would only be seen once its thread had run
-    assert instruments_._life.phase == ("zero" if slow else "")
+    assert instruments_._life.phase == "zero"
     gate.set()
 
 
@@ -122,6 +115,9 @@ def test_zero_failed_keeps_instruments_and_record(
     until(zeroed(live, 2), what="the second zero")
     until(lambda: instruments_.stuck, what="stuck again")
     assert not instruments_.canLeaveAnyway
+    instruments_.leaveAnyway()
+    settle()
+    assert instruments_.stuck
     untouched(instruments_set, fake_live, live)
     instruments_.cancelLeave()  # the lost instrument can be connected again
     assert instruments_.canLeaveAnyway and not instruments_.stuck
@@ -225,24 +221,16 @@ def test_a_close_that_fails_after_a_clean_zero_reopens_and_names_the_channels(
     gate.set()
 
 
-def test_driver_of_a_lost_instrument_is_in_use(
+def test_instruments_that_cannot_say_use_every_plugin(
     instruments_set: Set, fake_live: FakeFactory
 ) -> None:
     live = opened(instruments_set, fake_live)
-    hub = instruments_set.instruments.hub
-    live.current = fake.blank_view(
-        instruments=(fake.instrument(state="not connected"),)
-    )
-    assert not hub.instruments_uses_plugin("sim-source-meter")
-    live.held = {"smu1"}  # a channel lost, away from zero or left on
-    assert hub.instruments_uses_plugin("sim-source-meter")
-    assert not hub.instruments_uses_plugin("other")
 
     def broken(plugin: str) -> bool:
         raise RuntimeError("no answer")
 
-    live.uses = broken  # not knowing, it says yes
-    assert hub.instruments_uses_plugin("other")
+    live.uses = broken
+    assert instruments_set.instruments.hub.instruments_uses_plugin("other")
 
 
 def test_runs_put_back_during_the_question_are_refused_not_dropped(
@@ -273,6 +261,24 @@ def test_a_refused_reopen_makes_a_new_control_for_an_abandoned_one(
     monkeypatch.setattr(hub, "queue_has_work", lambda: True)
     assert instruments_.request(Reopen("reload"))
     assert hub.control is not before
+
+
+def test_a_reopen_does_not_replace_a_forced_leave(
+    instruments_set: Set, fake_live: FakeFactory
+) -> None:
+    live = opened(instruments_set, fake_live)
+    instruments_ = instruments_set.instruments
+    live.zero_not_safe = LOST
+    live.close_gate = gate = threading.Event()
+    instruments_set.shell.leaveProject()
+    until(lambda: instruments_.stuck, what="stuck")
+    instruments_.leaveAnyway()
+    instruments_set.settings.setShowSimulated(True)
+    gate.set()
+    until(lambda: not instruments_.closing, what="the close")
+    assert instruments_set.shell.project == ""
+    assert instruments_set.context.settings.simulated is False
+    assert len(fake_live.made) == 1
 
 
 def test_stay_after_a_leave_asked_as_the_open_ended_keeps_the_instruments_active(

@@ -11,12 +11,14 @@ from typing import Any
 
 import pytest
 from nanoapp_core import copies, sources
+from nanoapp_core.live.views import NotSafe
 from nanoapp_core.problems import Problem
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.sources import Source
 
 from nanoapp import bridges
 from nanoapp.bridges import AppContext, trash
+from tests.bridges.test_bridges_instruments_actions import seen_problems
 from tests.bridges_support import until
 from tests.plugins_support import (
     PluginsSet,
@@ -193,26 +195,104 @@ def test_a_dropped_plugin_is_forgotten_and_a_refused_one_kept(
         copies.forget(folder)
 
 
-@pytest.mark.parametrize("state", ["an analysis", "a channel left up"])
 def test_remove_asks_again_right_before_the_folder_moves(
     plugins_set: PluginsSet,
     tmp_path: Path,
     trashed: list[Path],
     monkeypatch: pytest.MonkeyPatch,
-    state: str,
 ) -> None:
     ps = plugins_set
     slot, folder = listed(ps, tmp_path)["remove"]
     asked = iter([False, True])  # free at the press, used when the job asks
-    if state == "an analysis":
-        ps.plugins.analysing = lambda name: next(asked)
-    else:
-        hub = ps.rs.base.instruments.hub
-        monkeypatch.setattr(hub, "instruments_uses_plugin", lambda name: next(asked))
+    hub = ps.rs.base.instruments.hub
+    monkeypatch.setattr(hub, "instruments_uses_plugin", lambda name: next(asked))
     slot(str(folder))
     ps.settle()
     assert ps.seen == [("in-use", {})]
     assert trashed == [] and folder.is_dir()
+
+
+@pytest.mark.parametrize("close", ["clean", "forced"])
+def test_forget_after_the_project_was_left(
+    plugins_set: PluginsSet, tmp_path: Path, close: str
+) -> None:
+    """A channel that is only ever kept (a lock-in reference) stays in the closed set's books:
+    after a clean close it holds nothing, after a forced one with a lost channel it does."""
+    ps = plugins_set
+    slot, folder = listed(ps, tmp_path)["forget"]
+    channel_left_up(ps, folder.name, None)
+    instruments_ = ps.rs.base.instruments
+    live = instruments_._life.live
+    if close == "forced":
+        live.zero_not_safe = live.not_safe = (NotSafe("gate", "smu1:a", Problem("lost")),)
+    ps.rs.base.shell.leaveProject()
+    if close == "forced":
+        until(lambda: instruments_.stuck, what="stuck")
+        instruments_.leaveAnyway()
+    until(lambda: ps.rs.base.shell.project == "", what="the way out")
+    slot(str(folder))
+    if close == "forced":
+        assert ps.seen == [("in-use", {})]
+    else:
+        assert ps.seen == [] and ps.done == [("forget", str(folder))]
+
+
+@pytest.mark.parametrize("unread", ["control", "queue", "instruments"])
+def test_a_plugin_is_in_use_when_that_cannot_be_read(
+    plugins_set: PluginsSet,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    unread: str,
+) -> None:
+    ps = plugins_set
+    listed(ps, tmp_path)
+    instruments_ = ps.rs.base.instruments
+    hub = instruments_.hub
+    assert not hub.uses_plugin("other")
+
+    def broken() -> Any:
+        raise RuntimeError("no answer")
+
+    source = {
+        "control": hub.control,
+        "queue": hub.queue,
+        "instruments": instruments_._life.live,
+    }[unread]
+    monkeypatch.setattr(source, "view", broken)
+    assert hub.uses_plugin("other")
+
+
+@pytest.mark.parametrize("slot", ["connectInstrument", "connectAll"])
+def test_no_connect_while_the_drivers_plugin_is_changed(
+    plugins_set: PluginsSet, tmp_path: Path, slot: str
+) -> None:
+    ps = plugins_set
+    listed(ps, tmp_path)
+    instruments_ = ps.rs.base.instruments
+    live = instruments_._life.live
+    live.current = blank_view(
+        instruments=(instrument(driver="mine:Meter", state="not connected"),)
+    )
+    live.fire("instruments")
+    until(lambda: instruments_.instruments[0]["state"] == "not connected", what="it")
+    told = seen_problems(instruments_.refusedProblem)
+    args = ["smu1"] if slot == "connectInstrument" else []
+    instruments_.hub.set_changing("mine", True)
+    getattr(instruments_, slot)(*args)
+    assert [(a, code) for a, code, _ in told] == [(slot, "plugin-changing")]
+    assert live.called("connect") == []
+    instruments_.hub.set_changing("mine", False)
+    getattr(instruments_, slot)(*args)
+    until(lambda: live.called("connect"), what="the connect")
+
+
+def test_an_open_says_which_plugins_are_being_changed(
+    plugins_set: PluginsSet, tmp_path: Path
+) -> None:
+    ps = plugins_set
+    ps.rs.base.instruments.hub.set_changing("mine", True)
+    listed(ps, tmp_path)
+    assert ps.rs.base.instruments._life.live.kwargs["changing"] == {"mine"}
 
 
 @needs_git

@@ -217,6 +217,18 @@ def test_a_plugin_that_cannot_be_used_is_shown_with_its_way_out(
     assert QGuiApplication.clipboard().text() == lines
     screen.shown.click(again[0])
     assert refused == ["prepare"]  # reached the bridge, which knows no such plugin
+    # and by keyboard, from the search field
+    for button_ in (again[0], copy[0]):
+        screen.focus_on(screen.find("analyseSearchInput"))
+        for _ in range(8):
+            if button_.hasActiveFocus():
+                break
+            screen.key(Qt.Key.Key_Tab)
+        assert button_.hasActiveFocus()
+        QGuiApplication.clipboard().clear()
+        screen.key(Qt.Key.Key_Return)
+    assert refused == ["prepare", "prepare"]
+    assert QGuiApplication.clipboard().text() == lines
 
 
 def test_the_open_sheet_follows_a_plugin_read_again(

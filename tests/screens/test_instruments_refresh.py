@@ -288,18 +288,19 @@ def test_refresh_tries_an_open_that_failed_again(instruments_screen: Make) -> No
 
 
 @pytest.mark.parametrize("language", ["en", "it"])
-@pytest.mark.parametrize(
-    "waiting", [0, 3]
-)  # with runs waiting the queue chip is there too
 @pytest.mark.parametrize("width", [1024, 1120])
+# runs waiting put the queue chip there; a zero makes its button say how long (the two
+# together still do not fit: open)
+@pytest.mark.parametrize(("waiting", "zeroing"), [(0, False), (3, False), (0, True)])
 def test_nothing_beside_the_title_is_under_a_button(
-    instruments_screen: Make, width: int, language: str, waiting: int
+    instruments_screen: Make, width: int, language: str, waiting: int, zeroing: bool
 ) -> None:
     screen = ready(instruments_screen)
     screen.shown.bridges.language.setLanguage(language)
     screen.shown.window.resize(width, 768)
     screen.shown.settle()
     screen.shown.bridges.queue.assign(waiting=waiting)
+    screen.instruments.assign(zeroing=zeroing, zeroRemaining=75 if zeroing else -1)
     screen.shown.settle()
     screen.shown.window.grabWindow()
     screen.shown.settle()

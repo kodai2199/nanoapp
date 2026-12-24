@@ -655,12 +655,16 @@ def _look(kind, link, zero=False):
             value, error = None, raised
             continue
         with contextlib.suppress(kinds.LimitError):
-            link.state[name] = level = kinds.usable_level(value)
-            return level
+            link.state[name] = kinds.usable_level(value)
+            if down:  # not the reading: a shorted device reads 0 V at any level
+                kind._ask_level(link)
+            return link.state[name]
     if down and (held == kind.zero or isinstance(held, tuple)):
         _bring_down(kind, link)  # it was there once: no proof that it is there now
     elif held is not None and not isinstance(held, tuple):
-        return held
+        if down:
+            kind._ask_level(link)
+        return link.state[name]
     if error is not None:
         raise error
     return value  # the core judges what was read

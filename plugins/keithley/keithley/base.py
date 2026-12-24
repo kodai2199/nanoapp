@@ -350,6 +350,17 @@ class Keithley(kinds.SourceMeter, DCMeter):
         walks down from it when a run that set nothing gets no answer."""
         return self._level.get(channel)
 
+    def _programmed_level(self, channel):
+        """The level a live voltage output says it is programmed to, remembered; None for
+        anything else. Asked as a walk to zero begins: hands may have been on the panel."""
+        on, sourcing_current = self._state(channel)
+        if on and sourcing_current:
+            self._volts.discard(channel)  # so the next set looks, and refuses it
+        if not on or sourcing_current:
+            return None
+        self._level[channel] = self._programmed(channel)
+        return self._level[channel]
+
     def _before_walk(self, channel, walk, zero):
         """The app's worker calls it before a person's Zero, Stop or set reads the level, with
         the channel's steps. The channel is looked at anew: hands may have been on the panel.

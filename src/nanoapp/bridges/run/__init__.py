@@ -413,6 +413,10 @@ class Run(Bridge):
         )
         self._set(canStart=can)
 
+    def drop_forms(self, path: str) -> None:
+        """The plugin in `path` was updated or replaced in Settings (see `RunForm`)."""
+        self._edit.drop_forms(path)
+
     def queue_moved(self) -> None:
         """The queue bridge says it went on or off: `canStart` follows."""
         if not self._shut:

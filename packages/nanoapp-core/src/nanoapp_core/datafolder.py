@@ -21,12 +21,14 @@ from nanoapp_core.record import (
     RUN_FILE,
     RecordFormatError,
     check_format,
+    is_going,
     read_record,
 )
 from nanoapp_core.settings import (
     SETTINGS_FILE,
     UserSettings,
     read_settings,
+    save_change,
     write_settings,
 )
 from nanoapp_core.store import Store, read_json, resolved
@@ -329,13 +331,14 @@ class DataFolder:
         return self._load(user.folder)
 
     def save_settings(self, user: User, settings: UserSettings) -> User:
-        """Write ``settings`` into the user's folder and return the user with them.
+        """Write ``settings`` into the user's folder and return the user with them; only what
+        differs from ``user.settings`` is changed in the file.
 
         OSError when the folder is gone: a user removed behind our back is not brought back.
         """
         if not user.folder.is_dir():
             raise FileNotFoundError(f"{user.folder}: the user's folder is gone")
-        write_settings(user.folder, settings)
+        save_change(user.folder, user.settings, settings)
         return User(user.folder, settings)
 
     def projects(self, user: User) -> list[str]:
@@ -493,7 +496,7 @@ def set_notes(run_folder: Path, notes: str, *, active: Collection[Path] = ()) ->
     """
     folder = Path(run_folder)
     path = folder / RUN_FILE
-    if resolved(folder) in {resolved(Path(one)) for one in active}:
+    if is_going(folder, {resolved(Path(one)) for one in active}):
         raise ValueError(
             f"{folder} is a run going now: change its notes through its writer"
         )

@@ -792,6 +792,19 @@ it = "NON in sicurezza: {role} potrebbe essere ancora sotto tensione"
 en = "Nothing was changed: the file could not be written ({detail})."
 it = "Non è stato modificato nulla: non è stato possibile scrivere il file ({detail})."
 
+[saving-elsewhere]
+en = "Nothing was changed: another window is saving the instruments. Try again."
+it = "Non è stato modificato nulla: un’altra finestra sta salvando gli strumenti. Riprovare."
+
+[changed-elsewhere]
+en = "{name} was changed in another window. Nothing was done: open the project again."
+it = "{name} è stato modificato in un’altra finestra. Non è stato fatto nulla: riaprire il progetto."
+
+
+[unreadable-instruments]
+en = "Nothing was done: the instruments file cannot be read ({detail}). Put the file right, or let this user read it, then try again."
+it = "Non è stato fatto nulla: non è possibile leggere il file degli strumenti ({detail}). Correggere il file, o consentire a questo utente di leggerlo, e riprovare."
+
 
 [not-warned]
 en = "Read the warning first."
@@ -1727,6 +1740,10 @@ it = "pyproject.toml, riga {line}: “{entry}” non è nel plugin. Se è stato 
 [sdk-old]
 en = "This plugin uses an SDK older than this NanoApp. In its pyproject.toml, put each line under the table named after #, in place of the old one (add the table if it is missing), save, and press Prepare again: {lines}"
 it = "Questo plugin usa un SDK più vecchio di questo NanoApp. Nel suo pyproject.toml, mettere ogni riga sotto la tabella indicata dopo #, al posto di quella vecchia (aggiungere la tabella se manca), salvare e premere Prepara di nuovo: {lines}"
+
+[sdk-old-elsewhere]
+en = "Its plugin uses an old SDK: see Settings, Plugins."
+it = "Il plugin usa un SDK vecchio: vedere Impostazioni, Plugin."
 
 [copy-path]
 en = "“{name}” holds the path of a file beside the code, which is right on one computer only. Read the file from the code, beside it, instead of putting its path in the form."

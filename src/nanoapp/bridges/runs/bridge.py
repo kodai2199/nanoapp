@@ -26,12 +26,12 @@ from nanoapp.bridges.runs.common import (
     JOIN_WAIT,
     LATEST,
     SCOPES,
-    _is_active,
     active_runs,
     log,
 )
 from nanoapp.bridges.runs.labels import Labels
 from nanoapp.bridges.runs.listing import _read_list
+from nanoapp_core.record import is_going
 from nanoapp.bridges.runs.opened import OpenedRun
 from nanoapp.bridges.runs.reading import (
     _picks_of,
@@ -407,7 +407,7 @@ class Runs(Bridge):
         self._start_open(path)
 
     def _start_open(self, path: Path) -> None:
-        active = _is_active(path, self._active())
+        active = is_going(path, self._active())
         user = self._shell.current_user()
         within = user.folder if user is not None else None
         trash = core_analyses.system_trash()
@@ -465,7 +465,7 @@ class Runs(Bridge):
             self._tell("setNotes", Problem("not-found", {"what": "thing"}))
             return
         active = self._active()
-        if _is_active(folder, active):
+        if is_going(folder, active):
             self._tell("setNotes", Problem("in-run"))
             return
         self._writes.launch(
@@ -500,7 +500,7 @@ class Runs(Bridge):
         if folder is None:
             self._tell("export", Problem("not-found", {"what": "thing"}))
             return
-        if _is_active(folder, self._active()):
+        if is_going(folder, self._active()):
             self._tell("export", Problem("in-run"))
             return
         self._writes.launch(
@@ -568,7 +568,7 @@ class Runs(Bridge):
         if path is None:
             self._tell("trash", Problem("not-found", {"what": "thing"}))
             return
-        if _is_active(path, self._active()):
+        if is_going(path, self._active()):
             self._tell("trash", Problem("in-run"))
             return
         if self._writes.refuse_busy("trash", [path]):

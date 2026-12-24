@@ -1152,7 +1152,7 @@ def _show(folder) -> int:
     line("ended", _local(record.get("ended"), seconds=True))
     line("state", record.get("state"))
     if record.get("state") == "interrupted":
-        out.append("interrupted: the app stopped before it ended")
+        out.append("interrupted: its ending was never written")
     safe = instruments.safe
     if safe is True:
         line("safe", "yes: the instruments were left at their safe state")

@@ -3573,7 +3573,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The run was interrupted: the app stopped before it ended. Its points up to then are kept.</source>
+        <source>The run was interrupted: its ending was never written. Its points up to then are kept.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

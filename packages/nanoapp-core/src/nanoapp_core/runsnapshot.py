@@ -154,7 +154,8 @@ def snapshot(slot: Slot, now: float) -> RunSnapshot:
         points = result.points  # what the record kept, not what the events counted
     snap = dataclasses.replace(
         snap,
-        state=run.state.value,
+        # the record's last write can fail after the model said how the run ended
+        state=(run if result is None else result).state.value,
         folder=run.view.folder or (None if result is None else result.folder),
         points=points,
         done=run.view.done,

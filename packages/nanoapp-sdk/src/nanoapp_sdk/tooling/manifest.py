@@ -480,7 +480,7 @@ def _inside(module, root: Path) -> bool:
 
 def _text(path: Path) -> str:
     try:
-        return path.read_bytes().decode("utf-8")
+        return path.read_bytes().decode("utf-8-sig")
     except FileNotFoundError:
         raise ManifestError(f"{path}: the file does not exist") from None
     except (OSError, UnicodeDecodeError) as error:

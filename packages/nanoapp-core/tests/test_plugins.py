@@ -2,7 +2,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from nanoapp_core import plugins
+from nanoapp_core import environments, index, plugins, reading, sources
+from nanoapp_sdk import manifest as sdk_manifest
+from nanoapp_sdk.tooling import manifest as authoring, strings
 from nanoapp_core.problems import sentence
 from nanoapp_core.plugins import (
     Plugin,
@@ -135,6 +137,45 @@ def test_find_imports_nothing(tmp_path: Path) -> None:
     assert "never_imported_missing" not in sys.modules
     assert str(folder) not in sys.path
     assert sys.path == before_path
+
+
+def test_a_pyproject_saved_with_a_bom_is_a_plugin_like_any_other(
+    tmp_path: Path,
+) -> None:
+    path = make(tmp_path, "demo") / "pyproject.toml"
+    path.write_bytes(path.read_text("utf-8").encode("utf-8-sig"))
+    (found,) = plugins.find([tmp_path])
+    assert found.problem is None and [e.name for e in found.entries] == [
+        "Name of demo_mod:demo"
+    ]
+
+
+PROJECT = '[project]\nname = "demo"\n[tool.nanoapp]\nentries = ["demo:demo"]\n'
+PLUGIN_RECORD = '[[plugin]]\nkind = "folder"\nname = "demo"\npath = "/p"\n'
+
+
+@pytest.mark.parametrize(
+    "file, text, read",
+    [
+        ("pyproject.toml", PROJECT, environments._project),
+        ("pyproject.toml", PROJECT, reading._project),
+        ("pyproject.toml", PROJECT, plugins._is_plugin),
+        ("pyproject.toml", PROJECT, sdk_manifest.read_table),
+        ("pyproject.toml", PROJECT, lambda f: authoring._text(f / "pyproject.toml")),
+        ("strings.toml", '[demo]\nen = "a"\n', strings.read),
+        ("plugins.toml", PLUGIN_RECORD, sources._load),
+        (
+            "index.toml",
+            "version = 1\n",
+            lambda f: index.parse((f / "index.toml").read_text("utf-8")),
+        ),
+    ],
+)
+def test_a_toml_file_a_person_edits_is_read_past_a_bom(tmp_path, file, text, read):
+    (tmp_path / file).write_text(text, encoding="utf-8")
+    plain = read(tmp_path)
+    (tmp_path / file).write_text(text, encoding="utf-8-sig")
+    assert read(tmp_path) == plain
 
 
 def test_invalid_toml_is_a_problem_not_a_crash(tmp_path: Path) -> None:

@@ -246,6 +246,8 @@ class LiveInstruments:
             self.channels.end_notices()
         searching = self.connections.end_search()
         agents = self.walks.stand_down()
+        for agent in agents:  # a walk waiting out a slower pace goes on at the held one
+            agent.wake.set()
         with self._lock:
             running = self.zeroing.running
         if not running:

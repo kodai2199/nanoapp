@@ -6,6 +6,7 @@ import re
 import unicodedata
 from pathlib import Path
 
+from nanoapp_core.record import recording_in
 from nanoapp_core.datafolder import RunStats
 from PySide6.QtCore import QObject
 
@@ -154,6 +155,8 @@ class Users(Bridge):
             lambda: self.remove(folder, expectedRuns)
         ):
             return True  # the open instruments close first
+        if recording_in(user.folder):
+            refuse("in-run")  # another app is writing one of them
         moved, why = trash.move_to_trash(user.folder)
         if not moved:
             refuse("no-trash", reason=why)

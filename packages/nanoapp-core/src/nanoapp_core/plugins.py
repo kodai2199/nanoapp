@@ -442,7 +442,7 @@ def _is_plugin(folder: Path) -> bool:
     path = folder / "pyproject.toml"
     try:
         # a byte that is not UTF-8 is a mistake to report, not the end of the plugin
-        text = path.read_bytes().decode("utf-8", errors="replace")
+        text = path.read_bytes().decode("utf-8-sig", errors="replace")
     except OSError:
         return False
     try:

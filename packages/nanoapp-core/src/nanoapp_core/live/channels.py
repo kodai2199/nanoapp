@@ -540,7 +540,7 @@ class Channels(Part):
         clear a limit while the channel is away from zero; "below-output" for a
         maximum voltage under the voltage the channel is at.
         """
-        with self._lock:
+        with self._connections.saving(), self._lock:
             self._life.check_open()
             info = self.role_info(role)
             self._loans.check_lent_role(role)
@@ -612,7 +612,7 @@ class Channels(Part):
         on the channel `set_limit` decides (its refusals); otherwise the limit must be one a
         kind the channel plays declares: refused "not-found" if not, "invalid" for a bad
         number."""
-        with self._lock:
+        with self._connections.saving(), self._lock:
             self._life.check_open()
             for role, target in self.bound().items():
                 if target.instrument == instrument and target.channel == channel:

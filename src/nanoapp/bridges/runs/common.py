@@ -44,10 +44,6 @@ LATEST = 3  # the runs the Overview shows
 _WORD = re.compile(r"[\s=,;:()\[\]]+")
 
 
-def _is_active(folder: Path, active: Collection[Path]) -> bool:
-    return bool(active) and resolved(folder) in active
-
-
 def active_runs(context: AppContext) -> Collection[Path]:
     """The folders of the runs going now: a set, or `AnyFolder` when the app cannot tell which."""
     found = context.active_runs()

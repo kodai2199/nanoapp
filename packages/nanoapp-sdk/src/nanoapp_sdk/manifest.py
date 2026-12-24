@@ -130,13 +130,12 @@ def read_table(folder) -> dict:
     """
     path = pyproject_path(folder)
     try:
-        with open(path, "rb") as handle:
-            data = tomllib.load(handle)
+        data = tomllib.loads(path.read_bytes().decode("utf-8-sig"))
     except FileNotFoundError:
         raise ManifestError(f"{path}: the file does not exist") from None
     except OSError as error:
         raise ManifestError(f"{path}: cannot be read ({error})") from None
-    except tomllib.TOMLDecodeError as error:
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise ManifestError(f"{path}: is not valid TOML ({error})") from None
 
     tool = data.get("tool")

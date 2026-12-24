@@ -7,6 +7,7 @@ Standard library only.
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import os
 import threading
@@ -72,6 +73,38 @@ def resolved(path: Path | str) -> Path:
 def rename(old: Path, new: Path) -> None:
     """``os.rename`` of a file or folder, tried again for a moment when Windows refuses it."""
     _again(os.rename, old, new)
+
+
+def unlink(path: Path) -> None:
+    """Remove a file that may be gone, tried again for a moment when Windows refuses it."""
+    _again(path.unlink, True)
+
+
+# A save waits this long for another app's. The window's thread saves, so Stop waits behind
+# it: a save holds the file for milliseconds.
+_SAVE_WAIT = 0.25
+
+
+@contextlib.contextmanager
+def saving(path: Path) -> Iterator[None]:
+    """One app at a time reads `path` again and writes it, so none undoes the other's change.
+    TimeoutError when another holds it too long; a disk that cannot lock saves without."""
+    side = path.with_name(path.name + ".lock")
+    deadline = time.monotonic() + _SAVE_WAIT
+    fd = None
+    try:
+        while (fd := lock_file(side)) is None and time.monotonic() < deadline:
+            time.sleep(0.02)  # Windows has no wait with a time limit
+        held = fd is None
+    except OSError:
+        held = False
+    if held:
+        raise TimeoutError(errno.ETIMEDOUT, "another window is saving it")
+    try:
+        yield
+    finally:
+        if fd is not None:
+            unlock(fd)
 
 
 @dataclass(frozen=True)

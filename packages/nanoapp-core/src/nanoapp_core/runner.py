@@ -7,6 +7,8 @@ what the workers tell into events, and always makes the instruments safe at the 
 Nothing of a plugin is imported here.
 """
 
+import contextlib
+import functools
 import hashlib
 import importlib.metadata
 import platform
@@ -57,6 +59,7 @@ from nanoapp_core.errors import ProblemError
 from nanoapp_core.plugins import Plugin, PluginNotFound, environment_problem
 from nanoapp_core.problems import reason_text, sentence
 from nanoapp_core.record import (
+    RUN_FILE,
     INPUTS_DIR,
     Input,
     Inputs,
@@ -1663,6 +1666,22 @@ class Runner:
         except RecordError as exc:
             self._save_failed(run, exc)
 
+    def _unended(self, run: _Run, record: dict, failure: RecordError) -> None:
+        """A write of the run's record or points failed: the run failed, whatever the ending
+        said. The log line lets the run be completed as failed when run.json cannot be
+        written at all. On the io lane."""
+        if run.save_error is None:
+            points = failure.path.name != RUN_FILE  # else the ending itself
+            run.save_error = (_unsaved if points else _unended)(failure)
+        if record.get("state") != "failed":
+            record.pop("error_code", None)
+            record.pop("error_facts", None)
+            record.update(state="failed", error=run.save_error)
+        assert run.folder is not None
+        ending = {k: record[k] for k in _ENDING if k in record}
+        with contextlib.suppress(OSError):
+            table.append_log(run.folder, [(run.save_error, table.UNENDED, ending)])
+
     def _save_problem(self, run: _Run) -> str | None:
         """The message of a failed write in `run`, if any (after every write emitted so far)."""
         return self._io.call(self._save_error, run)  # type: ignore[return-value]
@@ -1824,6 +1843,9 @@ class Runner:
                 )
             }
         )
+        folder = run.folder
+        assert folder is not None
+        writer.unended = functools.partial(self._unended, run)
         record = writer.close(
             state=state,
             ended=now_iso(),
@@ -1833,14 +1855,13 @@ class Runner:
             ran=not run.unstarted(),
             **({"problems": [dict(p) for p in run.problems]} if run.problems else {}),
         )
-        folder = run.folder
-        assert folder is not None
+        warnings = []
         try:
-            warnings = table.seal(folder, record)
+            warnings += table.seal(folder, record)
         except Exception as exc:  # the journal stays; the run's outcome does not change
-            warnings = [
+            warnings.append(
                 f"The points table could not be made: {exc}. The journal is kept."
-            ]
+            )
         if warnings:
             try:
                 table.append_log(folder, warnings)
@@ -2200,6 +2221,13 @@ class Runner:
                     result = replace(result, points=run.writer.points_written)
             except Exception as exc:
                 self._note(run, notes, f"could not close the record: {exc}")
+            if run.save_error is not None and result.state is not RunState.FAILED:
+                result = replace(
+                    result,
+                    state=RunState.FAILED,
+                    error=run.save_error,
+                    error_detail={"type": "RecordError", "message": run.save_error},
+                )
         finally:
             run.result = result
             self._record_closed(run)
@@ -2706,6 +2734,15 @@ def _core_version() -> str:
         return importlib.metadata.version("nanoapp-core")
     except importlib.metadata.PackageNotFoundError:
         return "unknown"
+
+
+# what the record says of a run's ending
+_ENDING = ("state", "ended", "source", "error", "error_code", "error_facts")
+_ENDING += ("ran", "problems")
+
+
+def _unended(exc: RecordError) -> str:
+    return f"The run's ending could not be written: {exc}. Its points are kept."
 
 
 def _unsaved(exc: RecordError) -> str:

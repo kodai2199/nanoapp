@@ -18,7 +18,8 @@ from nanoapp_core.plotmodel import say
 from nanoapp_core.store import resolved
 from nanoapp.bridges._text import analysis_name, every_text
 from nanoapp.bridges.finder import fold_words
-from nanoapp.bridges.runs.common import _WORD, _is_active, outcome_of
+from nanoapp.bridges.runs.common import _WORD, outcome_of
+from nanoapp_core.record import is_going
 from nanoapp.bridges.runs.wording import (
     Choices,
     _analysis_labels,
@@ -55,7 +56,7 @@ def _row(
     """The list row of one run; its parameters carry the experiment's declared labels
     (`declared`, see `_declared_labels`) when the experiment is found, else their names."""
     state = summary.state
-    if state == "running" and not _is_active(summary.folder, active):
+    if state == "running" and not is_going(summary.folder, active):
         outcome = "interrupted"  # left running by an app that ended: the core completes it on opening
     else:
         outcome = outcome_of(state)

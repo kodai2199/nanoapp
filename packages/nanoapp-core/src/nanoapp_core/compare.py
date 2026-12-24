@@ -21,6 +21,7 @@ from nanoapp_core.export import _no_numbers, write_table, free_path
 from nanoapp_core.names import folder_name, natural_key, plain_text
 from nanoapp_core.numbers import number_text
 from nanoapp_core import plotmodel
+from nanoapp_core.problems import Problem, sentence
 from nanoapp_core.plotmodel import (
     MAX_CURVES,
     LineSpec,
@@ -101,6 +102,8 @@ class Comparison:
     clashes: list[tuple[str, str, list[tuple[str, str, str]]]] = field(
         default_factory=list
     )
+    # one per note after those of `clashes`: a run that has no column of a plot
+    gaps: list[Problem] = field(default_factory=list)
     # plots not in every run, left out: (x, y, the declared title or None); one note for them all
     left_out: list[tuple[str, str, object]] = field(default_factory=list)
 
@@ -268,8 +271,10 @@ def legend(
     order = list(dict.fromkeys(name for found in per_run for name in found))
     differing = []
     for name in order:
-        values = [found[name][1] if name in found else None for found in per_run]
-        if not all(_same(values[0], v) for v in values[1:]):
+        pairs = [found[name][1:] if name in found else (None, "") for found in per_run]
+        first, unit = pairs[0]
+        # 5 V and 5 mV differ; where there is no value the unit says nothing
+        if not all(_same(first, v) and (v is None or u == unit) for v, u in pairs[1:]):
             differing.append(name)
     if not differing:
         return names
@@ -357,9 +362,10 @@ def compare(
     """The plots the runs share, each with one series per run: its points, the legend
     label, a colour from the palette in run order, and its direction segments.
 
-    The units are the first run's: another run's column in the same unit with another
-    prefix (``mA`` for ``A``) is converted. A plot whose columns are not the same quantity
-    in every run is left out, and `notes` says so. `Refused` when a run is still being
+    A column's unit is that of the first run that has it: another run's in the same unit
+    with another prefix (``mA`` for ``A``) is converted. A plot whose columns are not the
+    same quantity in every run is left out, and `notes` says so; so is a run that has no
+    column, from that curve alone. `Refused` when a run is still being
     recorded."""
     runs = list(runs)
     for run in runs:
@@ -368,20 +374,28 @@ def compare(
     labels = legend(runs, parameter_labels, shown, run_names)
     steps = _steps(runs, parameter_labels)
     tables = [run.table() for run in runs]
+    shown_names = list(run_names) if run_names else [_name(run) for run in runs]
     plots = []
     notes = []
     clashes = []
+    gaps: list[Problem] = []
     for plot in shared_plots(runs):
         spec = _line_spec(plot)
         assert spec is not None
         y, y2 = spec.ys[0], spec.options.y2
-        units = runs[0].units
-        clash = [
-            (name, units.get(name, ""), run.units.get(name, ""))
+        having = {
+            name: [r for r, t in zip(runs, tables) if name in t.schema.names]
             for name in (spec.x, y, *y2)
-            for run, table in zip(runs[1:], tables[1:])
-            if name in table.schema.names  # a missing column is said where it is read
-            if not same_unit(units.get(name, ""), run.units.get(name, ""))
+        }
+        units = {
+            name: found[0].units.get(name, "") if found else ""
+            for name, found in having.items()
+        }
+        clash = [
+            (name, units[name], run.units.get(name, ""))
+            for name, found in having.items()
+            for run in found
+            if not same_unit(units[name], run.units.get(name, ""))
         ]
         if clash:
             notes.append(_unit_note(spec.x, y, clash))
@@ -392,12 +406,22 @@ def compare(
         for column in (y, *y2):
             series = []
             for n, (run, table) in enumerate(zip(runs, tables)):
-                try:
-                    xs = _points(run, table, spec.x, units)
-                    ys = _points(run, table, column, units)
-                except ProblemValueError as error:  # a column that is text, or missing
-                    _no_numbers(column, spec.x, error.problem.facts["column"])
+                lacks = [c for c in (spec.x, column) if c not in table.schema.names]
+                if lacks:
+                    twin = shown_names.count(shown_names[n]) > 1  # the legend tells
+                    said = labels[n] if twin else shown_names[n]
+                    facts = {"run": said, "column": lacks[0]}
+                    gap = Problem("no-run-column", facts)
+                    if gap not in gaps:
+                        gaps.append(gap)
                     xs, ys = [], []
+                else:
+                    try:
+                        xs = _points(run, table, spec.x, units)
+                        ys = _points(run, table, column, units)
+                    except ProblemValueError as error:  # a column that is text
+                        _no_numbers(column, spec.x, error.problem.facts["column"])
+                        xs, ys = [], []
                 by_values = None
                 if spec.by is not None and spec.by in table.schema.names and xs:
                     by_values = table.column(spec.by).to_pylist()
@@ -428,12 +452,12 @@ def compare(
                 [units.get(name, "") for name in y2],
             )
         )
+    notes += [sentence(gap) for gap in gaps]
     left_out = unshared_plots(runs)
     if left_out:
-        notes.append(_left_out_note(left_out, runs))  # last: notes[n] is clashes[n]
+        notes.append(_left_out_note(left_out, runs))  # last: after clashes and gaps
         log.warning(notes[-1])
-    shown_names = list(run_names) if run_names else [_name(run) for run in runs]
-    return Comparison(shown_names, labels, plots, notes, clashes, left_out)
+    return Comparison(shown_names, labels, plots, notes, clashes, gaps, left_out)
 
 
 def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:

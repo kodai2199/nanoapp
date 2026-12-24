@@ -3,6 +3,7 @@ off-screen, the index given by an injected fetcher: nothing reaches the network.
 
 from __future__ import annotations
 
+import threading
 from datetime import date
 from typing import Any
 
@@ -122,3 +123,41 @@ def test_escape_closes_the_dialog(pages: Pages) -> None:
     app = _open_dialog(pages, lambda url: LIST)
     app.key(keys()[0].Key_Escape)
     app.wait_until(lambda: not open_state(app, "indexDialog"), "the dialog closing")
+
+
+def test_after_escape_the_focus_is_back_on_browse_even_while_the_list_is_read(
+    pages: Pages,
+) -> None:
+    Key = keys()[0]
+    go, asked = threading.Event(), []
+
+    def slow(url: str) -> str:
+        asked.append(url)
+        assert go.wait(60)
+        return LIST
+
+    app = pages.open()
+    app.bridges.plugins.fetch_index = slow
+    section(app, "plugins")
+    app.find("browseIndex").forceActiveFocus()
+
+    def open_and_leave() -> None:
+        app.key(Key.Key_Space)
+        app.wait_until(lambda: open_state(app, "indexDialog"), "the dialog")
+        app.settle()
+        app.key(Key.Key_Escape)
+        app.wait_until(
+            lambda: not app.find("indexDialog").property("visible"), "closed"
+        )
+        app.settle()
+        assert app.focus_name() == "browseIndex"
+
+    try:
+        open_and_leave()
+        until(lambda: asked, what="the read")
+        open_and_leave()  # a second press shows it again and starts no other read
+    finally:
+        go.set()
+    settled(app)
+    assert len(asked) == 1
+    open_and_leave()

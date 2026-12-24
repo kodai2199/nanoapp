@@ -182,13 +182,7 @@ def test_a_row_says_how_its_reading_goes(
     assert not page.busy
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="a throwaway trash by XDG")
-def test_a_users_plugin_goes_to_the_trash(
-    app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    data = tmp_path / "data"
-    data.mkdir()
-    monkeypatch.setenv("XDG_DATA_HOME", str(data))
+def test_a_users_plugin_goes_to_the_trash(app: App, trashed: list) -> None:
     app.start()
     page = app.made.plugins
     path = install(app, "iv-curve", "Mine")
@@ -207,7 +201,7 @@ def test_a_users_plugin_goes_to_the_trash(
     page.analysing = lambda name: False
     page.remove(str(path))
     until(lambda: not page.busy, what="removed")
-    assert (data / "Trash" / "files" / "mine" / "iv_curve.py").is_file()
+    assert [(moved / "iv_curve.py").is_file() for moved in trashed] == [True]
     assert not path.exists() and not item(app, "mine") and not item(app, "other")
     assert "mine" not in (app.context.folders.settings / "plugins.toml").read_text()
     assert app.made.authors.state(str(path)) == "reading"  # forgotten
@@ -297,7 +291,7 @@ def git_driver(tmp_path: Path) -> Path:
 
 
 def test_a_git_driver_prepared_or_updated_while_open_waits(
-    app: App, tmp_path: Path
+    app: App, tmp_path: Path, trashed: list
 ) -> None:
     repo = git_driver(tmp_path)
     app.start()
@@ -344,6 +338,7 @@ def test_a_new_plugin_takes_nothing_from_a_dead_record(app: App, record: str) ->
 def test_a_folder_nobody_reads_waits_for_prepare_again(app: App) -> None:
     app.start()
     page = app.made.plugins
+    until(lambda: app.made.authors.reader._begun, what="the folders of the start")
     hand = created("iv-curve", "Hand", app.plugins)  # put there by hand
     page.checkUpdates()  # reads the list again, and no folder
     until(lambda: not page.busy and item(app, "hand"), what="listed")

@@ -591,7 +591,7 @@ def point_launchers(root: Path) -> None:
 _ENVS_SCRIPT = """
 import subprocess, sys
 from nanoapp._shipped import envs_folder, shipped_plugins
-from nanoapp_core.environments import ensure, env_path, is_current, keep_outside
+from nanoapp_core.environments import STAMP, ensure, env_path, is_current, keep_outside
 
 uv, python = sys.argv[1], sys.argv[2]
 shipped = shipped_plugins()
@@ -600,6 +600,8 @@ for folder in sorted(p for p in shipped.iterdir() if (p / "pyproject.toml").is_f
     target = env_path(folder)
     target.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([uv, "venv", "--relocatable", "--python", python, str(target)], check=True)
+    # stamped for nothing yet: one with no stamp is taken for a cut-off build, and made anew
+    (target / STAMP).write_text("")
     ensure(folder.name, folder, uv=uv, python=python)
     assert is_current(folder), folder
     print("env", target.name)

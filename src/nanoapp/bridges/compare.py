@@ -14,7 +14,7 @@ from pathlib import Path
 
 from nanoapp_core import compare as core_compare
 from nanoapp_core.errors import Refused
-from nanoapp_core.problems import Problem
+from nanoapp_core.problems import Problem, words
 from nanoapp_core.datafolder import is_run, name_parts_of
 from nanoapp_core.record import RUN_FILE, RecordFormatError, read_record
 from nanoapp_core.store import read_json
@@ -182,10 +182,13 @@ class Compare(Bridge):
         """What the core left out of the figure, in sentences (plots it could not compare)."""
         found = getattr(self._comparison, "notes", None) or []
         facts = getattr(self._comparison, "clashes", None) or []
+        gaps = getattr(self._comparison, "gaps", None) or []
         notes = []
         left_out = getattr(self._comparison, "left_out", None) or []
         for n, note in enumerate(found):
             note_facts = facts[n] if n < len(facts) else None
+            if 0 <= n - len(facts) < len(gaps):  # in the window's language
+                note = words(gaps[n - len(facts)])[self._context.language]
             notes.append(
                 {
                     "text": str(note),

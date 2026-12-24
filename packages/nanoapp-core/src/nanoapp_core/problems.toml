@@ -954,6 +954,17 @@ some = "{value:short} {unit} is below the lowest value, {min:short} {unit}"
 none = "{value:short} è sotto il valore minimo, {min:short}"
 some = "{value:short} {unit} è sotto il valore minimo, {min:short} {unit}"
 
+[series-ambiguous]
+by = "decimal"
+
+[series-ambiguous.en]
+none = "“{value}” is not clear: write {list} for separate values; a thousands mark is not read"
+some = "“{value}” can be read two ways: write {decimal} for decimals, or {list} for separate values"
+
+[series-ambiguous.it]
+none = "“{value}” non è chiaro: scrivere {list} per valori separati; il separatore delle migliaia non viene letto"
+some = "“{value}” si può leggere in due modi: scrivere {decimal} per i decimali, oppure {list} per valori separati"
+
 [series-empty]
 en = "Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)"
 it = "Scrivere un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)"
@@ -1570,8 +1581,8 @@ none = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggi
 some = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names} (e {more} in più). Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo da {url}"
 
 [update-lost]
-en = "The new version could not be put in the plugin’s place: {detail}. The old folder is in the trash: restore it from there, then Update again."
-it = "Non si è potuta mettere la nuova versione al posto del plugin: {detail}. La vecchia cartella è nel cestino: ripristinarla da lì, poi Aggiorna di nuovo."
+en = "The new version could not be put in the plugin’s place: {detail}. The old folder is in the trash: restore it from there, open this page again, then Update again."
+it = "Non si è potuta mettere la nuova versione al posto del plugin: {detail}. La vecchia cartella è nel cestino: ripristinarla da lì, riaprire questa pagina, poi Aggiorna di nuovo."
 
 [added-folder]
 en = "This plugin is in a folder you added, so it is not removed. Use Forget: the folder stays as it is."

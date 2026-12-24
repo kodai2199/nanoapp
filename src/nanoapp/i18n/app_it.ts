@@ -4575,6 +4575,10 @@
         <translation>Aggiornato.</translation>
     </message>
     <message>
+        <source>There is no newer version of this plugin.</source>
+        <translation>Non c’è una versione più recente di questo plugin.</translation>
+    </message>
+    <message>
         <source>The plugin is out of the list. Its folder is in the trash.</source>
         <translation>Il plugin non è più nell’elenco. La sua cartella è nel cestino.</translation>
     </message>

@@ -255,3 +255,21 @@ def test_a_run_still_recording_is_refused_with_the_core_code_and_the_run(
     path.write_text(json.dumps(record), encoding="utf-8")
     refused, _ = opened(bridge, live, compare_run(one.project / "b", "B"))
     assert refused == [("compare", "still-recording", {"run": "Live"})]
+
+
+def test_a_run_without_a_plots_column_is_said_in_the_windows_language(
+    compare, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bridge, one = compare
+    folders = two(one)
+    for folder in folders:
+        record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        record["plots"].append({"x": "vg", "y": "other"})
+        (folder / "run.json").write_text(json.dumps(record), encoding="utf-8")
+    refused, _ = opened(bridge, *folders)
+    assert refused == []
+    monkeypatch.setattr(type(bridge._context), "language", "it")
+    assert [note["text"] for note in bridge.notes] == [
+        "“A” non ha la colonna “other”.",
+        "“B” non ha la colonna “other”.",
+    ]

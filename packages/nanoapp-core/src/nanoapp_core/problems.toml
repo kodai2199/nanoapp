@@ -954,11 +954,11 @@ some = "{value:short} {unit} è sotto il valore minimo, {min:short} {unit}"
 by = "decimal"
 
 [series-ambiguous.en]
-none = "“{value}” is not clear: write {list} for separate values"
+none = "“{value}” is not clear: write {list} for separate values; a thousands mark is not read"
 some = "“{value}” can be read two ways: write {decimal} for decimals, or {list} for separate values"
 
 [series-ambiguous.it]
-none = "“{value}” non è chiaro: scrivere {list} per valori separati"
+none = "“{value}” non è chiaro: scrivere {list} per valori separati; il separatore delle migliaia non viene letto"
 some = "“{value}” si può leggere in due modi: scrivere {decimal} per i decimali, oppure {list} per valori separati"
 
 [series-empty]

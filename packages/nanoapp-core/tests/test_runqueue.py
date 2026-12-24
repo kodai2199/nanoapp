@@ -110,6 +110,7 @@ def test_a_series_that_cannot_be_read_is_a_problem(made, text, code):
         ("0,1, 0,5", "0.1; 0.5", "0; 1; 0; 5"),
         ("1,2, 3", "1.2; 3", "1; 2; 3"),
         ("1.000,5", None, "1.000; 5"),  # a thousand and a half in Italian, or a list
+        ("1,000,000", None, "1; 000; 000"),  # a million
     ],
 )
 def test_a_series_never_guesses_what_a_comma_means(made, text, decimal, listed):

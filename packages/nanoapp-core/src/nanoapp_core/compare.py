@@ -408,7 +408,9 @@ def compare(
             for n, (run, table) in enumerate(zip(runs, tables)):
                 lacks = [c for c in (spec.x, column) if c not in table.schema.names]
                 if lacks:
-                    facts = {"run": shown_names[n], "column": lacks[0]}
+                    twin = shown_names.count(shown_names[n]) > 1  # the legend tells
+                    said = labels[n] if twin else shown_names[n]
+                    facts = {"run": said, "column": lacks[0]}
                     gap = Problem("no-run-column", facts)
                     if gap not in gaps:
                         gaps.append(gap)

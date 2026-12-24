@@ -97,7 +97,7 @@ def test_the_interpreter_and_the_stamp_follow_the_environment(tmp_path: Path) ->
     interpreter.parent.mkdir(parents=True, exist_ok=True)
     interpreter.write_text("", encoding="utf-8")
     assert not is_current(folder)
-    (where / environments._STAMP).write_text(
+    (where / environments.STAMP).write_text(
         environments.needs(folder), encoding="utf-8"
     )
     assert is_current(folder) and is_ready("plug", folder)
@@ -423,7 +423,7 @@ def test_a_cut_off_environment_of_ours_is_deleted_and_built_again(
     env = env_path(folder)
     (info,) = env.rglob("thing*.dist-info")
     shutil.rmtree(info.parent / "thing")  # METADATA there, the package's files not
-    (env / environments._STAMP).unlink()
+    (env / environments.STAMP).unlink()
     half = env / "half"
     half.write_text("", encoding="utf-8")
 
@@ -437,3 +437,40 @@ def test_a_cut_off_environment_of_ours_is_deleted_and_built_again(
     build("plug", folder)
     assert not half.exists() and is_current(folder)
     assert version_in(python) == "1.0.0"
+
+
+@needs_uv
+def test_an_environment_another_app_holds_is_waited_for_and_left_whole(
+    tmp_path: Path,
+) -> None:
+    folder = plugin_under(tmp_path / "app")
+    keep_outside(tmp_path / "app", tmp_path / "envs")
+    target = env_path(folder)
+    target.mkdir(parents=True)
+    (target / "being-built").write_text("", encoding="utf-8")
+    fd = environments.lock_file(target.with_name(target.name + ".lock"))
+    assert fd is not None
+    try:
+        with pytest.raises(environments.EnvironmentProblem, match="timed out"):
+            ensure("plug", folder, python=sys.executable, offline=True, timeout=0.2)
+        assert (target / "being-built").is_file()
+    finally:
+        environments.unlock(fd)
+    build("plug", folder)
+    assert is_current(folder) and not (target / "being-built").exists()
+
+
+@needs_uv
+def test_an_older_environment_another_app_builds_is_not_deleted(tmp_path: Path) -> None:
+    folder = plugin_under(tmp_path / "app")
+    keep_outside(tmp_path / "app", tmp_path / "envs")
+    held, older = (tmp_path / "envs" / f"plug-{n * 12}" for n in "ab")
+    held.mkdir(parents=True)
+    older.mkdir()
+    fd = environments.lock_file(held.with_name(held.name + ".lock"))
+    assert fd is not None
+    try:
+        build("plug", folder)
+    finally:
+        environments.unlock(fd)
+    assert held.is_dir() and not older.exists()

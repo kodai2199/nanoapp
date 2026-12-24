@@ -453,3 +453,16 @@ def test_a_column_one_run_lacks_is_said_and_the_others_are_drawn(
     assert result.notes == [f"“run 1” has no column “{c}”." for c in ("ids", "ig")]
     assert [p.y_unit for p in result.plots] == ["A", "A"]
     assert [sorted(len(s.x) for s in p.series) for p in result.plots] == [[0, 3]] * 2
+
+
+def test_of_two_runs_with_one_name_the_legend_tells_which_lacks_a_column(
+    tmp_path: Path,
+) -> None:
+    points = [{"vds": n, "vg": v} for n in (0.5,) for v in (0.0, 1.0)]
+    runs = [
+        make(tmp_path / "a", name="a"),
+        make(tmp_path / "b", name="b", columns=COLUMNS[:2], points=points),
+    ]
+    result = compare(runs, run_names=["same", "same"])
+    label = result.legend[1]
+    assert label != "same" and result.notes[0] == f"“{label}” has no column “ids”."

@@ -162,14 +162,15 @@ def add_git(
                 raise SourceError("plugin-name-taken", name)
             claim(dest)
             source = Source("git", dest, url, ref)
-            before = read(settings)
+            before = [one for one in read(settings) if one.path == dest]
             # the record first: a clone moved into place by an app then killed, with no
             # record, would be listed as the user's own plugin
-            _write(settings, [*_but(before, dest), source])
+            _write(settings, [*_but(read(settings), dest), source])
             try:
                 rename(clone, dest)  # never into a folder that appeared since the check
             except OSError as error:
-                _write(settings, before)
+                if not (dest / ".git").exists():  # else another app added it: on record
+                    _write(settings, [*_but(read(settings), dest), *before])
                 if dest.exists():
                     raise SourceError("exists", f"{dest} already exists.") from error
                 raise

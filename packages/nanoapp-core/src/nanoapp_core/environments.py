@@ -28,7 +28,7 @@ from nanoapp_sdk.problem import Problem
 
 log = logging.getLogger(__name__)
 
-_STAMP = "nanoapp-stamp"
+STAMP = "nanoapp-stamp"
 _TAIL_LINES = 10
 _POLL = 0.1  # how often a running uv is checked for `stop` and for the time limit
 _TERMINATE_WAIT = 2.0
@@ -410,7 +410,7 @@ def is_current(folder: Path) -> bool:
     if not _interpreter(env).exists():
         return False
     try:
-        return (env / _STAMP).read_text(encoding="utf-8").strip() == wanted
+        return (env / STAMP).read_text(encoding="utf-8").strip() == wanted
     except OSError:
         return False
 
@@ -696,7 +696,7 @@ def prepare(
                     raise
                 if fits() != before:
                     raise ChangedMeanwhile(plugin)
-                (target / _STAMP).write_text(wanted, encoding="utf-8")
+                (target / STAMP).write_text(wanted, encoding="utf-8")
             return _interpreter(target)
 
 
@@ -780,7 +780,7 @@ def _ensure(
         flags = ["--inexact"]
         if outside:
             _drop_unstamped(plugin, target)
-        elif target.is_dir() and not (target / _STAMP).exists():
+        elif target.is_dir() and not (target / STAMP).exists():
             # theirs, so not deleted: what a cut-off build left is installed again
             flags.append("--reinstall")
         again = "--reinstall" in flags
@@ -800,7 +800,7 @@ def _ensure(
             sync(False)
         wanted = needs(folder)
         if wanted is not None:
-            (target / _STAMP).write_text(wanted, encoding="utf-8")
+            (target / STAMP).write_text(wanted, encoding="utf-8")
     if outside:
         _remove_older(target)
     return _interpreter(target)
@@ -809,7 +809,7 @@ def _ensure(
 def _drop_unstamped(plugin: str, target: Path) -> None:
     """Delete the environment `target` of ours when it has no stamp: its build was cut off, and
     uv would take a half-installed package as installed. Refused when a file stays (held open)."""
-    if (target / _STAMP).exists() or not target.exists():
+    if (target / STAMP).exists() or not target.exists():
         return
     shutil.rmtree(target, onexc=make_writable)
     if target.exists():
@@ -855,7 +855,7 @@ def _sync(
     if stop is not None and stop.is_set():
         raise _cancelled(plugin)
     # A half-built environment must not look current.
-    (target / _STAMP).unlink(missing_ok=True)
+    (target / STAMP).unlink(missing_ok=True)
     _uv(plugin, command, project, env, timeout, stop, progress, held)
 
 
@@ -929,12 +929,16 @@ def _remove_older(target: Path) -> None:
         return
     for other in siblings:
         if other != target and older.fullmatch(other.name) and other.is_dir():
+            fd = lock_file(other.with_name(other.name + ".lock"))
+            if fd is None:  # another app is building it
+                continue
             # the stamp first: an environment that is half deleted must never look current
             try:
-                (other / _STAMP).unlink(missing_ok=True)
+                (other / STAMP).unlink(missing_ok=True)
             except OSError:
                 pass
             shutil.rmtree(other, onexc=make_writable)
+            unlock(fd)
 
 
 def make_writable(function, path, error) -> None:

@@ -135,7 +135,7 @@ def convert(
     Exactly one of them is None. A float comes back as a float, a file as a `File`.
     `form=True` is what a form or the command line gives: number text is read by
     `parse_number`, a whole float stands for an int, blank text in an optional number
-    is None; otherwise a value must already
+    is None (the command line refuses it before); otherwise a value must already
     have the type (an int is no float's text, a float no int). Problems: `empty`,
     `not-a-number`, `not-an-integer`, `below-min` (`min`, `unit`), `above-max` (`max`,
     `unit`), `not-a-choice` (`choices`), `wrong-type` (`type`), and for a file

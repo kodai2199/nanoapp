@@ -447,10 +447,11 @@ def test_a_plugin_changed_behind_an_open_form_is_cured_by_opening_it_again(
         until(lambda: refused, timeout=60, what="the refusal")
         assert refused[0][:2] == ("start", "form-outdated")
     else:
+        refused = collect_refusals(queue.refusedProblem)
         queue.add()
-        until(lambda: queue.waiting == 1, what="waiting")
-        queue.run()
-        until(lambda: queue.held, timeout=60, what="held")
+        until(lambda: refused, timeout=60, what="the refusal")
+        assert refused[0][:2] == ("add", "form-outdated")
+        assert queue.waiting == 0
     assert not any(ran)  # None: nothing began
 
     page.rs.experiments.open(REF)

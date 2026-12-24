@@ -175,7 +175,6 @@ class RunQueue:
         self._control = control
         self._on_change = on_change
         # by experiment and copy
-        self._specs: dict[tuple, Described] = {}
         self._series_ids: set[str] = set()  # the ids this queue gave, one per series
         self._settling: Problem | None = None  # a step waits for the temperature
         self._wake = threading.Event()  # a Stop, a clear or a close ends that wait now
@@ -445,9 +444,9 @@ class RunQueue:
                     built.append(replace(each, series={**block, "settle": wait}))
                 else:
                     built.append(replace(each, series=block))
-        for i, each in enumerate(built):
-            try:  # all checked before any is confirmed; the offers rescanned once
-                self._accept(each, fresh=i == 0)
+        for each in built:
+            try:  # all checked before any is confirmed
+                self._accept(each)
             except RunRefused as error:
                 raise RunRefused(
                     f"The series cannot be added: {parameter} = "
@@ -485,7 +484,7 @@ class RunQueue:
         self._series_ids.add(found)
         return found
 
-    def _accept(self, request: Request, *, fresh: bool = True) -> None:
+    def _accept(self, request: Request) -> None:
         _, problems, blockers = self._control.check(request)
         unknown = tuple(b for b in blockers if b.code == "unknown-experiment")
         if problems or unknown:
@@ -496,7 +495,6 @@ class RunQueue:
                 unknown,
                 problems,
             )
-        self._spec_of(request, fresh=fresh)
 
     def _confirm(self, request: Request) -> tuple:
         """The lines `RunControl.confirm` gives for `request`, asked once; () without asking
@@ -559,7 +557,7 @@ class RunQueue:
         setting is unknown, the pick is not made, or its `when` does not hold in the request as
         it stands."""
         role, index, setting = _SETTING.match(target).groups()
-        found = request.described or self._block(request)
+        found = self._spec_of(request)
         decl = None
         if found is not None:
             decl = next((r for r in found.roles if r.name == role), None)
@@ -906,9 +904,7 @@ class RunQueue:
     def _entry(self, item: Item, before: Request | None) -> QueueEntry:
         if item.kind == "hold":
             return QueueEntry(item.id, None, "", (), "hold")
-        found = item.request.described or self._specs.get(
-            (item.ref, item.request.copy), Described(item.ref, (), ())
-        )
+        found = item.request.described or Described(item.ref, (), ())
         return QueueEntry(
             item.id,
             item.request,
@@ -924,27 +920,20 @@ class RunQueue:
         )
 
     def _block(self, request: Request):
-        """The manifest block of the experiment `request` asks for, in its copy; None when
-        unknown or the control has none."""
+        """The manifest block of the experiment `request` asks for; None when unknown or the
+        control has none."""
         look = getattr(self._control, "spec", None)
-        if look is None:
-            return None
-        if request.copy is None:
-            return look(request.experiment)
-        return look(request.experiment, request.copy)
+        return None if look is None else look(request.experiment)
 
     def _decls(self, request: Request) -> dict:
         """The experiment's roles by name (for the units of settings); {} when unknown."""
-        try:
-            found = request.described or self._block(request)
-            return {r.name: r for r in found.roles} if found else {}
-        except Exception:
-            return {}
+        found = request.described
+        return {r.name: r for r in found.roles} if found else {}
 
     def _stamped(self, request: Request) -> Request:
-        """`request` with the description its numbers were typed under, kept by a run with no
-        copy from the moment it is added: whatever the plugin says later."""
-        if request.copy is not None or request.described is not None:
+        """`request` with the description its numbers were typed under, kept from the moment
+        it is added: whatever the plugin says later."""
+        if request.described is not None:
             return request
         return replace(request, described=self._read(request))
 
@@ -952,37 +941,20 @@ class RunQueue:
         """A number the run carries would be read under another name, type or unit now."""
         then = request.described
         now = self._read(request) if then else None
-        if then is None or now is None:  # a copy, or gone: the check's blockers say it
+        if then is None or now is None:  # gone: the check's blockers say it
             return False
         return then.moved(request, now.parameters, now.roles)
 
     def _read(self, request: Request) -> Described | None:
-        """The experiment of `request` now: its copy's manifest, else the control's offer."""
+        """The experiment of `request` as its plugin declares it now."""
         block = self._block(request)
-        if request.copy is None:
-            for offer in self._control.offers():
-                if offer.ref == request.experiment and offer.problem is None:
-                    return Described(
-                        offer.name,
-                        offer.parameters,
-                        offer.in_name,
-                        block.roles if block else (),
-                    )
-            return None
         if block is None:
             return None
         return Described(block.name, block.parameters, block.in_name, block.roles)
 
-    def _spec_of(self, request: Request, *, fresh: bool = False) -> Described | None:
-        """What `request` was added under, else what its experiment says (looked at once
-        per add, not on every view)."""
-        if request.described is not None:
-            return request.described
-        key = (request.experiment, request.copy)
-        if fresh or key not in self._specs:
-            if (found := self._read(request)) is not None:
-                self._specs[key] = found
-        return self._specs.get(key)
+    def _spec_of(self, request: Request) -> Described | None:
+        """What `request` was typed under; for one not added yet, what is declared now."""
+        return request.described or self._read(request)
 
     def _changed(self) -> None:
         if self._on_change is None:

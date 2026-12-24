@@ -200,7 +200,7 @@ def test_a_waiting_run_of_a_replaced_plugin(app, station, queued, tmp_path, unit
     b = station(tmp_path / "mine")
     queue = queued(b)
     queue.add(request(b.offer(), start=2))
-    author.save({"exp.py": code(20, "second", unit=unit)})
+    author.save({"exp.py": code(20, unit=unit)})  # the same summary
     queue.run()
     if unit == "V":
         assert row(b.results(1)[0])[0] == 22.0

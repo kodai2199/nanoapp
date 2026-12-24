@@ -87,11 +87,19 @@ class FakeControl:
         self.raises = None
         self.hold_start = None  # an Event `start` waits for
         self.in_start = threading.Event()
-        self.offer_calls = 0
 
     def offers(self):
-        self.offer_calls += 1
         return [offer(SWEEP), offer(OTHER)]
+
+    def spec(self, ref):
+        if ref not in PARAMETERS:
+            return None
+        return SimpleNamespace(
+            name=TITLES[ref],
+            parameters=PARAMETERS[ref],
+            in_name=IN_NAME[ref],
+            roles=(),
+        )
 
     def check(self, request):
         if request.experiment not in PARAMETERS:

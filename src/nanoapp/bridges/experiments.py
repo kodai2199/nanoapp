@@ -559,6 +559,9 @@ class Experiments(Bridge):
             raise Refused(Problem("plugin-damaged", {"experiment": ref}))
         if self.on_open is not None:
             self.on_open(offer)
+        # opening is what cures "form-outdated": a folder changed on disk is read again, and
+        # a form made from the old one is dropped when the new offers come
+        self._recompute()
 
     @action("open", str)
     def open(self, ref: str) -> None:
@@ -580,8 +583,9 @@ class Experiments(Bridge):
         offer = self._found.get(ref)
         if offer is not None and self._authors is not None:
             home = _home(offer.folder)
-            if copies.shown(home) is not None:  # an author's: read it again
-                self._authors.again(str(home))
+            found = copies.shown(home)
+            if found is not None and found.copy is None:  # an author's, not loaded yet
+                self._authors.read(str(home))
                 return
         if offer is None or offer.problem:
             raise Refused(Problem("unknown-experiment", {"experiment": ref}))

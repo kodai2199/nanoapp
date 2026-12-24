@@ -37,6 +37,7 @@ class RunStart:
         request: Callable[[], Request | None],
         spec: Callable[[], Any],
         offer: Callable[[], Any],
+        unlisted: Callable[[], Problem | None],
         view: Callable[[], Any],
         launch: Callable[..., None],
         refused: Callable[[str, dict[str, Any]], None],
@@ -58,6 +59,7 @@ class RunStart:
         self._request = request
         self._spec = spec
         self._offer = offer
+        self._unlisted = unlisted
         self._view = view
         self._launch = launch
         self._refused = refused
@@ -106,9 +108,9 @@ class RunStart:
             raise Refused(Problem("queue-on"))
         if self.going:
             raise Refused(Problem("run-active"))
-        offer = self._offer()
-        if offer is not None and offer.newer is not None:
-            raise Refused(offer.newer)
+        unlisted = self._unlisted()
+        if unlisted is not None:
+            raise Refused(unlisted)
         if self._check.owed():  # a file's hook has not answered
             raise Refused(Problem("checks-running"))
         changing = self._hub.changing_for(request)

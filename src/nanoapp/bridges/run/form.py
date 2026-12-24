@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -13,8 +12,7 @@ from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, keep_typed
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec
-from nanoapp_core.plotmodel import say
-from nanoapp_core.problems import LANGUAGES, Problem
+from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import Described, Request
 from PySide6.QtCore import QObject
 
@@ -24,8 +22,6 @@ from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run.fields import (
     _decls,
     _defaults,
-    _defaults_of,
-    copy_spec,
     _experiment_map,
     _Form,
     _kind,
@@ -138,6 +134,8 @@ class RunForm:
         self._drop_confirm = drop_confirm
         self.forms: dict[str, _Form] = {}
         self.offer: Offer | None = None
+        # why the form on show has no offer in the list any more: no Start until it has one
+        self.unlisted: Problem | None = None
         self.wanted: tuple[str, Mapping] | None = None
         self.since_run = (
             False  # the form is as the last run left it: notes go to its record
@@ -220,8 +218,8 @@ class RunForm:
         self._set(nextWas=self._was)
 
     def close_copy(self) -> None:
-        """The form goes back as it was, then follows the plugin like any form not on show:
-        no value is put back by name."""
+        """The form goes back as it was, unless its plugin was replaced meanwhile (then it
+        is made anew, like any form)."""
         if self._kept is None:
             return
         (ref, kept), self._kept = self._kept, None
@@ -233,11 +231,14 @@ class RunForm:
         self.files.stale(ref, *(s.name for s in edited.specs if _kind(s) == "file"))
         self.forms[ref] = kept
         offer = self._experiments.offer(ref)
-        if offer is None and self.offer is not None and self.offer.ref == ref:
-            offer = self.offer  # in no list, but the form on show still follows it
+        on_show = self.offer is not None and self.offer.ref == ref
+        if offer is None and on_show:
+            offer = self.offer  # in no list, but it is what the page was made from
         if offer is not None:
-            self._follow(offer, kept)
-        if self.offer is not None and self.offer.ref == ref:
+            form, new = self._form_for(offer)
+            if new:
+                self._read_last(offer, form)
+        if on_show:
             self.show()
 
     def shaped(self, changes: dict[str, Any]) -> dict[str, Any]:
@@ -261,55 +262,33 @@ class RunForm:
         if self.offer is None or self.offer.ref != offer.ref:
             # the last experiment's name goes until this form's check answers
             self._set(folderName="")
-        self.offer = offer
+        self.offer, self.unlisted = offer, None
         self._sync_shown()
-        form = self.forms.get(offer.ref)
-        if form is None:
-            form = self._new(offer)
-            self.forms[offer.ref] = form
+        form, new = self._form_for(offer)
+        if new:
             self._read_last(offer, form)
-        self._follow(offer, form)
         self.show()
 
-    def _new(self, offer: Offer) -> _Form:
+    def _form_for(self, offer: Offer) -> tuple[_Form, bool]:
+        """The form of `offer`, and whether it is new. A form made for another folder or
+        other fields of the plugin is dropped: no number in it is read as what the fields
+        are now. The words typed stay."""
+        form = self.forms.get(offer.ref)
         decls = _decls(offer, self._spec(offer))
-        return _Form(_defaults(offer), offer.parameters, decls, offer.copy)
-
-    def _follow(self, offer: Offer, form: _Form) -> bool:
-        """The description moved since the form's values were typed: keep what still means
-        the same. True when it did."""
-        specs, decls = offer.parameters, _decls(offer, self._spec(offer))
-        if (form.specs, form.decls, form.copy) == (specs, decls, offer.copy):
-            return False
-        kept = keep_typed(form.specs, specs, form.values)
-        gone = [s.name for s in form.specs if s.name not in kept]
-        self.files.stale(offer.ref, *gone)
-        if gone and self._kept is not None and self._kept[0] == offer.ref:
-            self._was = {k: v for k, v in self._was.items() if k not in gone}
-            self._set(nextWas=self._was)
-        if gone:
-            form.forget_files(*gone)
-        if form.copy != offer.copy:  # another code's hook answers again
-            # the old choices may be in another unit; an empty answer is still "read before"
-            form.answers = {name: {} for name in form.answers}
-        form.values = {**_defaults(offer), **kept}
-        # nothing held for a role that is gone, or is now another kind, can be set right
-        same = {(d.name, d.kind) for d in decls}
-        for stale in {d.name for d in form.decls if (d.name, d.kind) not in same}:
-            (form.picks or {}).pop(stale, None)
-            form.dropped.pop(stale, None)
-        old = {d.name: d.settings for d in form.decls}
-        new = {d.name: d.settings for d in decls}
-        for role, picks in (form.picks or {}).items():
-            settings = new.get(role, ())
-            for pick in picks:
-                pick.settings = {
-                    **_defaults_of(settings),
-                    **keep_typed(old.get(role, ()), settings, pick.settings),
-                }
-        form.specs, form.decls, form.copy = specs, decls, offer.copy
-        form.check_notes, form.error = {}, None
-        return True
+        of = (offer.folder, offer.parameters, decls)
+        if form is not None and (form.folder, form.specs, form.decls) == of:
+            return form, False
+        new = _Form(_defaults(offer), offer.parameters, decls, offer.folder)
+        if form is not None:
+            new.name, new.sample, new.notes = form.name, form.sample, form.notes
+            self.files.stale(
+                offer.ref, *(s.name for s in form.specs if _kind(s) == "file")
+            )
+            if self._kept is not None and self._kept[0] == offer.ref:
+                self._was = {}
+                self._set(nextWas={})
+        self.forms[offer.ref] = new
+        return new, True
 
     def _read_last(self, offer: Offer, form: _Form) -> None:
         user = self._shell.current_user()
@@ -491,14 +470,12 @@ class RunForm:
 
     def use(self, offer: Offer, record: Mapping) -> None:
         self._not_locked(offer.ref)
-        form = self.forms.get(offer.ref) or self._new(offer)
-        self._follow(offer, form)
+        form, _ = self._form_for(offer)
         form.read = True
         form.touched = True
         self._take(offer, form, record.get("values") or {}, record.get("units") or {})
         form.sample = str(record.get("sample") or "")
-        self.forms[offer.ref] = form
-        self.offer = offer
+        self.offer, self.unlisted = offer, None
         if roles := record.get(
             "picks"
         ):  # the old run's picks, put back as a request's are
@@ -545,9 +522,11 @@ class RunForm:
             fresh = self._experiments.offer(offer.ref)
             if fresh is None:
                 self._gone(offer)
-            else:  # its manifest may have moved with the offer not
-                self.offer = fresh
-                if self._follow(fresh, self.form):
+            else:
+                self.offer, self.unlisted = fresh, None
+                form, new = self._form_for(fresh)
+                if new:
+                    self._read_last(fresh, form)
                     self.show()
                 else:
                     self.refresh_roles()
@@ -557,21 +536,17 @@ class RunForm:
     def _gone(self, offer: Offer) -> None:
         """The offer is not listed: close the form when its experiment left a plugin that
         reads well; a plugin that cannot be read keeps it, with Start off."""
+        gone = Problem("unknown-experiment", {"experiment": offer.ref})
         # a failed read is over too, but lists nothing
         if not (self._experiments.listed and self._open_control()):
-            unread = Problem("unknown-experiment", {"experiment": offer.ref})
-            self.offer = replace(offer, newer=unread)  # no Start until a list has it
+            self.unlisted = gone  # until a list has it
             return
         broken = self._experiments.offer(offer.plugin)
         if broken is not None and broken.problem is not None:
-            self.offer = replace(offer, newer=broken.problem)
+            self.unlisted = broken.problem
             return
-        name = {
-            language: say(offer.name, language) or offer.ref for language in LANGUAGES
-        }
-        gone = Problem("experiment-gone", {"name": name})
         if self._running(offer.ref):  # its run goes: the page keeps its Stop
-            self.offer = replace(offer, newer=gone)
+            self.unlisted = gone
             return
         self.forms.pop(offer.ref, None)
         self.offer = None
@@ -609,10 +584,7 @@ class RunForm:
             form.notes,
             roles=self.picks.roles_of(form),
             confirmation=tuple(confirmation),
-            copy=offer.copy,
-            described=None
-            if offer.copy
-            else Described(offer.name, form.specs, offer.in_name, form.decls),
+            described=Described(offer.name, form.specs, offer.in_name, form.decls),
         )
 
     def refresh_roles(self) -> None:
@@ -637,10 +609,8 @@ class RunForm:
         offer = self._experiments.offer(request.experiment)
         if offer is None:
             return Problem("unknown-experiment", {"experiment": request.experiment})
-        form = self.forms.get(offer.ref) or self._new(offer)
-        self._follow(offer, form)
-        # the request's values were typed under its copy, or under what it was added under
-        ran = copy_spec(request.copy, offer.ref) if request.copy else request.described
+        form, _ = self._form_for(offer)
+        ran = request.described  # what the request's values were typed under
         old = ran.parameters if ran else ()
         kept = keep_typed(old, offer.parameters, request.values)
         known = {s.name: s for s in offer.parameters}
@@ -664,8 +634,7 @@ class RunForm:
                 form.file_problems.pop(name, None)
         form.name, form.sample, form.notes = request.name, request.sample, request.notes
         form.touched = form.read = True
-        self.forms[offer.ref] = form
-        self.offer = offer
+        self.offer, self.unlisted = offer, None
         then = {d.name: d.settings for d in (ran.roles if ran else ())}
         self.picks.put_back(offer, form, request.roles, then)
         self.since_run = False
@@ -679,8 +648,11 @@ class RunForm:
             return
         last, sample = outcome
         offer = self._experiments.offer(ref) or self.offer
+        if offer is not None and offer.ref == ref:
+            form, new = self._form_for(offer)
+            if new:  # replaced while this read: it reads again for the new form
+                return self._read_last(offer, form)
         if last and offer is not None and offer.ref == ref:
-            self._follow(offer, form)
             self._take(
                 offer,
                 form,

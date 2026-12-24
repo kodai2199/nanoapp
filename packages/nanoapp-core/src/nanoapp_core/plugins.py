@@ -100,7 +100,7 @@ class Plugin:
     `environment_problem`). ``notes`` are not warnings: nothing is wrong with the plugin, a
     suggestion or a text just goes unused (``plugin-missing``, ``analysis-missing``,
     ``language``). Of an author's plugin `folder` is the copy and `home` the author's folder,
-    `code` the copy's hash and `newer` why the newest save is not shown."""
+    `code` the copy's hash."""
 
     name: str
     version: str
@@ -115,7 +115,6 @@ class Plugin:
     ] = ()  # what `find` found out about the suggested analyses
     home: Path | None = None
     code: str = ""
-    newer: Problem | None = None
 
     @property
     def analyses(self) -> tuple[AnalysisSpec, ...]:
@@ -209,11 +208,10 @@ def at(copy: Path) -> Plugin:
 
 
 def find_experiment(
-    folders: Iterable[Path], ref: str, copy: Path | None = None
+    folders: Iterable[Path], ref: str
 ) -> tuple[Plugin, PluginEntry] | None:
-    """`(plugin, entry)` of the experiment `plugin:ref`, or None. With `copy`, only the
-    plugin of that copy is asked."""
-    for plugin in find(folders) if copy is None else [at(copy)]:
+    """`(plugin, entry)` of the experiment `plugin:ref`, or None."""
+    for plugin in find(folders):
         if plugin.problem is not None:
             continue
         for entry in plugin.entries:
@@ -378,11 +376,8 @@ def _used(folder: Path, system: str) -> Plugin | None:
     found = copies.shown(folder)
     if found is None:
         return _cached(folder, system)
-    if found.copy is not None:  # the good copy stays, whatever the folder holds now
-        return dataclasses.replace(
-            _cached(found.copy.folder, system) or at(found.copy.folder),
-            newer=found.problem,
-        )
+    if found.copy is not None:
+        return _cached(found.copy.folder, system) or at(found.copy.folder)
     plain = _cached(folder, system)
     return plain and dataclasses.replace(
         plain,

@@ -40,7 +40,8 @@ __all__ = [
 # the order the window shows reasons in: the first one of a list is the one it says
 _ORDER = (
     "run-active",
-    "plugin-reading",
+    "form-outdated",
+    "driver-replaced",
     "not-safe",
     "preparing",
     "missing-role",
@@ -79,8 +80,6 @@ class Offer:
     in_name: tuple[str, ...]
     blockers: tuple[Problem, ...]
     problem: Problem | None = None
-    copy: Path | None = None  # of an author's plugin: what a request for it carries
-    newer: Problem | None = None  # also in `blockers`: the newest save is not shown
     # column name -> the label people read, as written (a text or one per language); only those
     # that have one
     column_labels: Mapping[str, str | Mapping[str, str]] = field(default_factory=dict)
@@ -154,9 +153,6 @@ def offers(
             )
             continue
         check = prepared or _is_ready(plugin)
-        # a driver's newer save waits for the instruments, and their banner says so
-        drives = any(entry.kind == "driver" for entry in plugin.entries)
-        newer = () if plugin.newer is None or drives else (plugin.newer,)
         for entry in plugin.entries:
             if entry.kind != "experiment":
                 continue
@@ -184,9 +180,7 @@ def offers(
                     columns={c.name: c.unit for c in spec.columns},
                     plots=spec.plots,
                     in_name=spec.in_name,
-                    blockers=(*newer, *blocked),
-                    newer=newer[0] if newer else None,
-                    copy=plugin.folder if plugin.code else None,
+                    blockers=blocked,
                     column_labels={c.name: c.label for c in spec.columns if c.label},
                     kind_labels=labels,
                 )

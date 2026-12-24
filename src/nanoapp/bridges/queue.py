@@ -16,7 +16,6 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Any
 
-from nanoapp_core import copies
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runqueue import MAX_SERIES, TEMPERATURE
@@ -34,7 +33,6 @@ from nanoapp.bridges.run.fields import (
     _parameter,
     _role_map,
     _text,
-    copy_spec,
 )
 from nanoapp.bridges.shell import Shell
 
@@ -54,13 +52,6 @@ UNEXPECTED = ""  # the key under which the core puts an error it did not expect
 
 def _no() -> bool:
     return False
-
-
-def _edited(copy: Any) -> bool:
-    """The run's copy is not the one its plugin shows now."""
-    ran = copies.copy_of(copy) if copy is not None else None
-    now = copies.shown(ran.home) if ran is not None else None
-    return now is not None and now.copy is not None and now.copy.folder != copy
 
 
 def _held(held: Problem | None, language: str = "en") -> dict[str, Any]:
@@ -331,7 +322,6 @@ class Queue(Bridge):
                 "title": "",
                 "experiment": "",
                 "differs": [],
-                "edited": False,
                 "confirmation": [],
                 "next": False,
             }
@@ -367,7 +357,6 @@ class Queue(Bridge):
                 if isinstance(value, str | int | float | bool)
             },
             "differs": differs,
-            "edited": _edited(request.copy),
             "confirmation": [
                 keep_units(say(line, language)) for line in entry.confirmation or ()
             ],
@@ -377,9 +366,8 @@ class Queue(Bridge):
 
     def _described(self, request: Any) -> tuple[tuple, tuple]:
         """`(parameters, roles)` of a request's experiment, as it was when its numbers were
-        typed: its copy's, or what the run was added under."""
-        copy = request.copy
-        spec = copy_spec(copy, request.experiment) if copy else request.described
+        typed."""
+        spec = request.described
         return (spec.parameters, spec.roles) if spec else ((), ())
 
     def _control_moved(self, now: Any, before: Any) -> None:
@@ -464,9 +452,9 @@ class Queue(Bridge):
         if self._run.owed():  # the same wait as Start's
             self._refuse(action, "checks-running")
             return None
-        newer = self._run.newer  # the form's own offer, before the check says so
-        if newer is not None:
-            self.refusedProblem.emit(action, said(newer))
+        unlisted = self._run.unlisted  # before the check says so
+        if unlisted is not None:
+            self.refusedProblem.emit(action, said(unlisted))
             return None
         own = self._run.ownBlocker
         # a form that cannot run is not lined up to wait for a set of instruments it does not get

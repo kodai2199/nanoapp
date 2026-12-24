@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core import analyses, copies, samples
+from nanoapp_core import analyses, samples
 from nanoapp_core import plugins as plugins_module
 from nanoapp_core.instrument_files import InstrumentSet as CoreInstrumentSet
 from nanoapp_core.datafolder import is_run
@@ -408,18 +408,7 @@ class Analyses(Bridge):
         """`{ok, problems}` of the form as filled; Start is allowed while `ok`."""
         offer = self._offer_of(ref, runIds)
         _, problems = self._problems(offer, values, mapping, self._samples_of())
-        newer = self._newer_problem(offer.plugin)
-        if newer:
-            problems["plugin"] = said(newer)
         return {"ok": not problems, "problems": problems}
-
-    def _newer_problem(self, name: str) -> Problem | None:
-        """Why the newest save of the form's plugin cannot be read (R23: Start is off)."""
-        for plugin in self._form[4] if self._form is not None else ():
-            if plugin.name == name and plugin.home is not None:
-                found = copies.shown(plugin.home)
-                return found.problem if found is not None else None
-        return None
 
     # running
 
@@ -432,9 +421,6 @@ class Analyses(Bridge):
         converted, problems = self._problems(offer, values, mapping, self._samples_of())
         if problems:
             refuse("form-wrong")
-        newer = self._newer_problem(offer.plugin)
-        if newer:
-            raise Refused(newer)
         specs = list(offer.decl.parameters)
         fields = analyses.sample_fields(specs)
         owner = self._user_folder()

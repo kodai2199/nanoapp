@@ -2,8 +2,10 @@
 
 import importlib.util
 import json
+import os
 from xml.sax.saxutils import escape
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -239,6 +241,68 @@ def test_the_sample_has_one_copy() -> None:
         assert included and all(
             path.startswith(examples.relative_to(REPO).as_posix()) for path in included
         ), included
+
+
+# M10 R27: the author pages start from New plugin…, and their commands run as written
+
+AUTHOR_PAGES = ("index", "first-experiment", "driver", "analysis")
+NEW_PLUGIN = {"en": "New plugin…", "it": "Nuovo plugin…"}
+FENCES = re.compile(r'^```(\w+)(?: title="([^"]+)")?\n(.*?)^```$', re.S | re.M)
+NANOAPP = "import sys; from nanoapp.app import main; sys.exit(main())"
+
+
+def author_fences(lang: str) -> list[tuple[str, str, str]]:
+    """``(language, file name, text)`` of every fenced block of the author pages, in order."""
+    pages = (REPO / "guide" / lang / "write" / f"{name}.md" for name in AUTHOR_PAGES)
+    return [f for page in pages for f in FENCES.findall(page.read_text("utf-8"))]
+
+
+@pytest.mark.parametrize("lang", guide.LANGUAGES)
+def test_the_author_pages_start_from_new_plugin(lang: str) -> None:
+    pages = [REPO / "guide" / lang / "write" / f"{name}.md" for name in AUTHOR_PAGES]
+    text = {page.stem: page.read_text(encoding="utf-8") for page in pages}
+    for name in ("index", "first-experiment"):
+        assert NEW_PLUGIN[lang] in text[name], name
+    whole = "".join(text.values())
+    assert "mkdir" not in whole and 'git = "https' not in whole
+    assert "-m nanoapp_sdk run" not in whole
+
+
+def test_every_command_of_the_author_pages_runs(tmp_path: Path) -> None:
+    """In page order, in one throwaway home: `nanoapp new` moves into the folder it made, as
+    the reader does; a block with a file name is saved there under that name."""
+    shown = [[t for k, _, t in author_fences(lang) if k == "sh"] for lang in ("en", "it")]
+    assert shown[0] == shown[1]
+    home = tmp_path / "home"
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME"):
+        env[name] = str(home)
+    env["XDG_DATA_HOME"], env["PYTHONIOENCODING"] = str(home), "utf-8"
+    cwd, run_folder, commands = tmp_path, "", []
+    for kind, file, text in author_fences("en"):
+        if file and kind == "toml":
+            (cwd / file).write_text(text, encoding="utf-8")
+        for line in text.splitlines() if kind == "sh" else ():
+            words = shlex.split(line.replace("RUN_FOLDER", shlex.quote(run_folder)))
+            program = {"nanoapp": [sys.executable, "-c", NANOAPP], "uv": ["uv"]}
+            done = subprocess.run(
+                program[words[0]] + words[1:],
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                encoding="utf-8",
+                timeout=240,
+            )
+            assert done.returncode == 0, f"{line}\n{done.stdout}\n{done.stderr}"
+            commands.append(" ".join(words[:2]))
+            for said in done.stdout.splitlines():
+                if said.startswith("created "):
+                    cwd = Path(said[8:].rpartition("; ")[0])
+                elif said.startswith("run folder: "):
+                    run_folder = str((cwd / said[12:]).resolve())
+    assert {"nanoapp new", "nanoapp run", "nanoapp plugins", "nanoapp analyse"} <= set(
+        commands
+    )
 
 
 @pytest.fixture(scope="module")

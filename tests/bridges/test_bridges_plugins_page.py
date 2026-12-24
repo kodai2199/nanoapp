@@ -338,6 +338,7 @@ def test_a_new_plugin_takes_nothing_from_a_dead_record(app: App, record: str) ->
 def test_a_folder_nobody_reads_waits_for_prepare_again(app: App) -> None:
     app.start()
     page = app.made.plugins
+    until(lambda: app.made.authors.reader._begun, what="the folders of the start")
     hand = created("iv-curve", "Hand", app.plugins)  # put there by hand
     page.checkUpdates()  # reads the list again, and no folder
     until(lambda: not page.busy and item(app, "hand"), what="listed")

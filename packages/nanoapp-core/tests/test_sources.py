@@ -996,3 +996,79 @@ def test_remove_fails_when_the_plugins_folder_cannot_be_listed(settings: Path) -
     finally:
         mine.parent.chmod(0o700)
     assert error.value.code == "trash-failed" and mine.is_dir() and not moved
+
+
+class Killed(BaseException):
+    """The app ends here."""
+
+
+@needs_git
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_git_add_killed_at_the_move_leaves_no_plugin_of_the_users(
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch, moved: bool
+) -> None:
+    real = sources.rename
+
+    def killed(clone: Path, dest: Path) -> None:
+        if moved:
+            real(clone, dest)
+        raise Killed
+
+    with monkeypatch.context() as dying:
+        dying.setattr(sources, "rename", killed)
+        with pytest.raises(Killed):
+            sources.add_git(settings, remote.url)
+    assert not sources.authors(settings, shipped=None, checkout=None)
+    if not moved:  # nothing there: it is added again
+        sources.add_git(settings, remote.url)
+    (source,) = sources.read(settings)
+    assert source.kind == "git" and source.path.is_dir()
+
+
+@needs_git
+def test_a_clone_that_cannot_be_moved_into_place_leaves_no_record(
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(clone: Path, dest: Path) -> None:
+        raise PermissionError("held open")
+
+    monkeypatch.setattr(sources, "rename", refused)
+    with pytest.raises(sources.SourceError) as caught:
+        sources.add_git(settings, remote.url)
+    assert caught.value.code == "git-failed" and not sources.read(settings)
+
+
+@needs_git
+def test_two_apps_adding_one_repository_leave_it_on_record(
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = sources.rename
+
+    def the_other_app_first(clone: Path, dest: Path) -> None:
+        monkeypatch.setattr(sources, "rename", real)
+        sources.add_git(settings, remote.url)
+        real(clone, dest)
+
+    monkeypatch.setattr(sources, "rename", the_other_app_first)
+    with pytest.raises(sources.SourceError) as caught:
+        sources.add_git(settings, remote.url)
+    assert caught.value.code == "exists"
+    assert [(s.kind, s.path.is_dir()) for s in sources.read(settings)] == [
+        ("git", True)
+    ]
+
+
+@needs_git
+def test_a_failed_add_keeps_what_was_recorded_meanwhile(
+    settings: Path, remote: Remote, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = make_plugin(tmp_path / "mine")
+
+    def refused(clone: Path, dest: Path) -> None:
+        sources.add_folder(settings, other)  # another app
+        raise PermissionError("held open")
+
+    monkeypatch.setattr(sources, "rename", refused)
+    with pytest.raises(sources.SourceError):
+        sources.add_git(settings, remote.url)
+    assert [s.kind for s in sources.read(settings)] == ["folder"]

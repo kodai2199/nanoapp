@@ -52,7 +52,8 @@ class SourceError(Exception):
     """A plugin source could not be added, updated or removed.
 
     ``code`` is one of "no-manifest", "bad-manifest", "exists", "not-found", "git-missing",
-    "git-failed", "in-use", "not-git", "not-folder", "trash-failed" or "shipped"; ``detail`` is a
+    "git-failed", "in-use", "not-git", "not-folder", "added-folder", "trash-failed" or "shipped";
+    ``detail`` is a
     plain sentence.
     """
 
@@ -95,7 +96,7 @@ def authors(
     no other folder is looked into: [`only`] or []."""
     settings = Path(settings)
     kept = read(settings)
-    others = {_resolved(s.path) for s in kept if s.kind != "folder"}
+    others = {_resolved(s.path) for s in kept if s.kind == "git"}
     theirs = [_resolved(Path(root)) for root in (shipped, checkout) if root is not None]
     try:
         dropped = list((settings / "plugins").iterdir())
@@ -177,7 +178,7 @@ def add_git(
             raise
         moved = dest
         source = Source("git", dest, url, ref)
-        _write(settings, [*read(settings), source])
+        _write(settings, [*_but(read(settings), dest), source])
         moved = None
         return source
     except OSError as error:
@@ -273,20 +274,18 @@ def remove(
     _refuse_in_use(source.path, in_use)
     for path in paths:
         if path.is_symlink() or path.is_junction():
-            _unlink(path)  # never through a trash, which might take what it leads to
+            try:
+                os.unlink(path)  # never a trash, which might take what it leads to
+            except OSError as error:
+                raise SourceError(
+                    "trash-failed", error.strerror or str(error)
+                ) from None
         elif path.exists():
             done, detail = trash(path)
             if not done:
                 raise SourceError("trash-failed", detail or f"Could not trash {path}.")
     if recorded is not None:
         _drop(settings, source)
-
-
-def _unlink(link: Path) -> None:
-    try:
-        os.unlink(link)
-    except OSError as error:
-        raise SourceError("trash-failed", error.strerror or str(error)) from error
 
 
 def entries_to(settings: Path, folder: Path) -> list[Path]:
@@ -309,7 +308,7 @@ def _own(
     """What `remove` takes away for the plugin at ``path`` that is not a Git clone: empty
     when it is one of the user's plugins folder and already gone from it."""
     if recorded is not None and recorded.kind == "folder":
-        raise SourceError("not-git", f"{path} was added from a folder; forget it.")
+        raise SourceError("added-folder", f"{path} was added from a folder; forget it.")
     if shipped is not None and _is_under(path, shipped):
         raise SourceError("shipped", f"{path} came with the app; hide it instead.")
     entries = entries_to(settings, path)
@@ -317,7 +316,18 @@ def _own(
     if not entries and _resolved(path).parent != _resolved(Path(settings) / "plugins"):
         code = "not-found" if recorded is None else "shipped"
         raise SourceError(code, f"{path} is not in the plugins folder.")
+    if not entries and os.path.lexists(path):  # there, and not found in a listing
+        raise SourceError("trash-failed", "The plugins folder cannot be listed.")
     return entries
+
+
+def drop_dead(settings: Path, folder: Path) -> None:
+    """Drop the records of ``folder`` when nothing is there: what is made there later takes
+    nothing over from them."""
+    kept = read(settings)
+    left = _but(kept, folder)
+    if left != kept and not os.path.lexists(folder):
+        _write(Path(settings), left)
 
 
 def forget(
@@ -432,6 +442,11 @@ def _find(sources: list[Source], path: Path) -> Source | None:
     return None
 
 
+def _but(sources: list[Source], folder: Path) -> list[Source]:
+    here = _resolved(folder)
+    return [source for source in sources if _resolved(source.path) != here]
+
+
 def _drop(settings: Path, source: Source) -> None:
     settings = Path(settings)
     sources = read(settings)
@@ -459,6 +474,8 @@ def _git(git: str, args: list[str], cwd: Path, timeout: float) -> str:
     on a timeout the whole tree is killed, children that hold the pipes included.
     """
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    # a folder that is no clone any more must not reach a repository around it
+    env["GIT_CEILING_DIRECTORIES"] = str(_resolved(cwd).parent)
     if "GIT_SSH_COMMAND" not in env and "GIT_SSH" not in env:
         env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
     apart: dict = (

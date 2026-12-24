@@ -525,7 +525,7 @@ def test_remove_is_for_git_plugins_and_never_for_shipped_ones(
     added = sources.add_folder(settings, folder)
     with pytest.raises(SourceError) as error:
         sources.remove(settings, added, trashing([]))
-    assert error.value.code == "not-git"
+    assert error.value.code == "added-folder"
     assert folder.is_dir()
     shipped = tmp_path / "app"
     with pytest.raises(SourceError) as error:
@@ -592,7 +592,7 @@ def test_remove_and_update_act_on_the_recorded_entry_not_the_callers_kind(
     fake = Source("git", folder, "u", "")
     with pytest.raises(SourceError) as error:
         sources.remove(settings, fake, trashing(moved))
-    assert error.value.code == "not-git"
+    assert error.value.code == "added-folder"
     with pytest.raises(SourceError) as error:
         sources.update(settings, fake)
     assert error.value.code == "not-git"

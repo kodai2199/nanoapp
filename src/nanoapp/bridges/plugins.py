@@ -112,9 +112,10 @@ class Plugins(Bridge):
 
     `items`: a map per plugin, sorted by `label`: name, label, version, `author` (the user's own
     code, read once), `reading` (of an author's: "reading", "preparing", "mistake" or "ready";
-    else ""), `again` (it never loaded: `prepare` reads it again), `needsRefresh` (its driver
-    waits for the instruments to open again), `sourceKind`
-    ("shipped", "checkout", "folder", "git" or "user": in <settings>/plugins), path, url and
+    else ""), `again` (it never loaded and nothing will read it by itself: `prepare` does),
+    `needsRefresh` (its driver waits for the instruments to open again), `sourceKind`
+    ("shipped", "checkout", "folder", "git" or "user": in <settings>/plugins), `link` (a "user"
+    row that stands for a link: `remove` takes the link alone), path, url and
     ref (Git), hidden, systems, `why` (what the row says under its state: `problem`, or only the manifest reader's words), `problem` (why it cannot be used, said: `{code, facts, words, short}`;
     `{}` for none), `notes` (what the core found out and is not wrong: a list of said problems),
     `env` ("ready", "to-prepare", "failed" or "preparing"), `envProblem` (why the environment
@@ -193,7 +194,7 @@ class Plugins(Bridge):
             {"id": e.id, "kind": e.kind, "name": e.name, "sentence": dict(e.sentence)}
             for e in making.EXAMPLES
         ]
-        # drivers updated or first prepared while the instruments were open
+        # drivers updated while the instruments were open
         self._stale: set[str] = set()
         instruments.activeChanged.connect(self._instruments_changed)
         self.refusedProblem.connect(self._remember)
@@ -241,11 +242,17 @@ class Plugins(Bridge):
             kind = self._kind_of(folder, shipped)
         author = shown is not None
         reading = self._authors.state(path) if author and self._authors else ""
+        problem, reader = plugin.problem, self._authors and self._authors.reader
+        # not read and nobody is going to: it waits for the button, it is not "reading"
+        waiting = unread is not None and unread.code == "plugin-reading"
+        idle = waiting and reader is not None and not reader.pending(home)
+        if idle:
+            reading, problem = "", None
         hidden = bool(record is not None and record.hidden)
         failure: dict[str, Any] = {}
         if path in self._preparing or reading == "preparing":
             env = "preparing"
-        elif self._is_ready(plugin):
+        elif not idle and self._is_ready(plugin):
             env = "ready"
         elif path in self._failed:
             env = "failed"
@@ -259,20 +266,22 @@ class Plugins(Bridge):
             "reading": reading,
             "needsRefresh": waits,
             # it never loaded: it can be read again
-            "again": unread is not None and unread.code != "plugin-reading",
+            "again": unread is not None and (idle or not waiting),
             "label": _label(plugin.name),
             "names": self._names.get(
                 plugin.name, {}
             ),  # by language, from the shipped index
             "version": plugin.version,
             "sourceKind": kind,
+            "link": kind == "user"
+            and resolved(self._own_folder()) not in (folder, folder.parent),
             "path": path,
             "url": record.url if record is not None else "",
             "ref": record.ref if record is not None else "",
             "hidden": hidden,
             "systems": list(plugin.systems),
-            "problem": said(plugin.problem),
-            "why": _why(plugin.problem),
+            "problem": said(problem),
+            "why": _why(problem),
             "notes": [said(note) for note in plugin.notes],
             "env": env,
             "envProblem": failure,
@@ -292,15 +301,12 @@ class Plugins(Bridge):
         return "folder"
 
     def _waits(self, plugin: plugins.Plugin, path: str, env: str) -> bool:
-        """Whether the open instruments do not have the driver of `plugin` as it is now. One
-        with no environment yet waits from the moment it gets one."""
+        """Whether the open instruments do not have the driver of `plugin` as it is now."""
         if not self._instruments.active or plugin.problem is not None:
             return False
         if not any(entry.kind == "driver" for entry in plugin.entries):
             return False
         if env != "ready":
-            if env != "preparing":  # a build of one they already have changes nothing
-                self._stale.add(path)
             return False
         opened = self._hub.opened_plugins()
         had = next(
@@ -328,6 +334,8 @@ class Plugins(Bridge):
     def _reload(self, changed: bool = False) -> None:
         """Read the list again; `changed`: a plugin was changed, so the instruments' offers are read
         again too (and the run control made for the new folders when they differ)."""
+        if changed and self._authors is not None:
+            self._authors.look()  # first: what it begins to read is listed as "reading"
         items = self._read()
         self.items = items
         # the jobs' builds, and the ones of the readings
@@ -479,6 +487,9 @@ class Plugins(Bridge):
         if self._shut or self.creating:
             refuse("plugins-busy")
         parent, taken = self._own_folder(), [item["name"] for item in self.items]
+        # here, not in the job: the record has no lock
+        slug = making.plugin_name(name)
+        sources.drop_dead(self._context.folders.settings, parent / slug)
 
         def work() -> Path:
             with contextlib.suppress(OSError):  # `create` says what is wrong with it
@@ -527,27 +538,36 @@ class Plugins(Bridge):
         before the folder moves."""
         self.message = {}
         item = self._item_at(path)
-        name = self._name_at(path)
+        if item is None:  # only what is listed goes to the trash
+            refuse("not-found", what="plugin")
+        # as listed: a link is another folder once it is gone
+        name, folder = item["name"], item["path"]
         self._free_to_drop(name, touches=True)
         settings = self._context.folders.settings
         record, shipped = self._record(path, "git"), shipped_plugins()
-        # as listed: a link is another folder once it is gone
-        folder = item["path"] if item is not None else str(Path(path))
 
-        def work() -> Any:
-            sources.remove(
-                settings,
-                record,
-                trash.move_to_trash,  # looked up at call time: tests replace it
-                # the loaded name: an author's manifest may say another by now
-                in_use=lambda _: bool(self._needed(name)),
-                shipped=shipped,
-            )
+        def work() -> Problem | None:
+            try:
+                sources.remove(
+                    settings,
+                    record,
+                    trash.move_to_trash,  # looked up at call time: tests replace it
+                    # the loaded name: an author's manifest may say another by now
+                    in_use=lambda _: bool(self._needed(name)),
+                    shipped=shipped,
+                )
+            except OSError as error:  # only the record's write, the folder being gone
+                return Problem(
+                    "list-not-saved", {"detail": error.strerror or str(error)}
+                )
 
-        def done(_: Any) -> None:
+        def done(unsaved: Problem | None) -> None:
             self._drop(folder)
             self._updates.pop(folder, None)
             self._failed.pop(folder, None)
+            if unsaved is not None:
+                self._reload(changed=True)
+                raise Refused(unsaved)
             self._changed("remove", folder)
 
         self._start("remove", folder, work, done, name)

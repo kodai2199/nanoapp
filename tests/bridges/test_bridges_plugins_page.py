@@ -398,7 +398,7 @@ def test_a_record_not_written_after_the_trash_is_said(
     monkeypatch.setattr(sources, "_write", full)
     page.remove(str(path))
     until(lambda: not page.busy, what="said")
-    assert refusals(app) == "not-saved" and len(trashed) == 1
+    assert refusals(app) == "list-not-saved" and len(trashed) == 1
     assert not item(app, "mine")
     page.refresh()  # the record left behind is nothing
     assert not item(app, "mine")

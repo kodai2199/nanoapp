@@ -1536,13 +1536,21 @@ it = "Git non ci è riuscito: {detail}"
 en = "This plugin did not come from Git, so it has nothing to update."
 it = "Questo plugin non viene da Git, quindi non c’è nulla da aggiornare."
 
+[added-folder]
+en = "This plugin is in a folder you added, so it is not removed. Use Forget: the folder stays as it is."
+it = "Questo plugin è in una cartella aggiunta, quindi non si rimuove. Usare Dimentica: la cartella resta com’è."
+
+[list-not-saved]
+en = "The plugin was removed, its folder to the trash (of a link, only the link), but the list of plugins could not be saved ({detail}). Check the disk and the settings folder. Nothing else needs doing."
+it = "Il plugin è stato rimosso, la cartella nel cestino (di un collegamento, solo il collegamento), ma non si è potuto salvare l’elenco dei plugin ({detail}). Controllare il disco e la cartella delle impostazioni. Non occorre altro."
+
 [not-folder]
 en = "This plugin was not added from a folder, so it cannot be forgotten."
 it = "Questo plugin non è stato aggiunto da una cartella, quindi non si può dimenticare."
 
 [trash-failed]
-en = "Its folder could not be moved to the trash, so it stays ({detail}). Close what holds it and try again, or delete the folder by hand."
-it = "Non si è potuta spostare la sua cartella nel cestino, quindi resta ({detail}). Chiudere ciò che la tiene occupata e riprovare, o eliminare la cartella a mano."
+en = "Its folder could not be moved to the trash, so it stays ({detail}). Close what holds it and try again."
+it = "Non si è potuta spostare la sua cartella nel cestino, quindi resta ({detail}). Chiudere ciò che la tiene occupata e riprovare."
 
 [shipped]
 en = "A plugin that comes with NanoApp cannot be removed. Hide it instead."
@@ -1633,8 +1641,8 @@ en = "The disk is full. Nothing was created. Free some space and try again."
 it = "Il disco è pieno. Non è stato creato nulla. Liberare spazio e riprovare."
 
 [cannot-create]
-en = "{folder} cannot be written: {detail}. Nothing was created."
-it = "Non si può scrivere in {folder}: {detail}. Non è stato creato nulla."
+en = "{folder} cannot be written: {detail}. Nothing was created. Make the folder writable and try again."
+it = "Non si può scrivere in {folder}: {detail}. Non è stato creato nulla. Rendere scrivibile la cartella e riprovare."
 
 [folder-too-big]
 en = "The folder has more than 2,000 files and folders, or 20 MB, too much to read. Move the data out of it, or give it to the experiment as a file. A large package file may stay beside the folder instead of in it."

@@ -104,8 +104,10 @@ def _hold(path: Path) -> int | None:
     """The writer's lock on its journal; None where the disk cannot lock."""
     fd = os.open(path, os.O_RDWR)
     try:
-        if _lock(fd, shared=False):
-            return fd
+        for _ in range(3):  # one looking at this moment holds it briefly
+            if _lock(fd, shared=False):
+                return fd
+            time.sleep(0.01)
     except OSError:
         pass
     os.close(fd)

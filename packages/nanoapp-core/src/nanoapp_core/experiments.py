@@ -430,6 +430,16 @@ def check_parameters(
     return check_parameter_specs(entry.spec.parameters, values)
 
 
+def keep_typed(
+    old: Sequence[ParamSpec], new: Sequence[ParamSpec], values: Mapping
+) -> dict:
+    """The `values` that may stay when `old` becomes `new`: name, type and unit match. A number
+    is never converted: anything else takes the new default."""
+    was = {s.name: (s.type, s.unit or "") for s in old}
+    now = {s.name: (s.type, s.unit or "") for s in new}
+    return {n: v for n, v in values.items() if n in now and was.get(n) == now[n]}
+
+
 def check_parameter_specs(
     parameters: Iterable[ParamSpec], values: Mapping[str, object]
 ) -> tuple[dict[str, object], dict[str, Problem]]:

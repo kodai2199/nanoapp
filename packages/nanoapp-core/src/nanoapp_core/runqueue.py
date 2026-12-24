@@ -27,8 +27,9 @@ from nanoapp_sdk.values import as_number, parse_number, shown_values
 from nanoapp_core import awake
 from nanoapp_core.actor import Actor, Effectors, LaneEffectors
 from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
+from nanoapp_core.experiments import keep_typed
 from nanoapp_core.formcheck import Pick
-from nanoapp_core.runcontrol import Request, RunControl
+from nanoapp_core.runcontrol import Described, Request, RunControl
 from nanoapp_core.queuestate import (
     EntryOutcome,
     Item,
@@ -175,7 +176,7 @@ class RunQueue:
         self._control = control
         self._on_change = on_change
         # by experiment and copy
-        self._specs: dict[tuple, tuple[str, tuple[Mapping, ...], tuple[str, ...]]] = {}
+        self._specs: dict[tuple, Described] = {}
         self._series_ids: set[str] = set()  # the ids this queue gave, one per series
         self._settling: Problem | None = None  # a step waits for the temperature
         self._wake = threading.Event()  # a Stop, a clear or a close ends that wait now
@@ -214,6 +215,7 @@ class RunQueue:
         blocker `unknown-experiment`) when it could not run on whatever instruments; what the
         instruments lack does not refuse."""
         self._accept(request)
+        request = self._stamped(request)
         request = replace(request, confirmation=self._confirm(request))
         last = self._control.view().request
         item = self._ask(QAdd(request.experiment, request))
@@ -260,19 +262,19 @@ class RunQueue:
             return None, Problem(
                 "unknown-experiment", {"experiment": request.experiment}
             )
-        if self._over_temperature(found[1], parameter):
+        if self._over_temperature(found.parameters, parameter):
             return _TARGET, None
         if _SETTING.match(parameter):
             spec, problem = self._setting_spec(request, parameter)
             if problem is not None:
                 return None, problem
         else:
-            spec = next((p for p in found[1] if p.name == parameter), None)
+            spec = next((p for p in found.parameters if p.name == parameter), None)
             if spec is None:
                 return None, Problem(
                     "series-unknown-parameter", {"parameter": parameter}
                 )
-            if _hidden(found[1], request.values, parameter):
+            if _hidden(found.parameters, request.values, parameter):
                 return None, Problem("series-invalid", {"parameter": parameter})
         if spec.type not in ("int", "float"):
             return None, Problem("not-numeric", {"parameter": parameter})
@@ -327,9 +329,9 @@ class RunQueue:
             found = self._spec_of(item.request)
             names = [
                 (p.name, p.unit)
-                for p in (found[1] if found else ())
+                for p in (found.parameters if found else ())
                 if p.type in ("int", "float")
-                and not _hidden(found[1], item.request.values, p.name)
+                and not _hidden(found.parameters, item.request.values, p.name)
             ]
             both = names if both is None else [n for n in both if n in names]
         shared = None if both is None else [name for name, _ in both]
@@ -360,7 +362,7 @@ class RunQueue:
     def sets_temperature(self, request: Request, parameter: str) -> bool:
         """Whether a series of `request` over `parameter` sets the instruments' temperature."""
         found = self._spec_of(request)
-        return found is not None and self._over_temperature(found[1], parameter)
+        return found is not None and self._over_temperature(found.parameters, parameter)
 
     def _over_temperature(self, parameters, parameter: str) -> bool:
         """Whether `parameter` means the instruments' temperature (the run has no parameter of
@@ -401,6 +403,7 @@ class RunQueue:
         """Add `requests` once per value of `parameter` (a block each), where the waiting
         runs `replaced` were. Over the temperature, the first run of each step carries what
         its wait needs: `settle`, the first controller."""
+        requests = [self._stamped(request) for request in requests]
         fitted = []
         for request in requests:
             values, problem = self.series_values(request, parameter, text, settle)
@@ -557,7 +560,7 @@ class RunQueue:
         setting is unknown, the pick is not made, or its `when` does not hold in the request as
         it stands."""
         role, index, setting = _SETTING.match(target).groups()
-        found = self._block(request)
+        found = request.described or self._block(request)
         decl = None
         if found is not None:
             decl = next((r for r in found.roles if r.name == role), None)
@@ -827,6 +830,8 @@ class RunQueue:
             _, problems, blockers = self._control.check(request)
             if any(b.code == "run-active" for b in blockers) and not problems:
                 return "busy"
+            if self._moved_since_added(request):
+                return _refusal((), {"": Problem("entry-changed")})
             if problems or blockers:
                 return _refusal(blockers, problems)
             if request.confirmation:  # the summary the user saw must still hold
@@ -902,15 +907,19 @@ class RunQueue:
     def _entry(self, item: Item, before: Request | None) -> QueueEntry:
         if item.kind == "hold":
             return QueueEntry(item.id, None, "", (), "hold")
-        title, parameters, in_name = self._specs.get(
-            (item.ref, item.request.copy), (item.ref, (), ())
+        found = item.request.described or self._specs.get(
+            (item.ref, item.request.copy), Described(item.ref, (), ())
         )
         return QueueEntry(
             item.id,
             item.request,
-            title,
+            found.title,
             _differs(
-                parameters, in_name, item.request, before, self._decls(item.request)
+                found.parameters,
+                found.in_name,
+                item.request,
+                before,
+                self._decls(item.request),
             ),
             confirmation=item.request.confirmation,
         )
@@ -928,25 +937,61 @@ class RunQueue:
     def _decls(self, request: Request) -> dict:
         """The experiment's roles by name (for the units of settings); {} when unknown."""
         try:
-            found = self._block(request)
+            found = request.described or self._block(request)
             return {r.name: r for r in found.roles} if found else {}
         except Exception:
             return {}
 
-    def _spec_of(self, request: Request, *, fresh: bool = False):
-        """`(title, parameters, in_name)` of an experiment, of the request's copy or else
-        from the control's offers (looked at once per add, not on every view)."""
+    def _stamped(self, request: Request) -> Request:
+        """`request` with the description its numbers were typed under, kept by a run with no
+        copy from the moment it is added: whatever the plugin says later."""
+        if request.copy is not None or request.described is not None:
+            return request
+        return replace(request, described=self._read(request))
+
+    def _moved_since_added(self, request: Request) -> bool:
+        """A number the run carries would be read under another name, type or unit now."""
+        then = request.described
+        now = self._read(request) if then else None
+        if then is None or now is None:  # a copy, or gone: the check's blockers say it
+            return False
+        carried = [(then.parameters, now.parameters, request.values)]
+        old = {r.name: r.settings for r in then.roles}
+        new = {r.name: r.settings for r in now.roles}
+        for role, picks in (request.roles or {}).items():
+            for pick in (picks,) if isinstance(picks, Pick) else picks or ():
+                carried.append((old.get(role, ()), new.get(role, ()), pick.settings))
+        return any(
+            len(keep_typed(was, is_, held or {})) < len(held or {})
+            for was, is_, held in carried
+        )
+
+    def _read(self, request: Request) -> Described | None:
+        """The experiment of `request` now: its copy's manifest, else the control's offer."""
+        block = self._block(request)
+        if request.copy is None:
+            for offer in self._control.offers():
+                if offer.ref == request.experiment and offer.problem is None:
+                    return Described(
+                        offer.name,
+                        offer.parameters,
+                        offer.in_name,
+                        block.roles if block else (),
+                    )
+            return None
+        if block is None:
+            return None
+        return Described(block.name, block.parameters, block.in_name, block.roles)
+
+    def _spec_of(self, request: Request, *, fresh: bool = False) -> Described | None:
+        """What `request` was added under, else what its experiment says (looked at once
+        per add, not on every view)."""
+        if request.described is not None:
+            return request.described
         key = (request.experiment, request.copy)
         if fresh or key not in self._specs:
-            if request.copy is not None:
-                spec = self._block(request)
-                if spec is not None:
-                    self._specs[key] = (spec.name, spec.parameters, spec.in_name)
-            else:
-                for offer in self._control.offers():
-                    if offer.ref == request.experiment and offer.problem is None:
-                        self._specs[key] = (offer.name, offer.parameters, offer.in_name)
-                        break
+            if (found := self._read(request)) is not None:
+                self._specs[key] = found
         return self._specs.get(key)
 
     def _changed(self) -> None:

@@ -318,16 +318,6 @@ def _experiment_map(
     }
 
 
-def keep_typed(
-    old: Sequence[ParamSpec], new: Sequence[ParamSpec], values: Mapping
-) -> dict:
-    """The `values` that may stay when `old` becomes `new`: name, type and unit match. A number
-    is never converted: anything else takes the new default."""
-    was = {s.name: (s.type, s.unit or "") for s in old}
-    now = {s.name: (s.type, s.unit or "") for s in new}
-    return {n: v for n, v in values.items() if n in now and was.get(n) == now[n]}
-
-
 def _defaults(offer: Offer) -> dict[str, object]:
     return {s.name: _typed(s, s.default) for s in offer.parameters}
 

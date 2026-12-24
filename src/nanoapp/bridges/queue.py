@@ -31,8 +31,6 @@ from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, blocker_said
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.run.fields import (
-    _decls,
-    spec_of,
     _parameter,
     _role_map,
     _text,
@@ -378,14 +376,11 @@ class Queue(Bridge):
         }
 
     def _described(self, request: Any) -> tuple[tuple, tuple]:
-        """`(parameters, roles)` of a request's experiment, as its own copy declares them."""
-        if request.copy is not None:
-            spec = copy_spec(request.copy, request.experiment)
-            return (spec.parameters, spec.roles) if spec else ((), ())
-        offer = self._experiments.offer(request.experiment)
-        if offer is None:
-            return (), ()
-        return offer.parameters, _decls(offer, spec_of(self._experiments, offer))
+        """`(parameters, roles)` of a request's experiment, as it was when its numbers were
+        typed: its copy's, or what the run was added under."""
+        copy = request.copy
+        spec = copy_spec(copy, request.experiment) if copy else request.described
+        return (spec.parameters, spec.roles) if spec else ((), ())
 
     def _control_moved(self, now: Any, before: Any) -> None:
         """A project opened or went: what jobs told of the other queue is dropped."""

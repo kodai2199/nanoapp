@@ -20,7 +20,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.spec import ExperimentSpec
+from nanoapp_sdk.spec import ExperimentSpec, ParamSpec, RoleSpec
 
 from nanoapp_core import (
     awake,
@@ -127,6 +127,18 @@ class Request:
     series: Mapping[str, object] | None = None
     # the copy the form showed (`Offer.copy`): the run uses it whatever is saved since
     copy: Path | None = None
+    # a queued run without a copy: what its numbers were typed under (`RunQueue` sets it)
+    described: Described | None = field(default=None, compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class Described:
+    """An experiment as a queue entry reads it."""
+
+    title: str
+    parameters: tuple[ParamSpec, ...]
+    in_name: tuple[str, ...]
+    roles: tuple[RoleSpec, ...] = ()
 
 
 @dataclass(frozen=True)

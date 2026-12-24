@@ -362,6 +362,10 @@ short_it = "richiede almeno {count} misure"
 en = "The form check is closed."
 it = "Il controllo del modulo è chiuso."
 
+[entry-changed]
+en = "The plugin changed since this run was added: edit it or remove it"
+it = "Il plugin è cambiato da quando l’esecuzione è in coda: modificala o rimuovila"
+
 [held-failed]
 en = "Failed: {error}"
 it = "Fallita: {error}"

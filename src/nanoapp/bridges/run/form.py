@@ -11,7 +11,7 @@ from typing import Any
 
 from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused
-from nanoapp_core.experiments import Offer
+from nanoapp_core.experiments import Offer, keep_typed
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec
 from nanoapp_core.plotmodel import say
 from nanoapp_core.problems import LANGUAGES, Problem
@@ -26,7 +26,6 @@ from nanoapp.bridges.run.fields import (
     _defaults,
     _defaults_of,
     copy_spec,
-    keep_typed,
     _experiment_map,
     _Form,
     _kind,
@@ -643,12 +642,12 @@ class RunForm:
             return Problem("unknown-experiment", {"experiment": request.experiment})
         form = self.forms.get(offer.ref) or self._new(offer)
         self._follow(offer, form)
-        # the request's values were typed under the description of its own copy
-        ran = copy_spec(request.copy, offer.ref) if request.copy else None
-        old = offer.parameters if request.copy is None else ran and ran.parameters
-        kept = keep_typed(old or (), offer.parameters, request.values)
+        # the request's values were typed under its copy, or under what it was added under
+        ran = copy_spec(request.copy, offer.ref) if request.copy else request.described
+        old = ran.parameters if ran else ()
+        kept = keep_typed(old, offer.parameters, request.values)
         known = {s.name: s for s in offer.parameters}
-        same = keep_typed(old or (), offer.parameters, dict.fromkeys(known))
+        same = keep_typed(old, offer.parameters, dict.fromkeys(known))
         # a new or changed field takes its default, not what the form held
         form.values.update(
             {
@@ -671,8 +670,6 @@ class RunForm:
         self.forms[offer.ref] = form
         self.offer = offer
         then = {d.name: d.settings for d in (ran.roles if ran else ())}
-        if request.copy is None:
-            then = {d.name: d.settings for d in form.decls}
         self.picks.put_back(offer, form, request.roles, then)
         self.since_run = False
         self.show()

@@ -7,14 +7,13 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any
 
 from nanoapp_core.errors import Refused
-from nanoapp_core.experiments import Offer
+from nanoapp_core.experiments import Offer, keep_typed
 from nanoapp_core.plugins import ExperimentSpec, RoleSpec
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges.run.parts import drop_callbacks
 from nanoapp.bridges.run.fields import (
     _decls,
-    keep_typed,
     _defaults_of,
     _at_end_default,
     _field,

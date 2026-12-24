@@ -89,7 +89,7 @@ def test_the_windows_close_with_a_run_going_asks_and_then_closes(
     )
     until(lambda: not window.isVisible(), what="the window closed")
     order = controls.order
-    assert order.index("queue cleared") < order.index("control begin_close")
+    assert order.index("queue held") < order.index("control begin_close")
     assert order.index("control begin_close") < order.index("live closing")
     assert fake.live.closed.is_set()
 

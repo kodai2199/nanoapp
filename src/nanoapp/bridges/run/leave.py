@@ -173,8 +173,9 @@ class RunLeave:
         self._publish(leaving="", leaveFacts={})
 
     def confirm(self) -> None:
-        """Leave: the queue is switched off and cleared, a going run is asked to end (the window's
-        thread never waits for it); the way out goes on through the instruments once nothing is busy."""
+        """Leave: the queue is held, a going run is asked to end (the window's thread never waits
+        for it); the way out goes on through the instruments once nothing is busy. What waits is
+        dropped only when the queue closes with them: a cancel at the zero sheet keeps it."""
         if self._get("leaving") != "asking":
             raise Refused(Problem("impossible-state"))
         kept = self._kept
@@ -183,12 +184,12 @@ class RunLeave:
             return
         core_queue = self._hub.queue  # (named so: not a call on the Queue bridge)
         if core_queue is not None:
-            try:
-                core_queue.clear()
+            try:  # before the run's stop: its end feeds nothing, and nor does a cancel
+                core_queue.stop()
             except (
                 Exception
             ):  # defensive, the way out goes on with the next step: logged
-                log.exception("The queue was not cleared")
+                log.exception("The queue was not held")
         control = self._hub.control
         if control is not None:
             try:  # a stop, never `begin_close`: the project may stay (a cancel at the zero sheet)

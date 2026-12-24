@@ -2011,7 +2011,12 @@ class FakeQueue:
 
     def stop(self) -> bool:
         self._do("stop")
-        return False
+        if not self.current.on:
+            return False
+        self.order.append("queue held")
+        self._put(self._entries(), held=Problem("held-stopped"), on=False)
+        self._changed()
+        return True
 
     def hold_after(self, on: bool) -> None:
         self._do("hold_after", on)

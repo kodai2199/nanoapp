@@ -228,14 +228,13 @@ def test_confirm_with_a_run_that_ends_goes_on_through_the_instruments(
     assert leave.run.leaveFacts == facts(scene)
     order = leave.order
     if scene == BOTH:
-        assert order.index("queue cleared") < order.index("control stop")
-    assert leave.fake.called("clear") == [()]
+        assert order.index("queue held") < order.index("control stop")
+    assert leave.fake.called("stop") == [()]
     assert not_made(leave, way)
     assert leave.live.called("zero") == []  # the instruments are asked only afterwards
     leave.ends()
     until(lambda: way.made(leave), what="the way out")
     assert leave.run.leaving == "" and leave.run.leaveFacts == {}
-    assert order.index("queue cleared") < order.index("control stop")
     assert order.index("control begin_close") < order.index("live closing")
     assert order.index("queue closed") < order.index("control closed")
     live = leave.live
@@ -252,9 +251,9 @@ def test_confirm_with_entries_only_has_nobody_to_wait_for(
     assert leave.run.leaving == ""  # nothing busy: handed to the instruments at once
     until(lambda: way.made(leave), what="the way out")
     order = leave.order
-    assert order.index("queue cleared") < order.index("control stop")
+    assert order.index("queue held") < order.index("control stop")
     assert order.index("control begin_close") < order.index("live closing")
-    assert leave.fake.current.entries == ()
+    assert "queue closed" in order  # what waited goes with it, not before
 
 
 def test_the_windows_thread_never_waits_for_the_control(leave: Leave) -> None:
@@ -569,7 +568,7 @@ def test_a_queue_that_is_on_between_two_runs_asks_before_leaving(
     }
     assert not_made(leave, way) and leave.live.called("zero") == []
     leave.run.leaveConfirm()
-    assert leave.fake.called("clear") == [()]
+    assert leave.fake.called("stop") == [()]
     until(lambda: way.made(leave), what="the way out")
 
 
@@ -715,7 +714,7 @@ def test_leave_anyway_abandons_off_the_window_thread_and_goes_on(leave: Leave) -
     assert leave.control.called("abandon") == [(app_reason(),)]
     assert leave.run.leaving == "" and not leave.run.leaveCanForce
     order = leave.order
-    assert order.index("queue cleared") < order.index("control stop")
+    assert order.index("queue held") < order.index("control stop")
     assert order.index("control stop") < order.index("control abandoned")
     assert order.index("control abandoned") < order.index("live closing")
     assert leave.live.closed.is_set()
@@ -733,3 +732,11 @@ def test_reload_is_refused_while_a_start_makes_its_checks(leave: Leave) -> None:
     assert ("reload", "in-run") in refused
     assert leave.live.called("zero") == [] and len(leave.qs.rs.live.made) == 1
     assert leave.run.leaving == ""
+
+
+def test_cancel_at_the_zero_sheet_keeps_the_waiting_runs(leave: Leave) -> None:
+    stuck_zero(leave)
+    leave.waiting()
+    leave_and_cancel(leave)
+    assert len(leave.fake.current.entries) == 3 and not leave.fake.current.on
+    assert leave.fake.called("clear") == []

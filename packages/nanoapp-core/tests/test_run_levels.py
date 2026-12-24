@@ -430,6 +430,10 @@ def test_every_door_to_zero_works_under_a_limit_lowered_below_the_output(
     set_to(live, folder, 5.0)
     live.channels.set_channel_limit("m", None, "max_voltage", "2")  # the instrument's
     before = len(filemeter.voltages(folder))
+    live.walks.set("m:a", "1")  # read back beyond its bound: refused, nothing sent
+    until(lambda: live.channels.is_lost("m:a"), "the refusal")
+    still(live)
+    assert len(filemeter.voltages(folder)) == before
     if then == "set":
         live.walks.set("m:a", "0")
     elif then == "stop":

@@ -1003,19 +1003,24 @@ class Killed(BaseException):
 
 
 @needs_git
+@pytest.mark.parametrize("moved", [False, True])
 def test_a_git_add_killed_at_the_move_leaves_no_plugin_of_the_users(
-    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch, moved: bool
 ) -> None:
     real = sources.rename
 
     def killed(clone: Path, dest: Path) -> None:
-        real(clone, dest)
+        if moved:
+            real(clone, dest)
         raise Killed
 
-    monkeypatch.setattr(sources, "rename", killed)
-    with pytest.raises(Killed):
-        sources.add_git(settings, remote.url)
+    with monkeypatch.context() as dying:
+        dying.setattr(sources, "rename", killed)
+        with pytest.raises(Killed):
+            sources.add_git(settings, remote.url)
     assert not sources.authors(settings, shipped=None, checkout=None)
+    if not moved:  # nothing there: it is added again
+        sources.add_git(settings, remote.url)
     (source,) = sources.read(settings)
     assert source.kind == "git" and source.path.is_dir()
 

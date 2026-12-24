@@ -139,6 +139,7 @@ def test_harmonic_one_before_frequency(connect):
         "OUTX 1",
         "FMOD 1",
         "HARM 3",
+        "FMOD 1",
         "HARM 1",
         "FREQ 5000",
         "HARM 3",
@@ -146,7 +147,7 @@ def test_harmonic_one_before_frequency(connect):
     assert (fake.fmod, fake.harmonic, fake.frequency) == (1, 3, 5000.0)
     lockin.set_reference("ref", 1)
     lockin.set_frequency("ref", 6000.0)
-    assert fake.writes[-2:] == ["HARM 1", "FREQ 6000"]
+    assert fake.writes[-3:] == ["HARM 1", "FMOD 1", "FREQ 6000"]
     assert lockin.frequency("ref") == 6000.0
 
 
@@ -401,3 +402,16 @@ def test_the_lock_in_role_sets_the_frequency_under_its_limit(connect):
         pitch, roles={"out": (lockin, "ref")}, limits={"max_frequency": 1000.0}
     ).wait()
     assert result.state == "failed" and "max_frequency" in result.error.message
+
+
+@pytest.mark.parametrize(
+    "call,args", [("set_frequency", (2000.0,)), ("set_reference", (2,))]
+)
+def test_a_reference_set_to_external_at_the_panel_is_made_internal_again(
+    connect, call, args
+):
+    lockin, fake = connect()
+    lockin.set_frequency("ref", 1000.0)
+    fake.fmod = 0  # the front panel: the frequency set here no longer counts
+    getattr(lockin, call)("ref", *args)
+    assert fake.fmod == 1

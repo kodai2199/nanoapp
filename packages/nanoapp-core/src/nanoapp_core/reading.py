@@ -228,6 +228,7 @@ def _attempt(
     stop: threading.Event,
     progress: Callable | None,
     timeout: float,
+    slots: contextlib.AbstractContextManager,
     env: Mapping,
 ) -> Shown:
     plugin = environments.folder_name(home)
@@ -248,7 +249,8 @@ def _attempt(
         except environments.ChangedMeanwhile:
             continue
         python = environments.python_path(copy.folder)
-        problem = _describe(copy, python, stop, timeout)
+        with slots:  # the plugin's own code, which the time limit counts
+            problem = None if stop.is_set() else _describe(copy, python, stop, timeout)
         return Shown(None, problem) if problem else Shown(copy, None)
     return Shown(None, Problem("kept-changing", {"plugin": plugin}))
 
@@ -260,17 +262,20 @@ def read(
     stop: threading.Event | None = None,
     progress: Callable | None = None,
     timeout: float = 60.0,
+    slots: contextlib.AbstractContextManager | None = None,
     **env: object,
 ) -> Shown:
     """Copy, prepare and describe the plugin in `home`; nothing is shown. Every failure is the
     problem of what it gives. `timeout` is what describing may take; `env` goes to
-    `environments.lock` and `prepare` (`uv`, `python`, `offline`)."""
+    `environments.lock` and `prepare` (`uv`, `python`, `offline`); `slots` is held while
+    the plugin's code runs."""
     home = resolved(home)
     stop = stop or threading.Event()
     plugin = environments.folder_name(home)
     unread = Shown(None, Problem("plugin-reading", {"plugin": plugin}))
     try:
-        found = _attempt(copies, home, stop, progress, timeout, env)
+        slots = slots or contextlib.nullcontext()
+        found = _attempt(copies, home, stop, progress, timeout, slots, env)
     except environments.EnvironmentProblem as error:
         if error.cause == "cancelled":
             return unread
@@ -418,17 +423,15 @@ class Reader:
                 self._progress(home, event)
 
         self._tell(home)
-        with self._slots:  # its time limit counts from here
-            found = copying.unread(home)
-            if not reading.stop.is_set():  # forgotten or closed while it waited
-                found = read(
-                    self._copies,
-                    home,
-                    stop=reading.stop,
-                    progress=progress,
-                    timeout=self._timeout,
-                    **self._env,
-                )
+        found = read(
+            self._copies,
+            home,
+            stop=reading.stop,
+            progress=progress,
+            timeout=self._timeout,
+            slots=self._slots,
+            **self._env,
+        )
         with self._lock:
             if self._readings.get(home) is not reading:
                 return  # forgotten

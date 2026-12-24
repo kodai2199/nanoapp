@@ -527,7 +527,7 @@ def refusing(monkeypatch: pytest.MonkeyPatch, refused) -> None:
     "fault,code",
     [
         ("clone", "git-failed"),
-        ("manifest", "bad-manifest"),
+        ("manifest", "no-manifest"),
         ("taken", "plugin-name-taken"),
         ("open file", "trash-failed"),
         ("second rename", "git-failed"),
@@ -612,10 +612,12 @@ def test_update_is_for_git_plugins_that_are_installed(
 ) -> None:
     folder = make_plugin(tmp_path / "mine")
     with pytest.raises(SourceError) as error:
-        sources.update(settings, sources.add_folder(settings, folder))
+        sources.update(settings, sources.add_folder(settings, folder), trashing([]))
     assert error.value.code == "not-git"
     with pytest.raises(SourceError) as error:
-        sources.update(settings, Source("git", tmp_path / "gone", "u", ""))
+        sources.update(
+            settings, Source("git", tmp_path / "gone", "u", ""), trashing([])
+        )
     assert error.value.code == "not-found"
 
 

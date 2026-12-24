@@ -144,6 +144,12 @@ def environment_problem(error: EnvironmentProblem) -> Problem:
     )
 
 
+def environment_gone(plugin: str) -> Problem:
+    """Why a loaded plugin whose environment is gone cannot run: the app builds it at a start."""
+    facts = {"plugin": plugin, "cause": "not-prepared", "detail": ""}
+    return Problem("environment", facts)
+
+
 def wrong_system(plugin: Plugin, system: str) -> Problem | None:
     """Why `plugin` is not for `system` (``wrong-system``: `plugin`, `system`, `systems`), or None."""
     if system in plugin.systems:

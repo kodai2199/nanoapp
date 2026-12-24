@@ -293,10 +293,10 @@ def test_confirm_plan_and_form_ask_the_new_code_of_a_replaced_plugin(
 
 
 def test_a_run_says_a_gone_environment_needs_a_reopen(app, station, tmp_path):
-    author = Author(tmp_path, app)
+    Author(tmp_path, app)
     b = station(tmp_path / "mine")
     offer = b.offer()
-    shutil.rmtree(environments.env_path(copies.copy_of(author.home).folder))
+    shutil.rmtree(environments.env_path(Path(offer.folder)))
     (problem, *_) = b.rc.check(request(offer))[2]
     assert problem.facts["cause"] == "not-prepared"
 

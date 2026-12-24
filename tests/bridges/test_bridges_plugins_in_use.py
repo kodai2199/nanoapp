@@ -298,7 +298,7 @@ def test_an_open_says_which_plugins_are_being_changed(
 
 
 @needs_git
-def test_an_update_asks_again_after_the_fetch_before_the_checkout(
+def test_an_update_asks_again_after_the_clone_before_the_swap(
     plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
     ps = plugins_set
@@ -311,16 +311,12 @@ def test_an_update_asks_again_after_the_fetch_before_the_checkout(
     remote.release("v2.0", "2.0.0")
     ps.plugins.refresh()
     before = git(clone, "rev-parse", "HEAD")
-    edited = clone / "pyproject.toml"
-    edited.write_bytes(edited.read_bytes() + b"# in use\n")
-    asked = iter([False, False, True])  # the press, before the fetch, after it
+    asked = iter([False, False, True])  # the press, before the clone, after it
     ps.plugins.analysing = lambda name: next(asked)
     ps.plugins.update(str(clone))
     ps.settle()
     assert ps.seen == [("in-use", {})]
-    assert git(clone, "rev-parse", "HEAD") == before
-    assert edited.read_bytes().endswith(b"# in use\n")  # nothing was checked out
-    assert git(clone, "rev-parse", "v2.0") != before  # it was fetched
+    assert git(clone, "rev-parse", "HEAD") == before  # the old folder stayed
 
 
 def test_the_apps_bridges_ask_the_analyses(

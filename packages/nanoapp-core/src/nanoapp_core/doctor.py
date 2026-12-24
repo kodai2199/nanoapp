@@ -119,7 +119,9 @@ def _check_folder(key: str, folder: Path) -> Check:
 
 def _check_plugin(plugin: PluginInfo, system: str) -> list[Check]:
     state, code = _ENV_STATES.get(plugin.env_state, ("unknown", "env-unknown"))
-    if code == "env-failed" and plugin.env_cause not in ("", "build-failed"):
+    if plugin.env_cause == "not-prepared":  # loaded, its environment gone
+        code = "env-not-prepared"
+    elif code == "env-failed" and plugin.env_cause not in ("", "build-failed"):
         code = f"env-{plugin.env_cause}"  # the app words each cause
     details = (plugin.env_detail,) if plugin.env_detail else ()
     checks = [Check(f"env:{plugin.name}", state, code, details)]

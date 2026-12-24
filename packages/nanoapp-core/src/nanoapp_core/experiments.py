@@ -44,7 +44,7 @@ _ORDER = (
     "driver-replaced",
     "not-safe",
     "preparing",
-    "environment-gone",
+    "environment",
     "missing-role",
     "wrong-shape",
     "list-too-short",
@@ -237,8 +237,8 @@ def blockers(
                 Problem("not-safe", {"role": item.role, "channel": item.channel})
             )
     if prepared is not None and not prepared(entry.plugin):
-        code = "environment-gone" if copied else "preparing"
-        found.append(Problem(code, {"plugin": entry.plugin}))
+        preparing = Problem("preparing", {"plugin": entry.plugin})
+        found.append(plugins.environment_gone(entry.plugin) if copied else preparing)
     scope = scope or f"{entry.plugin}:{entry.ref}"
     seen: dict[str, list] = {}
     for item in scoped_roles(view, scope):

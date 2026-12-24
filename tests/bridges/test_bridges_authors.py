@@ -642,7 +642,7 @@ def test_a_loaded_plugin_whose_environment_went_says_to_reopen(app: App) -> None
 
 
 def test_more_than_three_files_in_the_way_are_counted() -> None:
-    error = sources.SourceError("update-files", "a\0b\0c\0d\0e")
+    error = sources.SourceError("update-files", "a\nb\nc\nd\ne")
     said = source_problem(error)
     assert "a, b, c and 2 more." in sentence(said)
     one = source_problem(sources.SourceError("update-files", "a"))

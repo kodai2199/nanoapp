@@ -243,7 +243,7 @@ def test_the_sample_has_one_copy() -> None:
         ), included
 
 
-# M10 R27: the author pages start from New plugin…, and their commands run as written
+# M10 R27
 
 AUTHOR_PAGES = ("index", "first-experiment", "driver", "analysis")
 NEW_PLUGIN = {"en": "New plugin…", "it": "Nuovo plugin…"}
@@ -269,26 +269,24 @@ def test_the_author_pages_start_from_new_plugin(lang: str) -> None:
 
 
 def test_every_command_of_the_author_pages_runs(tmp_path: Path) -> None:
-    """In page order, in one throwaway home: `nanoapp new` moves into the folder it made, as
-    the reader does; a block with a file name is saved there under that name."""
+    """In page order: `nanoapp new` moves into its folder; a block with a file name is saved there."""
     shown = [
         [t for k, _, t in author_fences(lang) if k == "sh"] for lang in ("en", "it")
     ]
     assert shown[0] == shown[1]
     home = tmp_path / "home"
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
-    for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME"):
-        env[name] = str(home)
-    env["XDG_DATA_HOME"], env["PYTHONIOENCODING"] = str(home), "utf-8"
+    folders = "HOME USERPROFILE APPDATA LOCALAPPDATA XDG_CONFIG_HOME XDG_DATA_HOME"
+    env |= dict.fromkeys(folders.split(), str(home)) | {"PYTHONIOENCODING": "utf-8"}
     cwd, run_folder, commands = tmp_path, "", []
     for kind, file, text in author_fences("en"):
         if file and kind == "toml":
             (cwd / file).write_text(text, encoding="utf-8")
         for line in text.splitlines() if kind == "sh" else ():
             words = shlex.split(line.replace("RUN_FOLDER", shlex.quote(run_folder)))
-            program = {"nanoapp": [sys.executable, "-c", NANOAPP], "uv": ["uv"]}
+            nanoapp = [sys.executable, "-c", NANOAPP]
             done = subprocess.run(
-                program[words[0]] + words[1:],
+                (nanoapp if words[0] == "nanoapp" else ["uv"]) + words[1:],
                 cwd=cwd,
                 env=env,
                 capture_output=True,

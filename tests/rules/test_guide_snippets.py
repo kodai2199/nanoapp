@@ -24,7 +24,6 @@ EXAMPLE = re.compile(
 
 
 def blocks(page: Path) -> list[str]:
-    """The page's Python; a whole example it includes runs too."""
     text = EXAMPLE.sub(
         lambda m: (GUIDE.parent / m[1]).read_text("utf-8").rstrip(),
         page.read_text(encoding="utf-8"),

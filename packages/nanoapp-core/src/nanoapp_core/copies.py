@@ -39,7 +39,7 @@ _OLD = ".old"  # moved aside to be deleted; whatever keeps this name is garbage
 @dataclass(frozen=True)
 class Shown:
     copy: Copy | None
-    problem: Problem | None  # why the newest save is not shown
+    problem: Problem | None  # why there is none; one of the two is set
 
 
 _copies: dict[Path, Copy] = {}  # by folder
@@ -74,6 +74,11 @@ def show(home: Path, shown: Shown) -> None:
 def forget(home: Path) -> None:
     """The plugin in `home` is gone: a folder made there again is read before it is shown."""
     _shown.pop(resolved(home), None)
+
+
+def loaded() -> list[Path]:
+    """The folders of the plugins that run from a copy, whether or not they are still there."""
+    return [home for home, found in list(_shown.items()) if found.copy]
 
 
 def shown(home: Path) -> Shown | None:
@@ -198,18 +203,8 @@ class Copies:
         finally:
             unlock(fd)
 
-    def look(self, home: Path) -> tuple:
-        """Names, dates, sizes and execute bits of what `take` would copy."""
-        return tuple(
-            (name, info.st_mtime_ns, info.st_size, _executable(info))
-            if info
-            else (name, 0, 0, 0)
-            for name, _, info in _files(resolved(home))
-        )
-
     def take(self, home: Path) -> Copy:
-        """A copy of `home`; the same one as before when the contents are the same. Raises
-        `Refused` (folder-too-big) or OSError."""
+        """A new copy of `home`. Raises `Refused` (folder-too-big) or OSError."""
         home = resolved(home)
         for attempt in range(_TRIES):
             # longer than the name it takes, so a path too long for Windows fails now
@@ -253,24 +248,24 @@ class Copies:
         with self._lock:
             if self._closed:
                 raise RuntimeError("the copies are closed")
-            number = 0
-            while True:  # a second folder with these very files has its own copy
-                parent = self._mine / (f"{code}-{number}" if number else code)
-                copy = Copy(parent / environments.folder_name(home), home, code)
-                kept = _copies.get(copy.folder)
-                if kept == copy and copy.folder.is_dir():
-                    return copy
-                if not parent.exists():
-                    break
+            number, parent = 0, self._mine / code
+            while parent.exists():  # these very files were copied before
                 number += 1
+                parent = self._mine / f"{code}-{number}"
             rename(temporary, parent)
+            copy = Copy(parent / environments.folder_name(home), home, code)
             _copies[copy.folder] = copy
             return copy
 
-    def tidy(self, homes: Iterable[Path]) -> None:
+    def tidy(
+        self, homes: Iterable[Path], meanwhile: Callable[[], None] = lambda: None
+    ) -> None:
         """At start: delete the folders of apps that have ended and, when no other app is open,
         the environments that no plugin in `homes` needs any more. What cannot be moved is left
-        for the next start."""
+        for the next start.
+
+        No copy of this app is taken before `meanwhile` is called: what is deleted is then
+        already out of the way, so plugins can be read while it goes."""
         doomed, others = [], False
         with self._among_apps():
             for folder in self._all.iterdir():
@@ -283,6 +278,7 @@ class Copies:
                     doomed.append(moved)
             if not others:
                 doomed += self._unneeded([resolved(home) for home in homes])
+        meanwhile()
         for folder in doomed:
             _delete(folder)
 
@@ -309,7 +305,7 @@ class Copies:
         return doomed
 
     def _take_env(self, env: Path) -> Path | None:
-        """Move `env` aside unless it is being built or a copy of this app runs in it."""
+        """Move `env` aside unless it is being built (a uv that outlived its app)."""
         try:
             fd = lock_file(env.with_name(env.name + ".lock"))
         except OSError:
@@ -317,15 +313,7 @@ class Copies:
         if fd is None:
             return None  # being built
         try:
-            # asked now, with no copy able to appear meanwhile: one taken and prepared
-            # since `tidy` began is here too
-            with self._lock:
-                own = {
-                    environments.env_path(copy.folder).name
-                    for copy in list(_copies.values())
-                    if copy.folder.is_relative_to(self._mine)
-                }
-                return None if env.name in own else _move_aside(env)
+            return _move_aside(env)
         finally:
             unlock(fd)
 
@@ -338,7 +326,7 @@ class Copies:
         for folder in [f for f in list(_copies) if f.is_relative_to(self._mine)]:
             del _copies[folder]
         for home, found in list(_shown.items()):
-            if found.copy and found.copy.folder.is_relative_to(self._mine):
+            if found.copy is None or found.copy.folder.is_relative_to(self._mine):
                 del _shown[home]
         with self._among_apps():
             unlock(_locks.pop(self._mine))

@@ -312,12 +312,14 @@ def plugin_folders(
     ``app_root``), ``<settings>/plugins``, then each ``folder`` source of ``plugins.toml``.
     Existing folders only, each once.
 
+    An author's plugin that is loaded (see `copies`) is listed also while its folder is away.
+
     A plugin on record as hidden is left out (M7), unless ``include_hidden``: a folder that
     holds one is listed as its other sub-folders instead, and a hidden ``folder`` source is
     not listed. So every caller that looks through these folders offers no hidden plugin.
     """
     # here: this module stays free of the plugin reader
-    from nanoapp_core import sources
+    from nanoapp_core import copies, sources
 
     records = sources.read(settings_folder)
     hidden = (
@@ -336,10 +338,16 @@ def plugin_folders(
         for record in records
         if record.kind == "folder" and resolved(record.path) not in hidden
     ]
+    loaded = set(copies.loaded())
+    # one of the plugins folder that is away now is not among its sub-folders
+    own = resolved(settings_folder / "plugins")
+    candidates += sorted(
+        home for home in loaded - hidden if home.parent == own and not home.is_dir()
+    )
     found: list[Path] = []
     seen: set[Path] = set()
     for folder in candidates:
-        if not folder.is_dir():
+        if not folder.is_dir() and resolved(folder) not in loaded:
             continue
         for place in _without(folder, hidden):
             if place.resolve() not in seen:

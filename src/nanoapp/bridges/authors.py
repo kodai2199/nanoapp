@@ -1,4 +1,4 @@
-"""The authors' plugins: this app's copies of them and the reader that follows each save.
+"""The authors' plugins: this app's copies of them and the reader that reads each one once.
 
 From here on an author's folder is used only through a copy. The reader calls on its own
 threads; everything this object says is said on the window's thread.
@@ -28,10 +28,10 @@ log = logging.getLogger("nanoapp.authors")
 
 
 class Authors(QObject):
-    """`state(home)` is the reader's (`reading`, `preparing`, `mistake`, `changed`, `new` or
-    `ready`), `progress(home)` how its environment is being made (`progress_map`, or {}).
-    `changed(home)` says one of them, or what is shown of the plugin, is different ("" when
-    the list of folders changed). With no `context.author_root` there is nothing to follow.
+    """`state(home)` is the reader's (`reading`, `preparing`, `mistake` or `ready`),
+    `progress(home)` how its environment is being made (`progress_map`, or {}). `changed(home)`
+    says one of them, or what is shown of the plugin, is different ("" when the list of folders
+    changed). With no `context.author_root` there are no authors' plugins to read.
     """
 
     changed = Signal(str)
@@ -63,7 +63,7 @@ class Authors(QObject):
         copies.only_copies(lambda home: homes(only=home) != [])
 
     def start(self) -> None:
-        """Make this app's copies, tidy what earlier apps left and begin to read."""
+        """Make this app's copies, tidy what earlier apps left and read every plugin."""
         if self._root is None or self.reader is not None:
             return
         try:
@@ -98,7 +98,7 @@ class Authors(QObject):
     @staticmethod
     def _begin(made: Copies, reader: Reader, homes: Any) -> None:
         try:
-            made.tidy(homes())
+            made.tidy(homes(), reader.start)
         except OSError as error:
             log.warning("Old copies were not all removed: %s", error)
         finally:  # whatever tidying met, the plugins are read
@@ -122,16 +122,27 @@ class Authors(QObject):
     def progress(self, home: str) -> dict:
         return self._progress.get(str(resolved(Path(home))), {})
 
-    def again(self, home: str) -> None:
+    def read(self, home: str) -> None:
+        """Read `home`, unless it is loaded ("Prepare again")."""
         if self.reader is not None:
-            self.reader.again(Path(home))
+            self.reader.read(Path(home))
         else:  # the copies could not be made at start: try once more
             self.start()
             self.changed.emit(home)
 
+    def forget(self, home: str) -> None:
+        """Remove or Forget: the one way a loaded plugin goes before the app does."""
+        if self.reader is not None:
+            self.reader.forget(Path(home))
+        else:
+            copies.forget(Path(home))
+
     def look(self) -> None:
-        """The list of folders changed: the reader sees it itself, the pages are told now."""
-        if self._root is not None and self.reader is None:
+        """The list of plugins changed: read those not loaded, and tell the pages."""
+        if self.reader is not None:
+            for home in self._homes():
+                self.reader.read(home)
+        elif self._root is not None:
             self._say_unusable()
         self.changed.emit("")
 

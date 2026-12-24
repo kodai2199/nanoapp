@@ -28,7 +28,6 @@ pytest_plugins = ("tests.bridges_support",)
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(reading, "_outcomes", {})
     monkeypatch.setenv("UV_OFFLINE", "1")
     monkeypatch.setenv("UV_PYTHON", sys.executable)
 
@@ -61,8 +60,12 @@ class App:
         until(lambda: self.made.instruments.active, what="the instruments")
 
     def create(self, example: str, name: str) -> Path:
+        """Installed: the open app is told, as by the list's Refresh."""
         self.plugins.mkdir(parents=True, exist_ok=True)
-        return created(example, name, self.plugins)
+        made = created(example, name, self.plugins)
+        if self.made is not None:
+            self.made.authors.look()
+        return made
 
     def offers(self) -> dict[str, dict]:
         return {o["plugin"]: o for o in self.made.experiments.offers}
@@ -129,13 +132,85 @@ def add_parameter(plugin: Path) -> None:
     edit(source, "    points: int", "    added: float = Param(1.0),\n    points: int")
 
 
-def test_save_reaches_the_offers(app: App) -> None:
+def test_a_save_while_open_changes_nothing(app: App) -> None:
     app.start()
     app.open_project()
     plugin = app.create("iv-curve", "Mine")
+    app.made.authors.look()
     before = names(app.offer("mine", ready))
+    copy = copies.shown(plugin).copy
     add_parameter(plugin)
-    app.offer("mine", lambda o: names(o) != before and "added" in names(o))
+    app.made.authors.look()
+    app.made.authors.read(str(plugin))
+    assert app.made.authors.state(str(plugin)) == "ready"
+    assert copies.shown(plugin).copy == copy
+    assert names(app.offers()["mine"]) == before
+
+
+@pytest.mark.parametrize("away", ["", "pyproject.toml"])
+def test_a_loaded_plugin_stays_without_its_folder(
+    app: App, tmp_path: Path, away: str
+) -> None:
+    plugin = app.create("iv-curve", "Mine")
+    app.start()
+    app.open_project()
+    before = names(app.offer("mine", ready))
+    gone = plugin / away
+    gone.rename(tmp_path / "gone")
+    page = app.made.plugins
+    page.refresh()
+    app.made.experiments.refresh()
+    assert [i["name"] for i in page.items if i["name"] == "mine"] == ["mine"]
+    assert names(app.offers()["mine"]) == before
+    (tmp_path / "gone").rename(gone)
+    add_parameter(plugin)
+    page.refresh()
+    assert app.made.authors.state(str(plugin)) == "ready"
+    assert names(app.offers()["mine"]) == before
+
+
+def test_one_installed_during_the_tidying_is_read(
+    app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate = threading.Event()
+    tidy = copies.Copies.tidy
+
+    def slow(self: Any, *args: Any) -> None:
+        gate.wait()
+        tidy(self, *args)
+
+    monkeypatch.setattr(copies.Copies, "tidy", slow)
+    (tmp_path / "elsewhere").mkdir()
+    far = created("iv-curve", "Far", tmp_path / "elsewhere")
+    app.start()
+    app.open_project()
+    app.made.plugins.addFolder(str(far))
+    assert app.made.authors.state(str(far)) == "reading"
+    gate.set()
+    app.offer("far", ready)
+
+
+def test_a_failed_one_is_read_once_each_time_asked(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reads: list[Path] = []
+    real = reading.read
+
+    def counted(*args: Any, **more: Any) -> Any:
+        reads.append(args[1])
+        return real(*args, **more)
+
+    monkeypatch.setattr(reading, "read", counted)
+    plugin = app.create("iv-curve", "Mine")
+    edit(plugin / "iv_curve.py", "def iv_curve(", "def iv_curve((")
+    app.start()
+    app.state(plugin, "mistake")
+    edit(plugin / "iv_curve.py", "def iv_curve((", "def iv_curve(")
+    assert len(reads) == 1
+    app.made.authors.look()
+    app.state(plugin, "ready")
+    app.made.authors.look()
+    assert len(reads) == 2
 
 
 def test_not_read_yet_offers_nothing(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -151,7 +226,8 @@ def test_not_read_yet_offers_nothing(app: App, monkeypatch: pytest.MonkeyPatch) 
 def test_folder_dropped_in_by_hand_is_never_started_unread(app: App) -> None:
     app.start()
     app.open_project()
-    plugin = app.create("iv-curve", "Dropped")
+    app.plugins.mkdir(parents=True, exist_ok=True)
+    plugin = created("iv-curve", "Dropped", app.plugins)
     seen: list[dict] = []
     app.made.experiments.offersChanged.connect(
         lambda: seen.extend(app.made.experiments.offers)
@@ -166,16 +242,14 @@ def test_folder_dropped_in_by_hand_is_never_started_unread(app: App) -> None:
 
 
 def test_mistake_blocks_only_its_plugin(app: App) -> None:
-    app.start()
-    app.open_project()
     bad = app.create("iv-curve", "Bad")
     app.create("iv-curve", "Good")
-    app.offer("bad", ready)
-    app.offer("good", ready)
     edit(bad / "iv_curve.py", "def iv_curve(", "def iv_curve((")
-    offer = app.offer("bad", lambda o: "plugin-mistake" in codes(o))
-    assert not offer["canStart"] and offer["parameters"]  # the good copy stays
-    assert "plugin-mistake" not in codes(app.offers()["good"])
+    app.start()
+    app.open_project()
+    offer = app.offer("bad", lambda o: o["problem"].get("code") == "plugin-mistake")
+    assert not offer["canStart"] and not offer["parameters"]
+    assert "plugin-mistake" not in codes(app.offer("good", ready))
 
 
 def test_offline_then_again(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -194,14 +268,15 @@ def test_offline_then_again(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     # the file named is the author's
     assert Path(offer["file"]).parent == plugin
     offline.clear()
-    app.made.experiments.prepare(offer["ref"])
+    app.made.authors.read(str(plugin))
     app.offer("mine", ready)
 
 
-def test_analysis_keeps_its_copy(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_analysis_keeps_its_copy(app: App, tmp_path: Path) -> None:
     app.start()
     app.open_project()
     plugin = app.create("peak-current", "Peaks")
+    app.made.authors.look()
     app.state(plugin, "ready")
     analyses = app.made.analyses
     user = app.made.shell.current_user().folder
@@ -216,21 +291,7 @@ def test_analysis_keeps_its_copy(app: App, monkeypatch: pytest.MonkeyPatch) -> N
     ref = "peaks:peak_current:peak_current"
     form = analyses.formFor(ref, [str(run)])
     assert form["ref"] == ref, form
-    heard: list[str] = []
-    analyses.pluginsChanged.connect(lambda: heard.append("changed"))
-    edit(plugin / "peak_current.py", "def peak_current(", "def peak_current((")
-    app.state(plugin, "mistake")
-    until(lambda: heard, what="the page told")
-    columns = {"v": "v", "i": "i"}
-    checked = analyses.check(ref, [str(run)], {}, columns)
-    assert checked["problems"]["plugin"]["code"] == "plugin-mistake"
-    refused: list[str] = []
-    analyses.refusedProblem.connect(lambda _, problem: refused.append(problem["code"]))
-    analyses.start(ref, [str(run)], {}, columns)
-    assert refused == ["plugin-mistake"] and not analyses.running
-    # a good save that would fail when run: the form's copy is the one that runs
-    old = copies.shown(plugin).copy.folder
-    edit(plugin / "peak_current.py", "def peak_current((", "def peak_current(")
+    # code that would fail when run: the loaded copy is the one that runs
     source = plugin / "peak_current.py"
     text = source.read_text(encoding="utf-8")
     head, found, tail = text.partition("\ndef peak_current(")
@@ -240,12 +301,10 @@ def test_analysis_keeps_its_copy(app: App, monkeypatch: pytest.MonkeyPatch) -> N
         f"{head}{found}{signature}{colon}    raise RuntimeError('new code')\n{body}",
         encoding="utf-8",
     )
-
-    def saved() -> bool:
-        shown = copies.shown(plugin)
-        return shown.problem is None and shown.copy.folder != old
-
-    until(saved, what="the new copy")
+    # and it starts with the whole folder gone
+    plugin.rename(tmp_path / "gone")
+    app.made.authors.look()
+    columns = {"v": "v", "i": "i"}
     assert (
         analyses.formWords(ref, [str(run)])["ref"] == ref
     )  # another language: no new look
@@ -281,10 +340,7 @@ def alive(pid: int) -> bool:
 
 
 def test_shutdown_leaves_no_copy_and_no_process(app: App, tmp_path: Path) -> None:
-    app.start()
     plugin = app.create("iv-curve", "Mine")
-    app.state(plugin, "ready")
-    assert app.copies_left()
     pid = tmp_path / "pid"
     source = plugin / "iv_curve.py"
     source.write_text(
@@ -293,7 +349,9 @@ def test_shutdown_leaves_no_copy_and_no_process(app: App, tmp_path: Path) -> Non
         "threading.Event().wait()\n" + source.read_text(encoding="utf-8"),
         encoding="utf-8",
     )
+    app.start()
     until(lambda: pid.exists() and pid.read_text(), what="the reading to hang")
+    assert app.copies_left()
     app.close()
     assert not alive(int(pid.read_text()))
     assert app.copies_left() == []
@@ -302,16 +360,15 @@ def test_shutdown_leaves_no_copy_and_no_process(app: App, tmp_path: Path) -> Non
 
 def test_a_root_that_cannot_be_used_is_said_and_the_app_still_closes(app: App) -> None:
     app.root.write_text("in the way", encoding="utf-8")
-    app.create("iv-curve", "Mine")
+    mine = app.create("iv-curve", "Mine")
     app.start()
     app.open_project()
     offer = app.offer("mine", lambda o: o["problem"] != {})
     assert offer["problem"]["code"] == "environment" and not offer["canStart"]
     app.create("iv-curve", "Later")
-    app.made.authors.look()
     app.offer("later", lambda o: o["problem"].get("code") == "environment")
     app.root.unlink()
-    app.made.experiments.prepare(offer["ref"])
+    app.made.authors.read(str(mine))
     app.offer("mine", ready)
     app.close()
     assert app.copies_left() == []
@@ -323,7 +380,7 @@ def test_closing_waits_for_the_tidying(
     gate, order = threading.Event(), []
     close = copies.Copies.close
 
-    def tidy(self: Any, homes: Any) -> None:
+    def tidy(self: Any, *args: Any) -> None:
         gate.wait()
         order.append("tidied")
 
@@ -448,12 +505,11 @@ def test_created_during_a_run_is_listed_and_closing_ends_it(
     app: App, tmp_path: Path
 ) -> None:
     # R7, and the app closed while a worker runs inside a copy
-    app.start()
-    app.open_project()
     plugin = app.create("iv-curve", "Mine")
-    app.offer("mine", ready)
     pid = tmp_path / "pid"
     (plugin / "iv_curve.py").write_text(WAITS.format(pid=str(pid)), encoding="utf-8")
+    app.start()
+    app.open_project()
     offer = app.offer("mine", lambda o: o["canStart"] and not o["parameters"])
     app.made.experiments.open(offer["ref"])
     until(lambda: app.made.run.canStart, what="the form")

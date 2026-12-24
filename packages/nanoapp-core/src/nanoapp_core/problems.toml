@@ -1626,8 +1626,12 @@ en = "The driver of “{plugin}” was replaced. Refresh the instruments to use 
 it = "Il driver di “{plugin}” è stato sostituito. Aggiornare gli strumenti per usarlo."
 
 [plugin-reading]
-en = "{plugin} was just edited and is being read again. Try again in a moment."
-it = "{plugin} è appena stato modificato e viene riletto. Riprovare tra un momento."
+en = "{plugin} is still being read. Try again in a moment."
+it = "{plugin} è ancora in lettura. Riprovare tra un momento."
+
+[kept-changing]
+en = "What {plugin} depends on kept changing while its environment was being made. Save the files, then prepare it again."
+it = "Le dipendenze di {plugin} continuavano a cambiare mentre si preparava il suo ambiente. Salvare i file, poi prepararlo di nuovo."
 
 [plugin-mistake]
 en = "Its code has a mistake: {text:tool}"
@@ -1650,8 +1654,8 @@ en = "“{name}” holds the path of a file beside the code, which is right on o
 it = "“{name}” contiene il percorso di un file accanto al codice, che vale su un solo computer. Leggere il file dal codice, accanto ad esso, invece di mettere il percorso nel modulo."
 
 [folder-unread]
-en = "This plugin’s folder could not be read or copied: {detail}. NanoApp tries again."
-it = "Non è stato possibile leggere o copiare la cartella del plugin: {detail}. NanoApp riprova."
+en = "This plugin’s folder could not be read or copied: {detail}. Close what holds it, then prepare it again."
+it = "Non è stato possibile leggere o copiare la cartella del plugin: {detail}. Chiudere ciò che la tiene occupata, poi prepararlo di nuovo."
 
 [program-ended]
 by = "detail"

@@ -252,6 +252,8 @@ def test_one_being_prepared_is_waited_for_only_when_used(
     finally:
         gate.set()
     until(lambda: app.made.instruments.active, what="the instruments")
+    if used:
+        until(lambda: smu1(app).get("state") == "connected", what="connected")
 
 
 def test_a_driver_that_starts_changing_during_the_wait_is_not_connected(

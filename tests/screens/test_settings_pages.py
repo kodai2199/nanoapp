@@ -512,6 +512,7 @@ def test_a_row_of_a_failed_plugin_offers_prepare_again_and_its_folder(
     model.items = [dict(model.items[0], again=True, why=why, problem=problem)]
     asked: list[str] = []
     pages.monkeypatch.setattr(Authors, "read", lambda _, home: asked.append(home))
+    app.grab()  # the layout is polished for a frame: only then is a cut width seen
     (again,) = named(app, "settingsPlugins", "pluginAgain")
     (folder,) = named(app, "settingsPlugins", "pluginFolder")
     expected = {

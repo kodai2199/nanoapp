@@ -34,7 +34,7 @@ QtObject {
     function count(offers) {
         const found = offers.filter(offer => !Messages.has(offer.problem)).length
         // being read is no fault, and no experiment yet
-        const faulty = offers.filter(offer => Messages.has(offer.problem) && offer.problem.code !== "plugin-reading") // lint-ok: a code, not shown
+        const faulty = offers.filter(offer => Messages.has(offer.problem) && offer.problem.code !== "plugin-reading")
         const line = qsTr("%n experiment(s) found", "", found)
         // by cause: a duplicate or a manifest not synced is not an unreadable one
         const count = code => faulty.filter(offer => offer.problem.code === code).length
@@ -164,7 +164,7 @@ QtObject {
     // is the clock in seconds, as `offer.since` is. `progress` says how the build goes (`Experiments.prepareProgress`
     // of the offer's plugin), when it is known.
     function status(offer, now, ended, progress) {
-        if (offer.problem?.code === "plugin-reading") // lint-ok: a code, not shown
+        if (offer.problem?.code === "plugin-reading")
             return { tone: "busy", text: qsTr("Reading…"), action: "" }
         if (Messages.has(offer.problem))
             return { tone: "bad", text: qsTr("Not listed as an experiment"), action: "" }

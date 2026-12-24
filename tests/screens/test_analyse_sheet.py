@@ -15,7 +15,6 @@ from PySide6.QtGui import QGuiApplication
 from nanoapp.bridges import analyses as analyses_module
 from nanoapp.bridges.base import said
 from core_support import analyses as support
-from tests.harness.items import items_named
 from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import quick_run, stamp
 from tests.screens.test_runs_screen_scope_and_moves import (
@@ -198,14 +197,12 @@ def test_a_plugin_that_cannot_be_used_is_shown_with_its_way_out(
     )
     ask(screen)
 
-    def named(name: str) -> list[Any]:
-        return items_named(screen.shown.window.contentItem(), name)
-
-    texts = [i.property("text") for i in named("analyseUnusableWhy")]
+    broken = sheet(screen).part("unusableRows").all()
+    texts = [row.part("why").property("text") for row in broken]
     assert len(texts) == 3 and "bad line" in texts[0]
     assert "still being read" in texts[2]
-    again = [i for i in named("analyseAgain") if i.isVisible()]
-    copy = [i for i in named("analyseCopy") if i.isVisible()]
+    again = [r.part("again") for r in broken if r.part("again").shown()]
+    copy = [r.part("copy") for r in broken if r.part("copy").shown()]
     assert (len(again), len(copy)) == (1, 1)
     refused: list = []
     screen.shown.bridges.experiments.refusedProblem.connect(
@@ -219,12 +216,12 @@ def test_a_plugin_that_cannot_be_used_is_shown_with_its_way_out(
     assert refused == ["prepare"]  # reached the bridge, which knows no such plugin
     # and by keyboard, from the search field
     for button_ in (again[0], copy[0]):
-        screen.focus_on(screen.find("analyseSearchInput"))
+        screen.focus_on(sheet(screen).part("search.field"))
         for _ in range(8):
-            if button_.hasActiveFocus():
+            if button_.property("activeFocus"):
                 break
             screen.key(Qt.Key.Key_Tab)
-        assert button_.hasActiveFocus()
+        assert button_.property("activeFocus")
         QGuiApplication.clipboard().clear()
         screen.key(Qt.Key.Key_Return)
     assert refused == ["prepare", "prepare"]

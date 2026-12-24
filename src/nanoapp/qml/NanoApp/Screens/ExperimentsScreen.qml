@@ -101,12 +101,12 @@ FocusScope {
 
     // The lines "Copy" takes: of an SDK too old, while the card says it whole ("" none).
     function copyOf(offer) {
-        return offer?.problem?.code === "sdk-old" && root.faultsOpen[offer.ref] === true ? offer.problem.facts.lines : "" // lint-ok: a code, not shown
+        return offer?.problem?.code === "sdk-old" && root.faultsOpen[offer.ref] === true ? offer.problem.facts.lines : ""
     }
 
     // A card with a fault to show: a plugin being read has none yet.
     function faulty(offer) {
-        return !!offer && Messages.has(offer.problem) && offer.problem.code !== "plugin-reading" // lint-ok: a code, not shown
+        return !!offer && Messages.has(offer.problem) && offer.problem.code !== "plugin-reading"
     }
 
     // A way out on a card.
@@ -454,7 +454,7 @@ FocusScope {
                 details: card.modelData.version !== "" ? qsTr("%1 %2").arg(SettingsWords.labelOf(card.modelData.plugin)).arg(card.modelData.version) : SettingsWords.labelOf(card.modelData.plugin)
                 rolesText: card.reading ? Messages.said(card.modelData.problem) : ExperimentWords.needs(card.modelData.roles)
                 // still being read is no fault: the card says it whole, with nothing to press
-                readonly property bool reading: card.modelData.problem?.code === "plugin-reading" // lint-ok: a code, not shown
+                readonly property bool reading: card.modelData.problem?.code === "plugin-reading"
                 problem: card.damaged && !card.reading ? Messages.saidShort(card.modelData.problem) : "" // why, in a few words: the tag says it cannot be opened
                 fault: Messages.said(card.modelData.problem)
                 faultShown: card.damaged && root.faultsOpen[card.modelData.ref] === true

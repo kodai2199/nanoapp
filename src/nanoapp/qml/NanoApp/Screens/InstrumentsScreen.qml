@@ -272,7 +272,7 @@ FocusScope {
         }
         function onRefusedProblem(action, problem) {
             // the switch is Settings' to tell while it is open; a failed save is the window's (Wiring)
-            if (action === "setShowSimulated" && (Shell.section !== "instruments" || Navigator.sheets.indexOf("settings") >= 0 || problem.code === "os-error")) // lint-ok: codes and names, not shown
+            if (action === "setShowSimulated" && (Shell.section !== "instruments" || Navigator.sheets.indexOf("settings") >= 0 || problem.code === "os-error"))
                 return
             if (action === "open" || action === "leave")
                 return
@@ -332,7 +332,7 @@ FocusScope {
                     notSafe: root.notSafe
                     notSafeBanner: root.notSafeBanner
                     noDriver: root.noDriver
-                    messageActionText: refusal.problem.code === "runs-waiting" ? qsTr("Open the queue") : "" // lint-ok: a code, not shown
+                    messageActionText: refusal.problem.code === "runs-waiting" ? qsTr("Open the queue") : ""
                     onMessageAction: Navigator.open("queue", {}) // lint-ok: a name, not shown
                     onMessageClosed: refusal.dismiss()
                     Layout.fillWidth: true

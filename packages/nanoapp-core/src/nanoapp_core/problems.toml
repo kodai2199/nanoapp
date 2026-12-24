@@ -1563,11 +1563,11 @@ some = "Not updated: you changed or added files in the plugin’s folder: {names
 
 [update-files.it]
 none = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names}. Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo."
-some = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names} e altri {more}. Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo."
+some = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names} (e {more} in più). Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo."
 
 [not-put-back]
-en = "Not updated, and the plugin’s old folder could not be put back. It is whole, here: {detail}. Close what holds it, then move it back to the plugins folder."
-it = "Non aggiornato, e non si è potuta rimettere al suo posto la vecchia cartella del plugin. È intera, qui: {detail}. Chiudere ciò che la tiene occupata, poi riportarla nella cartella dei plugin."
+en = "The update did not finish, and the plugin’s old folder could not be put back. It is whole, here: {detail}. Close what holds it, then move it to the plugins folder, in place of any folder of the same name."
+it = "L’aggiornamento non è terminato, e non si è potuta rimettere al suo posto la vecchia cartella del plugin. È intera, qui: {detail}. Chiudere ciò che la tiene occupata, poi spostarla nella cartella dei plugin, al posto dell’eventuale cartella con lo stesso nome."
 
 [added-folder]
 en = "This plugin is in a folder you added, so it is not removed. Use Forget: the folder stays as it is."

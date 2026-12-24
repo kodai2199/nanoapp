@@ -472,6 +472,14 @@ def staged(folder: Path) -> None:
     (folder / "gain.txt").write_bytes(before)
 
 
+def on_a_branch(folder: Path) -> None:
+    """Committed on a branch of the user's, and the release checked out again."""
+    there = git(folder, "rev-parse", "HEAD")
+    git(folder, "checkout", "-q", "-b", "my-calibration")
+    committed(folder)
+    git(folder, "checkout", "-q", "--detach", there)
+
+
 @needs_git
 @pytest.mark.parametrize(
     "work,names",
@@ -480,8 +488,9 @@ def staged(folder: Path) -> None:
         (staged, "gain.txt"),
         (lambda f: (f / "new.toml").write_text("x"), "new.toml"),
         (committed, "gain.txt"),
+        (on_a_branch, "gain.txt"),
     ],
-    ids=["edited", "staged", "untracked", "committed"],
+    ids=["edited", "staged", "untracked", "committed", "branch"],
 )
 def test_update_changes_nothing_where_the_user_has_work(
     settings: Path, remote: Remote, tmp_path: Path, work, names: str
@@ -552,7 +561,7 @@ def test_an_update_that_fails_leaves_the_old_folder_whole_and_in_place(
         refusing(monkeypatch, lambda old, new: old == added.path)
     if fault == "second rename":
         refusing(monkeypatch, lambda old, new: old.name == ".clone")
-    trash = (lambda path: (False, "no trash")) if fault == "trash" else trashing([])
+    trash = keeping if fault == "trash" else trashing([])
     with pytest.raises(SourceError) as error:
         sources.update(settings, added, trash, taken={"other"})
     assert error.value.code == code
@@ -560,18 +569,45 @@ def test_an_update_that_fails_leaves_the_old_folder_whole_and_in_place(
     assert not (settings / "plugins" / ".incoming").exists()
 
 
+def keeping(path: Path) -> tuple[bool, str]:
+    return False, "no trash"
+
+
 @needs_git
+@pytest.mark.parametrize("stuck", ["old one back", "new one out"])
 def test_an_old_folder_that_cannot_be_put_back_is_kept_and_named(
-    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch, stuck: str
 ) -> None:
     added = sources.add_git(settings, remote.url)
     before = tree(added.path)
-    refusing(monkeypatch, lambda old, new: new == added.path)
+    if stuck == "old one back":
+        refusing(monkeypatch, lambda old, new: new == added.path)
+        trash = trashing([])
+    else:  # the trash refuses, and then the new folder cannot be moved away
+        refusing(
+            monkeypatch, lambda old, new: old == added.path and new.name != old.name
+        )
+        trash = keeping
+        remote.release("v2.0")
     with pytest.raises(SourceError) as error:
-        sources.update(settings, added, trashing([]))
+        sources.update(settings, added, trash)
     (parked,) = (settings / "plugins" / ".incoming").glob("*/pulse-check")
     assert error.value.code == "not-put-back" and error.value.detail == str(parked)
     assert tree(parked) == before and not (parked.parent / ".clone").exists()
+
+
+@needs_git
+@pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege there")
+def test_update_leaves_a_folder_that_is_a_link(settings: Path, remote: Remote) -> None:
+    added = sources.add_git(settings, remote.url)
+    real = added.path.rename(added.path.with_name("elsewhere"))
+    added.path.symlink_to(real, target_is_directory=True)
+    before = tree(real)
+    remote.release("v2.0")
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, added, trashing([]))
+    assert error.value.code == "not-git"
+    assert added.path.is_symlink() and tree(real) == before
 
 
 @needs_git

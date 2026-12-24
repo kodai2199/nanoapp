@@ -303,7 +303,7 @@ def _refuse_users_work(git: str, folder: Path, timeout: float) -> None:
     names.update(
         said(
             *("log", "-m", "--name-only", "--no-renames", "--format=", "-z"),
-            *("HEAD", "--not", "--tags", "--remotes"),
+            *("HEAD", "--branches", "--not", "--tags", "--remotes"),
         )
     )
     if names:

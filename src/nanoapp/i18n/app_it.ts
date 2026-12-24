@@ -1158,6 +1158,10 @@
         <translation>Completamento…</translation>
     </message>
     <message>
+        <source>Reading…</source>
+        <translation>Lettura…</translation>
+    </message>
+    <message>
         <source>Preparing plugin (first time only)</source>
         <translation>Preparazione del plugin (solo la prima volta)</translation>
     </message>
@@ -1441,10 +1445,6 @@
     <message>
         <source>Cannot be opened</source>
         <translation>Non si può aprire</translation>
-    </message>
-    <message>
-        <source>Reading…</source>
-        <translation>Lettura…</translation>
     </message>
     <message>
         <source>Hide details</source>

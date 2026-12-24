@@ -157,8 +157,10 @@ def test_a_plugin_being_read_is_not_shown_as_broken(
     reading = Problem("plugin-reading", {"plugin": "iv"})
     screen = experiments_screen((offer("IV", problem=reading),))
     card = screen.card(0)
-    assert card.property("tag") == "Reading…" and card.property("actionText") == ""
-    assert "still being read" in card.part("problemLabel").property("text")
+    assert card.property("statusText") == "Reading…"
+    assert (card.property("tag"), card.property("actionText")) == ("", "")
+    assert card.property("problem") == ""  # no red card
+    assert "still being read" in card.part("rolesLabel").property("text")
 
 
 def test_an_sdk_too_old_gives_its_lines_to_copy_by_key(

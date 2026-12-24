@@ -1158,6 +1158,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Reading…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Preparing plugin (first time only)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1440,10 +1444,6 @@
     </message>
     <message>
         <source>Cannot be opened</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Reading…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

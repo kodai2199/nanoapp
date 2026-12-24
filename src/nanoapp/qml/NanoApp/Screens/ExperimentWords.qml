@@ -163,6 +163,8 @@ QtObject {
     // is the clock in seconds, as `offer.since` is. `progress` says how the build goes (`Experiments.prepareProgress`
     // of the offer's plugin), when it is known.
     function status(offer, now, ended, progress) {
+        if (offer.problem?.code === "plugin-reading") // lint-ok: a code, not shown
+            return { tone: "busy", text: qsTr("Reading…"), action: "" }
         if (Messages.has(offer.problem))
             return { tone: "bad", text: qsTr("Not listed as an experiment"), action: "" }
         if (offer.preparing)

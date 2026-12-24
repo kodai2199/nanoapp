@@ -64,6 +64,7 @@ AppContentHeader {
             return root.reasons.length > 0 ? qsTr("Not ready · %1").arg(root.reasons.join(" · ")) : qsTr("Not ready")
         }
         Layout.fillWidth: true
+        Layout.maximumWidth: Math.ceil(implicitWidth)
     },
     // Quiet, beside the state line: it opens the instruments again, or says why it cannot.
     AppButton {
@@ -74,7 +75,6 @@ AppContentHeader {
         small: true
         Layout.minimumWidth: implicitWidth  // the state line wraps before this is cut
         enabled: !Instruments.opening && !Instruments.closing && !Instruments.zeroing && !Instruments.stuck && !root.inRun
-        Layout.alignment: Qt.AlignTop
         KeyNavigation.backtab: root.lastLink ?? root.prevItem
         onClicked: Instruments.reload()
         HoverHandler {
@@ -86,7 +86,8 @@ AppContentHeader {
                 : Instruments.opening ? qsTr("Opening the instruments…") : qsTr("Bringing outputs to zero…")
             visible: refreshHover.hovered && !refreshButton.enabled
         }
-    }
+    },
+    Item { Layout.fillWidth: true }  // the button stays by the state it follows
     ]
 
     AppButton {

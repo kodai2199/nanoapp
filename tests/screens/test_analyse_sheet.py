@@ -8,10 +8,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
 
 from nanoapp.bridges import analyses as analyses_module
+from nanoapp.bridges.base import said
 from core_support import analyses as support
+from tests.harness.items import items_named
 from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import quick_run, stamp
 from tests.screens.test_runs_screen_scope_and_moves import (
@@ -166,3 +170,62 @@ def test_the_row_menu_offers_analyse_and_an_open_run_asks_it_by_key_and_button(
     gone(screen)
     screen.shown.click_at(screen.visible("view.analyseButton"))
     screen.open_at("analyseSheet")
+
+
+def unread(name: str, problem: Problem, again: bool) -> dict:
+    """A plugin that cannot be used, as `Experiments.offers` says it."""
+    return {
+        "ref": f"{name}:{name}:{name}",
+        "name": name,
+        "plugin": name,
+        "problem": said(problem),
+        "again": again,
+    }
+
+
+def test_a_plugin_that_cannot_be_used_is_shown_with_its_way_out(
+    runs_screen: Make, install: Callable[..., None]
+) -> None:
+    lines = "requires = 1  # [a]"
+    install(lab=[analysis("a:cond", "Conductance")])
+    screen = runs_screen(world)
+    screen.shown.bridges.experiments.assign(
+        offers=[
+            unread("broken", Problem("manifest", {"detail": "bad line"}), True),
+            unread("old", Problem("sdk-old", {"lines": lines}), False),
+            unread("later", Problem("plugin-reading", {"plugin": "later"}), False),
+        ]
+    )
+    ask(screen)
+
+    def named(name: str) -> list[Any]:
+        return items_named(screen.shown.window.contentItem(), name)
+
+    texts = [i.property("text") for i in named("analyseUnusableWhy")]
+    assert len(texts) == 3 and "bad line" in texts[0]
+    assert "still being read" in texts[2]
+    again = [i for i in named("analyseAgain") if i.isVisible()]
+    copy = [i for i in named("analyseCopy") if i.isVisible()]
+    assert (len(again), len(copy)) == (1, 1)
+    refused: list = []
+    screen.shown.bridges.experiments.refusedProblem.connect(
+        lambda action, problem: refused.append(action)
+    )
+    QGuiApplication.clipboard().clear()
+    assert all(b.width() >= b.property("implicitWidth") for b in again + copy)
+    screen.shown.click(copy[0])
+    assert QGuiApplication.clipboard().text() == lines
+    screen.shown.click(again[0])
+    assert refused == ["prepare"]  # reached the bridge, which knows no such plugin
+
+
+def test_the_open_sheet_follows_a_plugin_read_again(
+    runs_screen: Make, install: Callable[..., None]
+) -> None:
+    install(lab=[analysis("a:cond", "Conductance")])
+    screen = runs_screen(world)
+    ask(screen)
+    assert "Resistance" not in labels(screen)
+    install(more=[analysis("a:res", "Resistance")])
+    screen.shown.bridges.analyses.pluginsChanged.emit()
+    screen.wait(lambda: "Resistance" in labels(screen), "the analysis read again")

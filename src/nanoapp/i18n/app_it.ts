@@ -157,6 +157,10 @@
         </translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation>Prepara di nuovo</translation>
+    </message>
+    <message>
         <source>No analysis is installed.</source>
         <translation>Nessuna analisi è installata.</translation>
     </message>

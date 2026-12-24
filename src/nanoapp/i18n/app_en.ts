@@ -157,6 +157,10 @@
         </translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No analysis is installed.</source>
         <translation type="unfinished"></translation>
     </message>

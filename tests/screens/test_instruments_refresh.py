@@ -288,7 +288,9 @@ def test_refresh_tries_an_open_that_failed_again(instruments_screen: Make) -> No
 
 
 @pytest.mark.parametrize("language", ["en", "it"])
-@pytest.mark.parametrize("waiting", [0, 3])  # with runs waiting the queue chip is there too
+@pytest.mark.parametrize(
+    "waiting", [0, 3]
+)  # with runs waiting the queue chip is there too
 @pytest.mark.parametrize("width", [1024, 1120])
 def test_nothing_beside_the_title_is_under_a_button(
     instruments_screen: Make, width: int, language: str, waiting: int

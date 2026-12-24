@@ -12,7 +12,7 @@ from typing import Any
 
 from tools.fakes import run as run_fake
 from nanoapp_core.experiments import check_parameter_specs
-from nanoapp_core.runcontrol import Request
+from nanoapp_core.runcontrol import Described, Request
 from nanoapp_sdk.spec import spec_from_data
 
 from nanoapp.bridges.run import filereads as runmod
@@ -98,7 +98,9 @@ def test_a_read_landing_after_a_request_was_taken_back_is_not_taken_in(
         "data": data,
         "sha256": hashlib.sha256(data).hexdigest(),
     }
-    assert run_set.run.fill_form(Request(REF, {"table": given})) is None
+    then = Described("", run_set.experiments.offer(REF).parameters, ())
+    taken = Request(REF, {"table": given}, described=then)
+    assert run_set.run.fill_form(taken) is None
     landed(run_set, gate)
     assert run_set.run.files["table"]["name"] == "given.csv"
 

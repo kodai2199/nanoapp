@@ -37,10 +37,10 @@ from nanoapp_core.formcheck import (
     FormResult,
     PlanResult,
 )
-from nanoapp_core.runcontrol import LeftBehind, Request
+from nanoapp_core.runcontrol import Described, LeftBehind, Request
 from nanoapp_core.runsnapshot import RunSnapshot
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
-from nanoapp_core.plugins import ExperimentSpec, ParamSpec
+from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec
 from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 
@@ -1778,6 +1778,33 @@ class StillControl(FakeControl):
                 self.on_log(run, dict(text))
 
 
+def _described(
+    request: Request, offers: Sequence[Offer], spec: Any = None
+) -> Described | None:
+    """What the core's queue keeps of a run without a copy as it is added."""
+    ref = request.experiment
+    for offer in offers:
+        if offer.ref == ref and offer.problem is None:
+            block = spec(ref) if spec else None
+            name = names.plain_text(offer.name)
+            roles = (RoleSpec(n, kind, ()) for n, kind in offer.roles)
+            roles = block.roles if block else tuple(roles)
+            return Described(name, offer.parameters, offer.in_name, roles)
+    return None
+
+
+def _stamped(view: QueueView, offers: Sequence[Offer], spec: Any) -> QueueView:
+    """`view` as the core has it: each run keeps the description it was added under."""
+    found = []
+    for entry in view.entries:
+        request = entry.request
+        if request and request.copy is None and request.described is None:
+            described = _described(request, offers, spec)
+            entry = replace(entry, request=replace(request, described=described))
+        found.append(entry)
+    return replace(view, entries=tuple(found))
+
+
 class FakeQueue:
     """A `RunQueue` that says what it was asked. Calls land in `calls` as `(name, *args)`."""
 
@@ -1962,7 +1989,7 @@ class FakeQueue:
         index = self._index(entry_id)
         if index is None:
             raise KeyError(entry_id)
-        entries = self._entries()
+        entries = list(self.view().entries)  # as added: with their descriptions
         entry = entries.pop(index)
         self._put(entries)
         self._changed()
@@ -1997,7 +2024,8 @@ class FakeQueue:
         self._changed()
 
     def view(self) -> QueueView:
-        return self.current
+        control = self.control
+        return _stamped(self.current, control.offer_list, control.spec)
 
     def close(self) -> None:
         self._do("close")
@@ -2026,7 +2054,9 @@ class StillQueue:
         self.note: Problem | None = None  # `series_note` answers
 
     def view(self) -> QueueView:
-        return self.scene.queue if self.begun else make_queue_view()
+        if not self.begun:
+            return make_queue_view()
+        return _stamped(self.scene.queue, self.scene.offers, self._control.spec)
 
     def add(self, request: Request) -> QueueEntry:
         self.calls.append(("add", request))
@@ -2050,16 +2080,8 @@ class StillQueue:
     controllers = RunQueue.controllers
     series_runs = RunQueue.series_runs
 
-    def _spec_of(self, request: Request) -> tuple[str, Any, Any] | None:
-        ref = request.experiment
-        offer = next(
-            (o for o in self.scene.offers if o.ref == ref and o.problem is None), None
-        )
-        return (
-            None
-            if offer is None
-            else (names.plain_text(offer.name), offer.parameters, offer.in_name)
-        )
+    def _spec_of(self, request: Request) -> Described | None:
+        return request.described or _described(request, self.scene.offers)
 
     def add_series(
         self,
@@ -2104,7 +2126,8 @@ class StillQueue:
 
     def take(self, entry_id: int) -> Request:
         self.calls.append(("take", entry_id))
-        for entry in self.scene.queue.entries:
+        found = _stamped(self.scene.queue, self.scene.offers, self._control.spec)
+        for entry in found.entries:
             if entry.id == entry_id:
                 return entry.request
         raise KeyError(entry_id)

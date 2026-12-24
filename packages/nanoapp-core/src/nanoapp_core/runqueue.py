@@ -320,18 +320,19 @@ class RunQueue:
 
     def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
         """The numeric parameters a series can step in every one of the waiting runs `ids`
-        (not hidden in any), in the first run's order. KeyError for an id that is not a
+        (not hidden in any, and in one unit), in the first run's order. KeyError for an id that is not a
         waiting run."""
-        shared: list[str] | None = None
+        both: list[tuple] | None = None
         for item in self._selected(ids):
             found = self._spec_of(item.request)
             names = [
-                p.name
+                (p.name, p.unit)
                 for p in (found[1] if found else ())
                 if p.type in ("int", "float")
                 and not _hidden(found[1], item.request.values, p.name)
             ]
-            shared = names if shared is None else [n for n in shared if n in names]
+            both = names if both is None else [n for n in both if n in names]
+        shared = None if both is None else [name for name, _ in both]
         if shared is not None and TEMPERATURE not in shared and self.controllers():
             shared.append(TEMPERATURE)
         return tuple(shared or ())
@@ -416,6 +417,11 @@ class RunQueue:
                 parameter, Problem("series-too-many", {"count": count})
             )
         spec, _ = self._series_spec(requests[0], parameter)
+        for request in requests:  # two copies may declare it in two units
+            if self._series_spec(request, parameter)[0].unit != spec.unit:
+                raise _series_refused(
+                    parameter, Problem("series-invalid", {"parameter": parameter})
+                )
         heat = self.sets_temperature(requests[0], parameter)
         series = self._new_series_id()
         built = []

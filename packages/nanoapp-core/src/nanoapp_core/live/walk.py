@@ -1,6 +1,7 @@
 """The instrument threads and the walks: one thread per instrument runs its instruments run, reads
 its channels and takes every voltage to where it was asked, one step at a time."""
 
+import contextlib
 import itertools
 import sys
 import threading
@@ -692,6 +693,12 @@ class Walks(Part):
                         )
                     self.lose_unknown(a, role, _why(error))
                     raise
+            if walk.state == "stopping":  # a slower pace another app saved is taken
+                channel = a.bindings[role]["channel"]
+                slower = self._connections.tightened(a.name, channel, limits)
+                with contextlib.suppress(LimitError):  # too many steps: as held
+                    Stepper(start, walk.target, pace(slower)[0])
+                    limits = walk.limits = slower
             try:
                 walk.plan = Stepper(
                     start,

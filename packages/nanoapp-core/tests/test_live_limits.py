@@ -3,6 +3,8 @@ what cannot change while a role walks."""
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import threading
 from dataclasses import replace
 
@@ -15,6 +17,7 @@ from core_support.live import FULL, WAIT
 from nanoapp_core import instrument_files, store
 from nanoapp_core.errors import Refused
 from nanoapp_core.store import lock_file, unlock
+from nanoapp_sdk.kinds import pace
 from nanoapp_sdk.problem import Problem
 
 
@@ -314,7 +317,7 @@ def test_a_file_that_cannot_be_read_is_not_written_over(make_rig, tmp_path):
     rig.instruments_path.write_text("half of an edit [", encoding="utf-8")
     before = files(rig)
     found = refused(rig.live.connections.set_wired_to, "m1", "b", "drain pad")
-    assert found.code == "not-saved" and files(rig) == before
+    assert found.code == "unreadable-instruments" and files(rig) == before
 
 
 @pytest.mark.parametrize("theirs", ["removed", "renamed"])
@@ -393,6 +396,7 @@ def test_limits_written_for_another_device_never_drive_the_connected_one(
     finished(rig, "gate")
     assert volts(rig)[len(sent) :] and volts(rig)[-1] == 0.0
     rig.live.zeroing.zero()
+    assert rig.live.zeroing.idle.wait(WAIT)
 
 
 @pytest.mark.parametrize(
@@ -463,6 +467,7 @@ def test_a_save_that_waits_for_another_app_holds_up_no_stop(
         rig.live.walks.stop("gate")
         finished(rig, "gate")
         rig.live.zeroing.zero()
+        assert rig.live.zeroing.idle.wait(WAIT)
         assert volts(rig)[-1] == 0.0 and saver.is_alive()
         monkeypatch.setattr(store, "_SAVE_WAIT", 0.05)
     finally:
@@ -475,3 +480,106 @@ def test_a_save_that_waits_for_another_app_holds_up_no_stop(
         assert refusal.code == "not-saved"
     finally:
         unlock(fd)
+
+
+@pytest.mark.parametrize("press", ["stop", "zero"])
+def test_stop_and_zero_take_the_tighter_step_in_the_file(make_rig, tmp_path, press):
+    rig = instruments_on_m1(
+        make_rig, tmp_path, roles=project(gate=("m1:a", step_limits(1.0)))
+    )
+    rig.live.walks.set("gate", "1")
+    finished(rig, "gate")
+    sent = len(volts(rig))
+    from_another_app(rig, max_voltage=10.0, max_step=0.25, step_delay=0.0)
+    if press == "stop":
+        rig.live.walks.stop("gate")
+        finished(rig, "gate")
+    else:
+        rig.live.zeroing.zero()
+        assert rig.live.zeroing.idle.wait(WAIT)
+    now = volts(rig)[sent:]  # a zero's `safe` sends 0 once more
+    assert now[:4] == [0.75, 0.5, 0.25, 0.0] and set(now[4:]) <= {0.0}
+
+
+@pytest.mark.parametrize(
+    "theirs, expected",
+    [
+        ({"max_step": 0.25}, (0.25, 0.01)),
+        ({"max_step": 5.0, "step_delay": 0.5}, (1.0, 0.5)),
+        ({"max_rate": 6.0}, (0.1, 1.0)),
+        ({"max_rate": 6000.0}, (1.0, 1.0)),  # never a larger step for it
+        ({}, (1.0, 0.01)),  # none there: what is held
+        ({"max_step": 0.25, "step_delay": 1e9}, (1.0, 0.01)),  # not a usable limit
+    ],
+)
+def test_only_a_slower_pace_is_taken_from_the_file(
+    make_rig, tmp_path, theirs, expected
+):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    from_another_app(rig, **theirs)
+    held = {"max_voltage": 10.0, "max_step": 1.0, "step_delay": 0.01}
+    assert pace(rig.live.connections.tightened("m1", "a", held)) == expected
+
+
+def test_a_step_too_small_for_one_walk_refuses_no_stop(make_rig, tmp_path):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    rig.live.walks.set("gate", "1")
+    finished(rig, "gate")
+    from_another_app(rig, max_step=1e-9)
+    rig.live.walks.stop("gate")
+    finished(rig, "gate")
+    assert volts(rig)[-1] == 0.0
+
+
+def test_a_limit_another_app_saved_is_shown_once_read(make_rig, tmp_path):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    from_another_app(rig, max_voltage=2.0)
+    seen = len(rig.changes.calls)
+    refused(rig.live.walks.set, "gate", "3")
+    with rig.changes.cond:
+        assert rig.changes.cond.wait_for(
+            lambda: any("roles" in p for _, p in rig.changes.calls[seen:]), WAIT
+        )
+    (limit,) = [one for one in rig.role("gate").limits if one.name == "max_voltage"]
+    assert limit.value == 2.0
+
+
+HOLD = """
+import sys
+from nanoapp_core.store import lock_file
+assert lock_file(__import__("pathlib").Path(sys.argv[1])) is not None
+print("held", flush=True)
+sys.stdin.read()
+"""
+
+
+@pytest.mark.parametrize("close", [False, True])
+def test_no_file_and_no_lock_holds_up_what_takes_an_output_down(
+    make_rig, tmp_path, close
+):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    rig.live.walks.set("gate", "1")
+    finished(rig, "gate")
+    path = rig.instruments_path
+    path.write_text("half of an edit [", encoding="utf-8")
+    side = path.with_name(path.name + ".lock")
+    other = subprocess.Popen(
+        [sys.executable, "-c", HOLD, str(side)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert other.stdout.readline().strip() == "held"
+        refusal = refused(rig.live.walks.set, "gate", "2")
+        assert refusal.code == "unreadable-instruments"
+        if close:
+            assert rig.live.close() == ()
+        else:
+            rig.live.walks.stop("gate")
+            finished(rig, "gate")
+            rig.live.zeroing.zero()
+            assert rig.live.zeroing.idle.wait(WAIT)
+        assert volts(rig)[-1] == 0.0
+    finally:
+        other.communicate()

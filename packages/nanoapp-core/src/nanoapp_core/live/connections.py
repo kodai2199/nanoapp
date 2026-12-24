@@ -8,6 +8,7 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
+from nanoapp_sdk.kinds import pace
 from nanoapp_sdk.spec import DriverSpec
 
 from nanoapp_core import instrument_files, plugins, search, store
@@ -15,7 +16,7 @@ from nanoapp_core.instrument_files import InstrumentsError, Instrument
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments, State, Status
 from nanoapp_core.live.parts import Part
-from nanoapp_core.live.limits import _NAME
+from nanoapp_core.live.limits import _limit_error, _NAME
 from nanoapp_core.live.walk import _Agent
 from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
 from nanoapp_core.store import Store
@@ -511,20 +512,26 @@ class Connections(Part):
         """The file as it is now, which another app may have changed: the instruments held
         here take its values, and a change is made on what this returns. One that has another
         driver or address there keeps what is held: those limits are for another device.
-        Refused "not-saved" when the file cannot be read, so that an older copy is never
-        written over it, and for one of `names` "not-found" when it is gone from the file,
+        Refused "unreadable-instruments" when the file cannot be read, so that an older copy
+        is never written over it, and for one of `names` "not-found" when it is gone from the file,
         "changed-elsewhere" when it is another device there."""
         with self._lock:
-            if not self._instruments_path.exists():
-                return dict(self._file)
             try:
+                try:  # `exists` says no for a folder that cannot be entered
+                    self._instruments_path.stat()
+                except FileNotFoundError:
+                    return dict(self._file)
                 disk = instrument_files.load_instruments(self._instruments_path)
             except (InstrumentsError, OSError) as error:
-                raise Refused(Problem("not-saved", {"detail": str(error)})) from None
+                detail = {"detail": str(error)}
+                raise Refused(Problem("unreadable-instruments", detail)) from None
+            before = self._file
             self._file = {
                 name: item if _moved(item, disk) else disk.get(name, item)
-                for name, item in self._file.items()
+                for name, item in before.items()
             }
+            if self._file != before:  # the page shows what was saved elsewhere
+                self._notify.mark("instruments", "roles", "ready")
             self._disk = disk
             # removed or renamed there: not to be used or brought back
             for name in names:
@@ -532,6 +539,30 @@ class Connections(Part):
                     raise Refused(Problem("not-found", {"name": name}))
                 self._check_same(name)
             return dict(disk)
+
+    def tightened(self, name: str, channel: str | None, limits: Mapping) -> Mapping:
+        """`limits` with the slower pace the file now holds for the channel: what takes an
+        output down asks. Changes nothing and never raises: `limits` when it cannot tell."""
+        held = self._file.get(name)
+        try:
+            disk = instrument_files.load_instruments(self._instruments_path)
+            theirs = disk[name].limits_for(channel)
+        except InstrumentsError, OSError, KeyError:
+            return limits
+        if (
+            held is None
+            or _moved(held, disk)
+            or _limit_error("step_delay", theirs.get("step_delay"))
+        ):
+            return limits
+        (step, delay), (other, wait) = pace(limits), pace(theirs)
+        steps = [one for one in (step, other) if one is not None]
+        if (min(steps, default=None), max(delay, wait)) == (step, delay):
+            return limits
+        out = {key: value for key, value in limits.items() if key != "max_rate"}
+        if steps:
+            out["max_step"] = min(steps)
+        return {**out, "step_delay": max(delay, wait)}
 
     def _check_same(self, name: str) -> None:
         """Refuse a change to an instrument that is another device in the file."""

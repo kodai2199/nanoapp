@@ -1641,8 +1641,8 @@ en = "The disk is full. Nothing was created. Free some space and try again."
 it = "Il disco è pieno. Non è stato creato nulla. Liberare spazio e riprovare."
 
 [cannot-create]
-en = "{folder} cannot be written: {detail}. Nothing was created. Make the folder writable and try again."
-it = "Non si può scrivere in {folder}: {detail}. Non è stato creato nulla. Rendere scrivibile la cartella e riprovare."
+en = "{folder} cannot be written: {detail}. Nothing was created. Check that folder, then try again."
+it = "Non si può scrivere in {folder}: {detail}. Non è stato creato nulla. Controllare la cartella, poi riprovare."
 
 [folder-too-big]
 en = "The folder has more than 2,000 files and folders, or 20 MB, too much to read. Move the data out of it, or give it to the experiment as a file. A large package file may stay beside the folder instead of in it."

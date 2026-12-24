@@ -13,6 +13,7 @@ from nanoapp_core.live.views import NotSafe
 from nanoapp_sdk.problem import Problem
 
 from nanoapp.bridges.instruments import life as life_module
+from nanoapp.bridges.shell import Reopen
 from tests.bridges.test_bridges_instruments_actions import seen_problems
 from tests.bridges.test_bridges_instruments_gate import opened
 from tests.bridges.test_bridges_leaving import Leave, leave  # noqa: F401
@@ -261,3 +262,33 @@ def test_driver_of_a_lost_instrument_is_in_use(
 
     live.uses = broken  # not knowing, it says yes
     assert hub.instruments_uses_plugin("other")
+
+
+def test_runs_put_back_during_the_question_are_refused_not_dropped(
+    leave: Leave,  # noqa: F811
+) -> None:
+    base = leave.qs.rs.base
+    base.shell.gate = leave.run.gate
+    base.instruments.kept_now = lambda: [{"instrument": "smu1", "channel": "a"}]
+    told = seen_problems(base.instruments.refusedProblem)
+    base.instruments.reload()
+    assert leave.run.leaving == "asking"
+    leave.waiting()  # Undo: an entry is back in the queue
+    leave.run.leaveConfirm()
+    settle()
+    assert [(a, c) for a, c, _ in told] == [("reload", "runs-waiting")]
+    assert "queue cleared" not in leave.order and "control stop" not in leave.order
+    assert leave.live.called("zero") == [] and leave.run.leaving == ""
+
+
+def test_a_refused_reopen_makes_a_new_control_for_an_abandoned_one(
+    leave: Leave,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    instruments_ = leave.qs.rs.base.instruments
+    hub = leave.run._hub
+    before = hub.control
+    hub.abandoned(before)  # a run that would not end was left behind
+    monkeypatch.setattr(hub, "queue_has_work", lambda: True)
+    assert instruments_.request(Reopen("reload"))
+    assert hub.control is not before

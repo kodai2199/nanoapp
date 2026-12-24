@@ -394,6 +394,8 @@ class Life:
         if self._live is None and task is None:
             return False
         if self._refused_for_runs(change):
+            if self._pending is None:
+                self._hub.renew()  # an abandoned run control is closed for good
             return True  # said: the caller must not make the change either
         self._keep(change, hold)
         if task is not None:

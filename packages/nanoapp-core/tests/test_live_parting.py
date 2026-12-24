@@ -130,6 +130,8 @@ def test_a_run_refused_as_the_link_went_is_asked_of_the_next(
     rig = two_meters(make_rig, tmp_path, roles=project(gate=GATE))
     rig.connected("m1")
     c, agent = rig.live.connections, rig.live.walks.agents["m1"]
+    # cut off before it began, this first run would pass for the refusal waited for below
+    rig.wait_until(lambda v: agent.run_id is not None, what="the first run")
     c.disconnect("m1")
     rig.wait_until(lambda v: agent.ops == 0, what="off")
     real = c.instruments.ask

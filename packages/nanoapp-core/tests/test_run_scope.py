@@ -79,6 +79,7 @@ def test_page_closed_during_a_run_not_safe_is_recorded(control):
     bundle.rc.start(long_run())
     bundle.voltage("n")  # the drain is at 0.1 V: from now on it cannot be set
     filemeter.set_flags(bundle.tmp_path / "n", fail=["set_voltage"])
+    bundle.rc.stop()
     result = bundle.rc.wait(support.WAIT)
     assert not result.safe
     until(lambda: not rig.view().lent, "the loan to end")

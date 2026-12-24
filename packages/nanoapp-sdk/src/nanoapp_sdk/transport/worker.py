@@ -20,6 +20,7 @@ import os
 import signal
 import sys
 import traceback
+from pathlib import Path
 
 from nanoapp_sdk.declare._signature import declared_kind
 from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
@@ -37,6 +38,12 @@ def main(entry: str) -> int:
     sys.stdout = sys.stderr
     try:
         worker = _make(entry, out, sys.stdin.buffer)
+    except SyntaxError as error:  # the author's mistake, one line as ``sync`` says it
+        path = Path(error.filename or "?")
+        if path.is_relative_to(os.getcwd()):
+            path = path.relative_to(os.getcwd())
+        print(f"{path.as_posix()}:{error.lineno}: {type(error).__name__}: {error.msg}")
+        _exit(1)
     except BaseException:
         traceback.print_exc()
         _exit(1)

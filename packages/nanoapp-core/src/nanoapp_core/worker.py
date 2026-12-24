@@ -297,10 +297,13 @@ class WorkerProcess:
             ) from exc
         return self._hello
 
-    def check_declared(self, expected: Spec, timeout: float = 10.0) -> None:
+    def check_declared(
+        self, expected: Spec, timeout: float = 10.0, plugin: str = ""
+    ) -> None:
         """Ask the worker to `describe` itself and compare with the manifest's `expected`.
 
-        On a difference the process is killed and WorkerRefused raised.
+        On a difference the process is killed and WorkerRefused raised; it names
+        `plugin`, else the worker.
         """
         answer = self.ask(Describe(), timeout=timeout)
         try:
@@ -314,7 +317,7 @@ class WorkerProcess:
             Problem(
                 "manifest-differs",
                 {
-                    "name": self.name,
+                    "name": plugin or self.name,
                     "fields": _differing_fields(expected, found),
                     "folder": str(self._copy.home if self._copy else self._cwd),
                 },

@@ -79,8 +79,8 @@ KINDS = [
             )
         ),
         (
-            "Not reachable: The manifest of “sim” no longer matches its code (differs in: roles). Run “python -m nanoapp_sdk sync” in /p/sim.",
-            "Non raggiungibile: Il manifesto di “sim” non corrisponde più al suo codice (differisce in: roles). Va eseguito “python -m nanoapp_sdk sync” in /p/sim.",
+            "Not reachable: The manifest of “sim” no longer matches its code (differs in: roles). Run “uv run python -m nanoapp_sdk sync” in /p/sim.",
+            "Non raggiungibile: Il manifesto di “sim” non corrisponde più al suo codice (differisce in: roles). Va eseguito “uv run python -m nanoapp_sdk sync” in /p/sim.",
         ),
         (
             "Not reachable: Manifest out of date",

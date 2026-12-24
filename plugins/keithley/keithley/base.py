@@ -7,7 +7,7 @@ voltmeter or an ammeter, and switched off only by ``end_meter``, and only if the
 it on. A subclass supplies the command language (its ``_`` methods).
 """
 
-from nanoapp_sdk import OutputOff, Switch, kinds
+from nanoapp_sdk import LimitError, OutputOff, Switch, kinds
 
 from keithley import link
 from keithley.kinds import DCMeter
@@ -130,8 +130,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
     # --8<-- [end:check_level]
 
     def set_voltage(self, channel, volts):
-        if channel in self._meter:
-            raise RuntimeError(
+        if channel in self._meter:  # a LimitError: refused with nothing sent
+            raise LimitError(
                 f"channel {channel} is a meter in this run: a channel is a source or a meter"
             )
         self.check_level(channel, volts)

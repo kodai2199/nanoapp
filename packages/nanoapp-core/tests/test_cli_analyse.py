@@ -1,6 +1,7 @@
 """``python -m nanoapp_core analyse``: an analysis on stored runs, started from the command line."""
 
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from nanoapp_core.runstate import RunResult  # noqa: F401  (the CLI's own exit c
 
 from core_support import analyses as support
 from core_support.analyses import make_run, sweep
+from core_support.cli_rig import write_instruments
 
 
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
@@ -160,3 +162,47 @@ def test_ctrl_c_stops_a_slow_analysis(env, runs):
     assert proc.returncode == 130, err
     assert "stopped:" in err
     assert read_record(result_folder(out)).raw["state"] == "stopped"
+
+
+@pytest.mark.parametrize("command", ["run", "instruments", "analyse"])
+def test_a_syntax_error_in_a_plugin_is_one_line_with_no_traceback(
+    env, tmp_path, runs, command
+):
+    plugin, source = {
+        "run": ("scenarios", "scenarios.py"),
+        "instruments": ("file-source-meter", "file_source_meter.py"),
+        "analyse": ("means", "means.py"),
+    }[command]
+    broken = tmp_path / "plugins"
+    for name in ("scenarios", "file-source-meter", "means"):
+        shutil.copytree(support.TEST_PLUGINS / name, broken / name)
+    code = (broken / plugin / source).read_text(encoding="utf-8")
+    (broken / plugin / source).write_text(code + "def oops(:\n", encoding="utf-8")
+    line = code.count("\n") + 1
+    path = write_instruments(tmp_path)
+    args = {
+        "run": ("run", "scenarios:scenarios:sweep", "--instruments", path),
+        "instruments": ("instruments", path),
+        "analyse": ("analyse", MEAN, *runs),
+    }[command]
+    status, out, err = cli(env, *args, "--plugins", broken)
+    said = out + err
+    assert f"{source}:{line}: SyntaxError: " in said, said
+    assert "Traceback" not in said and 'File "' not in said
+
+
+def test_a_stale_manifest_names_the_plugin_and_the_command_to_type(env, tmp_path):
+    broken = tmp_path / "plugins"
+    for name in ("scenarios", "file-source-meter"):
+        shutil.copytree(support.TEST_PLUGINS / name, broken / name)
+    source = broken / "scenarios" / "scenarios.py"
+    code = source.read_text(encoding="utf-8")
+    source.write_text(code.replace('name="Sweep"', 'name="Renamed"'), encoding="utf-8")
+    path = write_instruments(tmp_path)
+    args = ("run", "scenarios:scenarios:sweep", "--instruments", path)
+    status, out, err = cli(env, *args, "--plugins", broken)
+    assert status == 1
+    assert (
+        "The manifest of “scenarios” no longer matches its code (differs in: name). "
+        "Run “uv run python -m nanoapp_sdk sync” in " in err
+    ), err

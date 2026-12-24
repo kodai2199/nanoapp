@@ -421,3 +421,50 @@ def test_a_new_connection_switches_off_a_voltmeters_zero_amps_only(connect, mode
         before = len(fake.writes)
         meter.end_meter(channel)
         assert fake.output[channel] is True and len(fake.writes) == before
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+@pytest.mark.parametrize(
+    "mode,volts",
+    [("as_is", 0.2), ("as_is", 2.0), ("as_is", float("nan")), (None, 500.0)],
+    ids=["a-meter", "bound", "bad-value", "envelope"],
+)
+def test_a_set_refused_before_anything_is_sent_moves_nothing(
+    connect, model, mode, volts
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=True, level=0.5)
+
+    @experiment(name="Refused", columns={"v": "V"})
+    def refused(run, meter: DCMeter):
+        if mode:
+            meter.start_meter(mode, None)
+        meter.set_voltage(volts)
+
+    result = testing.start(
+        refused,
+        roles={"meter": (meter, channel)},
+        limits={"meter": {"max_voltage": 1000.0 if mode is None else 1.0}},
+    ).wait()
+    assert result.state == "failed"
+    assert levels(fake) == []
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_a_refused_set_after_one_that_returned_still_ends_at_zero(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False)
+
+    @experiment(name="Poke twice", columns={"v": "V"})
+    def poke(run, meter: DCMeter):
+        meter.set_voltage(0.3)
+        meter.set_voltage(500.0)
+
+    testing.start(
+        poke,
+        roles={"meter": (meter, channel)},
+        limits={"meter": {"max_voltage": 1000.0}},
+    ).wait()
+    assert levels(fake) == [0.3, 0.0]

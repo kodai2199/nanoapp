@@ -58,15 +58,19 @@ none = "almeno {min:short}"
 some = "almeno {min:short} {unit}"
 
 [below-output]
-by = "value"
+by = "value,channel"
 
 [below-output.en]
 none = "Below what the channel is at now."
 some = "Below what the channel is at now ({value:short})."
+"none+some" = "Below what channel {channel} is at now."
+"some+some" = "Below what channel {channel} is at now ({value:short})."
 
 [below-output.it]
 none = "Sotto il valore attuale del canale."
 some = "Sotto il valore attuale del canale ({value:short})."
+"none+some" = "Sotto il valore attuale del canale {channel}."
+"some+some" = "Sotto il valore attuale del canale {channel} ({value:short})."
 
 [address-held]
 en = "“{name}” has the same address and is using this instrument. Only one of the two connects at a time: disconnect “{name}”, then press Connect again."
@@ -89,6 +93,17 @@ short_it = "Impossibile riservarlo"
 [instruments-busy]
 en = "The instruments are busy"
 it = "Gli strumenti sono occupati"
+
+[beyond-bound]
+by = "way"
+
+[beyond-bound.en]
+none = "It reads {value:short} {unit}, beyond the limit of {max:short} {unit}. Raise the limit, or change the value at the instrument."
+zero = "It reads {value:short} {unit}, beyond the limit of {max:short} {unit}. Press Zero to bring it to 0."
+
+[beyond-bound.it]
+none = "Legge {value:short} {unit}, oltre il limite di {max:short} {unit}. Alzare il limite o cambiare il valore sullo strumento."
+zero = "Legge {value:short} {unit}, oltre il limite di {max:short} {unit}. Premere Azzera per portarlo a 0."
 
 [beyond-limit]
 en = "Beyond the safety limit ({value:short})."
@@ -555,8 +570,8 @@ en = "The manifest reader says: “{detail:tool}”"
 it = "Il lettore del manifesto riporta: “{detail:tool}”"
 
 [manifest-differs]
-en = "The manifest of “{name}” no longer matches its code (differs in: {fields:commas}). Run “python -m nanoapp_sdk sync” in {folder}."
-it = "Il manifesto di “{name}” non corrisponde più al suo codice (differisce in: {fields:commas}). Va eseguito “python -m nanoapp_sdk sync” in {folder}."
+en = "The manifest of “{name}” no longer matches its code (differs in: {fields:commas}). Run “uv run python -m nanoapp_sdk sync” in {folder}."
+it = "Il manifesto di “{name}” non corrisponde più al suo codice (differisce in: {fields:commas}). Va eseguito “uv run python -m nanoapp_sdk sync” in {folder}."
 short_en = "Manifest out of date"
 short_it = "Manifesto non aggiornato"
 

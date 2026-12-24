@@ -83,6 +83,9 @@ class RunLeave:
         holds a change): no run starts, the queue refuses a feed."""
         if self._get("leaving"):
             return True
+        return self._instruments_way_out()
+
+    def _instruments_way_out(self) -> bool:
         way_out = getattr(self._instruments(), "way_out", None)
         try:
             return bool(way_out is not None and way_out())
@@ -116,7 +119,8 @@ class RunLeave:
     def facts(self, quitting: bool = False) -> dict[str, Any] | None:
         """`{running, title, waiting, queueOn}` (and `kept`, the instruments' kept channels, only
         while some are), or None when nothing goes, nothing waits, nothing is kept and the
-        queue is off (on between two runs it still feeds: it is asked about)."""
+        queue is off (on between two runs it still feeds: it is asked about). The queue is not
+        counted while a way out goes through the instruments: it was answered for."""
         control = self._hub.control
         changing = self._hub.changing_names() if quitting else []
         if control is None and not changing:
@@ -132,7 +136,7 @@ class RunLeave:
                 view = control.view()
                 running, title = running or bool(view.busy), title or view.title or ""
                 queue = self._hub.queue
-                if queue is not None:
+                if queue is not None and not self._instruments_way_out():
                     queue_view = queue.view()
                     waiting, queue_on = len(queue_view.entries), bool(queue_view.on)
         except (
@@ -173,8 +177,9 @@ class RunLeave:
         self._publish(leaving="", leaveFacts={})
 
     def confirm(self) -> None:
-        """Leave: the queue is switched off and cleared, a going run is asked to end (the window's
-        thread never waits for it); the way out goes on through the instruments once nothing is busy."""
+        """Leave: the queue is held, a going run is asked to end (the window's thread never waits
+        for it); the way out goes on through the instruments once nothing is busy. What waits is
+        dropped only when the queue closes with them: a cancel at the zero sheet keeps it."""
         if self._get("leaving") != "asking":
             raise Refused(Problem("impossible-state"))
         kept = self._kept
@@ -183,12 +188,12 @@ class RunLeave:
             return
         core_queue = self._hub.queue  # (named so: not a call on the Queue bridge)
         if core_queue is not None:
-            try:
-                core_queue.clear()
+            try:  # before the run's stop: its end feeds nothing, and nor does a cancel
+                core_queue.stop()
             except (
                 Exception
             ):  # defensive, the way out goes on with the next step: logged
-                log.exception("The queue was not cleared")
+                log.exception("The queue was not held")
         control = self._hub.control
         if control is not None:
             try:  # a stop, never `begin_close`: the project may stay (a cancel at the zero sheet)

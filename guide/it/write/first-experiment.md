@@ -239,7 +239,7 @@ richiede, compreso quello del driver, devono trovarsi nelle cartelle indicate.
 | Una tensione supera il limite | `LimitError: smu: -1000.0 V is beyond the limit of 5.0 V (max_voltage)` |
 | Il canale non ha limiti | `error: meter:c has no limits` |
 | La funzione o il file sono stati rinominati | `pyproject.toml, line 20: “iv_curve:iv_curve” is not in the plugin. If you renamed it, write the new name there.` |
-| `nanoapp run` dopo aver cambiato il modulo senza `sync` | `The manifest of “experiment” no longer matches its code (differs in: parameters).` |
+| `nanoapp run` dopo aver cambiato il modulo senza `sync` | `The manifest of “diode-test” no longer matches its code (differs in: parameters). Run “uv run python -m nanoapp_sdk sync” in …/diode-test.` |
 
 Due cose da sapere sul proprio codice:
 

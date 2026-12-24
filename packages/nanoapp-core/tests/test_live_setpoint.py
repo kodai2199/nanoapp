@@ -239,3 +239,16 @@ def test_stop_leaves_the_set_point_where_the_walk_was(cryo, monkeypatch):
     cryo.sent.clear()
     cryo.walks.stop("controller")  # nothing walks: nothing is done
     assert not cryo.walks.walking("controller") and cryo.sent == []
+
+
+def test_a_set_point_read_beyond_its_limit_does_not_send_to_zero(cryo):
+    # as a file written elsewhere: the app itself refuses a maximum below the output
+    connections = cryo.live.channels._connections
+    cryo.new_run(
+        lambda: connections.set_limit("cryo", "sample", "max_temperature", 320.0)
+    )
+    cryo.sent.clear()
+    cryo.walks.set("controller", "300")
+    until(lambda: cryo.live.channels.is_lost(ROLE), "the refusal")
+    why = cryo.live.channels._lost_why[ROLE]
+    assert why.code == "beyond-bound" and "way" not in why.facts and not cryo.sent

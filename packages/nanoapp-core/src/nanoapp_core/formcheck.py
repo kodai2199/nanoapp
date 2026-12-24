@@ -759,7 +759,9 @@ class FormCheck:
                 slot.starting = worker  # `close` kills it without waiting
             try:
                 worker.start(self._hello_timeout)
-                worker.check_declared(entry.spec, timeout=self._hello_timeout)
+                worker.check_declared(
+                    entry.spec, self._hello_timeout, plugin=entry.plugin
+                )
             except BaseException:
                 _stop(worker)
                 raise

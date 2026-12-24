@@ -370,6 +370,20 @@ def test_limits_channels_and_the_rule_are_refused_while_a_role_walks(
     assert rig.role("gate").limits[1].value == 0.5
 
 
+def test_the_instruments_maximum_under_a_live_output_is_refused(make_rig, tmp_path):
+    limits = {k: v for k, v in FULL.items() if k != "max_voltage"}
+    roles = project(gate=("m1:a", limits), drain=("m1:b", limits))
+    rig = instruments_on_m1(make_rig, tmp_path, roles=roles)
+    rig.live.walks.set("gate", "6")
+    finished(rig)
+    lower = rig.live.channels.set_channel_limit
+    assert refused(lower, "m1", None, "max_voltage", "5") == Problem(
+        "below-output", {"value": 6.0, "channel": "a"}
+    )
+    assert "max_voltage" not in saved_limits(rig, "gate")
+    lower("m1", None, "max_voltage", "6")  # equal is fine
+
+
 def test_a_maximum_under_the_present_voltage_and_a_clear_are_refused(
     make_rig, tmp_path
 ):

@@ -2,7 +2,7 @@
 
 Every instrument model, experiment and analysis in NanoApp comes from a plugin. **Plugins**{.ui} in [Settings](settings.md#settings)
 (<kbd>Ctrl ,</kbd>) lists each plugin NanoApp knows, where it comes from and whether it is ready, and adds, updates, hides and
-removes them. To write one, see [A plugin is a folder](../write/index.md#folder).
+removes them. **New plugin…** starts one of your own from an\nexample: see [A plugin is a folder](../write/index.md#new).
 
 ![The Plugins page of Settings](../assets/pictures/settings-plugins.png)
 
@@ -12,21 +12,28 @@ A plugin runs in an environment of its own, built from its lock file, and its co
 to NanoApp. Two plugins never disturb each other, and the computer's Python is never touched. The first use builds the
 environment, which is why a plugin is **prepared** before it works, and why the first time needs the network.
 
+Your own plugins (those in your plugins folder or added from a folder) are read once: when NanoApp opens, and when you create
+or add one. Reading takes a copy of the folder, and forms, runs and instruments use that copy until NanoApp is closed. **After
+an edit, close NanoApp and open it again.** In your folder NanoApp writes one file only, `uv.lock`, when it is missing or
+no longer fits.
+
 ```mermaid
 flowchart LR
-  P["Plugin folder"] -->|Prepare| E["Own environment"]
+  P["Plugin folder"] -->|Read once| C["Copy"] --> E["Own environment"]
   E --> W["Worker process"]
   W --> A["NanoApp"]
 ```
 
-??? note "Details: where the environments live"
-    - A plugin from a folder, from Git or from the plugins folder: a `.venv` folder inside the plugin's folder.
+??? note "Details: where the copies and environments are"
+    - Your own plugins: folders of NanoApp's own in the computer's local data, not inside your folder. A `.venv` there is
+      yours, made by `uv` when you type `uv` commands; NanoApp leaves it alone.
+    - A plugin from Git: a `.venv` folder inside the plugin's folder.
     - A plugin that ships with the app: a folder of NanoApp's own, so the installation is never written to:
       `%LOCALAPPDATA%\NanoApp\envs` on Windows, `~/Library/Application Support/NanoApp/envs` on macOS,
       `~/.local/share/nanoapp/envs` on Linux. In a zip the environments are inside the zip (see
       [The zip](install.md#zip)), already prepared.
 
-    If an environment is lost or broken, **Prepare again**{.ui} builds it again.
+    Copies are deleted when NanoApp closes.
 
 ## Read the list {#list}
 
@@ -37,28 +44,41 @@ for its state. The line gives the source, then the version, and the systems when
 |---|---|
 | **With NanoApp**{.ui} | Ships with the app: the transfer curve, the output curve, the gate–drain map, the FET analyses, the simulated source meter, the simulated lock-in and the simulated cryostat. Read-only, updated with the app. Can be hidden, not removed. |
 | **Git**{.ui} | Added from a Git address. NanoApp keeps a copy in the plugins folder and shows the tag or branch. |
-| **Folder**{.ui} | Added from a folder, used where it is, so its author can edit it in place. The row shows the path. |
-| **Your plugins folder**{.ui} | Put by hand in the `plugins` folder of NanoApp's settings folder. |
+| **Folder**{.ui} | Added from a folder. It stays where it is, so its author can edit it there; an edit counts when NanoApp is opened again. The row shows the path. |
+| **Your plugins folder**{.ui} | In the `plugins` folder of NanoApp's settings folder: made with **New plugin…**, or put there by hand. |
 | **In the checkout**{.ui} | Only when NanoApp runs from a copy of its repository: the plugins of that copy. |
 
-| State | Meaning |
-|---|---|
-| **Ready**{.ui} | The environment is built; experiments and instruments can be used. |
-| **To prepare**{.ui} | Not built yet. **Prepare again**{.ui} in its menu builds it, and so does opening one of its experiments (the card says **Preparing…**{.ui}). |
-| **Could not be prepared**{.ui} | The build failed; the line under the row says why. See [A plugin cannot be prepared](problems.md#not-prepared). |
-| **Not made for Linux** (or **Windows**, **macOS**) | The plugin says it was made for other systems. It stays in the list and may not work here. |
-| **Its manifest cannot be read**{.ui} | The plugin's `pyproject.toml` has a mistake; the line under the row is what the manifest reader said, quoted. |
-| **Not generated**{.ui} | The manifest lacks something the code declares; the line under the row says what, and to run `python -m nanoapp_sdk sync` in the folder. |
-| **Ignored: same name as another**{.ui} | Another folder already provides a plugin of this name; the line under the row names it. |
-| **Cannot be used**{.ui} | Another problem; the line under the row says it. |
+| State | Meaning | What to do |
+|---|---|---|
+| **Ready**{.ui} | Experiments and instruments can be used. | |
+| **Reading…** or **Preparing…**{.ui} | NanoApp is reading the plugin, or fetching what it needs. | Wait. |
+| **To prepare**{.ui} | A plugin from Git, or one that ships with the app, not built yet. | Open one of its experiments, or **Prepare again**{.ui}. |
+| **Could not be prepared**{.ui} | The build failed, or there was no network; the line under the row says why. See [A plugin cannot be prepared](problems.md#not-prepared). | **Prepare again**{.ui}. |
+| **Its code has a mistake** | The line under the row gives the file and the line. A file that does not finish loading in 60 seconds counts too. | Correct the file, then **Prepare again**{.ui}. |
+| **Its manifest cannot be read**{.ui} | The plugin's `pyproject.toml` has a mistake; the line under the row says where. | Correct it, then **Prepare again**{.ui}. |
+| SDK too old | The row shows the two lines to put in `pyproject.toml`. | Paste them in, then **Prepare again**{.ui}. |
+| Too big | More than 2,000 files and folders, or 20 MB. | Move the data out of the folder, or give it to the experiment as a file, then **Prepare again**{.ui}. |
+| **Not made for Linux** (or **Windows**, **macOS**) | The plugin says it was made for other systems. It stays in the list and may not work here. | |
+| **Ignored: same name as another**{.ui} | Another folder already provides a plugin of this name; the line under the row names it. | |
+| **Cannot be used**{.ui} | Another problem; the line under the row says it. | |
+
+**Prepare again**{.ui} is offered for a plugin that could not be read. One that was read keeps its code until NanoApp is opened
+again, also when you move or delete its files.
 
 A plugin with an update out shows **update: v0.3.0** (its newest tag) and an **Update**{.ui} button.
+
+## Make a new plugin {#new}
+
+Press **New plugin…**. Choose one of the three examples (an experiment, an instrument driver, an analysis), type a name and press
+**Create**{.ui}. NanoApp makes a folder in your plugins folder and prepares it; its row says **Preparing…**{.ui}, then
+**Ready**{.ui}. **Show folder**{.ui} opens it. A driver made while the instruments are open is listed after **Refresh**{.ui} on
+**Instruments**{.ui}. See [Writing a plugin](../write/index.md).
 
 ## Add from a folder {#add-folder}
 
 Press **Add from a folder…**{.ui} and choose the plugin's folder in **Choose the plugin’s folder**{.ui}. The folder must hold a plugin:
-a `pyproject.toml` with a `[tool.nanoapp]` table; if not, NanoApp says so and adds nothing. The folder is not copied: edit it
-to change the plugin.
+a `pyproject.toml` with a `[tool.nanoapp]` table; if not, NanoApp says so and adds nothing. The folder stays where it is: edit
+it there, then close NanoApp and open it again.
 
 ## Add from Git {#add-git}
 
@@ -97,10 +117,11 @@ The three dots on a row (or right click, or the menu key) open its menu, which o
 
 - **Show folder**{.ui}: opens the plugin's folder in the file manager. Always.
 - **Update**{.ui}: for a plugin from Git. Takes the newest tag, or the head of the branch.
-- **Prepare again**{.ui}: builds the environment again. For **To prepare**, **Could not be prepared**, or an environment that broke.
+- **Prepare again**{.ui}: for **To prepare**, **Could not be prepared**, a mistake, or an environment that broke.
 - **Hide**{.ui} and **Show**{.ui}: for a plugin that ships with the app. A hidden plugin stays out of the experiments and instruments
   that can be added; the row says **Hidden**{.ui}.
-- **Remove**{.ui}: for a plugin from Git. It leaves the list and its folder goes to the trash.
+- **Remove**{.ui}: for a plugin from Git, and for one in your plugins folder. It asks first, then the plugin leaves the list and its
+  folder, with your code, goes to the trash. Add the folder again to have it read anew.
 - **Forget**{.ui}: for a plugin from a folder. It leaves the list; the folder is not touched.
 
 ## Look for updates {#updates}
@@ -110,7 +131,7 @@ The three dots on a row (or right click, or the menu key) open its menu, which o
 
 ## While a run uses a plugin {#in-use}
 
-A plugin that a run, the queue, an analysis or an instrument is using is not changed: updating, removing or preparing it again says
+A plugin that a run, the queue, an analysis or an instrument is using is not changed: updating or removing it says
 **A run, the queue, an analysis or an instrument is using this plugin. Try again when it ends.** Likewise while something else is still being done: wait
 until the busy sign stops.
 

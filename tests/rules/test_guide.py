@@ -271,7 +271,9 @@ def test_the_author_pages_start_from_new_plugin(lang: str) -> None:
 def test_every_command_of_the_author_pages_runs(tmp_path: Path) -> None:
     """In page order, in one throwaway home: `nanoapp new` moves into the folder it made, as
     the reader does; a block with a file name is saved there under that name."""
-    shown = [[t for k, _, t in author_fences(lang) if k == "sh"] for lang in ("en", "it")]
+    shown = [
+        [t for k, _, t in author_fences(lang) if k == "sh"] for lang in ("en", "it")
+    ]
     assert shown[0] == shown[1]
     home = tmp_path / "home"
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}

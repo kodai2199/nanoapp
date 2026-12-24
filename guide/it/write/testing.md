@@ -8,9 +8,9 @@
 
 ## Eseguire un esperimento in un test {#pytest}
 
-`pytest` si trova nel gruppo `dev` del `pyproject.toml` preparato nel [primo esperimento](first-experiment.md#folder).
-Basta mettere `test_iv_curve.py` nella cartella del plugin: `pytest` esegue tutte le funzioni `test_` di tutti i file
-`test_`.
+Ogni plugin creato da un esempio ha un test da cui partire: `test_iv_curve.py`, `test_pretend_meter.py` o
+`test_peak_current.py`. `uv run pytest`, scritto nella cartella del plugin, esegue tutte le funzioni `test_` di
+tutti i file `test_`. Questo è quello della curva IV:
 
 ```python
 --8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/test_iv_curve.py"
@@ -151,23 +151,28 @@ Ctrl+C equivale a Ferma. Il codice di uscita è 0 se la misura arriva in fondo, 
 `run` non usa mai un driver scritto dall’autore del plugin: per provarne uno si chiama `testing.start` da un test o da
 uno script. Per le analisi si veda [Scrivere un’analisi](analysis.md#test).
 
-## L’SDK da una copia del repository {#sdk-checkout}
+## Da dove viene l’SDK {#sdk-checkout}
 
-Per provare il plugin con l’SDK di una copia del repository (ad esempio una versione più recente) non serve toccare
-`pyproject.toml`: basta aggiungere la cartella dell’SDK al singolo comando, e in `uv.lock` non viene scritto nulla.
-Lo stesso si può fare con `pytest` e con `run`.
+Un plugin nuovo dice in `pyproject.toml` dove `uv` prende l’SDK. La riga la scrive l’app. Con NanoApp installata è
+il file dell’SDK della stessa versione:
 
-```sh
-uv run --with-editable /home/ada/nanoapp/packages/nanoapp-sdk python -m nanoapp_sdk check
+```toml
+[tool.uv.sources]
+nanoapp-sdk = { url = "https://github.com/kodai2199/nanoapp/releases/download/<release tag>/nanoapp_sdk-<version>-py3-none-any.whl" }
 ```
 
-Quel comando legge comunque la riga di `[tool.uv.sources]`, quindi su un computer senza `git` `uv` fallisce prima di
-usare la copia. In quel caso si scrive nella riga il percorso della copia, e prima di condividere il plugin si rimette
-la riga originale:
+Non serve `git`, non cambia da sé e funziona anche sul computer di un collega.
+
+Una NanoApp più nuova può richiedere un SDK più nuovo. In tal caso la riga del plugin lo dice e mostra le due righe
+da mettere: l’intervallo in `dependencies` e la riga sotto `[tool.uv.sources]`. Si incollano, si salva e si preme
+**Prepara di nuovo**{.ui}.
+
+Una NanoApp eseguita da una copia del suo repository scrive invece l’SDK di quella copia, come percorso. Una riga
+così funziona solo su quel computer:
 
 ```toml
 nanoapp-sdk = { path = "/home/ada/nanoapp/packages/nanoapp-sdk", editable = true }
 ```
 
-I plugin ufficiali del repository prendono invece l’SDK da un percorso scritto nel loro `pyproject.toml`, perché si
-trovano accanto all’SDK: quella riga non va copiata.
+I plugin ufficiali del repository prendono l’SDK da un percorso relativo, perché vi stanno accanto. Quella riga non
+va copiata.

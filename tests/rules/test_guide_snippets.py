@@ -18,8 +18,18 @@ FENCE = re.compile(r"^```python\n(.*?)^```$", re.S | re.M)
 PAGES = [GUIDE / lang / "write" / "analysis.md" for lang in ("en", "it")]
 
 
+EXAMPLE = re.compile(
+    r'^--8<-- "(packages/nanoapp-core/src/nanoapp_core/examples/[^":]+)"$', re.M
+)
+
+
 def blocks(page: Path) -> list[str]:
-    found = FENCE.findall(page.read_text(encoding="utf-8"))
+    """The page's Python; a whole example it includes runs too."""
+    text = EXAMPLE.sub(
+        lambda m: (GUIDE.parent / m[1]).read_text("utf-8").rstrip(),
+        page.read_text(encoding="utf-8"),
+    )
+    found = FENCE.findall(text)
     return [code for code in found if "--8<--" not in code]
 
 
@@ -30,7 +40,7 @@ def test_the_python_of_writing_an_analysis_runs(page: Path) -> None:
     namespace: dict[str, object] = {"__name__": "guide_snippet"}
     for number, block in enumerate(code, 1):
         exec(compile(block, f"{page.name} block {number}", "exec"), namespace)  # noqa: S102
-    assert "peak" in namespace
+    assert "peak_current" in namespace
 
 
 CLASS_PAGES = [

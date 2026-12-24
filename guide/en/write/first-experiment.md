@@ -1,47 +1,69 @@
 # Your first experiment
 
-An IV curve: set a voltage, read the current, repeat over a list of voltages. The app draws
-current against voltage as the points arrive. The experiment is one function with a loop of four lines.
-Running it on the command line takes eight ideas: a folder, a function, parameters, a role, columns, plots, a
-manifest and a run; seeing it in the app takes two more, adding the plugin and giving its role a channel on
-the Instruments. Commands run in a terminal inside the plugin folder; `uv` and `git` must be installed
-([A plugin is a folder](index.md#uv)).
+An IV curve: set a voltage, read the current, repeat. NanoApp writes the first version for you; you
+change it. You need NanoApp, a text editor, and the network the first time. No instrument is needed.
 
-## Make the folder {#folder}
+## Make the plugin {#folder}
 
-```sh
-mkdir iv-curve
-cd iv-curve
+1. Open **Settings**{.ui} (<kbd>Ctrl ,</kbd>), then **Plugins**{.ui}, and press **New plugin…**. The same button is on
+   the **Experiments**{.ui} screen while it has no experiment.
+2. Choose **IV curve**, type the name `Diode test` and press **Create**{.ui}.
+3. A row **Diode test** appears and says **Preparing…**{.ui}. This fetches what the plugin needs, once. Wait
+   for **Ready**{.ui}.
+4. Press **Show folder**{.ui}.
+
+The folder is your plugin:
+
+| File | What it is |
+|---|---|
+| `iv_curve.py` | The experiment. This is the file you edit. |
+| `test_iv_curve.py` | Its tests; they need no app and no instrument ([testing](testing.md)). |
+| `pyproject.toml` | The plugin's name, what it needs and what it offers. |
+| `uv.lock` | Written by the app: the exact version of every package. Leave it there. |
+
+## Run it in the app {#app}
+
+1. Without hardware, turn on the simulated instruments: in **Settings**{.ui}, set **Simulated instruments**{.ui} to
+   **On**{.ui}.
+2. On **Instruments**{.ui}, press **Add instrument**{.ui}, choose the simulated source meter (`SIM::1`) and add it.
+   With a real source meter, add that instead.
+3. Its channel `c` is a diode. Set the limits of that channel: a current limit of `0.01` A. Without one
+   the meter holds the current at 1 µA and the curve turns flat ([Set the safety limits](../use/instruments.md#limits)).
+4. On **Experiments**{.ui}, open **Diode test**, give `smu` the channel `c` and press **Start**{.ui}.
+
+## Change it, reopen, start again {#edit}
+
+Open `iv_curve.py` in your editor. Add a wait between setting the voltage and reading the current. The
+new argument goes among the others:
+
+```python
+    wait: float = Param(0.1, unit="s", min=0, label="Wait"),
 ```
 
-Create `pyproject.toml`:
+and the loop becomes:
 
-```toml
---8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/pyproject.toml:project"
-nanoapp-sdk = { git = "https://github.com/kodai2199/nanoapp", subdirectory = "packages/nanoapp-sdk" }
---8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/pyproject.toml:tools"
+```python
+    for n in range(points):
+        volts = start + (stop - start) * n / (points - 1)
+        smu.set_voltage(volts)
+        run.sleep(wait)
+        run.emit(v=volts, i=smu.measure_current())
 ```
 
-- `name` is how the app lists the plugin.
-- `dependencies` holds what the plugin imports: the SDK, any release in the range written there.
-- `[tool.uv.sources]` says where `uv` gets the SDK from: its repository on GitHub, which `uv` fetches with `git`. Keep the line
-  until the release you need is on PyPI; to use a copy of the repository on your disk instead, see
-  [The SDK from a checkout](testing.md#sdk-checkout).
-- `dev` holds what only the author needs: `pytest`.
-- `package = false` marks a folder of scripts, not a package to install. `pythonpath` lets `pytest`
-  find the file.
-- `entries` names what the plugin offers: the function `iv_curve` in `iv_curve.py`.
+Save. The open app goes on with the code it had when it opened. **Close NanoApp and open it again**: the
+form now has the field **Wait**. Press **Start**{.ui}; the new code runs.
 
-`uv sync` fetches the SDK, writes `uv.lock` and `.venv` and installs the SDK and `pytest`. Keep `uv.lock`
-with the plugin: it rebuilds the same environment on every computer.
+Now leave a bracket open, save and reopen. The form shows the mistake with the file and the line, such as
+`iv_curve.py:14: SyntaxError: '(' was never closed`, and **Start**{.ui} is off. Correct the file, save and
+press **Prepare again**{.ui}. That button is only for a plugin that could not be read; one that was read is
+read again when NanoApp is reopened.
 
-```sh
-uv sync
-```
+Reopening the app also closes the instruments. While you are writing a loop, try it
+[from the terminal](#sync-run): that needs no reopening.
 
 ## The experiment file {#code}
 
-`iv_curve.py`:
+`iv_curve.py`, as the app wrote it:
 
 ```python
 --8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/iv_curve.py:imports"
@@ -54,12 +76,23 @@ uv sync
 app while the experiment goes; here it records the points. Every other argument is a parameter or
 an instrument.
 
+Its `pyproject.toml`, without the line that says where the SDK comes from (the app writes that line) and
+without the generated part:
+
+```toml
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/pyproject.toml:project"
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/pyproject.toml:tools"
+```
+
+The SDK is the small library the plugin imports. `entries` names what the plugin offers: the function
+`iv_curve` in `iv_curve.py`. If you rename the file or the function, write the new name there.
+
 ## Parameters {#params}
 
 A parameter is a number, a whole number, a text, a switch or a file that the user fills in on the form
 before **Start**{.ui}. Write it as an argument whose default is a `Param`:
 
-- The type comes from the annotation: `float`, `int`, `bool`, `str` or `File`.
+- The type comes from the annotation: `float`, `int`, `bool`, `str` or `File`. It is required.
 - The first value of `Param` is what the form shows.
 - `unit` appears beside the field. `min` and `max` bound the value, both included; a value outside
   is refused before anything runs.
@@ -73,8 +106,9 @@ Inside the function a parameter is an ordinary value. Every signature is in the 
 
 An experiment names what it needs, not an instrument. `smu: kinds.SourceMeter` is a **role**: one
 channel that sets a voltage and reads voltage and current. On the **Instruments**{.ui} screen the user
-decides which channel plays `smu` ([The instruments](../use/instruments.md)), so the experiment works on any
-source meter. A role argument has no default.
+adds instruments, and the experiment's form says which channel plays `smu`
+([The instruments](../use/instruments.md)), so the experiment works on any source meter. A role argument
+has no default.
 
 The SDK applies the instruments' safety limits to every call, and when the experiment ends, however it
 ends, the channel returns to 0 V. That is why the function ends with a comment. Other kinds, optional
@@ -87,23 +121,80 @@ axes (without one the name is made readable). `run.emit(v=volts, i=amps)` record
 exactly the declared columns, and a missing or unknown one is an error that names it. A value is a
 number, a text or a boolean.
 
+A column of words has the unit `""`. This records a note beside each reading, over a list of voltages
+written by hand:
+
+```python
+columns={"v": "V", "i": "A", "note": ""}
+```
+
+```python
+    for volts in [0.0, 0.5, 1.0]:
+        smu.set_voltage(volts)
+        note = "off" if volts == 0 else "on"
+        run.emit(v=volts, i=smu.measure_current(), note=note)
+```
+
+To wait, use `run.sleep(seconds)` and not `time.sleep`: Stop and Pause act during it
+([Stop, Pause and time](pacing.md#sweep)).
+
 ## Plots {#plots}
 
 `plots` lists the plots drawn during the run: `("v", "i")` puts `v` on the horizontal axis and `i` on
 the vertical. More layouts, logarithmic axes included: [Columns and plots from the parameters](layout.md).
 
-Waiting between points, and how Stop and Pause act: [Stop, Pause and time](pacing.md#sweep).
+## Without the app: the terminal {#sync-run}
 
-## Manifest, run, see it in the app {#sync-run}
+The `nanoapp` command does what the app does, in a terminal, and needs no reopening. Type it on Windows
+in PowerShell, elsewhere in the terminal. A portable zip and winget need another path:
+[The nanoapp command](../use/install.md#command). The commands that start with `uv` also need `uv`
+([Install uv](index.md#uv)).
 
-`sync` writes the manifest from the code, and `check` confirms it is current:
+`nanoapp new` makes a plugin, like **New plugin…**. It prints the folder it made. Go there with `cd`
+followed by that folder, in quotes if it has spaces; the rest of this section is typed there. If you made
+**Diode test** in the app, skip the first command and go to the folder that **Show folder**{.ui} opens.
+
+```sh
+nanoapp new iv-curve "Diode test"
+```
+
+`nanoapp run` needs to know which instruments to use. Save this in the plugin folder as
+`instruments.toml`:
+
+```toml title="instruments.toml"
+[instruments.meter]                  # "meter" is a name you choose
+plugin = "sim-source-meter"          # the plugin with the driver
+address = "SIM::1"                   # where the instrument is
+limits = { max_voltage = 5, current_limit = 0.01 }   # volts, amperes
+
+[roles]
+smu = "meter:c"                      # the role of the experiment = instrument:channel
+```
+
+- One `[instruments.NAME]` table for each instrument. `plugin` is a name from the list that
+  `nanoapp plugins` prints.
+- `address` is what the driver connects to: `SIM::1` for the simulated meter, a VISA resource name such as
+  `GPIB0::24::INSTR` for a real one.
+- `limits` holds for every channel of the instrument: `max_voltage` in volts, `current_limit` in amperes,
+  and optionally `max_step` in volts and `step_delay` in seconds. A channel used by a run needs at least one
+  limit. Without `current_limit` a source meter holds the current to 1 µA.
+- `[roles]` says which channel plays each role. The role's name is the argument's name in the function.
+
+```sh
+nanoapp plugins
+```
+
+The app keeps the generated part of `pyproject.toml` up to date for itself, not in your folder. So after
+you change the form (a parameter, a column, a role, a name or a label), `sync` writes it before
+`nanoapp run`, before the tests and before you share the plugin. `check` only says whether it is current.
+If the code has a mistake, `sync` prints it in one line with the file and the line number.
 
 ```sh
 uv run python -m nanoapp_sdk sync
 ```
 
 ```text
-pyproject.toml updated
+pyproject.toml is already up to date
 ```
 
 ```sh
@@ -114,66 +205,51 @@ uv run python -m nanoapp_sdk check
 the manifest matches the code
 ```
 
-`pyproject.toml` now has a block between `# >>> nanoapp` and `# <<< nanoapp` with the name, role,
-columns, plot and the three parameters: the manifest. It is generated: do not edit it.
+```sh
+nanoapp run diode-test --instruments instruments.toml --set points=20
+```
 
-`run` executes the experiment with no app, on the SDK's simulated source meter, and touches nothing
-real. `--role smu=c` gives the role channel `c` of that meter, a diode; `--set` changes a parameter,
-and 20 points keep the output short:
+`diode-test` is the folder's name: the name you gave, in small letters, with `-` for spaces.
+`--set NAME=VALUE` changes a parameter; repeat it for more. The run prints a table with the columns `v (V)`
+and `i (A)`, one row for each point, and ends with `done: 20 points`. Below about 0.3 V the current is the
+simulator's noise, around 1 nA; above it the diode turns on. Ctrl+C is Stop. Nothing is saved unless you
+ask ([Writing an analysis](analysis.md#app) saves runs).
+
+Run the tests too:
 
 ```sh
-uv run python -m nanoapp_sdk run --role smu=c --set points=20
+uv run pytest
 ```
 
-```text
-       v (V)         i (A)
-          -1   9.41705e-10
-        -0.9  -1.39659e-09
-        -0.8  -6.79724e-10
-        -0.7   3.70494e-10
-        -0.6  -1.01636e-09
-        -0.5    -7.213e-11
-        -0.4   1.79186e-10
-        -0.3  -8.31109e-10
-        -0.2  -1.30905e-09
-        -0.1   1.93878e-10
-           0    9.9325e-10
-         0.1  -6.46513e-10
-         0.2  -3.10763e-10
-         0.3   2.74256e-09
-         0.4   5.19436e-08
-         0.5         1e-06
-         0.6         1e-06
-         0.7         1e-06
-         0.8         1e-06
-         0.9         1e-06
-done: 20 points
-```
+### A plugin in another folder {#elsewhere}
 
-One row per point, and a last line saying how it ended. Below about 0.3 V the current is the
-simulator's noise, around 1 nA; then it turns on steeply. From 0.5 V the column reads `1e-06` and goes no
-higher: a source meter holds the current to its **current limit**, 1 µA unless the instruments set another, and the
-simulated diode would draw more. On a real instruments you set the limit per channel ([The instruments](../use/instruments.md#limits)).
+`nanoapp new iv-curve "Diode test" --to FOLDER` makes the plugin in a folder you already have, in place of
+NanoApp's plugins folder. Then either add it with **Add from a folder…**{.ui} in **Settings**{.ui},
+**Plugins**{.ui}, after which the app and `nanoapp` both find it; or give `--plugins FOLDER` to `nanoapp run`.
+`--plugins` replaces the folders NanoApp looks in, so every plugin the run needs, the driver's included,
+must then be under the folders you give.
 
-The simulated meter has three independent channels: `a` and `b` are the gate and drain of a made-up
-transistor, `c` a diode to ground. Without `--role`, `smu` gets `a`, the gate, which only leaks about
-10 pA per volt, so the table shows noise. The simulator and its limits are described in
-[Testing](testing.md); a real curve needs a real source meter on the instruments.
+## Common mistakes {#mistakes}
 
-A value the form would refuse is refused here, and nothing runs. Ctrl+C is Stop ([Stop, Pause and time](pacing.md)).
+| What happens | What you see |
+|---|---|
+| A bracket or comma is missing | `iv_curve.py:14: SyntaxError: '(' was never closed`, or `invalid syntax` with a hint |
+| A name is misspelt | `failed: NameError: name 'begin' is not defined (iv_curve.py, line 40)`, when the run reaches it |
+| `run.emit` names a column that is not declared | `ValueError: unknown column 'volt'; the declared columns are: v, i` |
+| A parameter has no type | `argument 'points': the type must be float, int, bool or str ...` |
+| A voltage is beyond the limit | `LimitError: smu: -1000.0 V is beyond the limit of 5.0 V (max_voltage)` |
+| The channel has no limits | `error: meter:c has no limits` |
+| The function or file was renamed | `pyproject.toml, line 20: “iv_curve:iv_curve” is not in the plugin. If you renamed it, write the new name there.` |
+| `nanoapp run` after changing the form without `sync` | `The manifest of “experiment” no longer matches its code (differs in: parameters).` |
 
-To see it in the app, open **Settings**{.ui}, **Plugins**{.ui}, press **Add from a folder…**{.ui} and
-choose the folder: it is used where it is, so edits take effect after **Refresh**{.ui} (see
-[Plugins in Settings](../use/plugins.md#add-folder)). Alternatively copy the folder, without `.venv`
-and with `uv.lock`, into the `plugins` folder ([Where the app looks](index.md#where)). `IV curve`
-appears on the **Experiments**{.ui} screen, in English whatever the app's language until a `strings.toml`
-adds translations ([Labels in languages](languages.md)). The first opening prepares the environment, which
-takes a moment. Then give `smu` a channel on the **Instruments**{.ui} screen and run it like any experiment
-([A run](../use/run.md)). Without hardware, turn on the simulated instruments there and give `smu` the
-channel `c` of the simulated source meter, the diode used above ([Try it with simulated
-instruments](../use/instruments.md#simulated)).
+Two things to know about your code:
 
-If the screen says a plugin cannot be read, `check` in its folder says what is missing; press
-**Refresh**{.ui} after fixing it.
+- Code outside a function runs each time NanoApp opens, when it reads the plugin. Keep instruments, long
+  calculations and loops inside the functions. A file that has not finished loading after 60 seconds is
+  stopped and named.
+- The app runs a copy of your folder and deletes it later, so a file that your code writes beside itself
+  is lost. Record what you want to keep with `run.emit` or `run.log`: both are saved in the run's folder.
+  Reading a data file beside the code is fine: `Path(__file__).parent / "table.csv"` gives the file as it
+  was when the plugin was read.
 
-Next: [test it](testing.md) without the app.
+Next: [test it](testing.md), then [write a driver](driver.md).

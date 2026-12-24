@@ -1,48 +1,69 @@
 # Il primo esperimento
 
-Come primo esempio si scrive una curva IV: si imposta una tensione, si legge la corrente e si ripete per
-un elenco di tensioni, mentre l’app disegna la corrente in funzione della tensione man mano che arrivano i punti.
-L’esperimento è una sola funzione, con un ciclo di quattro righe.
-Per eseguirlo da riga di comando servono otto idee: una cartella, una funzione, i parametri, un ruolo, le colonne, i
-grafici, un manifest e un’esecuzione; per vederlo nell’app ne servono altre due, aggiungere il plugin e assegnare un
-canale al suo ruolo negli strumenti. I comandi di questa pagina si danno da un terminale aperto nella cartella del
-plugin e richiedono `uv` e `git` (si veda [Installare uv](index.md#uv)).
+Una curva IV: si imposta una tensione, si legge la corrente, si ripete. La prima versione la scrive NanoApp, poi la
+si modifica. Servono NanoApp, un editor di testo e, la prima volta, la rete. Nessuno strumento è necessario.
 
-## Preparare la cartella {#folder}
+## Creare il plugin {#folder}
 
-```sh
-mkdir iv-curve
-cd iv-curve
+1. Si apre **Impostazioni**{.ui} (<kbd>Ctrl ,</kbd>), poi **Plugin**{.ui}, e si preme **Nuovo plugin…**. Lo stesso
+   pulsante è nella schermata **Esperimenti**{.ui} finché non ce n’è nessuno.
+2. Si sceglie **IV curve**, si scrive il nome `Diode test` e si preme **Crea**{.ui}.
+3. Compare la riga **Diode test** con **Preparazione…**{.ui}: scarica, una volta sola, quello che serve al plugin.
+   Si aspetta **Pronto**{.ui}.
+4. Si preme **Mostra cartella**{.ui}.
+
+La cartella è il proprio plugin:
+
+| File | Contenuto |
+|---|---|
+| `iv_curve.py` | L’esperimento. È il file da modificare. |
+| `test_iv_curve.py` | I suoi test, che non hanno bisogno né dell’app né di uno strumento ([test](testing.md)). |
+| `pyproject.toml` | Nome del plugin, che cosa richiede e che cosa offre. |
+| `uv.lock` | Lo scrive l’app: la versione esatta di ogni pacchetto. Va lasciato dov’è. |
+
+## Eseguirlo nell’app {#app}
+
+1. Senza strumenti veri, si attivano quelli simulati: in **Impostazioni**{.ui}, **Strumenti simulati**{.ui} su
+   **Attivo**{.ui}.
+2. In **Strumenti**{.ui} si preme **Aggiungi strumento**{.ui}, si sceglie il source meter simulato (`SIM::1`) e lo
+   si aggiunge. Con un source meter vero si aggiunge quello.
+3. Il suo canale `c` è un diodo. Se ne impostano i limiti: un limite di corrente di `0.01` A. Senza, lo strumento
+   tiene la corrente a 1 µA e la curva si appiattisce ([Impostare i limiti di sicurezza](../use/instruments.md#limits)).
+4. In **Esperimenti**{.ui} si apre **Diode test**, si assegna a `smu` il canale `c` e si preme **Avvia**{.ui}.
+
+## Modificare, riaprire, riavviare {#edit}
+
+Si apre `iv_curve.py` nell’editor e si aggiunge un’attesa tra l’impostazione della tensione e la lettura della
+corrente. Il nuovo argomento va tra gli altri:
+
+```python
+    wait: float = Param(0.1, unit="s", min=0, label="Wait"),
 ```
 
-Nella cartella si crea `pyproject.toml`:
+e il ciclo diventa:
 
-```toml
---8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/pyproject.toml:project"
-nanoapp-sdk = { git = "https://github.com/kodai2199/nanoapp", subdirectory = "packages/nanoapp-sdk" }
---8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/pyproject.toml:tools"
+```python
+    for n in range(points):
+        volts = start + (stop - start) * n / (points - 1)
+        smu.set_voltage(volts)
+        run.sleep(wait)
+        run.emit(v=volts, i=smu.measure_current())
 ```
 
-- `name` è il nome con cui l’app elenca il plugin.
-- `dependencies` raccoglie ciò che il plugin importa, cioè l’SDK, in una qualsiasi versione dell’intervallo scritto lì.
-- `[tool.uv.sources]` dice a `uv` da dove prendere l’SDK: dal suo repository su GitHub, che `uv` scarica con `git`. La riga va tenuta
-  finché la versione che serve non è su PyPI; per usare invece una copia del repository sul proprio disco
-  si veda [L’SDK da una copia del repository](testing.md#sdk-checkout).
-- `dev` contiene ciò che serve solo a chi sviluppa il plugin: `pytest`.
-- `package = false` dice che la cartella contiene degli script e non un pacchetto da installare, mentre
-  `pythonpath` permette a `pytest` di trovare il file.
-- `entries` indica che cosa offre il plugin: la funzione `iv_curve` del file `iv_curve.py`.
+Si salva. L’app aperta continua con il codice che aveva quando si è aperta. **Si chiude NanoApp e la si riapre**:
+ora il modulo ha il campo **Wait**. Premendo **Avvia**{.ui} gira il codice nuovo.
 
-Il comando `uv sync` scarica l’SDK, scrive `uv.lock` e `.venv` e installa l’SDK e `pytest`. `uv.lock` va conservato insieme al
-plugin, perché permette di ricostruire lo stesso ambiente su qualunque computer.
+Ora si lascia una parentesi aperta, si salva e si riapre. Il modulo mostra l’errore con file e riga, ad esempio
+`iv_curve.py:14: SyntaxError: '(' was never closed`, e **Avvia**{.ui} è disattivato. Si corregge il file, si salva
+e si preme **Prepara di nuovo**{.ui}. Il pulsante serve solo per un plugin che non si è potuto leggere; uno già
+letto viene riletto quando si riapre NanoApp.
 
-```sh
-uv sync
-```
+Riaprendo l’app si chiudono anche gli strumenti. Mentre si scrive un ciclo conviene provarlo
+[dal terminale](#sync-run), che non richiede riaperture.
 
 ## Il file dell’esperimento {#code}
 
-`iv_curve.py`:
+`iv_curve.py`, come l’ha scritto l’app:
 
 ```python
 --8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/iv_curve.py:imports"
@@ -51,63 +72,124 @@ uv sync
 --8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/iv_curve.py:experiment"
 ```
 
-Il decoratore `@experiment` contrassegna la funzione. Il suo primo argomento è sempre `run`, l’oggetto attraverso
-cui l’esperimento comunica con l’app mentre è in corso, qui per registrare i punti; tutti gli altri
-argomenti sono parametri o strumenti.
+`@experiment` contrassegna la funzione. Il primo argomento è sempre `run`, l’oggetto che comunica con l’app mentre
+l’esperimento è in corso; qui serve a registrare i punti. Ogni altro argomento è un parametro o uno strumento.
 
-## Parametri {#params}
+Il suo `pyproject.toml`, senza la riga che dice da dove viene l’SDK (la scrive l’app) e senza la parte generata:
 
-Un parametro è un valore che l’utente inserisce nel modulo prima di premere **Avvia**{.ui}: un numero, un intero, un
-testo, un interruttore o un file. Lo si scrive come argomento della funzione, con un `Param` come valore
-predefinito:
+```toml
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/pyproject.toml:project"
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/pyproject.toml:tools"
+```
 
-- Il tipo si ricava dall’annotazione: `float`, `int`, `bool`, `str` o `File`.
-- Il primo valore passato a `Param` è quello che compare nel modulo.
-- `unit` compare accanto al campo, mentre `min` e `max` delimitano il valore, estremi inclusi: un valore fuori
-  intervallo viene rifiutato prima che parta qualsiasi cosa.
-- `label` è il nome del campo e `help` la frase che compare sotto. Senza `label` compare il nome dell’argomento reso
-  leggibile: `vg_start` diventa «Vg start». I testi in italiano non si scrivono qui, ma in `strings.toml`
+L’SDK è la piccola libreria che il plugin importa. `entries` dice che cosa offre il plugin: la funzione `iv_curve`
+di `iv_curve.py`. Se si rinomina il file o la funzione, il nome nuovo va scritto lì.
+
+## I parametri {#params}
+
+Un parametro è un numero, un intero, un testo, un interruttore o un file che l’utente inserisce nel modulo prima di
+**Avvia**{.ui}. Si scrive come argomento con un valore predefinito `Param`:
+
+- Il tipo viene dall’annotazione: `float`, `int`, `bool`, `str` o `File`. È obbligatorio.
+- Il primo valore di `Param` è quello che il modulo mostra.
+- `unit` compare accanto al campo. `min` e `max` limitano il valore, estremi compresi; un valore fuori viene
+  rifiutato prima che parta qualsiasi cosa.
+- `label` dà il nome al campo e `help` è la frase sotto. Senza `label` il nome dell’argomento viene reso leggibile:
+  `vg_start` diventa "Vg start". I testi italiani non si scrivono qui: vanno in `strings.toml`
   ([Etichette in più lingue](languages.md)).
 
-Dentro la funzione un parametro è un valore come un altro. Le firme complete sono nel [riferimento API](api.md).
+Nella funzione un parametro è un valore normale. Tutte le firme sono nel [riferimento API](api.md).
 
-## Ruoli {#roles}
+## I ruoli {#roles}
 
-Un esperimento dichiara ciò di cui ha bisogno, non quale strumento usare. `smu: kinds.SourceMeter` è un **ruolo**,
-cioè un canale che imposta una tensione e legge tensione e corrente. Quale canale faccia da `smu` lo decide
-l’utente nella schermata **Strumenti**{.ui} (si veda [Gli strumenti](../use/instruments.md)), e così
-l’esperimento funziona con qualsiasi source meter. Un argomento di ruolo non ha valore predefinito.
+Un esperimento dice che cosa gli serve, non quale strumento. `smu: kinds.SourceMeter` è un **ruolo**: un canale che
+imposta una tensione e legge tensione e corrente. In **Strumenti**{.ui} si aggiungono gli strumenti, e nel modulo
+dell’esperimento si sceglie il canale che fa da `smu` ([Gli strumenti](../use/instruments.md)): così l’esperimento
+funziona con qualunque source meter. Un argomento ruolo non ha valore predefinito.
 
-L’SDK applica i limiti di sicurezza degli strumenti a ogni chiamata e, quando l’esperimento finisce, in qualunque modo
-finisca, riporta il canale a 0 V. Per questo la funzione si chiude soltanto con un commento. Gli altri tipi, i ruoli
-facoltativi e gli elenchi di canali sono descritti in [Ruoli e impostazioni](roles.md) e nel
-[riferimento](reference.md#kinds).
+L’SDK applica i limiti di sicurezza degli strumenti a ogni chiamata, e quando l’esperimento finisce, comunque
+finisca, il canale torna a 0 V: per questo la funzione termina con un commento. Altri tipi, ruoli facoltativi e
+liste di canali: [Ruoli e impostazioni](roles.md) e il [riferimento](reference.md#kinds).
 
-## Colonne {#columns}
+## Le colonne {#columns}
 
-`columns` associa un’unità a ogni nome registrato; con `Column("V", label=...)` si aggiunge anche un’etichetta per
-tabelle e assi, altrimenti compare il nome reso leggibile. `run.emit(v=volts, i=amps)` registra un punto: i nomi devono
-corrispondere esattamente alle colonne dichiarate, e se ne manca uno o ce n’è uno sconosciuto l’errore lo indica
-per nome. Ogni valore può essere un numero, un testo o un booleano.
+`columns` associa a ogni nome registrato un’unità; `Column("V", label=...)` aggiunge un’etichetta per tabelle e
+assi (senza, il nome viene reso leggibile). `run.emit(v=volts, i=amps)` registra un punto: i nomi devono essere
+esattamente le colonne dichiarate, e uno mancante o sconosciuto è un errore che lo nomina. Un valore è un numero,
+un testo o un booleano.
 
-## Grafici {#plots}
+Una colonna di parole ha unità `""`. Questo registra una nota accanto a ogni lettura, su un elenco di tensioni
+scritto a mano:
+
+```python
+columns={"v": "V", "i": "A", "note": ""}
+```
+
+```python
+    for volts in [0.0, 0.5, 1.0]:
+        smu.set_voltage(volts)
+        note = "off" if volts == 0 else "on"
+        run.emit(v=volts, i=smu.measure_current(), note=note)
+```
+
+Per aspettare si usa `run.sleep(secondi)` e non `time.sleep`: Ferma e Pausa agiscono durante l’attesa
+([Ferma, Pausa e tempo](pacing.md#sweep)).
+
+## I grafici {#plots}
 
 `plots` elenca i grafici disegnati durante la misura: `("v", "i")` mette `v` sull’asse orizzontale e `i` su quello
-verticale. Le altre disposizioni, assi logaritmici compresi, sono descritte in
-[Colonne e grafici dai parametri](layout.md).
+verticale. Altre disposizioni, anche con assi logaritmici: [Colonne e grafici dai parametri](layout.md).
 
-L’attesa tra i punti e il modo in cui agiscono Ferma e Pausa: [Ferma, Pausa e tempo](pacing.md#sweep).
+## Senza l’app: il terminale {#sync-run}
 
-## Manifest, esecuzione e app {#sync-run}
+Il comando `nanoapp` fa in un terminale quello che fa l’app, senza bisogno di riaprirla. Su Windows si scrive in
+PowerShell, altrove nel terminale. Con lo zip portatile e con winget il percorso è diverso:
+[Il comando nanoapp](../use/install.md#command). I comandi che cominciano con `uv` richiedono anche `uv`
+([Installare uv](index.md#uv)).
 
-`sync` scrive il manifest a partire dal codice e `check` verifica che sia aggiornato:
+`nanoapp new` crea un plugin, come **Nuovo plugin…**. Stampa la cartella creata. Ci si sposta con `cd` seguito da
+quella cartella, tra virgolette se contiene spazi; il resto di questa sezione si scrive lì. Se **Diode test** è
+già stato creato nell’app, si salta il primo comando e si va nella cartella aperta da **Mostra cartella**{.ui}.
+
+```sh
+nanoapp new iv-curve "Diode test"
+```
+
+`nanoapp run` deve sapere quali strumenti usare. Si salva questo nella cartella del plugin come `instruments.toml`:
+
+```toml title="instruments.toml"
+[instruments.meter]                  # "meter" è un nome a scelta
+plugin = "sim-source-meter"          # il plugin con il driver
+address = "SIM::1"                   # dove si trova lo strumento
+limits = { max_voltage = 5, current_limit = 0.01 }   # volt, ampere
+
+[roles]
+smu = "meter:c"                      # ruolo = strumento:canale
+```
+
+- Una tabella `[instruments.NOME]` per ogni strumento. `plugin` è un nome dell’elenco stampato da `nanoapp plugins`.
+- `address` è ciò a cui il driver si collega: `SIM::1` per lo strumento simulato, un nome di risorsa VISA come
+  `GPIB0::24::INSTR` per uno vero.
+- `limits` vale per tutti i canali dello strumento: `max_voltage` in volt, `current_limit` in ampere e,
+  facoltativi, `max_step` in volt e `step_delay` in secondi. Un canale usato da una misura ha bisogno di almeno un
+  limite. Senza `current_limit` un source meter tiene la corrente a 1 µA.
+- `[roles]` dice quale canale fa ogni ruolo. Il nome del ruolo è quello dell’argomento della funzione.
+
+```sh
+nanoapp plugins
+```
+
+L’app tiene aggiornata la parte generata di `pyproject.toml` per sé, non nella propria cartella. Quindi dopo aver
+cambiato il modulo (un parametro, una colonna, un ruolo, un nome o un’etichetta) la si scrive con `sync` prima di
+`nanoapp run`, prima dei test e prima di condividere il plugin. `check` dice soltanto se è aggiornata. Se il codice
+ha un errore, `sync` lo stampa in una riga con file e numero di riga.
 
 ```sh
 uv run python -m nanoapp_sdk sync
 ```
 
 ```text
-pyproject.toml updated
+pyproject.toml is already up to date
 ```
 
 ```sh
@@ -118,68 +200,51 @@ uv run python -m nanoapp_sdk check
 the manifest matches the code
 ```
 
-Ora `pyproject.toml` contiene, tra `# >>> nanoapp` e `# <<< nanoapp`, un blocco con nome, ruolo, colonne, grafico e
-i tre parametri: è il manifest. Questo blocco è generato e non va modificato a mano.
+```sh
+nanoapp run diode-test --instruments instruments.toml --set points=20
+```
 
-Il comando `run` esegue l’esperimento senza l’app, sul source meter simulato dell’SDK, quindi non tocca niente di
-reale. `--role smu=c` assegna al ruolo il canale `c` del source meter simulato, che è un diodo; `--set` cambia un
-parametro, e con 20 punti l’output resta breve:
+`diode-test` è il nome della cartella: il nome dato, in minuscolo, con `-` al posto degli spazi.
+`--set NOME=VALORE` cambia un parametro; si ripete per cambiarne altri. La misura stampa una tabella con le colonne
+`v (V)` e `i (A)`, una riga per punto, e termina con `done: 20 points`. Sotto circa 0,3 V la corrente è il rumore
+del simulatore, intorno a 1 nA; sopra, il diodo si accende. Ctrl+C equivale a Ferma. Non si salva nulla se non lo
+si chiede ([Scrivere un’analisi](analysis.md#app) salva le misure).
+
+Si eseguono anche i test:
 
 ```sh
-uv run python -m nanoapp_sdk run --role smu=c --set points=20
+uv run pytest
 ```
 
-```text
-       v (V)         i (A)
-          -1   9.41705e-10
-        -0.9  -1.39659e-09
-        -0.8  -6.79724e-10
-        -0.7   3.70494e-10
-        -0.6  -1.01636e-09
-        -0.5    -7.213e-11
-        -0.4   1.79186e-10
-        -0.3  -8.31109e-10
-        -0.2  -1.30905e-09
-        -0.1   1.93878e-10
-           0    9.9325e-10
-         0.1  -6.46513e-10
-         0.2  -3.10763e-10
-         0.3   2.74256e-09
-         0.4   5.19436e-08
-         0.5         1e-06
-         0.6         1e-06
-         0.7         1e-06
-         0.8         1e-06
-         0.9         1e-06
-done: 20 points
-```
+### Un plugin in un’altra cartella {#elsewhere}
 
-C’è una riga per ogni punto e, in fondo, una riga che dice come si è conclusa l’esecuzione. Sotto circa 0,3 V la
-corrente è soltanto il rumore del simulatore, intorno a 1 nA; poi sale ripidamente. Da 0,5 V in poi la colonna
-mostra `1e-06` e non cresce più: un source meter tiene la corrente entro il suo **limite di corrente**, 1 µA se gli strumenti non ne imposta un altro, e il diodo simulato ne assorbirebbe di più. Su un insieme di strumenti vero il limite si imposta per
-canale ([Gli strumenti](../use/instruments.md#limits)).
+`nanoapp new iv-curve "Diode test" --to CARTELLA` crea il plugin in una cartella che esiste già, invece che nella
+cartella dei plugin di NanoApp. Poi lo si aggiunge con **Aggiungi da una cartella…**{.ui} in **Impostazioni**{.ui},
+**Plugin**{.ui}, e da quel momento lo trovano sia l’app sia `nanoapp`; oppure si passa `--plugins CARTELLA` a
+`nanoapp run`. `--plugins` sostituisce le cartelle in cui NanoApp cerca, quindi tutti i plugin che la misura
+richiede, compreso quello del driver, devono trovarsi nelle cartelle indicate.
 
-Il source meter simulato ha tre canali indipendenti: `a` e `b` sono gate e drain di un transistor fittizio, mentre
-`c` è un diodo verso massa. Senza `--role`, a `smu` viene assegnato `a`, cioè il gate, che perde soltanto circa
-10 pA per volt, e la tabella mostra quindi solo rumore. Il simulatore e i suoi limiti sono descritti in
-[Test](testing.md); per una curva vera serve un source meter vero sugli strumenti.
+## Errori comuni {#mistakes}
 
-Anche qui i valori che il modulo non accetterebbe vengono rifiutati, prima che parta qualsiasi cosa. Ctrl+C equivale a
-Ferma ([Ferma, Pausa e tempo](pacing.md)).
+| Che cosa succede | Che cosa si vede |
+|---|---|
+| Manca una parentesi o una virgola | `iv_curve.py:14: SyntaxError: '(' was never closed`, oppure `invalid syntax` con un suggerimento |
+| Un nome è scritto male | `failed: NameError: name 'begin' is not defined (iv_curve.py, line 40)`, quando la misura ci arriva |
+| `run.emit` nomina una colonna non dichiarata | `ValueError: unknown column 'volt'; the declared columns are: v, i` |
+| Un parametro non ha il tipo | `argument 'points': the type must be float, int, bool or str ...` |
+| Una tensione supera il limite | `LimitError: smu: -1000.0 V is beyond the limit of 5.0 V (max_voltage)` |
+| Il canale non ha limiti | `error: meter:c has no limits` |
+| La funzione o il file sono stati rinominati | `pyproject.toml, line 20: “iv_curve:iv_curve” is not in the plugin. If you renamed it, write the new name there.` |
+| `nanoapp run` dopo aver cambiato il modulo senza `sync` | `The manifest of “experiment” no longer matches its code (differs in: parameters).` |
 
-Per vedere il plugin nell’app si apre **Impostazioni**{.ui}, **Plugin**{.ui}, si preme
-**Aggiungi da una cartella…**{.ui} e si sceglie la cartella. Il plugin viene usato dove si trova, quindi le modifiche
-hanno effetto dopo **Aggiorna**{.ui} (maggiori dettagli in [I plugin nelle Impostazioni](../use/plugins.md#add-folder)).
-In alternativa si può copiare la cartella, senza `.venv` ma con `uv.lock`, nella cartella `plugins` (si veda
-[Dove l’app cerca i plugin](index.md#where)). A quel punto l’esperimento compare nella schermata **Esperimenti**{.ui}
-come `IV curve`: il nome, come le etichette dei parametri e delle colonne, resta in inglese finché non c’è un
-`strings.toml` ([Etichette in più lingue](languages.md)). La prima volta che lo si apre l’app prepara l’ambiente, e
-serve qualche istante. Resta solo da assegnare un canale a `smu` nella schermata **Strumenti**{.ui} e avviare
-l’esperimento come qualsiasi altro, come spiegato in [Eseguire una misura](../use/run.md). Senza strumenti veri si
-attivano lì gli strumenti simulati e si assegna a `smu` il canale `c` del source meter simulato, il diodo usato in
-questa pagina ([Provare con gli strumenti simulati](../use/instruments.md#simulated)).
+Due cose da sapere sul proprio codice:
 
-Se la schermata segnala che un plugin non può essere letto, il comando `check` lanciato nella sua cartella dice che
-cosa manca; una volta corretto il problema si preme **Aggiorna**{.ui}.
+- Il codice fuori dalle funzioni gira ogni volta che NanoApp si apre, quando legge il plugin. Strumenti, calcoli
+  lunghi e cicli vanno dentro le funzioni. Un file che dopo 60 secondi non ha finito di caricarsi viene fermato e
+  indicato.
+- L’app esegue una copia della cartella e poi la elimina, quindi un file che il codice scrive accanto a sé va
+  perso. Ciò che si vuole conservare si registra con `run.emit` o `run.log`: entrambi finiscono nella cartella della
+  misura. Leggere un file di dati accanto al codice va bene: `Path(__file__).parent / "table.csv"` dà il file
+  com’era quando il plugin è stato letto.
 
-Si prosegue con [i test](testing.md), che non hanno bisogno dell’app.
+Si prosegue con [i test](testing.md), poi con [un driver](driver.md).

@@ -360,7 +360,7 @@ ALLOWED: dict[tuple[str, str], set[str]] = {
     # What the app itself made and nobody recorded: the half-made clone in plugins/.incoming
     # (only that folder) and the temporary folder of an update that was cancelled or replaced.
     ("bridges/plugins.py", ""): {"shutil"},
-    ("bridges/plugins.py", "clear_incoming"): {"rmtree"},
+    ("bridges/plugins.py", "clear_incoming"): {"rmtree", "rmdir"},
     ("bridges/health.py", ""): {"shutil"},
     ("bridges/health.py", "_discard_work"): {"rmtree"},
     # the self-test writes its instruments into a temporary folder it removes itself.

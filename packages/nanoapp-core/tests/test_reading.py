@@ -865,7 +865,7 @@ def test_a_program_that_ended_says_what_to_do(detail):
     assert "press Prepare again" in sentence(Problem("program-ended", facts))
 
 
-def test_a_dot_folder_added_by_hand_is_listed(tmp_path):
+def test_a_dot_folder_added_by_hand_is_listed_and_read(opened, tmp_path):
     settings = tmp_path / "settings"
     home = plugin(tmp_path / "work" / ".mine").resolve()
     plugin(settings / "plugins" / ".skipped")
@@ -873,6 +873,7 @@ def test_a_dot_folder_added_by_hand_is_listed(tmp_path):
     folders = plugin_folders(settings, None)
     assert [p.folder for p in plugins.find(folders)] == [home]
     assert sources.authors(settings, shipped=None, checkout=None) == [home]
+    assert opened(lambda: [home]).state(home) == "ready"
 
 
 def test_at_most_four_are_read_at_once(app, tmp_path, monkeypatch):

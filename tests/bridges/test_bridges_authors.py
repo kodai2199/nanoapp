@@ -592,12 +592,12 @@ def told(app: App, slot: str, *args: str) -> str:
     """What the Plugins slot answered: the refusal's code, or "done"."""
     said: list[str] = []
     plugins = app.made.plugins
-    plugins.refusedProblem.connect(lambda a, p: said.append(p["code"]))
-    plugins.done.connect(lambda a, d: said.append("done"))
+    refused = plugins.refusedProblem.connect(lambda a, p: said.append(p["code"]))
+    done = plugins.done.connect(lambda a, d: said.append("done"))
     getattr(plugins, slot)(*args)
     until(lambda: bool(said), timeout=60, what=slot)
-    plugins.refusedProblem.disconnect()
-    plugins.done.disconnect()
+    plugins.refusedProblem.disconnect(refused)  # the app's own stay
+    plugins.done.disconnect(done)
     return said[0]
 
 

@@ -803,6 +803,23 @@ def test_a_shorted_device_reads_zero_and_the_next_walk_starts_at_the_level(
     assert seen[-1] == 8.5 and min(seen) == 8.0
 
 
+@pytest.mark.parametrize("lost", [False, True])
+@pytest.mark.parametrize("target", [8.0, 7.5, 1.0, -1.0, 0.0])
+@pytest.mark.parametrize("model", MODELS)
+def test_a_press_on_a_shorted_device_moves_in_steps(
+    connect, monkeypatch, model, target, lost
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 8.0, **STEPS)
+    monkeypatch.setattr(meter, "_read", lambda channel: (0.0, 1e-6))
+    if lost:  # the reply to the programmed level's question
+        break_once(meter, "_programmed_level")
+    seen = levels(fake, channel)
+    assert press(meter, channel, target, **STEPS)[0] is None
+    assert fake.level[channel] == target and largest_move(seen) <= 0.5
+
+
 @pytest.mark.parametrize("way", ["end", "zero", "stop", "death"])
 @pytest.mark.parametrize("hand,shorted", [(2.0, False), (12.0, False), (8.0, True)])
 @pytest.mark.parametrize("kind", ["DCMeter", "SourceMeter"])
@@ -975,7 +992,10 @@ def one_action(random, meter, fake, link, channel):
         # a way down asks the level first: where it answers, a hand's change is no excuse
         asked = faults in ("none", "readings")
         assert (link.touched and not asked) or not link.raised, "a way down went up"
-    asked = action in ("zero", "stop", "death") and faults in ("none", "readings")
+    asked = action in ("zero", "stop", "set", "death") and faults in (
+        "none",
+        "readings",
+    )
     if asked or (faults not in ("mute", "readings") and not link.touched):
         # one that cannot be read may be sent its zero directly, and one a hand moved
         # may be walked from what was asked of it last, when it cannot say its level

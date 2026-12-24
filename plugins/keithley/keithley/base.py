@@ -351,8 +351,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
         return self._level.get(channel)
 
     def _programmed_level(self, channel):
-        """A live voltage output's programmed level, remembered; else None. Asked as a walk
-        to zero begins: hands may have been on the panel."""
+        """A live voltage output's programmed level, remembered; else None. Asked as a
+        person's walk or the walk to zero begins: hands may have been on the panel."""
         on, sourcing_current = self._state(channel)
         if on and sourcing_current:
             self._volts.discard(channel)  # so the next set looks, and refuses it

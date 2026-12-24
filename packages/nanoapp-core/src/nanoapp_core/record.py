@@ -9,13 +9,13 @@ import os
 import sys
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Container, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO
 
-from nanoapp_core.store import Store, lock_file, read_json, unlink, unlock
+from nanoapp_core.store import Store, lock_file, read_json, resolved, unlink, unlock
 
 RECORD_FORMAT = 5
 PREVIOUS_FORMAT = 4  # still read: its role rows lack `wired_to`
@@ -127,6 +127,12 @@ def is_recording(folder: Path) -> bool:
         time.sleep(0.01)
     os.close(fd)
     return True
+
+
+def is_going(folder: Path, active: Container[Path]) -> bool:
+    """Whether a run is going in `folder`: one of ours (`active`, resolved paths), or one
+    another process records."""
+    return (bool(active) and resolved(folder) in active) or is_recording(folder)
 
 
 def recording_in(folder: Path) -> bool:

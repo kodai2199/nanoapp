@@ -231,9 +231,8 @@ def _ended(folder: Path, record: Mapping) -> str:
     """When an interrupted run ended: the last point's elapsed, else the last log line, else its start."""
     started = record.get("started")
     points, _ = read_journal(folder / JOURNAL)
-    if (
-        not points and (folder / POINTS).exists()
-    ):  # sealed, and run.json not yet written
+    # sealed, and run.json not yet written
+    if not points and (folder / POINTS).exists():
         points = pq.read_table(folder / POINTS).to_pylist()
     elapsed = points[-1].get("elapsed") if points else None
     if started and isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool):

@@ -14,7 +14,8 @@ from nanoapp_core.names import folder_name
 from nanoapp.bridges._text import analysis_name
 from nanoapp.bridges.base import one_line
 from nanoapp.bridges.context import AnyFolder, AppContext
-from nanoapp.bridges.runs.common import _is_active, _nothing
+from nanoapp.bridges.runs.common import _nothing
+from nanoapp_core.record import is_going
 from nanoapp.bridges.runs.opened import OpenedRun
 from nanoapp.bridges.runs.rowlist import RunList
 from nanoapp.bridges.runs.writes import Writes
@@ -193,7 +194,7 @@ class Tidy:
             return None
         active = self._active()
         for path in paths:
-            if _is_active(path, active) or isinstance(active, AnyFolder):
+            if is_going(path, active) or isinstance(active, AnyFolder):
                 self._desk.refuse("move", Problem("in-run"))
                 return None
         if self._writes.refuse_busy("move", paths):
@@ -235,7 +236,7 @@ class Tidy:
             return
         active = self._active()
         for path in paths:
-            if _is_active(path, active):
+            if is_going(path, active):
                 self._desk.refuse("trash", Problem("in-run"))
                 return
         if self._writes.refuse_busy("trash", paths):

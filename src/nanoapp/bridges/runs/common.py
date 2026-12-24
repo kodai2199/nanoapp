@@ -8,7 +8,6 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core.record import is_recording
 from nanoapp_core.store import resolved
 
 from nanoapp.bridges.context import AnyFolder, AppContext
@@ -43,11 +42,6 @@ LATEST = 3  # the runs the Overview shows
 
 # Words of the filter's haystack: split on spaces and on these.
 _WORD = re.compile(r"[\s=,;:()\[\]]+")
-
-
-def _is_active(folder: Path, active: Collection[Path]) -> bool:
-    """Whether a run is going in `folder`: one of ours, or one another process records."""
-    return (bool(active) and resolved(folder) in active) or is_recording(folder)
 
 
 def active_runs(context: AppContext) -> Collection[Path]:

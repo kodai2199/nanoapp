@@ -176,7 +176,6 @@ class Loans(Part):
         event = threading.Event()
         with self._lock:
             self._life.check_open()
-            self._connections.reread()  # a run uses the limits in the file now
             if self.loan is not None:
                 raise Refused(Problem("lent"))
             if self.paused:
@@ -187,6 +186,7 @@ class Loans(Part):
             for role in asked:
                 if role not in bound:
                     raise Refused(Problem("not-bound", {"role": role}))
+            # a run uses the limits in the file now
             self._connections.reread(*(bound[role].instrument for role in asked))
             for role in asked:
                 name = bound[role].instrument

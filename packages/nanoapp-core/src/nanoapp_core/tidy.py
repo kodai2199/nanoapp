@@ -40,7 +40,7 @@ from nanoapp_core.record import (
     RUN_FILE,
     RecordFormatError,
     check_format,
-    is_recording,
+    is_going,
     read_record,
     recording_in,
 )
@@ -122,13 +122,6 @@ def _folder_name_of(record: Mapping, name: str) -> str:
         name,
         chosen,
     )
-
-
-def _is_active(folder: Path, active: Collection[Path]) -> bool:
-    """Whether a run is going in `folder`: one of ours, or one another process records."""
-    if resolved(folder) in {resolved(Path(one)) for one in active}:
-        return True
-    return is_recording(folder)
 
 
 def _read_record(folder: Path) -> dict:
@@ -223,7 +216,7 @@ def edit_run(
     left ``running`` and not active is completed first, as ``set_notes`` does.
     """
     folder = Path(run_folder)
-    if _is_active(folder, active):
+    if is_going(folder, {resolved(Path(one)) for one in active}):
         raise Refused("in-run", f"{folder} is a run going now.", folder)
     record = _read_record(folder)
     name = _line(name, "name")
@@ -326,7 +319,7 @@ def move_runs(
         )
     records: list[dict] = []
     for run in runs:
-        if _is_active(run, active):
+        if is_going(run, {resolved(Path(one)) for one in active}):
             raise Refused("in-run", f"{run} is a run going now.", run)
         records.append(_read_record(run))
         if resolved(run.parent) == resolved(target):

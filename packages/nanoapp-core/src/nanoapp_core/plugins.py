@@ -14,9 +14,11 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from nanoapp_core import copies
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.languages import APP_LANGUAGES, DEFAULT_LANGUAGE
 from nanoapp_core.errors import ProblemError
+from nanoapp_core.store import resolved
 from nanoapp_sdk.problem import Problem
 
 from nanoapp_sdk.spec import (
@@ -41,6 +43,7 @@ __all__ = [
     "Plugin",
     "PluginNotFound",
     "current_system",
+    "at",
     "find",
     "resolve",
     "suggested_refs",
@@ -96,7 +99,8 @@ class Plugin:
     (`plugin`, `system`, `systems`) or ``environment`` (`plugin`, `cause`, `detail`: see
     `environment_problem`). ``notes`` are not warnings: nothing is wrong with the plugin, a
     suggestion or a text just goes unused (``plugin-missing``, ``analysis-missing``,
-    ``language``)."""
+    ``language``). Of an author's plugin `folder` is the copy and `home` the author's folder,
+    `code` the copy's hash and `newer` why the newest save is not shown."""
 
     name: str
     version: str
@@ -109,6 +113,9 @@ class Plugin:
     notes: tuple[
         Problem, ...
     ] = ()  # what `find` found out about the suggested analyses
+    home: Path | None = None
+    code: str = ""
+    newer: Problem | None = None
 
     @property
     def analyses(self) -> tuple[AnalysisSpec, ...]:
@@ -169,11 +176,11 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
         if not root.is_dir():
             continue
         # a folder given as itself a plugin (added from a folder, in place) is that plugin alone
-        alone = [root] if _cached(root, system) is not None else None
+        alone = [root] if _used(root, system) is not None else None
         for folder in alone or sorted(root.iterdir(), key=lambda path: path.name):
             if folder.name.startswith(".") or not folder.is_dir():
                 continue
-            plugin = _cached(folder, system)
+            plugin = _used(folder, system)
             if plugin is None:
                 continue
             other = seen.get(plugin.name)
@@ -182,7 +189,8 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
                     plugin,
                     entries=(),
                     problem=Problem(
-                        "duplicate", {"name": plugin.name, "other": str(other.folder)}
+                        "duplicate",
+                        {"name": plugin.name, "other": str(other.home or other.folder)},
                     ),
                 )
             else:
@@ -191,11 +199,21 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
     return sorted(_checked(found), key=lambda plugin: plugin.name)
 
 
+def at(copy: Path) -> Plugin:
+    """The plugin of the copy in `copy`: nothing is looked for in any folder."""
+    copy = resolved(copy)
+    gone = Problem("plugin-reading", {"plugin": copy.name})
+    return _cached(copy, current_system()) or Plugin(
+        copy.name, "", copy, (), (), (), gone, ()
+    )
+
+
 def find_experiment(
-    folders: Iterable[Path], ref: str
+    folders: Iterable[Path], ref: str, copy: Path | None = None
 ) -> tuple[Plugin, PluginEntry] | None:
-    """`(plugin, entry)` of the experiment `plugin:ref`, or None."""
-    for plugin in find(folders):
+    """`(plugin, entry)` of the experiment `plugin:ref`, or None. With `copy`, only the
+    plugin of that copy is asked."""
+    for plugin in find(folders) if copy is None else [at(copy)]:
         if plugin.problem is not None:
             continue
         for entry in plugin.entries:
@@ -355,6 +373,27 @@ def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> PluginEntry:
     )
 
 
+def _used(folder: Path, system: str) -> Plugin | None:
+    """The plugin of `folder` as it is used: an author's one through its copy."""
+    found = copies.shown(folder)
+    if found is None:
+        return _cached(folder, system)
+    if found.copy is not None:  # the good copy stays, whatever the folder holds now
+        return dataclasses.replace(
+            _cached(found.copy.folder, system) or at(found.copy.folder),
+            newer=found.problem,
+        )
+    plain = _cached(folder, system)
+    return plain and dataclasses.replace(
+        plain,
+        entries=(),
+        problem=found.problem,
+        warnings=(),
+        notes=(),
+        home=resolved(folder),
+    )
+
+
 def _cached(folder: Path, system: str) -> Plugin | None:
     """The plugin in ``folder`` (None: it is not one), read again only when its manifest file
     changed."""
@@ -392,6 +431,15 @@ def _is_plugin(folder: Path) -> bool:
 
 
 def _read(folder: Path, system: str) -> Plugin:
+    copy = copies.copy_of(folder)
+    plugin = _read_manifest(folder, system, copy.home if copy else folder)
+    if copy is None:
+        return plugin
+    return dataclasses.replace(plugin, home=copy.home, code=copy.code)
+
+
+def _read_manifest(folder: Path, system: str, home: Path) -> Plugin:
+    """`home` is the folder the problems name: the one the author knows."""
     try:
         found = Manifest.read(folder)
     except (ManifestError, UnicodeDecodeError) as error:
@@ -425,8 +473,8 @@ def _read(folder: Path, system: str) -> Plugin:
                     "not-generated",
                     {
                         "ref": ref,
-                        "file": str(folder / "pyproject.toml"),
-                        "folder": str(folder),
+                        "file": str(home / "pyproject.toml"),
+                        "folder": str(home),
                     },
                 )
             )

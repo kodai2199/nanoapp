@@ -46,6 +46,7 @@ from nanoapp_core.numbers import span_words
 from nanoapp_core.record import now_iso
 from nanoapp_core.runsnapshot import RunSnapshot, snapshot
 from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
+from nanoapp_core.store import resolved
 from nanoapp_core.runstate import (
     RELEASE_STEPS,
     AbandonRequested,
@@ -124,6 +125,8 @@ class Request:
     ] = ()  # the lines the user confirmed (F9), for the record
     # which series this run is part of: {"id", "step", "of", "value": {"name", "unit", "set"}}
     series: Mapping[str, object] | None = None
+    # the copy the form showed (`Offer.copy`): the run uses it whatever is saved since
+    copy: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -472,7 +475,7 @@ class RunControl:
         running = self._running_name()
         if running is not None:  # told "run-active": an ending's call is owed to it
             self._actor.send(Contended())
-        return self._check(request, running)
+        return self._check(request, running)[:3]
 
     def form(self, request: Request) -> FormResult:
         """What the form shows for `request`: the core's own problems (parameters, files,
@@ -498,10 +501,10 @@ class RunControl:
         file was not seen before). May block like `form`."""
         return self._forms.file_fields(request, file, new)
 
-    def spec(self, ref: str) -> ExperimentSpec | None:
+    def spec(self, ref: str, copy: Path | None = None) -> ExperimentSpec | None:
         """The manifest spec of an experiment (`Offer.ref`), None when unknown: the queue
         reads the settings of its roles from it."""
-        found = self._find(ref)
+        found = self._find(ref, copy)
         return None if found is None else found[1].spec
 
     def channels_of(self, kind: str) -> tuple[str, ...]:
@@ -529,7 +532,7 @@ class RunControl:
     def folder_name(self, request: Request) -> str:
         """The name the run folder would get, its date and time left as `names.START_STAMP`
         (they are the start's; "" for an unknown experiment)."""
-        found = self._find(request.experiment)
+        found = self._find(request.experiment, request.copy)
         if found is None:
             return ""
         _, entry = found
@@ -670,10 +673,11 @@ class RunControl:
         return self._go
 
     def _start(self, go: _Go, request: Request) -> str:
-        converted, problems, blockers = self._check(request, None)
+        # looked up once: the check, the lend and the runner use this very plugin
+        converted, problems, blockers, found = self._check(request, None)
         if problems or blockers:
             raise RunRefused(_sentence(blockers, problems), blockers, problems)
-        plugin, entry = self._find(request.experiment)  # type: ignore[misc]
+        plugin, entry = found  # type: ignore[misc]
         go.title = names.plain_text(entry.name) or entry.ref
         # the run's own scope: what it is lent stays held whatever the page does. The
         # loan's end lets it go; a start that gets no loan does so here
@@ -719,6 +723,11 @@ class RunControl:
             settings=self._settings,
             actor=self._actor,
             steps=RELEASE_STEPS,
+            # the drivers as the instruments run them, the experiment as it was asked
+            found=[
+                *(p for p in self._opened() if p.name != plugin.name),
+                plugin,
+            ],
         )
         go.runner = runner
         go.guard = Guard(
@@ -1675,7 +1684,7 @@ class RunControl:
         instrument = channel.partition(":")[0]
         try:
             driver = next(i.driver for i in view.instruments if i.name == instrument)
-            entry = plugins.resolve(plugins.find(self._folders), driver, "driver")
+            entry = plugins.resolve(self._opened(), driver, "driver")
             decl = entry.spec.kind_named(role.kind)
         except StopIteration, plugins.PluginNotFound:
             return ("zero", "keep")  # the start's own check says what is wrong
@@ -1718,27 +1727,58 @@ class RunControl:
         key = self._live.channels.channel_key
         return [key(name) if ":" in name else name for name in names]
 
-    def _find(self, ref: str):
-        return plugins.find_experiment(self._folders, ref)
+    def _find(self, ref: str, copy: Path | None = None):
+        return plugins.find_experiment(self._folders, ref, copy)
+
+    def _opened(self) -> list[plugins.Plugin]:
+        """The plugins the instruments connect from: a copy as it was opened; one that is
+        not copied is its folder, which an update may have changed since."""
+        return [
+            p if p.code or p.problem is not None else plugins.at(p.folder)
+            for p in self._live.connections.plugins
+        ]
+
+    def _other_driver(self, plugin) -> bool:
+        """Whether a plugin with a driver is not the one the instruments were opened with:
+        it would be described by one and run from the other."""
+        opened = next(
+            (
+                p
+                for p in self._live.connections.plugins
+                if p.name == plugin.name and p.problem is None
+            ),
+            None,
+        )
+        drives = any(
+            entry.kind == "driver"
+            for each in (plugin, opened)
+            if each is not None
+            for entry in each.entries
+        )
+        if opened is None:  # one that is not copied can come after the opening
+            return drives and bool(plugin.code)
+        return drives and resolved(opened.folder) != resolved(plugin.folder)
 
     def _check(self, request: Request, running: str | None):
-        found = self._find(request.experiment)
+        """`check`'s answer, then the `(plugin, entry)` it was made about."""
+        found = self._find(request.experiment, request.copy)
         if found is None:
             return (
                 {},
                 {},
                 (Problem("unknown-experiment", {"experiment": request.experiment}),),
+                None,
             )
         plugin, entry = found
         converted, problems = experiments.check_parameters(entry, request.values)
         if request.roles is not None:
-            _, found = check_roles(
+            _, flaws = check_roles(
                 entry.spec.roles,
                 self._offered_channels(entry),
                 request.roles,
                 at_ends=self._at_ends_of,
             )
-            for item in found:
+            for item in flaws:
                 problems.setdefault(
                     item["field"] or "roles",
                     Problem(item["code"], dict(item["facts"])),
@@ -1756,6 +1796,8 @@ class RunControl:
             prepared=lambda name: environments.is_ready(name, plugin.folder),
             roles=request.roles,
         )
+        if self._other_driver(plugin):
+            blockers = (Problem("plugin-reading", {"plugin": plugin.name}), *blockers)
         if (
             request.roles is not None
         ):  # the picks, not the instruments' whole list, are counted
@@ -1777,7 +1819,7 @@ class RunControl:
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
-        return converted, problems, blockers
+        return converted, problems, blockers, found
 
 
 def _run_scope(plugin, entry) -> str:

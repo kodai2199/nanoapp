@@ -2044,12 +2044,14 @@ class StillQueue:
     # through `_spec_of`, the instruments' controllers through `_control`)
     _series_spec = RunQueue._series_spec
     _setting_spec = RunQueue._setting_spec
+    _block = RunQueue._block
     _over_temperature = RunQueue._over_temperature
     sets_temperature = RunQueue.sets_temperature
     controllers = RunQueue.controllers
     series_runs = RunQueue.series_runs
 
-    def _spec_of(self, ref: str) -> tuple[str, Any, Any] | None:
+    def _spec_of(self, request: Request) -> tuple[str, Any, Any] | None:
+        ref = request.experiment
         offer = next(
             (o for o in self.scene.offers if o.ref == ref and o.problem is None), None
         )

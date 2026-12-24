@@ -11,6 +11,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from nanoapp_core.problems import Problem
 from nanoapp_core import copies, create, environments, plugins, reading, sources
 from nanoapp_core.copies import Copies
 from nanoapp_core.problems import sentence
@@ -348,7 +349,7 @@ def test_slow_build_does_not_stop_another_plugin(started, tmp_path, monkeypatch)
     monkeypatch.setattr(environments, "lock", lock)
     reader = started(slow, quick)
     done(reader, quick)
-    assert reader.state(slow) == "reading"
+    assert reader.state(slow) in ("reading", "preparing")  # at its lock or before
     release.set()
     done(reader, slow)
 
@@ -856,3 +857,9 @@ def test_a_start_that_fails_leaves_nothing_to_wait_for(app, home):
         assert reader.pending(home) == ""
     finally:
         reader.close()
+
+
+@pytest.mark.parametrize("detail", ["", "Aborted"])
+def test_a_program_that_ended_says_what_to_do(detail):
+    facts = {"file": "a.py", "code": 3} | ({"detail": detail} if detail else {})
+    assert "press Prepare again" in sentence(Problem("program-ended", facts))

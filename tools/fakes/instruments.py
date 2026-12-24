@@ -283,7 +283,7 @@ def instrument(**changes: Any) -> InstrumentView:
         state="connected",
         reason=None,
         identity=None,
-        channels=("smu1:a", "smu1:b"),
+        channels=("a", "b"),
         in_use=True,
         problem=None,
         kind_labels=(("SourceMeter", "Source meter"),),

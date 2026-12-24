@@ -220,7 +220,9 @@ def test_a_close_that_fails_after_a_clean_zero_reopens_and_names_the_channels(
 ) -> None:
     gate = threading.Event()
     fake_live.setup = lambda live: setattr(
-        live, "current", fake.blank_view(instruments=(fake.instrument(),))
+        live,
+        "current",
+        fake.blank_view(instruments=(fake.instrument(), fake.instrument(name="smu2"))),
     )
     live = opened(instruments_set, fake_live)
     instruments_ = instruments_set.instruments
@@ -235,7 +237,8 @@ def test_a_close_that_fails_after_a_clean_zero_reopens_and_names_the_channels(
     AGAIN[way][1](instruments_set)
     until(lambda: len(fake_live.made) == 2, what="the instruments reopened")
     until(lambda: told, what="the message")
-    named = ["gate smu1:a"] if close == "not-safe" else ["smu1:a", "smu1:b"]
+    every = ["smu1:a", "smu1:b", "smu2:a", "smu2:b"]
+    named = ["gate smu1:a"] if close == "not-safe" else every
     assert told == [("leave", "close-unconfirmed", {"channels": named})]
     gate.set()
 

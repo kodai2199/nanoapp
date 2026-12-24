@@ -217,7 +217,7 @@ def _connected_entries(view: InstrumentsView | None) -> list[dict[str, Any]]:
     """An entry per channel of the connected instruments, for a close that could not say which
     it left: only their names are read."""
     return [
-        {"role": "", "channel": channel}
+        {"role": "", "channel": f"{item.name}:{channel}"}
         for item in (view.instruments if view is not None else ())
         if item.state in ("connected", "not responding")
         for channel in item.channels

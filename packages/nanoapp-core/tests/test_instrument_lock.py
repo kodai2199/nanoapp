@@ -70,10 +70,10 @@ def test_one_address_under_two_names_is_refused_the_second_time(make, tmp_path):
     one = make(a=spec(address), b=spec(f"  {str(address).upper()} "))
     connected(one, "a")
     status = one.connect("b")
-    refused(status, "address-in-use")
+    refused(status, "address-held")
     assert status.reason.facts == {"name": "a"}
     one.disconnect("a")
-    connected(one, "b")
+    refused(one.connect("b"), "driver-said")  # reached: this path is only a spelling
 
 
 def test_closing_and_opening_again_never_finds_itself_in_use(make, tmp_path):

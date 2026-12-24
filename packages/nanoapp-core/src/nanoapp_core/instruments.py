@@ -608,7 +608,7 @@ class Instruments:
         except RemoteError as exc:
             reason = _refusal(exc)
             if reason.code == "instrument-in-use" and (other := self._held_by(slot)):
-                reason = Problem("address-in-use", {"name": other})
+                reason = Problem("address-held", {"name": other})
             return self._failed(slot, conn, reason)
         except Exception as exc:
             return self._failed(

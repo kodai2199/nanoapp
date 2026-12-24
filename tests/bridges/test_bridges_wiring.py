@@ -65,7 +65,7 @@ def test_the_settings_row_reads_a_failed_one_again(app: App) -> None:
 
 
 def test_an_update_makes_the_form_anew_whatever_it_declares(
-    app: App, tmp_path: Path
+    app: App, tmp_path: Path, trashed: list
 ) -> None:
     repo = created("iv-curve", "Theirs", tmp_path)
     python = [sys.executable, "-m", "nanoapp_sdk", "sync"]

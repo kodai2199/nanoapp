@@ -179,7 +179,7 @@ def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits
     def read(*args: Any) -> tuple[list, str, dict, list]:
         _, newest, declared, recent = real(*args)
         offer = make_offer(
-            plugin="scenarios", entry="scenarios:scenarios:tagged", parameters=LABELS
+            plugin="scenarios", entry="scenarios:tagged", parameters=LABELS
         )
         return [offer], newest, declared, recent
 

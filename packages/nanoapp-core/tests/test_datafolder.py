@@ -376,11 +376,11 @@ def test_a_summary_keeps_the_experiments_name_as_recorded(
     for folder, name in (("one", "Plain"), ("two", names)):
         made_by = {"kind": "experiment", "plugin": "p", "name": name}
         if folder == "one":
-            made_by["entry"] = "tc:tc:curve"
+            made_by["entry"] = "tc:curve"
         _make_run(user.folder / folder, made_by=made_by)
     found = {s.folder.name: s for s in datafolder.runs(user.folder)}
     assert found["one"].experiment == "Plain"
-    assert (found["one"].entry, found["two"].entry) == ("tc:tc:curve", "")
+    assert (found["one"].entry, found["two"].entry) == ("p:tc:curve", "")
     assert found["two"].experiment == names
     assert found["two"].row()["experiment"] == "Transfer curve"  # a table has one text
 

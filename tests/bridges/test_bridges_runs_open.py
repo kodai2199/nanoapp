@@ -456,7 +456,7 @@ def test_use_values_asks_for_the_form_with_the_values_and_the_sample(rig) -> Non
     project.runs.useParameters(str(folder))
     until(lambda: wanted, what="the values")
     (ref, record) = wanted[0]
-    values, sample, picks = record["values"], record["sample"], record["roles"]
+    values, sample, picks = record["values"], record["sample"], record["picks"]
     assert set(record["units"]) == set(values)
     assert len(wanted) == 1
     assert (ref, values, sample) == (

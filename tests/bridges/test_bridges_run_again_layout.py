@@ -167,7 +167,9 @@ def test_use_values_gives_the_picks_of_the_record_in_the_forms_shape(rig) -> Non
     project.runs.useParameters(str(folder))
     until(lambda: new, what="the values")
     assert len(new) == 1
-    assert new[0][3] == {
+    roles = new[0][1]["picks"]
+    assert all(item.pop("units") == {} for items in roles.values() for item in items)
+    assert roles == {
         "lockin": [{"channel": "sr830:ref", "settings": {}, "atEnd": "keep"}],
         "sources": [
             {
@@ -191,7 +193,7 @@ def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
         {
             "values": {"frequency": 200.0},
             "sample": "S1",
-            "roles": {
+            "picks": {
                 "lockin": [{"channel": "sr830:ref", "settings": {}, "atEnd": "keep"}],
                 "sources": [
                     {
@@ -230,7 +232,7 @@ def test_a_channel_the_instruments_no_longer_has_is_dropped_and_shown(
         {
             "values": {},
             "sample": "S2",
-            "roles": {
+            "picks": {
                 "sources": [
                     {"channel": "smu1:a", "settings": {}, "atEnd": "zero"},
                     {"channel": "gone:ch", "settings": {}, "atEnd": "zero"},
@@ -261,7 +263,7 @@ def test_settings_a_record_gives_no_unit_take_their_defaults_if_they_have_one(
     }
     run_set.runs.parametersWanted.emit(
         run_fake.LOCKIN,
-        {"values": {}, "sample": "S1", "roles": {"sources": [pick]}, "units": {}},
+        {"values": {}, "sample": "S1", "picks": {"sources": [pick]}, "units": {}},
     )
     until(lambda: run_set.run.sample == "S1", what="the values")
     (shown,) = run_set.run.picks["sources"]

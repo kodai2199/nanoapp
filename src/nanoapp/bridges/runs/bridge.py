@@ -629,7 +629,7 @@ class Runs(Bridge):
             "values": {str(item["name"]): item.get("value") for item in rows},
             "units": {str(item["name"]): item.get("unit") for item in rows},
             "sample": str(record.get("sample") or ""),
-            "roles": _picks_of(record),
+            "picks": _picks_of(record),
         }
         self.parametersWanted.emit(ref, said_by_record)
 

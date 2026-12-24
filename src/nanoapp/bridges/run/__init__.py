@@ -601,7 +601,7 @@ class Run(Bridge):
     @action("useParameters", str, "QVariantMap")
     def useParameters(self, ref: str, record: Mapping) -> None:
         """Open the experiment `ref` with what the record of a past run says: `{values, units,
-        sample, roles}`, each role a list of `{channel, settings, units, atEnd}`. A field it has
+        sample, picks}`, each role's picks a list of `{channel, settings, units, atEnd}`. A field it has
         no value for, or one in another unit, takes its default. A channel the instruments no
         longer has is dropped and the form says `not-on-instruments`."""
         self._edit.use_parameters(ref, record)

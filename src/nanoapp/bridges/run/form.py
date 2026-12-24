@@ -506,7 +506,7 @@ class RunForm:
         self.forms[offer.ref] = form
         self.offer = offer
         if roles := record.get(
-            "roles"
+            "picks"
         ):  # the old run's picks, put back as a request's are
             decls = _decls(offer, self._spec(offer))
             settings = {d.name: d.settings for d in decls}

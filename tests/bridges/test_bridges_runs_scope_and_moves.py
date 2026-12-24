@@ -484,7 +484,7 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     assert project.runs.useBlocked(str(there)) is False
     project.runs.useParameters(str(there))
     until(lambda: len(wanted) == 2, what="the values")
-    assert [item[2] for item in wanted] == ["chip 1", "chip 7"]
+    assert [item[1]["sample"] for item in wanted] == ["chip 1", "chip 7"]
     assert len(refused) == 1
 
 

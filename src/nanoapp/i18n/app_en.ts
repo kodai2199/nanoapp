@@ -4575,6 +4575,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>There is no newer version of this plugin.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The plugin is out of the list. Its folder is in the trash.</source>
         <translation type="unfinished"></translation>
     </message>

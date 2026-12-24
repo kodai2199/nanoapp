@@ -155,6 +155,8 @@ QtObject {
             return qsTr("Added the plugin from Git.")
         case "update":
             return qsTr("Updated.")
+        case "nothingNewer":
+            return qsTr("There is no newer version of this plugin.")
         case "remove":
             return qsTr("The plugin is out of the list. Its folder is in the trash.")
         case "forget":

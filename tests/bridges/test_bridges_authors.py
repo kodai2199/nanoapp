@@ -18,7 +18,7 @@ from core_support.copies import fresh  # noqa: F401
 from core_support.envs import needs_uv
 from nanoapp_core import copies, create, environments, reading, sources
 from nanoapp_core.names import SystemFolders
-from nanoapp_core.problems import sentence
+from nanoapp_core.problems import sentence, words
 
 from nanoapp import bridges
 from nanoapp.bridges import AppContext, Bridges, authors
@@ -645,8 +645,11 @@ def test_more_than_three_files_in_the_way_are_counted() -> None:
     error = sources.SourceError("update-files", "u\na\nb\nc\nd\ne")
     said = source_problem(error)
     assert "a, b, c and 2 more." in sentence(said)
-    one = source_problem(sources.SourceError("update-files", "u\na"))
-    assert "folder: a. " in sentence(one)
+    url = "https://giulio:secret@host.example/x.git\na"
+    one = source_problem(sources.SourceError("update-files", url))
+    for text in words(one).values():
+        assert ": a. " in text and "https://host.example/x.git" in text
+        assert "secret" not in text
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege there")

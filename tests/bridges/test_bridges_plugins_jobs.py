@@ -157,6 +157,50 @@ def test_an_update_goes_to_the_newest_tag_and_builds_the_environment_again(
 
 
 @needs_git
+def test_an_update_with_nothing_newer_says_so_and_touches_nothing(
+    plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ps = plugins_set
+    ps.plugins.addGit(Remote(tmp_path).url, "")
+    ps.settle()
+    path = ps.item("remote-plugin")["path"]
+    built, replaced = fake_ensure(monkeypatch), []
+    ps.plugins.replaced.connect(replaced.append)
+    ps.plugins.update(path)
+    ps.settle()
+    assert ps.done[-1] == ("nothingNewer", path) and ps.seen == []
+    assert not built and not replaced
+
+
+@needs_git
+def test_a_release_that_cannot_take_its_place_is_off_every_list(
+    plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ps = plugins_set
+    ps.plugins.addGit(Remote(tmp_path).url, "")
+    ps.settle()
+    path = ps.item("remote-plugin")["path"]
+
+    def lost(*_: object, **__: object) -> bool:
+        Path(path).rename(tmp_path / "bin")
+        raise sources.SourceError("update-lost", "held open")
+
+    monkeypatch.setattr(sources, "update", lost)
+    real, told = ps.plugins._reload, []
+    monkeypatch.setattr(
+        ps.plugins,
+        "_reload",
+        lambda changed=False: (told.append(changed), real(changed)),
+    )
+    ps.plugins.update(path)
+    ps.settle()
+    assert (
+        ps.seen[-1][0] == "update-lost" and True in told
+    )  # the instruments hear of it
+    assert "remote-plugin" not in [item["name"] for item in ps.plugins.items]
+
+
+@needs_git
 def test_an_update_whose_environment_fails_says_so_and_is_not_done(
     plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

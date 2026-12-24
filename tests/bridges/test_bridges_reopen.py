@@ -4,6 +4,7 @@ nothing forces the way past that, and waiting runs stop it before anything close
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
@@ -17,7 +18,7 @@ from nanoapp.bridges.shell import Reopen
 from tests.bridges.test_bridges_instruments_actions import seen_problems
 from tests.bridges.test_bridges_instruments_gate import opened
 from tests.bridges.test_bridges_leaving import Leave, leave  # noqa: F401
-from tests.bridges_support import FakeFactory, Set, settle, until
+from tests.bridges_support import FakeFactory, Set, enter_project, settle, until
 from tools.fakes import instruments as fake
 
 pytest_plugins = ("tests.queue_support",)
@@ -292,3 +293,44 @@ def test_a_refused_reopen_makes_a_new_control_for_an_abandoned_one(
     monkeypatch.setattr(hub, "queue_has_work", lambda: True)
     assert instruments_.request(Reopen("reload"))
     assert hub.control is not before
+
+
+def test_stay_after_a_leave_asked_as_the_open_ended_keeps_the_instruments_active(
+    instruments_set: Set, fake_live: FakeFactory
+) -> None:
+    """The open's thread is over and its result not yet landed: leaving then stays possible,
+    and Stay goes back to instruments that the screen knows are open."""
+    gate = threading.Event()
+    fake_live.setup = lambda live: setattr(live, "zero_gate", gate)
+    enter_project(instruments_set)
+    instruments_ = instruments_set.instruments
+    task = instruments_._life.task
+    deadline = time.monotonic() + 10
+    while not task.ended:  # no events: they would land the result
+        assert time.monotonic() < deadline
+        time.sleep(0.005)
+    instruments_set.shell.leaveProject()
+    until(lambda: instruments_.closing, what="the zero")
+    instruments_.cancelLeave()
+    settle()
+    gate.set()
+    assert instruments_._life.live is not None
+    assert instruments_.active and not instruments_.closing
+
+
+def test_a_late_zero_is_said_in_words_not_as_a_value(
+    instruments_set: Set, fake_live: FakeFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = opened(instruments_set, fake_live)
+    gate = threading.Event()
+    live.zero_gate = gate
+    monkeypatch.setattr(life_module, "CLOSE_WAIT", 0.2)
+    instruments_ = instruments_set.instruments
+    instruments_set.shell.leaveProject()
+    until(lambda: instruments_.stuck, what="the late zero")
+    gate.set()
+    (entry,) = instruments_.notSafe
+    assert entry["problem"]["words"] == {
+        "en": "The outputs could not be brought to zero: did not finish in time",
+        "it": "Non è stato possibile portare le uscite a zero: non ha finito in tempo",
+    }

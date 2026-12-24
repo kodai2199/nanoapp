@@ -12,9 +12,11 @@ from typing import Any
 import pytest
 from nanoapp_core import copies, sources
 from nanoapp_core.problems import Problem
+from nanoapp_core.names import SystemFolders
 from nanoapp_core.sources import Source
 
-from nanoapp.bridges import trash
+from nanoapp import bridges
+from nanoapp.bridges import AppContext, trash
 from tests.bridges_support import until
 from tests.plugins_support import (
     PluginsSet,
@@ -234,3 +236,15 @@ def test_an_update_asks_again_after_the_fetch_before_the_checkout(
     assert ps.seen == [("in-use", {})]
     assert git(clone, "rev-parse", "HEAD") == before
     assert git(clone, "rev-parse", "v2.0") != before  # it was fetched
+
+
+def test_the_apps_bridges_ask_the_analyses(
+    qapp: Any, folders: SystemFolders, tmp_path: Path
+) -> None:
+    context = AppContext.load(folders)
+    context.app_root = context.author_root = None
+    made = bridges.register(context, tmp_path / "no-i18n")
+    try:
+        assert made.plugins.analysing == made.analyses.uses_plugin
+    finally:
+        made.close()

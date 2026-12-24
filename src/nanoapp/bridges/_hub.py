@@ -163,6 +163,7 @@ class RunHub:
         self.on_changing: Callable[[], None] | None = None
         self._building: set[str] = set()  # plugins Experiments is preparing
         self.checking: Any = None  # the request of a form check in flight (Run bridge)
+        self.starting: Any = None  # the request of a start the control has not taken up
         self.lining_up = False  # a job of the Queue bridge goes or waits its turn
         self._retry = False  # a plugin folders change waits for the hub to go idle
         self._retrying = False  # that retry is scheduled
@@ -283,8 +284,8 @@ class RunHub:
             self._announce(None, before)
 
     def uses_plugin(self, name: str) -> bool:
-        """True while a run going (or ending), an entry waiting in the queue or being started,
-        or a form check in flight uses the plugin `name`: its experiment, or the driver of an
+        """True while a run starting, going or ending, an entry waiting in the queue or being
+        started, or a form check in flight uses the plugin `name`: its experiment, or the driver of an
         instrument it picked or has lent. A run whose request is not known counts as using every
         plugin."""
         instruments = self._instruments()
@@ -303,8 +304,9 @@ class RunHub:
                 return True
             if any(drivers.get(one) == name for one in lent):
                 return True
-        if self.checking is not None and _request_uses(self.checking, name, drivers):
-            return True
+        for request in (self.checking, self.starting):
+            if request is not None and _request_uses(request, name, drivers):
+                return True
         queue = self.queue
         if queue is not None:
             if self._queue_starting():

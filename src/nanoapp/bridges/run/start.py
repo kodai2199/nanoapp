@@ -157,6 +157,7 @@ class RunStart:
 
     def begin(self, control: Any, request: Request) -> None:
         self.going = True
+        self._hub.starting = request  # not `busy` yet, its plugin already in hand
         self._ran_before = self._get("runRef")
         # the last run's end, result and log are not the new run's: gone from now, and back if
         # this start is refused (`_start_ended`)
@@ -178,6 +179,7 @@ class RunStart:
 
     def ended(self, error: BaseException | None) -> None:
         self.going = False
+        self._hub.starting = None
         before, self._before = self._before, None
         self._sync_can_start()
         self._on_changed()  # the view is what says busy

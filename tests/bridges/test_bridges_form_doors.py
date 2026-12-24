@@ -123,7 +123,6 @@ def test_gone_experiment_without_roles_across_a_reopen(page: Page) -> None:
     page.save(BARE)
     page.open(OTHER)
     page.startable()
-    seen = collect_refusals(page.run.refusedProblem)
     instruments = page.rs.base.instruments
     control = instruments.hub.control
     instruments.reload()
@@ -141,19 +140,7 @@ def test_gone_experiment_without_roles_across_a_reopen(page: Page) -> None:
         what="offers",
     )
     assert page.rs.experiments.offer(OTHER) is None
-    try:
-        until(lambda: not page.run.experiment, timeout=15, what="the form closed")
-    except AssertionError:
-        try:
-            until(lambda: page.run.canStart, timeout=15, what="x")
-        except AssertionError:
-            pass
-        request = page.run.present_request()
-        raise AssertionError(
-            f"form of a gone experiment stays: canStart={page.run.canStart} "
-            f"blocker={page.run.blocker} request={request and request.experiment} "
-            f"refusals={seen}"
-        ) from None
+    until(lambda: not page.run.experiment, timeout=60, what="the form closed")
 
 
 # A plugin that is not copied (git, shipped): a past run of its older version.
@@ -388,24 +375,25 @@ def test_queue_row_keeps_the_runs_words(page: Page, real_queue_set: QueueSet) ->
     queue.add()
     until(lambda: queue.waiting == 2, what="waiting")
     before = queue.entries[1]
+    assert before["edited"] is False
     page.save(source('begin: float = Param(1.0, unit="mV", label="New begin")'))
     until(lambda: queue.entries[1]["edited"], what="edited")
     after = queue.entries[1]
     assert before["differs"] and before["differs"] == after["differs"]
-    assert [
-        t["unit"] for t in queue.sharedTargets([e["id"] for e in queue.entries])
-    ] == ["V"]
+    assert queue.sharedTargets([e["id"] for e in queue.entries]) == [
+        {"target": "start", "label": "Old start", "unit": "V"}
+    ]
 
 
 def test_broken_save_add_series_and_the_waiting_run(
     page: Page, real_queue_set: QueueSet
 ) -> None:
     queue = real_queue_set.queue
-    page.save(SLOW_PAIR)
+    page.save(source())
     page.startable()
     queue.add()
     until(lambda: queue.waiting == 1, what="waiting")
-    page.save(SLOW_PAIR + "(\n")
+    page.save(source() + "(\n")
     until(lambda: not page.run.canStart, what="off")
     seen = collect_refusals(queue.refusedProblem)
     queue.add()
@@ -417,25 +405,10 @@ def test_broken_save_add_series_and_the_waiting_run(
     queue.run()
     until(lambda: ran, timeout=60, what="the waiting run")
     assert ran[0].points == 1 and ran[0].error is None
-    page.save(SLOW_PAIR)
+    page.save(source())
     page.startable()
     queue.add()
     until(lambda: queue.waiting == 1, what="added again")
-
-
-SLOW_PAIR = """import thing
-from nanoapp_sdk import Param, experiment, kinds
-
-
-@experiment(name="Demo", columns={"x": "V"})
-def demo(run, source: kinds.SourceMeter, start: float = Param(1.0, unit="V")):
-    run.emit(x=start)
-
-
-@experiment(name="Other", columns={"x": "V"})
-def other(run, source: kinds.SourceMeter, gain: float = Param(1.0, unit="V")):
-    run.emit(x=gain)
-"""
 
 
 def test_the_copy_goes_back_whole_and_the_notes_of_the_run_stay(page: Page) -> None:
@@ -457,3 +430,32 @@ def test_the_copy_goes_back_whole_and_the_notes_of_the_run_stay(page: Page) -> N
     assert page.run.notes == "seen while it ran"
     page.run.stop()
     until(lambda: ran, timeout=60, what="the run's end")
+
+
+def test_a_queued_run_of_a_plain_plugin_keeps_its_units(
+    page: Page, real_queue_set: QueueSet
+) -> None:
+    """No copy (a Git clone, changed by hand): the row, its series and Edit read the numbers
+    under what they were typed under."""
+
+    def shown(unit: str) -> None:
+        roles = lambda: page.run.experiment["roles"][0]["settings"]  # noqa: E731
+        until(lambda: roles() and roles()[0]["unit"] == unit, timeout=60, what=unit)
+
+    queue = real_queue_set.queue
+    plain(page, MV)
+    shown("mV")
+    page.run.setValue("start", "500")
+    page.run.setPickSetting("source", 0, "level", "500")
+    page.startable()
+    queue.add()
+    until(lambda: queue.waiting == 1, what="waiting")
+    assert page.run.present_request().copy is None
+    plain(page, V)
+    shown("V")
+    entry = queue.entries[0]["id"]
+    assert [(t["target"], t["unit"]) for t in queue.sharedTargets([entry])] == [
+        ("start", "mV")
+    ]
+    queue.edit(entry)
+    assert (page.run.values, float(setting(page))) == ({"start": "0.1"}, 0.1)

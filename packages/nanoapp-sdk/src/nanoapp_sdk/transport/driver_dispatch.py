@@ -629,9 +629,9 @@ def _silent(run, seconds, wait) -> bool:
 
 
 def _look(kind, link, zero=False):
-    """The setting's level read as a new run would, for a walk the core takes (to ``zero``,
-    or to a level set by hand): what ``level`` answered, or the level held when it gives
-    none twice."""
+    """Where a walk the core takes starts (to ``zero``, or to a level set by hand): the
+    level the driver says is programmed; with none, what ``level`` answered, or the level
+    held when it gives none twice."""
     name = kind.setting[0]
     held = link.state.get(name)
     link.state.clear()  # the current limit is sent again
@@ -656,14 +656,14 @@ def _look(kind, link, zero=False):
             continue
         with contextlib.suppress(kinds.LimitError):
             link.state[name] = kinds.usable_level(value)
-            if down:  # not the reading: a shorted device reads 0 V at any level
-                kind._ask_level(link)
+            # not the reading: a shorted device reads 0 V at any level. It answers, so a
+            # lost reply is asked again: that costs a mute one no second time-out
+            kind._ask_level(link, tries=2)
             return link.state[name]
     if down and (held == kind.zero or isinstance(held, tuple)):
         _bring_down(kind, link)  # it was there once: no proof that it is there now
     elif held is not None and not isinstance(held, tuple):
-        if down:
-            kind._ask_level(link)
+        kind._ask_level(link)
         return link.state[name]
     if error is not None:
         raise error

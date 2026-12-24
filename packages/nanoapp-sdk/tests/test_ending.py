@@ -435,6 +435,25 @@ def test_a_look_that_cannot_read(held, answer):
         assert math.isnan(call(made, "a", "_look")["value"])
 
 
+@pytest.mark.parametrize("read", [True, False])
+@pytest.mark.parametrize("answers", [[30.0], [OSError, 30.0], [None, 30.0]])
+def test_a_look_for_a_set_asks_the_programmed_level(read, answers):
+    made, sim, _asked = meter()
+    call(made, "a", "set_voltage", 1.0)
+    sim.measure_voltage = (lambda channel: 0.0) if read else fails  # 0.0: a short
+    left = list(answers)
+
+    def programmed(channel):
+        answer = left.pop(0)
+        return fails() if answer is OSError else answer
+
+    sim._programmed_level = programmed
+    # asked again only after a reading came back, and only when the question raised
+    level = 30.0 if answers == [30.0] or (read and answers[0] is OSError) else None
+    # 30 V is over the bound: answered all the same, for the core to refuse
+    assert call(made, "a", "_look") == {"value": level or (0.0 if read else 1.0)}
+
+
 def test_a_zero_that_cannot_be_read_is_sent_and_not_taken_for_done():
     made, sim, _asked = meter()
     call(made, "a", "set_voltage", 0.0)

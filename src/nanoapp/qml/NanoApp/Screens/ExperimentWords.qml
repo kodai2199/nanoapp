@@ -92,6 +92,10 @@ QtObject {
             return ended ? "" : "run" // lint-ok: a code, not shown (a run that is over has nowhere to go to)
         case "preparing":
             return "prepare" // lint-ok: a code, not shown
+        case "driver-replaced":  // not "instruments": the whole sentence stays under Start
+            return "refresh" // lint-ok: a code, not shown
+        case "form-outdated":
+            return "open" // lint-ok: a code, not shown
         default:
             return ""
         }
@@ -106,6 +110,7 @@ QtObject {
     function actionText(action) {
         switch (action) {
         case "instruments":
+        case "refresh":
             return qsTr("Go to the instruments")
         case "run":
             return qsTr("Go to the run")

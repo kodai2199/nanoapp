@@ -2,14 +2,27 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
 from tools.fakes import instruments as instruments_fake
+from tools.fakes import run as run_fake
 
 from tests.bridges_support import until
+from tests.harness.experiments import Make as MakeExperiments
+from tests.harness.experiments import offer
 from tests.harness.instruments import InstrumentsScreen, Make, ready
+from tests.harness.page import FORM, open_page
+from tests.screens.test_experiment_page import LISTED
 
-pytest_plugins = ("tests.bridges_support", "tests.harness.instruments")
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.harness.instruments",
+    "tests.harness.experiments",
+)
 
 KEPT = {
     "role": "gate",
@@ -109,3 +122,57 @@ def test_tab_goes_from_the_crumbs_through_refresh(instruments_screen: Make) -> N
     screen.key(Qt.Key.Key_Tab)
     screen.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
     assert screen.focus_name() == "headerRefreshButton"
+
+
+@pytest.mark.parametrize(
+    ("code", "action"),
+    [("driver-replaced", "Go to the instruments"), ("form-outdated", "Open")],
+)
+def test_a_form_that_cannot_start_has_its_way_out(
+    experiments_screen: MakeExperiments,
+    monkeypatch: pytest.MonkeyPatch,
+    code: str,
+    action: str,
+) -> None:
+    check = run_fake.StillControl.check
+
+    def blocked_check(self: Any, request: Any) -> Any:
+        values, problems, blockers = check(self, request)
+        return values, problems, [*blockers, Problem(code, {"plugin": "p"})]
+
+    monkeypatch.setattr(run_fake.StillControl, "check", blocked_check)
+    screen = experiments_screen(LISTED, real_open=True)
+    page = open_page(screen, FORM.ref)
+    button_ = page.visible("header.startAction")
+    assert button_.property("text") == action
+    assert page.visible("header.startLine")
+    screen.click(button_)
+    where = "instruments" if code == "driver-replaced" else "experiments"
+    assert screen.shown.bridges.shell.section == where
+
+
+def test_a_plugin_being_read_is_not_shown_as_broken(
+    experiments_screen: MakeExperiments,
+) -> None:
+    reading = Problem("plugin-reading", {"plugin": "iv"})
+    screen = experiments_screen((offer("IV", problem=reading),))
+    card = screen.card(0)
+    assert card.property("tag") == "Reading…" and card.property("actionText") == ""
+    assert "still being read" in card.part("problemLabel").property("text")
+
+
+def test_an_sdk_too_old_gives_its_lines_to_copy_by_key(
+    experiments_screen: MakeExperiments,
+) -> None:
+    lines = "requires = 1  # [a]\nrequires = 2  # [b]"
+    old = offer("IV", problem=Problem("sdk-old", {"lines": lines}))
+    screen = experiments_screen((old,))
+    card = screen.card(0)
+    screen.focus_on(screen.find("experimentGrid"))
+    assert not card.part("copyButton").shown()
+    screen.key(Qt.Key.Key_D)
+    assert card.part("copyButton").shown()
+    assert not card.part("faultLabel").property("truncated")
+    QGuiApplication.clipboard().clear()
+    screen.key(Qt.Key.Key_C)
+    assert QGuiApplication.clipboard().text() == lines

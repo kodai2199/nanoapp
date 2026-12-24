@@ -99,6 +99,11 @@ FocusScope {
             Experiments.open(offer.ref) // a damaged plugin's is refused there, in words
     }
 
+    // The lines "Copy" takes: of an SDK too old, while the card says it whole ("" none).
+    function copyOf(offer) {
+        return offer?.problem?.code === "sdk-old" && root.faultsOpen[offer.ref] === true ? offer.problem.facts.lines : "" // lint-ok: a code, not shown
+    }
+
     // A way out on a card.
     function toggleFault(offer) {
         const open = Object.assign({}, root.faultsOpen)
@@ -113,8 +118,10 @@ FocusScope {
         root.refusal = null
         if (action === "details") {
             root.toggleFault(offer)
-        } else if (action === "instruments") {
+        } else if (action === "instruments" || action === "refresh") {  // Refresh is on the Instruments page
             root.goTo("instruments") // lint-ok: a code, not shown
+        } else if (action === "open") {  // a form made before the plugin changed: opened anew
+            Experiments.open(offer.ref)
         } else if (action === "run") {
             const name = offer.blocker.facts.experiment
             const going = root.offers.find(item => item.name === name)?.ref ?? (Run.runRef !== "" ? Run.runRef : offer.ref)
@@ -196,6 +203,7 @@ FocusScope {
         objectName: "experimentsActions"
         inherit: root.windowActions
         actions: [
+            { id: "copy", key: "C", label: qsTr("copy"), enabled: root.showList && grid.activeFocus && root.copyOf(root.current) !== "", shown: root.showList && root.copyOf(root.current) !== "", run: () => grid.cardAt(grid.currentIndex).copyButton.clicked() }, // lint-ok: keys and ids, not shown: C, copy
             { id: "details", key: "D", label: qsTr("details"), enabled: root.showList && grid.activeFocus && !!root.current && Messages.has(root.current.problem), shown: root.showList && !!root.current && Messages.has(root.current.problem), run: () => root.toggleFault(root.current) } // lint-ok: keys and ids, not shown: D, details
         ]
         set: root.showList ? "list" : root.hasOffers ? "offers" : "none" // lint-ok: names, not shown
@@ -439,16 +447,19 @@ FocusScope {
                 name: card.modelData.name
                 details: card.modelData.version !== "" ? qsTr("%1 %2").arg(SettingsWords.labelOf(card.modelData.plugin)).arg(card.modelData.version) : SettingsWords.labelOf(card.modelData.plugin)
                 rolesText: ExperimentWords.needs(card.modelData.roles)
-                problem: card.damaged ? Messages.saidShort(card.modelData.problem) : "" // why, in a few words: the tag says it cannot be opened
+                // still being read is no fault: the card says it whole, with nothing to press
+                readonly property bool reading: card.modelData.problem?.code === "plugin-reading" // lint-ok: a code, not shown
+                problem: !card.damaged ? "" : card.reading ? Messages.said(card.modelData.problem) : Messages.saidShort(card.modelData.problem) // why, in a few words: the tag says it cannot be opened
                 fault: Messages.said(card.modelData.problem)
                 faultShown: card.damaged && root.faultsOpen[card.modelData.ref] === true
                 file: card.modelData.file
-                tag: card.damaged ? qsTr("Cannot be opened")
+                copyValue: root.copyOf(card.modelData)
+                tag: card.reading ? qsTr("Reading…") : card.damaged ? qsTr("Cannot be opened")
                     : card.modelData.ref === Experiments.lastUsed ? ExperimentWords.lastRun() : ""
-                tagTone: Messages.has(card.modelData.problem) ? "danger" : "accent"
+                tagTone: Messages.has(card.modelData.problem) && !card.reading ? "danger" : "accent"
                 status: card.line.tone
                 statusText: card.line.text
-                actionText: card.damaged ? (card.faultShown ? qsTr("Hide details") : qsTr("Details"))
+                actionText: card.reading ? "" : card.damaged ? (card.faultShown ? qsTr("Hide details") : qsTr("Details"))
                     : card.line.action !== "" ? ExperimentWords.actionText(card.line.action) : ""
                 actionKeys: card.damaged ? ["D"] : card.line.action === "instruments" ? ["1"]
                     : card.line.action === "prepare" && card.selected ? [KeyLabels.enter] : []

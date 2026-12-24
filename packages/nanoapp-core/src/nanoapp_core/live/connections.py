@@ -33,6 +33,12 @@ def _placed(
     }
 
 
+def _moved(held: Instrument, disk: Mapping[str, Instrument]) -> bool:
+    """The instrument of `held`'s name in `disk` is reached by another driver or address."""
+    now = disk.get(held.name, held)
+    return (now.driver, now.address) != (held.driver, held.address)
+
+
 class Connections(Part):
     """The instruments of the PC: the `Instruments` handle, the latest status of each, the search in progress and its findings, the drivers installed and the names being removed, the instruments file of the PC (`instruments.toml`), the plugins that supply their drivers and the problems found reading the instruments' files. It owns that state; the instrument threads report into it and the actions on instruments go through it."""
 
@@ -115,7 +121,7 @@ class Connections(Part):
     def _check_address(self, name: str, driver: str, address: str) -> None:
         """Refuse an address another instrument of this PC has under the same driver,
         the hidden simulated ones included."""
-        for other in self._every().values():
+        for other in self._every():
             if (
                 other.name != name
                 and other.driver == driver
@@ -215,7 +221,8 @@ class Connections(Part):
         """Take an instrument off this PC's file; refused while a role on it is away from zero."""
         with self._lock:
             self._life.check_open()
-            self.reread()
+            self.reread()  # not `name`: one removed elsewhere can be removed here too
+            self._check_same(name)
             self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
@@ -465,9 +472,11 @@ class Connections(Part):
 
     def reread(self, *names: str) -> dict[str, Instrument]:
         """The file as it is now, which another app may have changed: the instruments held
-        here take its values, and a change is made on what this returns. Refused "not-saved"
-        when it cannot be read, so that an older copy is never written over it, and
-        "not-found" when it no longer has one of `names`."""
+        here take its values, and a change is made on what this returns. One that has another
+        driver or address there keeps what is held: those limits are for another device.
+        Refused "not-saved" when the file cannot be read, so that an older copy is never
+        written over it, and for one of `names` "not-found" when it is gone from the file,
+        "changed-elsewhere" when it is another device there."""
         with self._lock:
             if not self._instruments_path.exists():
                 return dict(self._file)
@@ -476,15 +485,21 @@ class Connections(Part):
             except (InstrumentsError, OSError) as error:
                 raise Refused(Problem("not-saved", {"detail": str(error)})) from None
             self._file = {
-                name: disk.get(name, item) for name, item in self._file.items()
+                name: item if _moved(item, disk) else disk.get(name, item)
+                for name, item in self._file.items()
             }
             self._disk = disk
-            for (
-                name
-            ) in names:  # removed or renamed there: not to be used or brought back
+            # removed or renamed there: not to be used or brought back
+            for name in names:
                 if name in self._file and name not in disk:
                     raise Refused(Problem("not-found", {"name": name}))
+                self._check_same(name)
             return dict(disk)
+
+    def _check_same(self, name: str) -> None:
+        """Refuse a change to an instrument that is another device in the file."""
+        if name in self._file and _moved(self._file[name], self._disk):
+            raise Refused(Problem("changed-elsewhere", {"name": name}))
 
     def put(
         self, item: Instrument, replacing: str | None = None
@@ -609,25 +624,26 @@ class Connections(Part):
         if not _NAME.fullmatch(text):
             raise Refused(Problem("bad-name", {"name": text}))
         taken = {}
-        for name, item in self._every().items():
-            if name == besides:
+        for item in self._every():
+            if item.name == besides:
                 continue
-            taken[name.casefold()] = name
+            taken[item.name.casefold()] = item.name
             for alias in item.aliases:
-                taken[alias.casefold()] = name
+                taken[alias.casefold()] = item.name
         if text.casefold() in taken:
             raise Refused(Problem("exists", {"name": text, "what": "instrument"}))
         return text
 
-    def _every(self) -> dict[str, Instrument]:
-        """The instruments held here and those another app has added to the file."""
-        return {**self._disk, **self._file}
+    def _every(self) -> tuple[Instrument, ...]:
+        """The instruments of the file and the held ones: both, where they differ."""
+        return (*self._disk.values(), *self._file.values())
 
     def _save(
         self, written: dict[str, Instrument], before: dict[str, Instrument]
     ) -> None:
         try:
             instrument_files.save_instruments(self._instruments_path, written)
+            self._disk = written
         except (InstrumentsError, OSError) as error:
             self._file = before
             raise Refused(Problem("not-saved", {"detail": str(error)})) from None

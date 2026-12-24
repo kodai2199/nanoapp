@@ -345,3 +345,48 @@ def test_a_rename_refused_here_leaves_the_file_with_one_instrument(
     refused(rig.live.connections.rename_instrument, "m1", "smu")
     rig.live.connections.set_wired_to("m1", "b", "drain pad")
     assert list(instrument_files.load_instruments(rig.instruments_path)) == ["m1"]
+
+
+def moved_elsewhere(rig, key):
+    """Another app gives m1 another address or driver, and the limits of that device."""
+    path = rig.instruments_path
+    items = instrument_files.load_instruments(path)
+    now = items["m1"].address + "-other" if key == "address" else "file-meter"
+    top = {"max_voltage": 100.0, "max_step": 100.0, "step_delay": 0.0}
+    items["m1"] = replace(items["m1"], **{key: now}, channel_limits={"a": top})
+    instrument_files.save_instruments(path, items)
+    return now
+
+
+@pytest.mark.parametrize("key", ["address", "driver"])
+def test_limits_written_for_another_device_never_drive_the_connected_one(
+    make_rig, tmp_path, key
+):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    rig.live.walks.set("gate", "1")
+    finished(rig, "gate")
+    now = moved_elsewhere(rig, key)
+    before, sent = files(rig), volts(rig)
+    connections = rig.live.connections
+    for call, args in (
+        (rig.live.walks.set, ("gate", "50")),
+        (rig.live.loans.lend, (["gate"],)),
+        (rig.live.channels.set_limit, ("gate", "max_voltage", "100")),
+        (connections.set_limit, ("m1", "a", "max_voltage", 100.0)),
+        (connections.set_wired_to, ("m1", "b", "drain pad")),
+        (connections.set_switch, ("m1", "a", "output", True)),
+        (connections.rename_instrument, ("m1", "smu")),
+        (connections.set_address, ("m1", "elsewhere")),
+        (connections.remove_instrument, ("m1",)),
+    ):
+        assert refused(call, *args) == Problem("changed-elsewhere", {"name": "m1"})
+    assert files(rig) == before and volts(rig) == sent
+    assert rig.live.channels.limits_of("m1:a")["max_voltage"] == 10.0
+    if key == "address":  # the other app's device is taken, though not shown here
+        taken = refused(connections.add_instrument, "m2", "file-source-meter", now)
+        assert taken.code == "address-in-use"
+    # what takes an output down goes on with what this app holds
+    rig.live.walks.stop("gate")
+    finished(rig, "gate")
+    assert volts(rig)[len(sent) :] and volts(rig)[-1] == 0.0
+    rig.live.zeroing.zero()

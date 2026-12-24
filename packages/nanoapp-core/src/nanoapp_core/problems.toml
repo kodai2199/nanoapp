@@ -793,6 +793,11 @@ en = "Nothing was changed: the file could not be written ({detail})."
 it = "Non è stato modificato nulla: non è stato possibile scrivere il file ({detail})."
 
 
+[changed-elsewhere]
+en = "{name} was changed in another window. Nothing was done: open the project again."
+it = "{name} è stato modificato in un’altra finestra. Non è stato fatto nulla: riaprire il progetto."
+
+
 [not-warned]
 en = "Read the warning first."
 it = "Leggere prima l’avviso."

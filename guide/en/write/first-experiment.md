@@ -233,9 +233,10 @@ name, change the tests that use it, or delete them; otherwise they fail.
 
 ### A plugin in another folder {#elsewhere}
 
-`nanoapp new iv-curve "Diode test" --to FOLDER` makes the plugin in a folder you already have, in place of
-NanoApp's plugins folder. Then either add it with **Add from a folder…**{.ui} in **Settings**{.ui},
-**Plugins**{.ui}, after which the app and `nanoapp` both find it; or give `--plugins FOLDER` to `nanoapp run`.
+`nanoapp new iv-curve "Diode test" --to lab` makes the plugin inside `lab`, a folder you already have, as
+`lab/diode-test`, in place of NanoApp's plugins folder. Then either add it with **Add from a folder…**{.ui} in **Settings**{.ui},
+**Plugins**{.ui}, after which the app and `nanoapp` both find it; or give `--plugins lab` to `nanoapp plugins`, `nanoapp instruments` and `nanoapp run`: the folder that
+holds your plugins, or one plugin's own folder. It can be given more than once.
 `--plugins` replaces the folders NanoApp looks in, so every plugin the run needs, the driver's included,
 must then be under the folders you give.
 

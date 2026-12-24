@@ -55,7 +55,7 @@ The first command connects, prints the instrument's answer to `identify` and dis
    `close()` and its `ADDRESS`, over VISA or a serial port. `Link(address)` must raise `ConnectionError`
    when nothing answers there.
 2. Change the commands in `PretendMeter` to your instrument's, and what `discover` lists.
-3. Remove `simulated=True`, so that its runs count as real ones.
+3. Remove `simulated=True`, so that its runs count as real ones. Keep it as long as the link only pretends.
 4. Rename the class and the `name` if you like. A new class or file name must also be written in
    `entries` in `pyproject.toml`.
 
@@ -151,6 +151,9 @@ methods the app calls:
   must answer within a few seconds: after 15 s the app gives up on the driver.
 
 A setter sends one level and returns: the SDK does the steps, so do not ramp inside it.
+
+At the end of a run a source is walked to 0 V and its output stays on, holding 0 V. That is its safe state: the
+driver has no need to switch the output off.
 
 To say something, use `print`: it cannot fail, also when the app is gone. Never write to the raw file descriptors
 (`os.write(1, ...)`, a C library's own output): such a write can fail and stop the walk to zero.

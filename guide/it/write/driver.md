@@ -55,7 +55,7 @@ Il primo comando si connette, stampa la risposta dello strumento a `identify` e 
    suo `ADDRESS`, via VISA o porta seriale. `Link(address)` deve sollevare `ConnectionError` se all’indirizzo non
    risponde nessuno.
 2. Si sostituiscono i comandi in `PretendMeter` con quelli dello strumento, e quello che elenca `discover`.
-3. Si toglie `simulated=True`, così le sue misure contano come vere.
+3. Si toglie `simulated=True`, così le sue misure contano come vere. Lo si lascia finché il collegamento è finto.
 4. Volendo si rinominano la classe e il `name`. Un nome nuovo di classe o di file va scritto anche in `entries` in
    `pyproject.toml`.
 
@@ -152,6 +152,9 @@ va nei metodi che l’app chiama:
   bisogno di una connessione e deve rispondere entro pochi secondi: dopo 15 s l’app rinuncia al driver.
 
 Un metodo che imposta un valore ne invia uno solo e ritorna: i passi li fa l’SDK, quindi niente rampe al suo interno.
+
+Alla fine di una misura una sorgente viene riportata a 0 V e la sua uscita resta accesa, ferma a 0 V. È il suo stato
+sicuro: il driver non ha bisogno di spegnere l’uscita.
 
 Per scrivere un messaggio si usa `print`: non può fallire, neppure quando l’app non c’è più. Non si scrive mai
 direttamente sui descrittori di file (`os.write(1, ...)`, l’output proprio di una libreria C): quella scrittura può

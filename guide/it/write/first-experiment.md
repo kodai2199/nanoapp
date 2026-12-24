@@ -228,10 +228,11 @@ parametro o un nome, si modificano i test che li usano, oppure si eliminano; alt
 
 ### Un plugin in un’altra cartella {#elsewhere}
 
-`nanoapp new iv-curve "Diode test" --to CARTELLA` crea il plugin in una cartella che esiste già, invece che nella
-cartella dei plugin di NanoApp. Poi lo si aggiunge con **Aggiungi da una cartella…**{.ui} in **Impostazioni**{.ui},
-**Plugin**{.ui}, e da quel momento lo trovano sia l’app sia `nanoapp`; oppure si passa `--plugins CARTELLA` a
-`nanoapp run`. `--plugins` sostituisce le cartelle in cui NanoApp cerca, quindi tutti i plugin che la misura
+`nanoapp new iv-curve "Diode test" --to lab` crea il plugin dentro `lab`, una cartella che esiste già, come
+`lab/diode-test`, invece che nella cartella dei plugin di NanoApp. Poi lo si aggiunge con **Aggiungi da una cartella…**{.ui} in **Impostazioni**{.ui},
+**Plugin**{.ui}, e da quel momento lo trovano sia l’app sia `nanoapp`; oppure si passa `--plugins lab` a
+`nanoapp plugins`, `nanoapp instruments` e `nanoapp run`: la cartella che contiene i plugin, o quella di un solo plugin. Si
+può ripetere. `--plugins` sostituisce le cartelle in cui NanoApp cerca, quindi tutti i plugin che la misura
 richiede, compreso quello del driver, devono trovarsi nelle cartelle indicate.
 
 ## Errori comuni {#mistakes}

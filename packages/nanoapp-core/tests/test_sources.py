@@ -996,3 +996,38 @@ def test_remove_fails_when_the_plugins_folder_cannot_be_listed(settings: Path) -
     finally:
         mine.parent.chmod(0o700)
     assert error.value.code == "trash-failed" and mine.is_dir() and not moved
+
+
+class Killed(BaseException):
+    """The app ends here."""
+
+
+@needs_git
+def test_a_git_add_killed_at_the_move_leaves_no_plugin_of_the_users(
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = sources.rename
+
+    def killed(clone: Path, dest: Path) -> None:
+        real(clone, dest)
+        raise Killed
+
+    monkeypatch.setattr(sources, "rename", killed)
+    with pytest.raises(Killed):
+        sources.add_git(settings, remote.url)
+    assert not sources.authors(settings, shipped=None, checkout=None)
+    (source,) = sources.read(settings)
+    assert source.kind == "git" and source.path.is_dir()
+
+
+@needs_git
+def test_a_clone_that_cannot_be_moved_into_place_leaves_no_record(
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(clone: Path, dest: Path) -> None:
+        raise PermissionError("held open")
+
+    monkeypatch.setattr(sources, "rename", refused)
+    with pytest.raises(sources.SourceError) as caught:
+        sources.add_git(settings, remote.url)
+    assert caught.value.code == "git-failed" and not sources.read(settings)

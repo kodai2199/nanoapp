@@ -390,7 +390,7 @@ class Call(Message):
     ``{"value": ...}``.
 
     ``_look``: the level of the setting read as a new run would, for a walk the core
-    takes; answers what ``level`` answered."""
+    takes (its one argument: whether to the kind's zero); answers what ``level`` answered."""
 
     run: RunId
     name: str

@@ -666,9 +666,10 @@ class Walks(Part):
                 raise RuntimeError(f"{kind.name} declares no level to start from")
             if kind.level is not None:
                 # read as a new run would; refused: nothing is lost
-                value = self.call(a, role, "_look")
+                to_zero = walk.target == self._channels.zero_of(role)
+                value = self.call(a, role, "_look", to_zero)
                 # Stop and a set to zero go down anyway: no bound holds them back
-                down = walk.target == self._channels.zero_of(role) and not walk.zero
+                down = to_zero and not walk.zero
                 try:
                     start = usable_level(
                         value,

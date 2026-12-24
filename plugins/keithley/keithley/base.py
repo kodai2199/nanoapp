@@ -73,10 +73,11 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._held = (
             set()
         )  # channels a source holds: set away from 0 V, not yet walked back
-        self._meter = {}  # channel -> (mode, whether the run switched the output on)
+        # channel -> (mode, whether the run switched the output on, whether putting it back
+        # began): what the driver itself did, and all it ever undoes unasked
+        self._meter = {}
         self._restored = set()  # channels a meter was put back on: nothing left to undo
-        self._volts = set()  # channels seen not sourcing current, since a meter's end
-        self._unfinished = set()  # channels whose putting back raised, or was stopped
+        self._volts = set()  # channels seen not sourcing current, since a run's end
         self._walkers = {}  # channel -> the walk the DC meter kind gave: the channel's steps
 
     def identify(self):
@@ -107,14 +108,13 @@ class Keithley(kinds.SourceMeter, DCMeter):
     def set_current_limit(self, channel, amps):
         """First use of the channel in a run: look, refuse a live current source, configure."""
         self._limit.pop(channel, None)  # refused below, an older one no longer counts
-        self._volts.discard(channel)
         self._model.check_limit(amps)
         self._finish_meter(channel)
         if channel in self._meter:
             raise RuntimeError(
                 f"channel {channel} is a meter in this run: a channel is a source or a meter"
             )
-        on, sourcing_current = self._state(channel)
+        on, sourcing_current = self._see(channel)
         if on and sourcing_current:
             raise _live(channel)
         if on:
@@ -140,7 +140,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
     # --8<-- [end:check_level]
 
     def set_voltage(self, channel, volts):
-        if self._finish_meter(channel) and volts != 0.0:
+        if self._finish_meter(channel, volts == 0.0) and volts != 0.0:
             # the output has just moved: a level worked out before it could be a jump
             raise RuntimeError(
                 f"channel {channel}'s meter has only now been put back: "
@@ -151,24 +151,22 @@ class Keithley(kinds.SourceMeter, DCMeter):
                 f"channel {channel} is a meter in this run: a channel is a source or a meter"
             )
         self.check_level(channel, volts)
-        # not known until everything returned: a set that raised leaves it to be asked
-        on = self._on.pop(channel, None)
         if channel not in self._volts:  # a level means nothing to a current source
             try:
-                on, sourcing_current = self._state(channel)
+                on, sourcing_current = self._see(channel)
             except Exception:
                 if volts != 0.0:  # one that does not answer is still sent its 0 V
                     raise
             else:
                 if on and sourcing_current:
                     raise _live(channel)
-                # off with a current left in it: switched on, it would source that
-                current = sourcing_current and volts != 0.0
-                if current and self._programmed_current(channel) != 0.0:
+                if (
+                    sourcing_current and volts != 0.0
+                ):  # else switched on as a current source
                     self._voltage_function(channel)
-                    sourcing_current = False
-                if not sourcing_current:
                     self._volts.add(channel)
+        # not known until everything returned: a set that raised leaves it to be asked
+        on = self._on.pop(channel, None)
         if on is None and volts != 0.0:  # 0 V switches nothing on: it needs no answer
             on = self._output_is_on(channel)
         if volts != 0.0:
@@ -245,7 +243,9 @@ class Keithley(kinds.SourceMeter, DCMeter):
                 self._configure_voltmeter(channel, limit)
             else:
                 if on:
-                    self._walk_to_zero(channel)  # the function of a live output stays
+                    self._walk_to_zero(
+                        channel, self._programmed(channel)
+                    )  # the function of a live output stays
                 self._configure(channel, limit, switch_function=not on)
                 if not on:
                     self._set_level(channel, 0.0)
@@ -255,11 +255,12 @@ class Keithley(kinds.SourceMeter, DCMeter):
                     f"the {self._model.name} refused the {mode} setup of channel {channel}: "
                     + "; ".join(problems)
                 )
-        self._meter[channel] = (mode, not on)  # before: a raise leaves it to be undone
+        # before: a raise leaves it to be undone
+        self._meter[channel] = (mode, not on, False)
         if mode != "as_is" and not on:
             self._output_on(channel)
             # again: after a start given up that returned late, it is put back once more
-            self._meter[channel] = (mode, True)
+            self._meter[channel] = (mode, True, False)
 
     def meter_voltage(self, channel):
         return self._metered(channel)[0]
@@ -268,61 +269,104 @@ class Keithley(kinds.SourceMeter, DCMeter):
         return self._metered(channel)[1]
 
     def end_meter(self, channel):
-        """Put the channel back as found: switched on by the run, 0 and off; found on, 0 V."""
-        self._on.pop(channel, None)  # it may be switched off here
-        self._volts.discard(channel)
-        self._unfinished.add(channel)  # until it returns: Stop raises mid-walk too
-        try:
-            self._put_back(channel)
-        except LimitError:
-            if channel not in self._meter:  # refused, and nothing was ours to undo
-                self._unfinished.discard(channel)
-            raise
-        self._unfinished.discard(channel)
-
-    def _finish_meter(self, channel, walk=None):
-        """Finish a putting back that raised, before anything else moves the channel. True:
-        it did. The app's worker calls it with ``walk`` before a person's Zero, Stop or set:
-        then also the voltmeter of a worker that was lost is undone."""
-        if walk is not None:
-            self._walkers[channel] = walk
-        if channel in self._unfinished:
-            self.end_meter(channel)
-            return True
-        if (
-            walk is not None
-            and channel not in self._meter
-            and channel not in self._volts
-        ):
-            try:
+        """Put the channel back as found: switched on by the run, 0 and off; found on, 0 V.
+        One no run metered is not touched: what is on there is the user's."""
+        if channel in self._meter:
+            if self._meter[channel][2]:  # it raised before
+                self._finish_meter(channel, True)
+            else:
                 self._put_back(channel)
-            except LimitError:
-                raise
-            except Exception:
-                pass  # no answer: the reading that follows says so, and 0 V is still sent
-        return False
+            return
+        if channel not in self._restored:
+            on, sourcing_current = self._see(channel)
+            if on and sourcing_current and self._programmed_current(channel) != 0.0:
+                raise _live(channel)
+        if channel not in self._held:  # else it is still walked, answer or no answer
+            self._on.pop(channel, None)  # the next run looks again
+            self._volts.discard(channel)
 
     def _put_back(self, channel):
-        if channel not in self._meter:
-            if channel in self._restored:
-                return  # what the user has there now is theirs
-            # a voltmeter's 0 A, left by a worker that was lost: electrically nothing
-            on, sourcing_current = self._state(channel)
-            if on and sourcing_current:
-                if self._programmed_current(channel) != 0.0:
-                    raise _live(channel)
-                self._output_off(channel)
-            return
-        mode, switched_on = self._meter[channel]
-        if mode != "as_is":  # as it was found: nothing was changed, nothing to put back
-            if mode == "ammeter":  # found on: 0 V, and it stays on
-                self._walk_to_zero(channel)
-            if switched_on:
-                self._output_off(channel)
-                if mode == "voltmeter":
-                    self._voltage_function(channel)  # its 0 A is off the channel now
-        del self._meter[channel]  # only once undone: a failure is tried again
+        mode, switched_on, _ = self._meter[channel]
+        self._meter[channel] = (mode, switched_on, True)  # until it is undone
+        self._on.pop(channel, None)
+        self._volts.discard(channel)
+        if mode == "ammeter":
+            try:
+                try:
+                    start = self._programmed(channel)
+                except Exception:  # one lost reply is no reason for a jump
+                    start = self._programmed(channel)
+            except Exception:  # it does not answer: it is brought to zero all the same
+                self._set_level(channel, 0.0)
+                if switched_on:
+                    self._output_off(channel)
+                raise
+            self._walk_to_zero(channel, start)
+        if switched_on:
+            self._output_off(channel)
+            if mode == "voltmeter":
+                self._voltage_function(channel)  # its 0 A is off the channel now
+        # gone already when a call given up comes back late
+        self._meter.pop(channel, None)
         self._restored.add(channel)
+
+    def _finish_meter(self, channel, zero=False):
+        """Finish a putting back that raised, before anything else moves the channel. True:
+        the channel was moved. It looks first: what the user set up since is the user's.
+        ``zero``: towards 0 V, so done also when the instrument does not answer."""
+        mode, _, ending = self._meter.get(channel, (None, None, False))
+        if not ending:
+            return False
+        try:
+            on, sourcing_current = self._state(channel)
+            if mode == "ammeter":
+                ours = not sourcing_current
+            else:
+                ours = sourcing_current and (
+                    not on or self._programmed_current(channel) == 0.0
+                )
+        except Exception:
+            if not zero:
+                raise
+            ours = True
+        if ours:
+            self._put_back(channel)
+            return True
+        del self._meter[channel]
+        self._restored.add(channel)
+        return False
+
+    def _before_walk(self, channel, walk, zero):
+        """The app's worker calls it before a person's Zero, Stop or set reads the level, with
+        the channel's steps. The channel is looked at anew: hands may have been on the panel.
+        A 0 A source (a voltmeter, whoever left it) is switched off by a Zero; a set is refused."""
+        self._walkers[channel] = walk
+        self._finish_meter(channel, zero)
+        try:
+            try:
+                on, sourcing_current = self._see(channel)
+            except Exception:  # one lost reply is no reason for a jump
+                on, sourcing_current = self._see(channel)
+        except Exception:  # said, never taken for the level it held
+            if zero and channel not in self._held:  # else ``safe`` walks it from there
+                self._set_level(channel, 0.0)
+            raise
+        if on and sourcing_current:
+            if not zero or self._programmed_current(channel) != 0.0:
+                raise _live(channel)
+            try:
+                self._output_off(channel)
+            except Exception:  # arrived or not: off is what counts
+                if self._output_is_on(channel):
+                    raise
+            self._on[channel] = False
+
+    def _see(self, channel):
+        """``_state``, and remember it. One that does not answer changes nothing."""
+        on, sourcing_current = self._state(channel)
+        self._on[channel] = on
+        (self._volts.discard if sourcing_current else self._volts.add)(channel)
+        return on, sourcing_current
 
     def _metered(self, channel):
         if channel not in self._meter:
@@ -336,14 +380,14 @@ class Keithley(kinds.SourceMeter, DCMeter):
         and ``end_meter``, which move the output themselves."""
         self._walkers[channel] = walk
 
-    def _walk_to_zero(self, channel):
+    def _walk_to_zero(self, channel, start):
         """A voltage output down to 0 V under the channel's steps, as the kind walks it.
 
         Called outside a run, with no walk given, it goes in one step.
         """
         walk = self._walkers.get(channel) or (lambda start, target, send: send(target))
         walk(
-            self._programmed(channel),
+            start,
             0.0,
             lambda volts: self._set_level(channel, volts),
         )

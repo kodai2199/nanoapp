@@ -3,13 +3,14 @@ instrument is."""
 
 import io
 import threading
+from random import Random
 
 import pytest
 
 from nanoapp_sdk import LimitError, experiment, testing
 from nanoapp_sdk.transport import driver_dispatch
 from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
-from nanoapp_sdk.wire import Call, RunBegin, RunEnd, Safe
+from nanoapp_sdk.wire import Call, RunBegin, Safe
 
 from keithley.kinds import DCMeter
 
@@ -31,6 +32,7 @@ TOKENS = {
 INSTRUMENT = {  # output, source function, current level
     "off": (False, "VOLT", 0.0),
     "off, current function": (False, "CURR", 1e-3),
+    "off, 0 A": (False, "CURR", 0.0),
     "0 A": (True, "CURR", 0.0),
     "current": (True, "CURR", 1e-3),
     "voltage": (True, "VOLT", 0.0),
@@ -48,14 +50,22 @@ def break_once(meter, name):
     setattr(meter, name, broken)
 
 
-def press(meter, channel, target=0.0, **limits):
+STEPS = {"max_step": 0.5, "max_voltage": 20.0}
+
+
+def press(meter, channel, target=0.0, kind="DCMeter", **limits):
     """Zero, or a hand set, as the app presses it, through the driver's worker: look,
     walk, and safe after a zero. The walk's error (or None) and what ``safe`` says of
     the channel."""
-    worker = _DriverWorker("x:y", lambda: meter, io.BytesIO(), io.BytesIO())
-    worker._connected = True
-    binding = {"name": "m", "channel": channel, "kind": "DCMeter", "limits": limits}
-    worker._begin(RunBegin.from_json({"run": 1, "bindings": [binding]}))
+    if kind == "SourceMeter":
+        limits = {"current_limit": 1e-6, **limits}
+    binding = {"name": "m", "channel": channel, "kind": kind, "limits": limits}
+    worker, bound = getattr(meter, "live", (None, None))
+    if bound != binding:  # the app keeps one run begun from press to press
+        worker = _DriverWorker("x:y", lambda: meter, io.BytesIO(), io.BytesIO())
+        worker._connected = True
+        worker._begin(RunBegin.from_json({"run": 1, "bindings": [binding]}))
+        meter.live = worker, binding
 
     def call(method, *args):
         message = {"run": 1, "name": "m", "method": method, "args": list(args)}
@@ -63,14 +73,13 @@ def press(meter, channel, target=0.0, **limits):
 
     failed = None
     try:
-        if call("_look") != target:
+        if call("_look", target == 0.0) != target:
             call("set_voltage", target)
     except Exception as error:
         failed = str(error)
     said = None
     if target == 0.0:
         said = worker._safe(Safe.from_json({"run": 1}))["results"]["m"]
-    worker._end(RunEnd.from_json({"run": 1}))
     return failed, said
 
 
@@ -109,6 +118,7 @@ UNSEEN = {
         "off": ["v 0.5", "on"],
         # switched on as it is, it would source the current left in it
         "off, current function": ["volts", "v 0.5", "on"],
+        "off, 0 A": ["volts", "v 0.5", "on"],
         "0 A": LIVE,
         "current": LIVE,
         "voltage": ["v 0.5"],
@@ -116,6 +126,7 @@ UNSEEN = {
     "set_voltage 0": {
         "off": ["v 0"],
         "off, current function": ["v 0"],
+        "off, 0 A": ["v 0"],
         "0 A": LIVE,
         "current": LIVE,
         "voltage": ["v 0"],
@@ -124,6 +135,7 @@ UNSEEN = {
 CONFIGURE = {
     "off": ["volts"],
     "off, current function": ["volts"],
+    "off, 0 A": ["volts"],
     "0 A": LIVE,
     "current": LIVE,
     "voltage": ["volts"],
@@ -131,18 +143,39 @@ CONFIGURE = {
 VOLTMETER = {
     "off": ["amps", "on"],
     "off, current function": ["amps", "on"],
+    "off, 0 A": ["amps", "on"],
     "0 A": NOT_OFF,
     "current": NOT_OFF,
     "voltage": NOT_OFF,
 }
 AGAIN = "has only now been put back"
+OTHERWISE = {**UNSEEN, "set_current_limit": CONFIGURE, "start_meter": VOLTMETER}
+FINISHED = {
+    "end_meter": METERED,
+    "set_voltage 0": [*METERED, "v 0"],
+    "set_voltage 0.5": (METERED, AGAIN),
+    "set_current_limit": [*METERED, "volts"],
+    "start_meter": [*METERED, "amps", "on"],
+}
+
+
+def finished(call):
+    """What the user set up since the failure is as if no meter had been there."""
+    ours = ("off, current function", "off, 0 A", "0 A")
+    since = OTHERWISE.get(call, dict.fromkeys(INSTRUMENT, []))
+    return {
+        state: FINISHED[call] if state in ours else since[state] for state in INSTRUMENT
+    }
+
+
 # (call, knowledge) -> per instrument state: the writes, the words of a refusal with
 # nothing sent, or (writes, words) for one that sends and then refuses
 TABLE = {
     ("end_meter", "never"): {
         "off": [],
         "off, current function": [],
-        "0 A": ["off"],
+        "off, 0 A": [],
+        "0 A": [],  # the user's, or a lost driver's: a person's Zero switches it off
         "current": LIVE,
         "voltage": [],
     },
@@ -151,7 +184,8 @@ TABLE = {
     ("end_meter", "source"): {
         "off": [],
         "off, current function": [],
-        "0 A": ["off"],
+        "off, 0 A": [],
+        "0 A": [],  # the user's, or a lost driver's: a person's Zero switches it off
         "current": LIVE,
         "voltage": [],
     },
@@ -166,12 +200,8 @@ TABLE = {
     **{("start_meter", k): VOLTMETER for k in ("never", "put back")},
     ("start_meter", "metered"): dict.fromkeys(INSTRUMENT, ONCE),
     ("start_meter", "source"): dict.fromkeys(INSTRUMENT, ONCE),
-    # putting back failed: every call finishes it first
-    ("end_meter", "failed"): dict.fromkeys(INSTRUMENT, METERED),
-    ("set_voltage 0", "failed"): dict.fromkeys(INSTRUMENT, [*METERED, "v 0"]),
-    ("set_voltage 0.5", "failed"): dict.fromkeys(INSTRUMENT, (METERED, AGAIN)),
-    ("set_current_limit", "failed"): dict.fromkeys(INSTRUMENT, [*METERED, "volts"]),
-    ("start_meter", "failed"): dict.fromkeys(INSTRUMENT, [*METERED, "amps", "on"]),
+    # putting back failed: every call finishes it first, where it is still the driver's
+    **{(call, "failed"): finished(call) for call in ("end_meter", *OTHERWISE)},
 }
 CALLS = {
     "end_meter": lambda meter, channel: meter.end_meter(channel),
@@ -287,26 +317,140 @@ def test_a_stopped_walk_is_finished_under_the_steps_of_the_press(connect, model)
     fake.preset(channel, on=True, level=2.0)
     meter.start_meter(channel, "ammeter", 1e-3)
     fake.preset(channel, on=True, level=2.0)
-    break_once(meter, "_programmed")
+
+    def stopped(start, target, send):
+        raise OSError("stopped")
+
+    meter._meter_walker(channel, stopped)
     with pytest.raises(OSError):
         meter.end_meter(channel)
     before = len(fake.writes)
-    assert press(meter, channel, max_step=0.5, max_voltage=20.0) == (None, None)
+    assert press(meter, channel, **STEPS) == (None, None)
     sent = [t for t in tokens(fake.writes[before:]) if t.startswith("v ")]
     assert sent[:4] == ["v 1.5", "v 1", "v 0.5", "v 0"]
     assert fake.level[channel] == 0.0 and fake.output[channel] is True
 
 
+def mute(fake):
+    """It obeys, and answers nothing."""
+
+    def query(command):
+        raise OSError("no reply")
+
+    fake.query = query
+
+
+@pytest.mark.parametrize("pressed", [False, True])
 @pytest.mark.parametrize("model", MODELS)
-def test_a_lost_voltmeters_switch_off_that_failed_is_finished_too(connect, model):
+def test_a_mute_instrument_is_walked_to_zero_at_a_runs_end_and_by_zero(
+    connect, model, pressed
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    if pressed:
+        assert press(meter, channel, 2.0, **STEPS)[0] is None
+        mute(fake)
+        press(meter, channel, **STEPS)
+    else:
+
+        @experiment(name="Set", columns={"v": "V"})
+        def body(run, meter: DCMeter):
+            meter.set_voltage(2.0)
+            mute(fake)
+
+        roles = {"meter": (meter, channel)}
+        testing.start(body, roles=roles, limits={"meter": STEPS}).wait()
+    levels = [t for t in tokens(fake.writes) if t.startswith("v ")]
+    assert levels[-5:] == ["v 2", "v 1.5", "v 1", "v 0.5", "v 0"]
+
+
+@pytest.mark.parametrize("found_on", [False, True])
+@pytest.mark.parametrize("model", MODELS)
+def test_a_mute_ammeter_is_brought_to_zero(connect, model, found_on):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=found_on)
+    meter.start_meter(channel, "ammeter", 1e-3)
+    fake.level[channel] = 1.0  # at the panel
+    real = fake.query
+    mute(fake)
+    with pytest.raises(OSError):
+        meter.end_meter(channel)
+    assert (fake.level[channel], fake.output[channel]) == (0.0, found_on)
+    fake.query = real
+    assert press(meter, channel) == (None, None)
+
+
+@pytest.mark.parametrize("kind", ["DCMeter", "SourceMeter"])
+@pytest.mark.parametrize("model", MODELS)
+def test_a_set_never_takes_over_a_0_a_source(connect, model, kind):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=True, func="CURR", external=2.0)
+    failed, _ = press(meter, channel, 0.5, kind=kind)
+    assert "switch it off at the instrument" in failed
+    assert fake.writes == [] and fake.output[channel] is True
+
+
+@pytest.mark.parametrize("metered", [False, True])
+@pytest.mark.parametrize("model", MODELS)
+def test_after_a_zero_took_a_0_a_source_off_a_set_drives_a_voltage(
+    connect, model, metered
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    if metered:
+        known(meter, channel, "put back")
+    fake.preset(channel, on=True, func="CURR", external=2.0)
+    assert press(meter, channel, **STEPS) == (None, None)
+    assert fake.output[channel] is False
+    assert press(meter, channel, 0.5) == (None, None)
+    assert (fake.output[channel], fake.func[channel]) == (True, "VOLT")
+    assert fake.level[channel] == 0.5
+
+
+@pytest.mark.parametrize("target", [0.0, 3.5])
+@pytest.mark.parametrize("model", MODELS)
+def test_what_the_user_set_up_since_a_failed_put_back_moves_in_steps(
+    connect, model, target
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    known(meter, channel, "failed")
+    fake.preset(channel, on=True, level=3.0)
+    before = len(fake.writes)
+    assert press(meter, channel, target, **STEPS) == (None, None)
+    sent = tokens(fake.writes[before:])
+    assert "off" not in sent and sent[0] == ("v 3.5" if target else "v 2.5")
+    assert (fake.output[channel], fake.level[channel]) == (True, target)
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_run_that_never_metered_leaves_the_users_0_a_source(connect, model):
     meter, fake = connect(model)
     channel = CHANNEL[model]
     fake.preset(channel, on=True, func="CURR")
-    break_once(meter, "_output_off")
-    with pytest.raises(OSError):
-        meter.end_meter(channel)
-    meter.set_voltage(channel, 0.0)
-    assert fake.output[channel] is False
+
+    @experiment(name="Refused", columns={"v": "V"})
+    def body(run, meter: DCMeter):
+        meter.start_meter("voltmeter", 5.0)
+
+    result = testing.start(body, roles={"meter": (meter, channel)}).wait()
+    assert result.state == "failed"
+    assert fake.writes == [] and fake.output[channel] is True
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_current_switched_on_at_the_panel_since_a_set_is_seen(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    known(meter, channel, "put back")
+    assert press(meter, channel, 1.0) == (None, None)
+    fake.preset(channel, on=True, func="CURR", external=1.0)
+    fake.ilevel[channel] = 1e-3
+    for target in (0.0, 0.5):
+        failed, _ = press(meter, channel, target)
+        assert "sourcing current" in failed
 
 
 @pytest.mark.parametrize("model", MODELS)
@@ -365,7 +509,7 @@ def test_a_walk_refused_for_its_steps_is_still_to_be_finished(connect, model):
         meter.end_meter(channel)
     with pytest.raises(LimitError, match="too many steps"):  # not "is a meter"
         meter.set_voltage(channel, 0.0)
-    assert press(meter, channel, max_step=0.5, max_voltage=20.0) == (None, None)
+    assert press(meter, channel, **STEPS) == (None, None)
     assert fake.level[channel] == 0.0
 
 
@@ -374,5 +518,119 @@ def test_a_lost_voltmeter_is_off_and_clear_after_one_zero(connect, model):
     meter, fake = connect(model)
     channel = CHANNEL[model]
     fake.preset(channel, on=True, func="CURR", external=2.0)
-    assert press(meter, channel, max_step=0.5, max_voltage=20.0) == (None, None)
+    assert press(meter, channel, **STEPS) == (None, None)
     assert fake.output[channel] is False
+
+
+class Faulty:
+    """Fails some of the instrument's lines, and notes each move of a live voltage output."""
+
+    def __init__(self, fake, channel):
+        self.fake, self.channel = fake, channel
+        self.fail = lambda kind: ""  # -> "", "before" or "after" the line has arrived
+        self.moves = []
+        self.query, self.write = fake.query, fake.write
+        fake.query, fake.write = self.asked, self.sent
+
+    def asked(self, command):
+        if self.fail("query"):
+            raise OSError("no reply")
+        return self.query(command)
+
+    def at(self):
+        fake, channel = self.fake, self.channel
+        live = fake.output[channel] and fake.func[channel] == "VOLT"
+        return fake.level[channel] if live else 0.0
+
+    def sent(self, command):
+        when, before = self.fail("write"), self.at()
+        if when != "before":
+            self.write(command)
+            self.moves.append(abs(self.at() - before))
+        if when:
+            raise OSError("write timed out")
+
+
+def link_level(meter):
+    """The level the app's worker holds for the channel; 0 when none."""
+    live = getattr(meter, "live", None)
+    if live is None:
+        return 0.0
+    return live[0]._active.links["m"][1].state.get("voltage", 0.0)
+
+
+def one_action(random, meter, fake, link, channel):
+    """A press, a run or a hand at the panel; what must hold after each."""
+    faults = random.choice(("none", "none", "once", "mute"))
+    left = [random.randrange(12)]
+
+    def once(kind):
+        left[0] -= 1
+        return random.choice(("before", "after")) if left[0] == -1 else ""
+
+    link.fail = {
+        "none": lambda kind: "",
+        "once": once,
+        "mute": lambda kind: "before" if kind == "query" else "",
+    }[faults]
+    link.moves.clear()
+    before = len(fake.writes)
+    action = random.choice(("zero", "set", "run", "panel"))
+    was = (fake.output[channel], fake.func[channel], fake.ilevel[channel])
+    current = was[0] and was[1] == "CURR"
+    if action == "panel":
+        link.fail = lambda kind: ""
+        func = random.choice(("VOLT", "CURR"))
+        fake.ilevel[channel] = random.choice((0.0, 1e-3))
+        volts = random.choice((0.0, 1.0, 3.0)) if func == "VOLT" else 0.0
+        outside = random.choice((0.0, 2.0))
+        on = random.random() < 0.7
+        fake.preset(channel, on=on, func=func, level=volts, external=outside)
+    elif action == "run":
+        mode = random.choice(("voltmeter", "ammeter", "as_is", "never"))
+
+        @experiment(name="Any", columns={"v": "V"})
+        def body(run, meter: DCMeter):
+            if mode != "never":
+                meter.start_meter(mode, 1e-3)
+                meter.meter_voltage()
+
+        roles = {"meter": (meter, channel)}
+        testing.start(body, roles=roles, limits={"meter": STEPS}).wait()
+        if current and mode in ("as_is", "never") and not meter._meter:
+            assert len(fake.writes) == before, "a run changed what it only reads"
+    else:
+        target = 0.0 if action == "zero" else random.choice((0.5, 2.0))
+        held, walked = channel in meter._held, link_level(meter)
+        failed, said = press(meter, channel, target, **STEPS)
+        flows = fake.output[channel] and fake.func[channel] == "CURR"
+        if failed is None and said is None:  # what the app then shows is true
+            assert not flows, "a current source is up, and nothing is said"
+            assert target == 0.0 or fake.output[channel]
+            assert link.at() == target
+        if target and current and faults == "none":
+            assert "sourcing" in failed or "put back" in failed
+        if target == 0.0 and faults == "mute":
+            # but a level left by a run whose own zero failed: no walk knows it, and it is said
+            left = link.at() == 0.0 or (failed and held and not walked)
+            assert left, "it obeys, and was left up"
+    if faults != "mute":  # one that never answers may be sent its zero directly
+        assert max(link.moves, default=0.0) <= 0.5 + 1e-9, "a jump"
+
+
+@pytest.mark.parametrize("model", MODELS)
+@pytest.mark.parametrize("seed", range(150))
+def test_nothing_jumps_and_nothing_is_said_that_is_not_so(connect, model, seed):
+    random = Random(seed)
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    link = Faulty(fake, channel)
+    for _ in range(14):
+        one_action(random, meter, fake, link, channel)
+    link.fail = lambda kind: ""  # it answers again: one Zero is enough, or says why not
+    failed, _ = press(meter, channel, **STEPS)
+    amps = fake.ilevel[channel] if fake.func[channel] == "CURR" else 0.0
+    if fake.output[channel] and amps:
+        assert "sourcing current" in failed
+    else:
+        assert failed is None and link.at() == 0.0

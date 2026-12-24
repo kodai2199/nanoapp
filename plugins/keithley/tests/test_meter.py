@@ -408,14 +408,13 @@ def test_what_a_meter_must_undo_is_kept_until_it_is_undone(connect, model):
 
 
 @pytest.mark.parametrize("model", ["2420", "2612"])
-def test_a_new_connection_switches_off_a_voltmeters_zero_amps_only(connect, model):
+def test_a_run_on_a_new_connection_leaves_what_it_did_not_switch_on(connect, model):
     meter, fake = connect(model)
     channel = CHANNEL[model]
     meter.start_meter(channel, "voltmeter", 5.0)
     meter.connect("GPIB0::24::INSTR")  # as a worker started again: no record
-    meter.end_meter(channel)
-    assert fake.output[channel] is False
-    meter.connect("GPIB0::24::INSTR")
+    meter.end_meter(channel)  # 0 A: a person's Zero switches it off (test_states.py)
+    assert fake.output[channel] is True
     fake.preset(channel, on=True, level=3.4)
     before = len(fake.writes)
     meter.end_meter(channel)

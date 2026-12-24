@@ -327,10 +327,10 @@ class Life:
         self._live_key = task.key
         self._live_gen = task.gen
         self._hub.opened(self._live)
+        self._ports.show(active=True)  # open, also while leaving: Stay goes back to them
         if self._pending is not None:  # asked to go while the open ended: leave at once
             self._start_zero(self._live)
             return
-        self._ports.show(active=True)
         self._ports.refresh()
         self.sync()
 

@@ -73,14 +73,23 @@ RUNS_VIEWS = (
 ).split()
 
 
-RUN_VIEWS = (
+RUN_FORM_VIEWS = (
     "experiments experiments-none experiments-preparing run-form run-form-wrong run-form-blocked "
-    "run-form-away run-lockin-form run-lockin-wires run-lockin-sweep run-confirm-form run-starting run-running run-running-noprogress "
+    "run-form-away run-lockin-form run-lockin-wires run-lockin-sweep run-confirm-form run-starting "
+    "run-running run-running-noprogress"
+).split()
+
+
+RUN_VIEWS = (
     "run-paused run-stopping run-making-safe run-done run-stopped run-failed run-notsafe run-lost "
-    "run-awake run-nosave queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-"
-    "held-refused queue-held-notsafe queue-held-point series series-wait leaving-run leaving-queue "
-    "leaving-stopping leaving-stuck run-done-kept queue-confirm leaving-kept run-family run-curves "
-    "run-map run-map-symmetric"
+    "run-awake run-nosave run-done-kept run-family run-curves run-map run-map-symmetric"
+).split()
+
+
+QUEUE_VIEWS = (
+    "queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-held-refused "
+    "queue-held-notsafe queue-held-point queue-confirm series series-wait leaving-run leaving-queue "
+    "leaving-stopping leaving-stuck leaving-kept"
 ).split()
 
 
@@ -89,7 +98,9 @@ VIEW_SETS = {
     "app": (APP_VIEWS, "1024x768", 600),
     "instruments": (INSTRUMENTS_VIEWS, "1280x800", 900),
     "runs": (RUNS_VIEWS, None, 2400),
-    "run": (RUN_VIEWS, None, 3000),
+    "run-form": (RUN_FORM_VIEWS, None, 2400),
+    "run": (RUN_VIEWS, None, 2400),
+    "queue": (QUEUE_VIEWS, None, 2400),
 }
 
 

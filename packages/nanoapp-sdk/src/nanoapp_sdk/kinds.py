@@ -340,15 +340,12 @@ class Kind:
         """Hold the level the instrument says it is programmed to; with none, keep ours.
         ``tries``: how often a question that raises is put."""
         for _ in range(tries):
-            try:
-                if not link.has("_programmed_level"):
-                    return
-                level = link.send("_programmed_level")
-            except Exception:
-                continue
-            with contextlib.suppress(Exception):  # None: no live voltage output
-                link.state[cls.setting[0]] = usable_level(level)
-            return
+            with contextlib.suppress(Exception):
+                if link.has("_programmed_level"):
+                    level = link.send("_programmed_level")
+                    with contextlib.suppress(LimitError):  # None: no live voltage output
+                        link.state[cls.setting[0]] = usable_level(level)
+                return
 
     @classmethod
     def _zero_at_once(cls, link):

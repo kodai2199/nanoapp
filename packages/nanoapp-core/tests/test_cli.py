@@ -3,6 +3,7 @@
 import csv
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import cli
+from nanoapp_core.plugins import find, resolve
 from nanoapp_core.instrument_files import Instrument, save_instruments
 from nanoapp_core.record import RUN_FILE
 from nanoapp_core.store import read_json
@@ -111,15 +113,16 @@ def test_plugins_shows_the_problem_of_a_broken_plugin_and_lists_the_others(
     assert "Traceback" not in err
 
 
-def test_plugins_shows_an_analysis_by_the_id_an_experiment_writes(env):
-    code, out, err = cli_run(env, "plugins", cwd=REPO)
-    assert code == 0, err
-    (line,) = [x for x in out.splitlines() if "analysis: Threshold voltage" in x]
-    assert line.endswith("(fet-analyses:threshold_voltage)")
-    assert (
-        "fet_analyses:"
-        not in out.split("analysis: Threshold voltage")[1].split("\n")[0]
+def test_every_entry_plugins_prints_is_one_the_commands_take(env):
+    code, out, err = cli_run(
+        env, "plugins", "--plugins", PLUGINS, "--plugins", REPO / "plugins"
     )
+    assert code == 0, err
+    printed = re.findall(r"(experiment|analysis|driver): .*\(([^()]*)\)$", out, re.M)
+    found = find([PLUGINS, REPO / "plugins"])
+    entries = [resolve(found, ref, kind) for kind, ref in printed]
+    assert len(entries) == len(set((e.plugin, e.ref) for e in entries))
+    assert "fet-analyses:fet_analyses:threshold_voltage" in {r for _, r in printed}
 
 
 def test_plugins_on_an_empty_folder_says_so(env, tmp_path):

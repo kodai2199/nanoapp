@@ -863,3 +863,36 @@ def test_a_start_that_fails_leaves_nothing_to_wait_for(app, home):
 def test_a_program_that_ended_says_what_to_do(detail):
     facts = {"file": "a.py", "code": 3} | ({"detail": detail} if detail else {})
     assert "press Prepare again" in sentence(Problem("program-ended", facts))
+
+
+def test_a_dot_folder_added_by_hand_is_listed(tmp_path):
+    settings = tmp_path / "settings"
+    home = plugin(tmp_path / "work" / ".mine").resolve()
+    plugin(settings / "plugins" / ".skipped")
+    sources.add_folder(settings, home)
+    folders = plugin_folders(settings, None)
+    assert [p.folder for p in plugins.find(folders)] == [home]
+    assert sources.authors(settings, shipped=None, checkout=None) == [home]
+
+
+def test_at_most_four_are_read_at_once(app, tmp_path, monkeypatch):
+    homes = [plugin(tmp_path / str(n) / "plug").resolve() for n in range(6)]
+    going, let = [], threading.Event()
+
+    def slow(made, home, **_):
+        going.append(home)
+        let.wait(WAIT)
+        return copies.Shown(None, Problem("plugin-mistake", {"text": "x"}))
+
+    monkeypatch.setattr(reading, "read", slow)
+    reader = Reader(app, lambda: homes, lambda _: None)
+    reader.start()
+    try:
+        reader.wait(threading.Event(), lambda: len(going) >= 4)
+        time.sleep(0.2)  # time for a fifth that must not come
+        assert len(going) == 4
+    finally:
+        let.set()
+    for home in homes:
+        done(reader, home)
+    reader.close()

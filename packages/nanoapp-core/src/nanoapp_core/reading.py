@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 
 _POLL = 0.1  # how often `stop` and a time limit are looked at
 _TRIES = 3  # dependencies edited again while their environment is made
+_AT_ONCE = 4  # readings that go on together: each runs uv and Python
 _TAIL = 4000  # bytes of stderr kept: a plugin may print without end
 _LINE = 100_000
 
@@ -318,6 +319,7 @@ class Reader:
         self._lock = threading.Lock()  # what follows, and what is shown of a plugin
         self._readings: dict[Path, _Reading] = {}  # the ones going on, by home
         self._threads: list[threading.Thread] = []
+        self._slots = threading.Semaphore(_AT_ONCE)
         self._started = self._closed = False
         self._begun = False  # `start` has listed and asked for every plugin
 
@@ -416,14 +418,17 @@ class Reader:
                 self._progress(home, event)
 
         self._tell(home)
-        found = read(
-            self._copies,
-            home,
-            stop=reading.stop,
-            progress=progress,
-            timeout=self._timeout,
-            **self._env,
-        )
+        with self._slots:  # its time limit counts from here
+            found = copying.unread(home)
+            if not reading.stop.is_set():  # forgotten or closed while it waited
+                found = read(
+                    self._copies,
+                    home,
+                    stop=reading.stop,
+                    progress=progress,
+                    timeout=self._timeout,
+                    **self._env,
+                )
         with self._lock:
             if self._readings.get(home) is not reading:
                 return  # forgotten

@@ -102,12 +102,12 @@ def authors(
         dropped = list((settings / "plugins").iterdir())
     except OSError:
         dropped = []
+    dropped = [path for path in dropped if not path.name.startswith(".")]
     found = {}
     for path in [*dropped, *(s.path for s in kept if s.kind == "folder")]:
         folder = _resolved(path)
         if (
-            path.name.startswith(".")
-            or (only is not None and folder != only)
+            (only is not None and folder != only)
             or folder in others
             or any(folder.is_relative_to(root) for root in theirs)
             or not plugins._is_plugin(folder)

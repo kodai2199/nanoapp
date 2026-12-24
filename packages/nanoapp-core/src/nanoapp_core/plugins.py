@@ -190,7 +190,7 @@ def find(
             listed[root] = Plugin(root.name, "", root, (), (), (), why, ())
             continue
         for folder in inside:
-            if folder.name.startswith(".") or not (alone or folder.is_dir()):
+            if not alone and (folder.name.startswith(".") or not folder.is_dir()):
                 continue
             plugin = _used(folder, system)
             if plugin is not None:

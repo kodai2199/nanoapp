@@ -1292,6 +1292,24 @@ def inputs_offer() -> Offer:
     )
 
 
+def diode_offer() -> Offer:
+    """The IV curve example as a first experiment names it, for the guide's picture of its form."""
+    volts = {"type": "float", "unit": "V", "min": -100.0, "max": 100.0}
+    values = (
+        {"name": "start", **volts, "default": -1.0, "label": "Start voltage",
+         "help": "Voltage of the first point."},
+        {"name": "stop", **volts, "default": 0.9, "label": "Stop voltage",
+         "help": "Voltage of the last point."},
+        {"name": "points", "type": "int", "default": 39, "min": 2, "max": 10000, "label": "Points",
+         "help": "How many voltages to measure, the first and the last included."},
+    )  # fmt: skip
+    return make_offer(
+        "Diode test", "diode-test", "iv_curve:iv_curve", parameters=values,
+        roles=(("smu", "SourceMeter"),), columns={"v": "V", "i": "A"}, plots=(["v", "i"],),
+        in_name=(),
+    )  # fmt: skip
+
+
 STATES: dict[str, Callable[[], Scene]] = {
     "none": lambda: Scene(()),
     "list": lambda: Scene(_listed(transfer_offer())),
@@ -1300,6 +1318,9 @@ STATES: dict[str, Callable[[], Scene]] = {
     ),
     "form": lambda: _form(),
     "inputs-form": lambda: Scene((inputs_offer(), resistance_offer()), opened=INPUTS),
+    "iv-form": lambda: Scene(
+        (diode_offer(),), opened="diode-test:iv_curve:iv_curve", instruments="diode"
+    ),
     "lockin-form": lambda: Scene(
         (lockin_offer(), resistance_offer()),
         opened=LOCKIN,

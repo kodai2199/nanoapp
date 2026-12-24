@@ -1148,7 +1148,29 @@ def zero_kind_view() -> InstrumentsView:
 # Every state of the instruments screen, by name. The pictures, the focus and the language tests
 # all go through this list, so a state added here is drawn and tested everywhere, and
 # `tests/core/test_instruments_fake.py` holds each to what the core can say.
+def diode_view() -> InstrumentsView:
+    """The source meter's diode channel, limited as the guide's first experiment says."""
+    meter = instrument(
+        channels=("c",),
+        channel_kinds=(("c", ("SourceMeter",)),),
+        wired_to=(("c", "c"),),
+        channel_limits=(("c", channel_limits(5.0, 0.01, 0.5, 0.05)),),
+        channel_settings=(("c", "V"),),
+    )
+    limits = (
+        LimitView("max_voltage", "V", 5.0),
+        LimitView("current_limit", "A", 0.01),
+        LimitView("max_step", "V", 0.5),
+        LimitView("step_delay", "s", 0.05),
+    )
+    smu = role(
+        "smu", "smu1:c", choices=choices_of("smu", {"smu1:c": "smu"}), limits=limits
+    )
+    return view(instruments=(meter,), roles=(smu,))
+
+
 STATES: dict[str, Callable[[], InstrumentsView]] = {
+    "diode": diode_view,
     "ready": view,
     "attention": attention_view,
     "empty": empty_view,

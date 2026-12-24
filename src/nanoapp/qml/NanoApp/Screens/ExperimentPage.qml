@@ -235,8 +235,10 @@ FocusScope {
 
     // The line's way out.
     function act(action) {
-        if (action === "instruments") {
+        if (action === "instruments" || action === "refresh") {  // Refresh is on the Instruments page
             root.goTo("instruments") // lint-ok: code, not shown
+        } else if (action === "open") {
+            Experiments.open(root.experiment.ref)
         } else if (action === "zero") {
             Instruments.zero()
         } else if (action === "prepare") {

@@ -334,6 +334,23 @@ def test_a_driver_mistake_keeps_only_its_instrument_off(
     )
 
 
+def test_the_opening_tells_the_progress_of_a_plugin_it_waits_for(
+    app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    meter(app, tmp_path)
+    gate = hold_readings(monkeypatch)
+    app.start()
+    try:  # already being prepared before the open, and no event after it
+        instruments, authors = app.made.instruments, app.made.authors
+        monkeypatch.setattr(authors, "state", lambda _: "preparing")
+        monkeypatch.setattr(authors, "progress", lambda _: {"step": "resolving"})
+        app.enter()
+        until(lambda: instruments.openingProgress, what="the progress")
+        assert instruments.openingProgress == {"step": "resolving"}
+    finally:
+        gate.set()
+
+
 @pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs chmod to bite")
 def test_a_plugins_folder_that_cannot_be_read_is_said_and_the_app_opens(
     app: App, tmp_path: Path, capsys: pytest.CaptureFixture[str]

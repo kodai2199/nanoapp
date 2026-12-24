@@ -15,6 +15,9 @@ AppDialog {
 
     // A refusal or a failure of the data folder, as a sentence.
     property string message
+    // The message that the waiting runs refused something: it offers the queue.
+    property string queueMessage
+    property bool toQueue: false
     // The page shown: "general", "data", "plugins" or "health".
     property string section: "general" // lint-ok: a section code, not shown
     // Another data folder is in use: the window starts again.
@@ -44,6 +47,11 @@ AppDialog {
         root.section = "general" // lint-ok: a section code, not shown
     }
     onSectionChanged: root.message = ""
+    onClosed: {
+        if (root.toQueue)
+            Navigator.open("queue", {}) // lint-ok: a name, not shown
+        root.toQueue = false
+    }
 
     // Help cannot open over this sheet: F1 here opens the guide's page for Settings, when a guide ships.
     readonly property AppActions guideKeys: AppActions {
@@ -56,6 +64,12 @@ AppDialog {
         visible: root.message !== ""
         tone: "error"
         text: root.message
+        actionLabel: root.message === root.queueMessage ? qsTr("Open the queue") : ""
+        // the queue opens once this sheet has gone
+        onAction: {
+            root.toQueue = true
+            root.close()
+        }
         closeLabel: qsTr("Close")
         onClosed: root.message = ""
         Layout.fillWidth: true

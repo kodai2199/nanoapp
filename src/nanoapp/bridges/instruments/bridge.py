@@ -66,6 +66,8 @@ class Instruments(Bridge):
 
     active = state(bool, False)
     opening = state(bool, False)
+    # While opening waits for a plugin's environment: how that goes (`progress_map`), else {}.
+    openingProgress = state("QVariantMap", {})
     closing = state(bool, False)
     stuck = state(bool, False)
     ready = state(bool, False)
@@ -167,11 +169,22 @@ class Instruments(Bridge):
         )
         shell.gate = self.request
         settings.report = self._refuse
-        settings.reopen_loses = self._life.runs_waiting
+        settings.reopen_refusal = self._life.reopen_refusal
         shell.projectChanged.connect(self._life.project_moved)
         shell.userChanged.connect(self._life.sync)
         settings.showSimulatedChanged.connect(self._life.sync)
         self._settings = settings
+        self._authors = authors
+        if authors is not None:
+            authors.changed.connect(self._show_preparing)
+
+    def _show_preparing(self) -> None:
+        task, authors = self._life.task, self._authors
+        if authors is None or task is None or task.kind != "open":
+            return
+        homes = [str(home) for home in list(task.waited)]
+        shown = (authors.progress(h) for h in homes if authors.state(h) == "preparing")
+        self.assign(openingProgress=next(shown, {}))
 
     # Where plugins are looked for (also folders that are not there yet), for the empty state.
     pluginFolders = Property(
@@ -292,6 +305,7 @@ class Instruments(Bridge):
 
     def _core_changed(self, gen: int) -> None:
         self._feed.core_changed(gen)
+        self._show_preparing()
 
     def _refresh(self) -> None:
         self._feed.refresh()

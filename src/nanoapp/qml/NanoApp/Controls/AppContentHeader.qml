@@ -101,6 +101,7 @@ Item {
                 spacing: Theme.space2
                 Layout.fillWidth: true
                 Layout.bottomMargin: Theme.space2
+                Layout.minimumWidth: 0  // long crumbs must not widen the title row under the buttons
 
                 AppAvatar {
                     visible: root.initials !== ""

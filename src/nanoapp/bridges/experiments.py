@@ -562,6 +562,8 @@ class Experiments(Bridge):
         if offer is None:
             raise Refused(Problem("unknown-experiment", {"experiment": ref}))
         if offer.problem:
+            if offer.problem.code == "plugin-reading":  # no fault: said as it is
+                raise Refused(offer.problem)
             raise Refused(Problem("plugin-damaged", {"experiment": ref}))
         if self.on_open is not None:
             self.on_open(offer)

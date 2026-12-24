@@ -21,6 +21,7 @@ COMPONENTS: dict[str, str] = {
     "AppLabel": 'AppLabel { text: "Hello"; role: "title" }',
     "Icon": 'Icon { name: "settings" }',
     "AppButton": 'AppButton { text: "Save"; iconName: "check"; variant: "accent" }',
+    "AppCopyButton": 'AppCopyButton { value: "a line" }',
     "AppIconButton": 'AppIconButton { label: "Settings"; iconName: "settings" }',
     "AppTextField": 'AppTextField { label: "Name"; errorText: "Taken"; iconName: "user" }',
     "AppSearchField": 'AppSearchField { text: "ab"; placeholderText: "Search"; clearLabel: "Clear" }',

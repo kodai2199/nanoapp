@@ -240,7 +240,7 @@ def test_a_reload_that_is_stuck_offers_no_leave_anyway(
     until(lambda: screen.instruments.stuck, what="stuck")
     screen.shown.settle()
     assert screen.handle("popups.zeroing.retryButton").shown()
-    assert screen.handle("popups.zeroing.stayButton").shown()
+    assert screen.handle("popups.zeroing.stayButton").property("text") == "Cancel"
     assert not screen.handle("popups.zeroing.leaveButton").shown()
     assert screen.handle("popups.zeroing.stuckExplanation").property("text") == (
         "Nothing was reconnected. Connect the instrument again and bring its output "
@@ -261,7 +261,7 @@ def test_a_slow_zero_of_a_reload_offers_no_leave_anyway(
     assert screen.handle("popups.zeroing.stayButton").shown()
     assert not screen.handle("popups.zeroing.leaveButton").shown()
     text = screen.handle("popups.zeroing.waitingExplanation").property("text")
-    assert "Leave anyway" not in text
+    assert "Leave anyway" not in text and "“Cancel”" in text
     gate.set()
 
 

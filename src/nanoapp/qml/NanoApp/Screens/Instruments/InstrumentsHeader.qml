@@ -20,6 +20,7 @@ AppContentHeader {
     required property var reasons
     readonly property alias zeroButton: zeroButton
     readonly property alias experimentsButton: experimentsButton
+    readonly property alias refreshButton: refreshButton
     readonly property alias addButton: addButton
     readonly property alias countsLabel: countsLabel
     // The first stop after the crumbs.
@@ -32,7 +33,7 @@ AppContentHeader {
 
     wrapTexts: true
     actionShare: 0.85 // three buttons
-    nextItem: root.afterLinks
+    nextItem: refreshButton.enabled ? refreshButton : root.afterLinks
     initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
     crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
     linkedCrumbs: [0, 1]
@@ -49,7 +50,8 @@ AppContentHeader {
     }
     subtitle: InstrumentsWords.nextText(Instruments.todo, [])
 
-    detail: AppStateDot {
+    detail: [
+    AppStateDot {
         id: statusDot
         objectName: "instrumentsStatus"
         maxLines: 3
@@ -62,7 +64,31 @@ AppContentHeader {
             return root.reasons.length > 0 ? qsTr("Not ready · %1").arg(root.reasons.join(" · ")) : qsTr("Not ready")
         }
         Layout.fillWidth: true
-    }
+        Layout.maximumWidth: Math.ceil(implicitWidth)
+    },
+    // Quiet, beside the state line: it opens the instruments again, or says why it cannot.
+    AppButton {
+        id: refreshButton
+        objectName: "headerRefreshButton"
+        text: qsTr("Refresh")
+        variant: "quiet"
+        small: true
+        Layout.minimumWidth: implicitWidth  // the state line wraps before this is cut
+        enabled: !Instruments.opening && !Instruments.closing && !Instruments.zeroing && !Instruments.stuck && !root.inRun
+        KeyNavigation.backtab: root.lastLink ?? root.prevItem
+        onClicked: Instruments.reload()
+        HoverHandler {
+            id: refreshHover
+        }
+        AppToolTip {
+            objectName: "refreshReason"
+            text: root.inRun ? InstrumentsWords.zeroReason(true)
+                : Instruments.opening ? qsTr("Opening the instruments…") : qsTr("Bringing outputs to zero…")
+            visible: refreshHover.hovered && !refreshButton.enabled
+        }
+    },
+    Item { Layout.fillWidth: true }  // the button stays by the state it follows
+    ]
 
     AppButton {
         id: zeroButton
@@ -87,7 +113,8 @@ AppContentHeader {
             text: said
             visible: zeroHover.hovered && zeroButton.enabled && said !== ""
         }
-        KeyNavigation.backtab: root.lastLink ?? root.prevItem
+        KeyNavigation.backtab: refreshButton.enabled ? refreshButton : root.lastLink ?? root.prevItem
+        KeyNavigation.tab: experimentsButton  // else Refresh, pointed at from here, goes nowhere while this is off
         onClicked: Instruments.zero()
     }
     // "Go to experiments" is white (plain), like "All outputs to 0 V"; "Add instrument" is the main (blue) button.
@@ -105,7 +132,7 @@ AppContentHeader {
         variant: "accent"
         large: true
         enabled: !root.inRun && Instruments.active  // the add sheet needs the instruments open; the status line says "Opening…"
-        keys: [KeyLabels.ctrlI]
+        keys: root.width < 900 ? [] : [KeyLabels.ctrlI]  // narrow, the title row needs the room; the hints say the key
         onClicked: root.addRequested()
     }
 }

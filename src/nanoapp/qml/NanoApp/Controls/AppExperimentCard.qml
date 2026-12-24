@@ -41,11 +41,15 @@ AppRow {
     // Of a plugin that did not load: the button that reads it again, beside the other ("" none).
     property string againText
     readonly property alias againButton: again
+    // What "Copy" takes from the shown fault ("" none); the card then grows to show the fault whole.
+    property string copyValue
+    readonly property alias copyButton: copy
 
     signal actionClicked
     signal againClicked
 
-    implicitHeight: Theme.instrumentCardHeight + Theme.space5
+    implicitHeight: Math.max(Theme.instrumentCardHeight + Theme.space5,
+                             copyValue !== "" ? contentItem.implicitHeight + topPadding + bottomPadding : 0)
     implicitWidth: Theme.cardMinWidth
     moreAtTop: true
     accessibleTitle: name
@@ -131,7 +135,7 @@ AppRow {
             visible: root.unreadable && root.faultShown
             text: root.fault
             wrap: true
-            maximumLineCount: 3
+            maximumLineCount: root.copyValue !== "" ? 20 : 3
             elide: Text.ElideRight
             Layout.fillWidth: true
         }
@@ -142,6 +146,17 @@ AppRow {
             role: "detail"
             elide: Text.ElideLeft
             Layout.fillWidth: true
+        }
+        // under what it copies: the foot has no room for a third button
+        AppCopyButton {
+            id: copy
+            objectName: "experimentCopy"
+            visible: root.copyValue !== ""
+            value: root.copyValue
+            keys: root.selected ? ["C"] : []
+            small: true
+            focusPolicy: Qt.NoFocus
+            Layout.alignment: Qt.AlignRight
         }
         Item {
             Layout.fillHeight: true

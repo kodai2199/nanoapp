@@ -32,6 +32,10 @@ AppDialog {
     readonly property alias emptyLine: emptyLine
     readonly property alias errorLine: errorLine
     readonly property alias cancelButton: cancelButton
+    // The plugins that cannot be used now, as Experiments says them (`Experiments.offers` with a problem). None of
+    // their analyses is in `offers`, and which held one is not known without reading it: each is shown.
+    readonly property var unusable: Experiments.offers.filter(item => Messages.has(item.problem)
+        && root.matches(item, root.plain(root.query).split(/\s+/).filter(w => w !== "")))
     readonly property var entries: root.build(root.offers, root.query, root.expanded, root.lackingShown)
 
     signal chosen(var item)
@@ -161,6 +165,7 @@ AppDialog {
 
     Connections {
         target: Analyses
+        function onPluginsChanged() { root.relabel() }
         function onRefusedProblem(action, problem) {
             if (action === "offer" && (root.opened || root.asking))
                 root.said = problem
@@ -307,9 +312,57 @@ AppDialog {
         }
     }
 
+    Repeater {
+        model: root.unusable
+
+        RowLayout {
+            id: broken
+
+            required property var modelData
+
+            spacing: Theme.space2
+            Layout.fillWidth: true
+
+            ColumnLayout {
+                spacing: 0
+                Layout.fillWidth: true
+
+                AppLabel {
+                    text: broken.modelData.name
+                    role: "name"
+                }
+                AppLabel {
+                    objectName: "analyseUnusableWhy"
+                    text: Messages.said(broken.modelData.problem)
+                    role: "detail"
+                    wrap: true
+                    Layout.fillWidth: true
+                }
+            }
+            AppButton {
+                objectName: "analyseAgain"
+                Layout.minimumWidth: implicitWidth // the words wrap, a button is never cut
+                visible: broken.modelData.again
+                text: qsTr("Prepare again")
+                small: true
+                onClicked: {
+                    search.field.forceActiveFocus() // the row is made again with what is read
+                    Experiments.prepare(broken.modelData.ref)
+                }
+            }
+            AppCopyButton {
+                objectName: "analyseCopy"
+                Layout.minimumWidth: implicitWidth
+                visible: broken.modelData.problem.code === "sdk-old" // lint-ok: a code, not shown
+                value: broken.modelData.problem.facts?.lines ?? ""
+                small: true
+            }
+        }
+    }
+
     AppLabel {
         id: emptyLine
-        visible: root.entries.length === 0 && root.error === ""
+        visible: root.entries.length === 0 && root.unusable.length === 0 && root.error === ""
         text: root.offers.length === 0 ? qsTr("No analysis is installed.")
             : qsTr("No analysis matches “%1”.").arg(root.query)
         role: "detail"

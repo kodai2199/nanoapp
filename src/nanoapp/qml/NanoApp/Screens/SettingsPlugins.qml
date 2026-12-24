@@ -183,7 +183,11 @@ ColumnLayout {
                 hiddenText: qsTr("Hidden")
                 updateText: modelData.updateTo !== "" && !modelData.hidden ? qsTr("Update") : ""
                 menuLabel: qsTr("More about %1").arg(SettingsWords.pluginLabel(modelData))
+                againText: modelData.again ? qsTr("Prepare again") : ""
+                folderText: qsTr("Show folder")
                 onUpdateRequested: root.choose("update", modelData) // lint-ok: a menu entry code, not shown
+                onAgainRequested: root.choose("prepare", modelData) // lint-ok: a menu entry code, not shown
+                onFolderRequested: root.choose("folder", modelData) // lint-ok: a menu entry code, not shown
                 onMenuRequested: where => {
                     root.menuItem = modelData
                     pluginMenu.openAt(row, where)

@@ -21,8 +21,15 @@ AppRow {
     // The Update button's words (empty: no button).
     property string updateText
 
-    // The Update button was pressed.
+    // Of a plugin that did not load: the words of the button that reads it again (empty: neither
+    // button), and of the one that shows its folder.
+    property string againText
+    property string folderText
+
+    // The Update button was pressed, and these two.
     signal updateRequested
+    signal againRequested
+    signal folderRequested
 
     hasMenu: true
     accessibleTitle: [title, source, hidden ? hiddenText : "", stateText].filter(word => word !== "").join(", ")
@@ -113,6 +120,25 @@ AppRow {
             text: root.stateText
             Layout.preferredWidth: Math.min(naturalWidth, Theme.settingChoiceWidth)
             Layout.alignment: Qt.AlignVCenter
+        }
+
+        AppButton {
+            objectName: "pluginAgain"
+            visible: root.againText !== ""
+            text: root.againText
+            variant: "accent"
+            small: true
+            Layout.alignment: Qt.AlignVCenter
+            onClicked: root.againRequested()
+        }
+
+        AppButton {
+            objectName: "pluginFolder"
+            visible: root.againText !== ""
+            text: root.folderText
+            small: true
+            Layout.alignment: Qt.AlignVCenter
+            onClicked: root.folderRequested()
         }
 
         AppButton {

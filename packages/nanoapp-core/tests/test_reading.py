@@ -817,7 +817,7 @@ def test_two_of_one_name_at_the_opening_go_by_the_list(opened, tmp_path, monkeyp
 @pytest.mark.parametrize("copied", [True, False])
 def test_an_uncopied_plugin_keeps_its_name(opened, tmp_path, monkeypatch, copied):
     """R5: what came with the app, a checkout or Git is not replaced by an author's one."""
-    theirs = plugin(tmp_path / "git" / "plug").resolve()
+    plugin(tmp_path / "git" / "plug").resolve()
     mine = plugin(tmp_path / "settings" / "plugins" / "plug", ADDED).resolve()
     monkeypatch.setattr(copies, "_is_author", lambda home: home == mine)
     if copied:

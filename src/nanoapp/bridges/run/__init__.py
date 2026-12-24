@@ -48,6 +48,7 @@ from nanoapp.bridges.run.fields import (
     _field,
     _Form,
     notes_of,
+    spec_of,
 )
 from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
@@ -197,6 +198,7 @@ class Run(Bridge):
             open_control=lambda: self._hub.control is not None,
             not_locked=self._not_locked,
             locked_for=self._locked_for,
+            running=lambda ref: self.locked and self._is_run_of(ref),
             record_notes=self._record_notes,
             problems=lambda: self.problems,
             own_blocker=lambda: self.ownBlocker,
@@ -326,9 +328,9 @@ class Run(Bridge):
             self.gate
         )  # every way out of a project asks here first, then the instruments
         experiments.on_open = self._edit.open
-        experiments.on_listed = self._edit.resolve_wanted
+        experiments.on_listed = self._edit.offers_changed
         experiments.offersChanged.connect(self._edit.offers_changed)
-        experiments.loadingChanged.connect(self._edit.resolve_wanted)
+        experiments.loadingChanged.connect(self._edit.offers_changed)
         runs.parametersWanted.connect(self.useRecorded)
         self._hub.subscribe(self._watch.control_moved)
         self._hub.on_changing = self._leave.refresh
@@ -449,7 +451,7 @@ class Run(Bridge):
         return self._connections.rows() if self._connections is not None else []
 
     def _spec(self, offer: Offer | None) -> ExperimentSpec | None:
-        return self._experiments.spec(offer.ref) if offer is not None else None
+        return spec_of(self._experiments, offer) if offer is not None else None
 
     @Slot(int, result="QVariantMap")
     def formLayout(self, width: int) -> dict[str, Any]:
@@ -826,7 +828,7 @@ class Run(Bridge):
         for signal in (feed.changed, feed.points, feed.lines, feed.layout, feed.queue):
             cut(signal)
         cut(self._experiments.offersChanged, self._edit.offers_changed)
-        cut(self._experiments.loadingChanged, self._edit.resolve_wanted)
+        cut(self._experiments.loadingChanged, self._edit.offers_changed)
         cut(self._runs.parametersWanted, self.useRecorded)
         if self._connections is not None:
             cut(self._connections.rolesChanged, self._check.instruments_moved)

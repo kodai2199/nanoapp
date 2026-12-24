@@ -32,6 +32,7 @@ from nanoapp.bridges.experiments import Experiments, blocker_said
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.run.fields import (
     _decls,
+    spec_of,
     _parameter,
     _role_map,
     _text,
@@ -384,7 +385,7 @@ class Queue(Bridge):
         offer = self._experiments.offer(request.experiment)
         if offer is None:
             return (), ()
-        return offer.parameters, _decls(offer, self._experiments.spec(offer.ref))
+        return offer.parameters, _decls(offer, spec_of(self._experiments, offer))
 
     def _control_moved(self, now: Any, before: Any) -> None:
         """A project opened or went: what jobs told of the other queue is dropped."""

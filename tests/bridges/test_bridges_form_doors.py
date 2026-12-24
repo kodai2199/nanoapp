@@ -87,14 +87,10 @@ def test_dropped_channel_of_a_renamed_role_does_not_stick(page: Page) -> None:
     assert page.run.fill_form(gone) is None
     until(lambda: page.run.problems.get("source"), what="not on the instruments")
     page.save(source().replace("source: kinds.SourceMeter, start", "meter: kinds.SourceMeter, start"))
-    page.rs.base.instruments.setChannelLabel("smu1", "a", "meter")
-    try:
-        until(lambda: page.run.canStart, timeout=30, what="startable")
-    except AssertionError:
-        raise AssertionError(
-            f"Start stuck off: {page.run.blocker} {page.run.problems} "
-            f"roles={[r['name'] for r in page.run.experiment['roles']]}"
-        ) from None
+    until(lambda: page.run.experiment["roles"][0]["name"] == "meter", what="renamed")
+    assert "source" not in page.run.picks
+    page.run.addPick("meter", "smu1:a")
+    page.startable()
 
 
 BARE = """import thing
@@ -286,3 +282,45 @@ def test_form_fields_belong_to_the_copy_the_request_carries(page: Page) -> None:
     page.rs.experiments.reload()
     until(lambda: len(seen) >= 1, timeout=60, what="the offers")
     assert all(shown == ran for shown, ran in seen), seen
+
+
+def test_a_typed_member_outlives_a_save_that_asks_the_hook_again(
+    page: Page, tmp_path: Path
+) -> None:
+    gate = tmp_path / "gate"
+    gate.touch()
+    text = HOOKED.format(gate=str(gate), value=500.0, unit="mV")
+    page.save(text)
+    until(lambda: page.run.experiment["parameters"][-1]["name"] == "level", what="form")
+    table = tmp_path / "t.csv"
+    table.write_text("1\n")
+    page.run.chooseFile("table", str(table))
+    until(lambda: page.run.values["level"] == "500", timeout=60, what="the hook")
+    page.startable()
+    page.run.setValue("level", "7")
+    (tmp_path / "asked").unlink()
+    page.save(text.replace("run.emit(x=level)", "run.emit(x=2 * level)"))
+    until((tmp_path / "asked").exists, timeout=60, what="asked again")
+    page.startable()
+    assert page.run.values["level"] == "7"
+
+
+def test_the_page_of_a_going_run_is_kept_while_its_next_run_copy_is_open(
+    page: Page,
+) -> None:
+    slow = BARE.replace("run.emit(x=1.0)", "run.emit(x=1.0)\n    run.sleep(30)")
+    page.author.entries = ["exp:demo"]
+    page.save(slow)
+    page.startable()
+    ran = []
+    page.rs.base.instruments.hub.control.on_ended(ran.append)
+    page.run.start()
+    until(lambda: page.run.view["state"] == "running", timeout=60, what="running")
+    page.run.setNext(True)
+    page.author.entries = ["exp:gone"]
+    page.author.save({"exp.py": slow.replace("def demo(", "def gone(")})
+    page.rs.experiments.reload()
+    until(lambda: page.rs.experiments.offer(REF) is None, timeout=60, what="gone")
+    assert page.run.experiment, "the page of a going run keeps its Stop"
+    page.run.stop()
+    until(lambda: ran, timeout=60, what="the run's end")

@@ -102,6 +102,7 @@ class RunForm:
         open_control: Callable[[], bool],
         not_locked: Callable[..., None],
         locked_for: Callable[[str], bool],
+        running: Callable[[str], bool],
         record_notes: Callable[[str], None],
         problems: Callable[[], Mapping[str, Any]],
         own_blocker: Callable[[], Mapping[str, Any]],
@@ -123,6 +124,7 @@ class RunForm:
         self._open_control = open_control
         self._not_locked = not_locked
         self._locked_for = locked_for
+        self._running = running
         self._record_notes = record_notes
         self._refuse = refused
         self._launch = launch
@@ -250,7 +252,14 @@ class RunForm:
             form.copy != offer.copy
         ):  # another code's hook answers again, not as a new file
             form.keys = {name: (sha, "") for name, (sha, _) in form.keys.items()}
+            # the old choices may be in another unit; an empty answer is still "read before"
+            form.answers = {name: {} for name in form.answers}
         form.values = {**_defaults(offer), **kept}
+        # nothing held for a role that is gone, or is now another kind, can be set right
+        same = {(d.name, d.kind) for d in decls}
+        for stale in {d.name for d in form.decls if (d.name, d.kind) not in same}:
+            (form.picks or {}).pop(stale, None)
+            form.dropped.pop(stale, None)
         old = {d.name: d.settings for d in form.decls}
         new = {d.name: d.settings for d in decls}
         for role, picks in (form.picks or {}).items():
@@ -534,7 +543,11 @@ class RunForm:
     def _gone(self, offer: Offer) -> None:
         """The offer is not listed: close the form when its experiment left a plugin that
         reads well; a plugin that cannot be read keeps it, with Start off."""
-        if self._experiments.loading or not self._open_control():
+        # a failed read is over too, but lists nothing
+        read = self._experiments._listed and not self._experiments.loading
+        if not (read and self._open_control()):
+            unread = Problem("unknown-experiment", {"experiment": offer.ref})
+            self.offer = replace(offer, newer=unread)  # no Start until a list has it
             return
         broken = self._experiments.offer(offer.plugin)
         if broken is not None and broken.problem is not None:
@@ -544,7 +557,7 @@ class RunForm:
             language: say(offer.name, language) or offer.ref for language in LANGUAGES
         }
         gone = Problem("experiment-gone", {"name": name})
-        if self._locked_for(offer.ref):  # its run goes: the page keeps its Stop
+        if self._running(offer.ref):  # its run goes: the page keeps its Stop
             self.offer = replace(offer, newer=gone)
             return
         self.forms.pop(offer.ref, None)

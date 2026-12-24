@@ -147,6 +147,14 @@ def copy_spec(copy: Path, ref: str) -> ExperimentSpec | None:
     return found[1].spec if found else None
 
 
+def spec_of(experiments: Any, offer: Offer) -> ExperimentSpec | None:
+    """The manifest spec that goes with `offer`: its copy's, so the roles and settings shown
+    are the ones its request runs; a plugin that is not copied has the one read beside it."""
+    if offer.copy is not None:
+        return copy_spec(offer.copy, offer.ref)
+    return experiments.spec(offer.ref)
+
+
 def _base(name: str) -> str:
     return name.partition("[")[0]
 

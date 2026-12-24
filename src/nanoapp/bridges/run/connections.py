@@ -24,6 +24,7 @@ from nanoapp_core.wiring import Candidate
 from PySide6.QtCore import QObject
 
 from nanoapp_core.plotmodel import say
+from nanoapp.bridges.run.fields import spec_of
 from nanoapp.bridges.base import Bridge, action, state
 from nanoapp.bridges.context import AppContext, log
 from nanoapp.bridges.experiments import _kind_label
@@ -58,6 +59,7 @@ class ExperimentConnections(Bridge):
         shell.projectChanged.connect(self.close)
         shell.userChanged.connect(self.close)
         instruments.instrumentsChanged.connect(self._show)
+        experiments.offersChanged.connect(self._follow)
 
     # Python side, for the Run bridge.
 
@@ -94,7 +96,8 @@ class ExperimentConnections(Bridge):
     def open(self, ref: str) -> None:
         """Resolve the roles of experiment `ref` and bind them on the instruments for the page."""
         self.close()
-        offer, spec = self._experiments.offer(ref), self._experiments.spec(ref)
+        offer = self._experiments.offer(ref)
+        spec = spec_of(self._experiments, offer) if offer is not None else None
         if offer is None or spec is None:
             return
         self._scope = offer.ref
@@ -167,6 +170,16 @@ class ExperimentConnections(Bridge):
         self.assign(roles=[], experiment="", olderRolesNote=False)
 
     # Inside.
+
+    def _follow(self) -> None:
+        """A save changed the open experiment's roles: resolve and bind them again."""
+        offer = self._experiments.offer(self._scope) if self._scope else None
+        spec = spec_of(self._experiments, offer) if offer is not None else None
+        if spec is None:
+            return
+        roles = [(d.name, d.kind, d.shape) for d in spec.roles]
+        if roles != [(d.name, d.kind, d.shape) for d in self._decls]:
+            self.open(self._scope)
 
     def _saved(self) -> Mapping[str, Any]:
         user, project = self._shell.current_user(), self._shell.project

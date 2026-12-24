@@ -1,7 +1,9 @@
 """Closing the copy for the next run gives the run's form back whole, never values by name."""
 
 from dataclasses import replace
+from pathlib import Path
 
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import until
@@ -97,3 +99,26 @@ def test_sheet_closed_after_choosing_another_experiment(
     assert run.values[name] == "2", (
         f"{first}'s {name} = {before} V was written into {other.ref}'s {name} (mV): {run.values[name]}"
     )
+
+
+def test_a_form_on_a_copy_with_a_broken_newer_save_is_drawn(
+    experiments_screen: Make,
+) -> None:
+    """The fakes' other offers are plain plugins: this one has a copy, read for its roles."""
+    page = open_run(experiments_screen, "form")
+    screen = page.screen
+    run = screen.shown.bridges.run
+    ref = run.experiment["ref"]
+    copy = Path(__file__).parents[2] / "plugins" / "fet-sweeps"
+    newer = Problem("plugin-mistake", {"detail": "a line"})
+    screen.offer_now(
+        tuple(
+            replace(o, copy=copy, newer=newer) if o.ref == ref else o
+            for o in screen.seams.scene.offers
+        )
+    )
+    screen.shown.bridges.experiments.reload()
+    until(lambda: run.ownBlocker.get("code") == "plugin-mistake", what="the reason")
+    screen.shown.settle()
+    assert [r["name"] for r in run.experiment["roles"]] == ["gate", "drain"]
+    assert run.present_request().copy == copy and not run.canStart

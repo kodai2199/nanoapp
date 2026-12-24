@@ -1,6 +1,7 @@
 """What each call sends and says, by what the worker knows of the channel and what the
 instrument is."""
 
+import contextlib
 import io
 import threading
 from random import Random
@@ -37,6 +38,13 @@ INSTRUMENT = {  # output, source function, current level
     "current": (True, "CURR", 1e-3),
     "voltage": (True, "VOLT", 0.0),
 }
+
+
+@pytest.fixture(autouse=True)
+def no_idle_threads(monkeypatch):
+    """Nothing pauses or sends a notice here, and no worker is closed: thousands of threads."""
+    monkeypatch.setattr(_DriverWorker, "_act_loop", lambda self: None)
+    monkeypatch.setattr(driver_dispatch._Watcher, "start", lambda self: None)
 
 
 def break_once(meter, name):
@@ -611,6 +619,54 @@ def test_a_zero_that_cannot_read_is_not_taken_for_done(connect, model):
     assert fake.level[channel] == 0.0
 
 
+@pytest.mark.parametrize("model", MODELS)
+def test_a_second_press_on_a_mute_instrument_raises_nothing(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    assert press(meter, channel, 8.0, **STEPS)[0] is None
+    mute(fake)
+    press(meter, channel, stop=True, **STEPS)
+    assert fake.level[channel] == 0.0
+    for stop in (True, False):
+        before = len(fake.writes)
+        press(meter, channel, stop=stop, **STEPS)
+        assert set(tokens(fake.writes[before:])) <= {"v 0", "volts"}
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_mute_instrument_is_walked_down_in_a_run_that_never_set_it(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 8.0, **STEPS)
+    del meter.live  # a limit was changed: a new run in the same worker
+    mute(fake)
+    before = len(fake.writes)
+    assert press(meter, channel, stop=True, **STEPS)[0] == "no reply"
+    walked = [t for t in tokens(fake.writes[before:]) if t.startswith("v ")]
+    assert walked[0] == "v 7.5" and walked[-1] == "v 0" and len(walked) == 16
+
+
+@pytest.mark.parametrize("model", MODELS)
+@pytest.mark.parametrize("on", [False, True])  # at the panel: off, or a 0 A source
+def test_a_reading_between_a_failed_zero_and_safe_switches_nothing_on(
+    connect, model, on
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 8.0, "SourceMeter", **STEPS)
+    fake.preset(channel, on=on, func="CURR" if on else "VOLT", level=8.0)
+    break_once(meter, "_configure")
+    worker = meter.live[0]
+    message = {"run": 1, "name": "m", "args": []}
+    look = {**message, "method": "_look", "args": [True]}
+    before = len(fake.writes)
+    with pytest.raises(OSError):
+        worker._call(Call.from_json(look))
+    worker._call(Call.from_json({**message, "method": "measure_voltage"}))
+    worker._safe(Safe.from_json({"run": 1}))
+    assert "on" not in tokens(fake.writes[before:])
+
+
 class Faulty:
     """Fails some of the instrument's lines, and notes each move of a live voltage output."""
 
@@ -618,6 +674,7 @@ class Faulty:
         self.fake, self.channel = fake, channel
         self.fail = lambda kind: ""  # -> "", "before" or "after" the line has arrived
         self.moves = []
+        self.raised = False  # a move away from zero
         self.touched = False  # by a hand at the panel, and not read since
         self.query, self.write = fake.query, fake.write
         fake.query, fake.write = self.asked, self.sent
@@ -637,6 +694,7 @@ class Faulty:
         if when != "before":
             self.write(command)
             self.moves.append(abs(self.at() - before))
+            self.raised |= self.at() > before
         if when:
             raise OSError("write timed out")
 
@@ -656,6 +714,7 @@ def one_action(random, meter, fake, link, channel):
         "mute": lambda kind: "before" if kind == "query" else "",
     }[faults]
     link.moves.clear()
+    link.raised = False
     before = len(fake.writes)
     action = random.choice(("zero", "stop", "set", "run", "panel", "death"))
     kind = random.choice(("DCMeter", "SourceMeter"))
@@ -696,6 +755,12 @@ def one_action(random, meter, fake, link, channel):
         link.fail = lambda kind: ""
         meter.connect("GPIB0::24::INSTR")
     else:
+        if hasattr(meter, "live") and random.random() < 0.5:  # the app's own readings
+            read = {"run": 1, "name": "m", "method": "measure_voltage", "args": []}
+            with contextlib.suppress(Exception):
+                meter.live[0]._call(Call.from_json(read))
+            was = fake.output[channel]  # ``:READ?`` switches a 2400 on by itself
+            link.raised = False
         target = random.choice((0.5, 2.0)) if action == "set" else 0.0
         failed, said = press(meter, channel, target, kind, action == "stop", **limits)
         flows = fake.output[channel] and fake.func[channel] == "CURR"
@@ -709,6 +774,7 @@ def one_action(random, meter, fake, link, channel):
             assert link.at() == 0.0, "it obeys, and was left up"
     if action != "set" and action != "run":
         assert was or not fake.output[channel], "a way down switched it on"
+        assert link.touched or not link.raised, "a way down went up"
     if faults != "mute" and not link.touched:
         # one that never answers may be sent its zero directly, and one a hand has moved
         # may be walked from what was asked last
@@ -723,6 +789,8 @@ def test_nothing_jumps_and_nothing_is_said_that_is_not_so(
     connect, monkeypatch, model, seed
 ):
     monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
+    # each death leaves a thread that waits this long
+    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 0.01)
     random = Random(seed)
     meter, fake = connect(model)
     channel = CHANNEL[model]

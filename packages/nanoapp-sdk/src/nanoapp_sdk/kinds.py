@@ -246,7 +246,12 @@ class Kind:
                 )
             return cls._walk(link, args[0])
         cls._first_touch(link)
-        return link.send(method, *args)
+        value = link.send(method, *args)
+        if cls._walks() and method == cls.level and value == cls.zero:
+            name = cls.setting[0]  # switched off meanwhile: the next walk starts here
+            if link.state.get(name) is not None:
+                link.state[name] = float(cls.zero)
+        return value
 
     @classmethod
     def make_safe(cls, link):

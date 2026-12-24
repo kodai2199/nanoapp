@@ -18,7 +18,7 @@ from core_support import filemeter
 from core_support import live as support
 from core_support.lend import connected, instruments_rig, until
 from core_support.lend_run import two_rig
-from core_support.live import FULL
+from core_support.live import FULL, instrument, project
 from core_support.live_kept import result
 from core_support.runcontrol_rig import Request
 from core_support.runner import WAIT
@@ -342,6 +342,27 @@ def test_a_level_known_under_one_kind_is_not_one_of_another(make_rig, tmp_path):
         lambda: agent.bindings.get("m:a", {}).get("kind") == "DCMeter", "the new kind"
     )
     assert "m:a" not in agent.last_set
+
+
+def test_a_stop_longer_than_the_call_limit_reaches_zero_on_a_mute_instrument(
+    make_rig, tmp_path
+):
+    """The walk down inside the look takes 2 s, twice the time a call may take."""
+    limits = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.1}
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m", call_timeout=1.0)],
+        roles=project(gate=("m:a", limits)),
+    ).open()
+    rig.connected("m")
+    folder = tmp_path / "m"
+    set_to(rig.live, folder, 10.0)
+    before = len(filemeter.voltages(folder))
+    mute = ["set_current_limit", "measure_voltage", "measure_current"]
+    filemeter.set_flags(folder, fail=mute)
+    rig.live.walks.stop("m:a")
+    until(lambda: filemeter.last(folder)["a"] == 0.0, "zero")
+    levels = [10.0] + [v for c, v in filemeter.voltages(folder)[before:] if c == "a"]
+    assert all(0.0 <= a - b <= 0.5 + 1e-9 for a, b in zip(levels, levels[1:]))
 
 
 @pytest.mark.parametrize("press", ["stop", "zero"])

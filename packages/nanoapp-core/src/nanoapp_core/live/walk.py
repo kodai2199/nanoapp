@@ -428,7 +428,10 @@ class Walks(Part):
 
     def call(self, a: _Agent, role: str, method: str, *args: object) -> object:
         reply = self._connections.instruments.ask(
-            a.iname, Call(run=a.run_id, name=role, method=method, args=list(args))
+            a.iname,
+            Call(run=a.run_id, name=role, method=method, args=list(args)),
+            # may walk to zero itself: no time limit while it moves
+            quiet=self._zeroing.call_timeout(a) if method == "_look" else None,
         )
         return reply.get("value") if isinstance(reply, dict) else reply
 

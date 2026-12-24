@@ -101,7 +101,7 @@ class Zeroing(Part):
                 reply = self._connections.instruments.ask(
                     a.iname,
                     Safe(run=a.run_id),
-                    quiet=self._call_timeout(a),
+                    quiet=self.call_timeout(a),
                 )
                 reply = reply if isinstance(reply, dict) else {}
                 results, left = reply.get("results"), dict(reply.get("left") or {})
@@ -180,7 +180,7 @@ class Zeroing(Part):
         self._channels.clear_kept(role)
         return True
 
-    def _call_timeout(self, a: _Agent) -> float:
+    def call_timeout(self, a: _Agent) -> float:
         with self._lock:
             item = self._connections.file.get(a.name)
         return item.call_timeout if item is not None else 30.0

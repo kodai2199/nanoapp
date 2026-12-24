@@ -72,7 +72,6 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._on = {}  # channel -> whether the output is on; absent: ask
         # channel -> the last level asked of a source; 0 once walked back, or read off
         self._level = {}
-        self._lowered = set()  # brought to 0 V unanswered, below what was asked
         # channel -> (mode, whether the run switched the output on, whether putting it back
         # began): what the driver itself did, and all it ever undoes unasked
         self._meter = {}
@@ -152,11 +151,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
             )
         self.check_level(channel, volts)
         last = self._level.get(channel, 0.0)
-        # on the way down nothing is raised: an output found off, or brought lower, stays so
+        # on the way down an output found off stays off
         down = abs(volts) < abs(last) and volts * last >= 0.0
-        if down and volts != 0.0 and channel in self._lowered:
-            self._level[channel] = volts
-            return
         # a level means nothing to a current source
         if channel not in self._volts or (volts != 0.0 and not self._on.get(channel)):
             try:
@@ -179,7 +175,6 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._set_level(channel, volts)
         if volts == 0.0:
             self._level[channel] = 0.0  # walked back: the source's run is over
-        self._lowered.discard(channel)
         if not on and volts != 0.0 and not down:
             # 0 V on an output that is off is the walk back of a run that only measured
             self._output_on(channel)
@@ -209,7 +204,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
             self._level[channel] = 0.0  # a walk starts from here
             return 0.0  # at the terminals, whatever level is programmed
         volts = self._read(channel)[0]
-        self._lowered.discard(channel)
+        if volts == 0.0:
+            self._level[channel] = 0.0  # already there: no walk will say so
         return volts
 
     def measure_current(self, channel):
@@ -345,6 +341,10 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._restored.add(channel)
         return False
 
+    def _last_level(self, channel):
+        """The last level asked of the source, for the SDK's walk down with no answer."""
+        return self._level.get(channel)
+
     def _before_walk(self, channel, walk, zero):
         """The app's worker calls it before a person's Zero, Stop or set reads the level, with
         the channel's steps. The channel is looked at anew: hands may have been on the panel.
@@ -352,19 +352,9 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._walkers[channel] = walk
         self._finish_meter(channel, zero)
         try:
-            try:
-                on, sourcing_current = self._see(channel)
-            except Exception:  # one lost reply is no reason for a jump
-                on, sourcing_current = self._see(channel)
-        except Exception:  # said, never taken for the level it held
-            if zero:  # no ``safe`` follows a Stop: down from the last level asked
-                last = self._level.get(channel, 0.0)
-                if last:
-                    self._lowered.add(channel)
-                    self._walk_to_zero(channel, last)
-                else:
-                    self._set_level(channel, 0.0)
-            raise
+            on, sourcing_current = self._see(channel)
+        except Exception:  # one lost reply is no reason to give up; no answer is said
+            on, sourcing_current = self._see(channel)
         if on and sourcing_current:
             if not zero or self._programmed_current(channel) != 0.0:
                 raise _live(channel)

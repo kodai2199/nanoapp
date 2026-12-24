@@ -637,11 +637,17 @@ def _look(kind, link, zero=False):
     link.state.clear()  # the current limit is sent again
     if held is not None:
         link.state[name] = held
-    if link.has(
-        "_before_walk"
-    ):  # a driver settles what is on the channel, then is read
-        link.send("_before_walk", kind.walker(link), zero)
-    kind._first_touch(link)  # refused: nothing is sent and nothing changes
+    down = zero and "zero" in kind.at_end
+    try:
+        if link.has("_before_walk"):  # a driver settles what is on the channel first
+            link.send("_before_walk", kind.walker(link), zero)
+        kind._first_touch(link)
+    except kinds.LimitError:  # refused: nothing is sent and nothing changes
+        raise
+    except Exception:
+        if down:
+            _bring_down(kind, link)
+        raise
     for _ in range(2):  # one lost reply is no reason to believe the level held
         try:
             value, error = kind.call(link, kind.level), None
@@ -651,13 +657,25 @@ def _look(kind, link, zero=False):
         with contextlib.suppress(kinds.LimitError):
             link.state[name] = level = kinds.usable_level(value)
             return level
-    if zero and held == kind.zero and "zero" in kind.at_end:
-        kind._zero_at_once(link)  # it was there once: no proof that it is there now
+    if down and held == kind.zero:
+        _bring_down(kind, link)  # it was there once: no proof that it is there now
     elif held is not None and not isinstance(held, tuple):
         return held
     if error is not None:
         raise error
     return value  # the core judges what was read
+
+
+def _bring_down(kind, link):
+    """To zero from the level held, on an instrument that does not answer but may obey. The
+    caller says that it did not answer."""
+    with contextlib.suppress(Exception):
+        name = kind.setting[0]
+        if link.state.get(name) is None and link.has("_last_level"):
+            level = link.send("_last_level")  # asked in a run before this one
+            if level is not None:
+                link.state[name] = level
+        kind._to_zero(link)
 
 
 def _complain(message: str, trace: bool = False) -> None:

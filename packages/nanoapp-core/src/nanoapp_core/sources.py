@@ -30,6 +30,7 @@ __all__ = [
     "add_folder",
     "add_git",
     "authors",
+    "entries_to",
     "forget",
     "git_command",
     "hide",
@@ -255,20 +256,61 @@ def remove(
     in_use: Callable[[str], bool] | None = None,
     shipped: Path | None = None,
 ) -> None:
-    """Move a Git plugin's clone to the trash (``trash`` says whether it worked) and drop its record.
+    """Move a plugin of ``<settings>/plugins`` to the trash (``trash`` says whether it worked)
+    and drop its record: a Git clone, or one the user made or put there. Where a link stands
+    there, the link goes and never its target.
 
-    The record decides what is trashed, not ``source``: only a ``git`` record whose folder is
-    inside ``<settings>/plugins`` is a clone of the app's.
+    The record decides what is trashed, not ``source``: a folder added from elsewhere is
+    only ever forgotten.
     """
-    source = _need_git(settings, source, shipped)
+    settings = Path(settings)
+    recorded = _find(read(settings), source.path)
+    if recorded is not None and recorded.kind == "git":
+        source = _need_git(settings, source, shipped)
+        paths = [source.path]
+    else:
+        paths = _own(settings, source.path, recorded, shipped)
     _refuse_in_use(source.path, in_use)
-    if source.path.exists():
-        done, detail = trash(source.path)
-        if not done:
-            raise SourceError(
-                "trash-failed", detail or f"Could not trash {source.path}."
-            )
-    _drop(settings, source)
+    for path in paths:
+        if path.is_junction():  # only the junction itself, whatever a trash would take
+            os.rmdir(path)
+        elif os.path.lexists(path):
+            done, detail = trash(path)
+            if not done:
+                raise SourceError("trash-failed", detail or f"Could not trash {path}.")
+    if recorded is not None:
+        _drop(settings, source)
+
+
+def entries_to(settings: Path, folder: Path) -> list[Path]:
+    """What in ``<settings>/plugins`` leads to ``folder``: the folder itself, or links to it."""
+    here = _resolved(folder)
+    try:
+        inside = list((Path(settings) / "plugins").iterdir())
+    except OSError:
+        return []
+    return [
+        entry
+        for entry in inside
+        if not entry.name.startswith(".") and _resolved(entry) == here
+    ]
+
+
+def _own(
+    settings: Path, path: Path, recorded: Source | None, shipped: Path | None
+) -> list[Path]:
+    """What `remove` takes away for the plugin at ``path`` that is not a Git clone: empty
+    when it is one of the user's plugins folder and already gone from it."""
+    if recorded is not None and recorded.kind == "folder":
+        raise SourceError("not-git", f"{path} was added from a folder; forget it.")
+    if shipped is not None and _is_under(path, shipped):
+        raise SourceError("shipped", f"{path} came with the app; hide it instead.")
+    entries = entries_to(settings, path)
+    # the plugins folder itself, and anything outside it, is never taken
+    if not entries and _resolved(path).parent != _resolved(Path(settings) / "plugins"):
+        code = "not-found" if recorded is None else "shipped"
+        raise SourceError(code, f"{path} is not in the plugins folder.")
+    return entries
 
 
 def forget(

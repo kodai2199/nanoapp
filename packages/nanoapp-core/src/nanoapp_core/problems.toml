@@ -1541,8 +1541,8 @@ en = "This plugin was not added from a folder, so it cannot be forgotten."
 it = "Questo plugin non è stato aggiunto da una cartella, quindi non si può dimenticare."
 
 [trash-failed]
-en = "Its folder could not be moved to the trash, so it stays: {detail}"
-it = "Non si è potuta spostare la sua cartella nel cestino, quindi resta: {detail}"
+en = "Its folder could not be moved to the trash, so it stays ({detail}). Close what holds it and try again, or delete the folder by hand."
+it = "Non si è potuta spostare la sua cartella nel cestino, quindi resta ({detail}). Chiudere ciò che la tiene occupata e riprovare, o eliminare la cartella a mano."
 
 [shipped]
 en = "A plugin that comes with NanoApp cannot be removed. Hide it instead."

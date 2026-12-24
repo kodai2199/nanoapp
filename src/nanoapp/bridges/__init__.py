@@ -247,7 +247,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     plugins.replaced.connect(run.drop_forms)
 
     def listed(action: str, _: str) -> None:  # a change of the list of folders
-        if action in ("addFolder", "forget", "remove"):
+        if action in ("addFolder", "create", "forget", "hide", "remove"):
             authors.look()
 
     plugins.done.connect(listed)

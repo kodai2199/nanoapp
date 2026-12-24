@@ -424,6 +424,11 @@ class RunHub:
                     return found
         return ""
 
+    def opened_plugins(self) -> Collection[Any]:
+        """The plugins the open instruments were made with."""
+        connections = getattr(self._live, "connections", None)
+        return getattr(connections, "plugins", ())
+
     def _instruments(self) -> tuple[Any, ...]:
         """The instruments the live instruments show (none when it cannot say)."""
         live = self._live  # one read: a clean close drops it, also while a job asks

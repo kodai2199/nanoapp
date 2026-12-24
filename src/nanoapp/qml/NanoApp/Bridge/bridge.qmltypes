@@ -955,6 +955,8 @@ Module {
         Property { name: "message"; type: "QVariantMap"; notify: "messageChanged"; index: 2; isReadonly: true }
         Property { name: "prepareProgress"; type: "QVariantMap"; notify: "prepareProgressChanged"; index: 3; isReadonly: true }
         Property { name: "index"; type: "QVariantMap"; notify: "indexChanged"; index: 4; isReadonly: true }
+        Property { name: "examples"; type: "QVariantList"; notify: "examplesChanged"; index: 5; isReadonly: true }
+        Property { name: "creating"; type: "bool"; notify: "creatingChanged"; index: 6; isReadonly: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -969,7 +971,24 @@ Module {
         Signal { name: "messageChanged" }
         Signal { name: "prepareProgressChanged" }
         Signal { name: "indexChanged" }
+        Signal { name: "examplesChanged" }
+        Signal { name: "creatingChanged" }
         Method { name: "refresh" }
+        Method {
+            name: "nameProblem"
+            type: "QVariantMap"
+            Parameter { name: "name"; type: "QString" }
+        }
+        Method {
+            name: "folderFor"
+            type: "QString"
+            Parameter { name: "name"; type: "QString" }
+        }
+        Method {
+            name: "create"
+            Parameter { name: "example"; type: "QString" }
+            Parameter { name: "name"; type: "QString" }
+        }
         Method {
             name: "addFolder"
             Parameter { name: "path"; type: "QString" }

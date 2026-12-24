@@ -28,7 +28,7 @@ una resistenza da 10 MΩ sull’uscita. `pretend_meter.py`, per intero:
 
 Lo si prova prima di modificarlo. Nell’app si attivano gli **Strumenti simulati**{.ui} (è dichiarato
 `simulated=True`), in **Strumenti**{.ui} si preme **Aggiungi strumento**{.ui} e si sceglie **My meter**. Un’app già
-aperta elenca un driver nuovo dopo **Aggiorna**{.ui} in quella schermata. Dal terminale, si va nella cartella
+aperta elenca un driver nuovo dopo **Aggiorna**{.ui} sulla riga del plugin in **Impostazioni**{.ui}. Dal terminale, si va nella cartella
 stampata da `nanoapp new`, si salva questo come `meter.toml` e si esegue su di esso la curva IV del
 [primo esperimento](first-experiment.md#sync-run):
 

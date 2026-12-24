@@ -59,8 +59,7 @@ Ciò che un plugin offre è elencato in `entries`, dentro `pyproject.toml`, e og
 - Un’**analisi**, una funzione che legge misure concluse e restituisce una figura o un fit ([analisi](analysis.md)).
 
 Un esperimento non nomina mai uno strumento: dichiara invece dei **ruoli**, ognuno di un certo **tipo** (ad esempio
-`SourceMeter`). Il driver, dal canto suo, indica di quali tipi è ciascun canale del suo strumento. Nella schermata
-**Strumenti**{.ui} l’utente assegna a ogni ruolo un canale del tipo giusto, e così lo stesso esperimento
+`SourceMeter`). Il driver, dal canto suo, indica di quali tipi è ciascun canale del suo strumento. nel modulo dell’esperimento l’utente assegna a ogni ruolo un canale del tipo giusto, e così lo stesso esperimento
 funziona su qualunque strumento abbia i canali adatti (si veda [Ruoli](roles.md)).
 
 ```mermaid

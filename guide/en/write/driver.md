@@ -28,7 +28,7 @@ and the instrument behind it, with a 10 MΩ resistor on the output. `pretend_met
 
 Try it before you change it. In the app, turn on **Simulated instruments**{.ui} (it is declared
 `simulated=True`), press **Add instrument**{.ui} on **Instruments**{.ui} and choose **My meter**. An open
-app lists a new driver after **Refresh**{.ui} on that screen. From a terminal, go to the folder that
+app lists a new driver after **Refresh**{.ui} on the plugin's row in **Settings**{.ui}. From a terminal, go to the folder that
 `nanoapp new` printed, save this as `meter.toml` and run the IV curve of
 [your first experiment](first-experiment.md#sync-run) on it:
 

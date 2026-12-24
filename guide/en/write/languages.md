@@ -70,5 +70,6 @@ The line gives the plugin's `pyproject.toml`, the entry, the file and line in yo
 `check` prints the same line without `error:` and exits 1; `testing.check_plugin()` fails and lists it. An empty name,
 a text that is not a string and an empty language code are refused too, each naming its field.
 
-After changing `strings.toml` run `sync`: the texts are part of the manifest and the app reads the manifest. `check`
+After changing `strings.toml`, close NanoApp and open it again. The texts are part of the manifest: run `sync`
+before you share the plugin, before `nanoapp run` and before its tests. `check`
 fails until you do.

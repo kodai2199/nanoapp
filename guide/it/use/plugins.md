@@ -62,6 +62,7 @@ indica meno di tre, i sistemi per cui è fatto.
 | SDK troppo vecchio | La riga mostra le due righe da mettere in `pyproject.toml`. | Incollarle, poi **Prepara di nuovo**{.ui}. |
 | Troppo grande | Più di 2.000 file e cartelle, o 20 MB. | Spostare i dati fuori dalla cartella, o darli all’esperimento come file, poi **Prepara di nuovo**{.ui}. |
 | **Non fatto per Linux** (o **Windows**, **macOS**) | Il plugin dichiara di essere fatto per altri sistemi. Resta nell’elenco, ma su questo computer potrebbe non funzionare. | |
+| **Non generato**{.ui} | Un plugin da Git il cui manifesto non ha qualcosa che il codice dichiara. | Il suo autore esegue `python -m nanoapp_sdk sync`. |
 | **Ignorato: stesso nome di un altro**{.ui} | Un’altra cartella fornisce già un plugin con questo nome; la riga sotto il nome la indica. | |
 | **Non utilizzabile**{.ui} | Un altro problema, che la riga sotto il nome spiega. | |
 
@@ -76,7 +77,7 @@ Quando per un plugin è uscito un aggiornamento, compaiono **aggiornamento: v0.3
 Premere **Nuovo plugin…**. Si sceglie uno dei tre esempi (un esperimento, un driver di strumento, un’analisi), si scrive un
 nome e si preme **Crea**{.ui}. NanoApp crea una cartella nella cartella dei plugin e la prepara; la riga mostra
 **Preparazione…**{.ui}, poi **Pronto**{.ui}. **Mostra cartella**{.ui} la apre. Un driver creato mentre gli strumenti sono
-aperti compare dopo **Aggiorna**{.ui} in **Strumenti**{.ui}. Si veda [Scrivere un plugin](../write/index.md).
+aperti compare dopo **Aggiorna**{.ui} sulla sua riga. Si veda [Scrivere un plugin](../write/index.md).
 
 ## Aggiungere da una cartella {#add-folder}
 

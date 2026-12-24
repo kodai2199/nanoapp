@@ -58,8 +58,8 @@ flowchart LR
 - An **analysis**: a function that reads finished runs and returns a figure or a fit ([analyses](analysis.md)).
 
 An experiment never names an instrument. It declares **roles**, each of a **kind** such as
-`SourceMeter`. A driver says which kinds each channel of its instrument plays. On the **Instruments**{.ui}
-screen the user gives each role a channel that plays its kind, so one experiment runs on any
+`SourceMeter`. A driver says which kinds each channel of its instrument plays. In the experiment's form
+the user gives each role a channel that plays its kind, so one experiment runs on any
 instrument with the right channels ([roles](roles.md)).
 
 ```mermaid

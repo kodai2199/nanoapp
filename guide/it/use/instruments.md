@@ -141,7 +141,8 @@ scheda. Si veda [Uno strumento non risponde](problems.md#instruments-instruments
 
 ## Aggiornare gli strumenti {#refresh}
 
-**Aggiorna**{.ui} chiude gli strumenti e li riapre, ed elenca i driver installati da quando erano stati aperti. Non rilegge
+Un driver installato mentre gli strumenti sono aperti offre **Aggiorna**{.ui} sulla riga del suo plugin in
+**Impostazioni**{.ui}, **Plugin**{.ui}. Il pulsante chiude gli strumenti e li riapre, ed elenca i driver installati da quando erano stati aperti. Non rilegge
 il codice di alcun plugin: dopo aver modificato un driver si chiude NanoApp e la si riapre.
 
 Prima porta ogni uscita a 0 V, chiedendo come sempre se una è accesa. Se un’uscita non si riesce a portare a zero, gli

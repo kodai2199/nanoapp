@@ -59,6 +59,7 @@ for its state. The line gives the source, then the version, and the systems when
 | SDK too old | The row shows the two lines to put in `pyproject.toml`. | Paste them in, then **Prepare again**{.ui}. |
 | Too big | More than 2,000 files and folders, or 20 MB. | Move the data out of the folder, or give it to the experiment as a file, then **Prepare again**{.ui}. |
 | **Not made for Linux** (or **Windows**, **macOS**) | The plugin says it was made for other systems. It stays in the list and may not work here. | |
+| **Not generated**{.ui} | A plugin from Git whose manifest lacks something its code declares. | Its author runs `python -m nanoapp_sdk sync`. |
 | **Ignored: same name as another**{.ui} | Another folder already provides a plugin of this name; the line under the row names it. | |
 | **Cannot be used**{.ui} | Another problem; the line under the row says it. | |
 
@@ -72,7 +73,7 @@ A plugin with an update out shows **update: v0.3.0** (its newest tag) and an **U
 Press **New plugin…**. Choose one of the three examples (an experiment, an instrument driver, an analysis), type a name and press
 **Create**{.ui}. NanoApp makes a folder in your plugins folder and prepares it; its row says **Preparing…**{.ui}, then
 **Ready**{.ui}. **Show folder**{.ui} opens it. A driver made while the instruments are open is listed after **Refresh**{.ui} on
-**Instruments**{.ui}. See [Writing a plugin](../write/index.md).
+its row. See [Writing a plugin](../write/index.md).
 
 ## Add from a folder {#add-folder}
 

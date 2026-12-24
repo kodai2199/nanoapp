@@ -27,8 +27,9 @@ The folder is your plugin:
    **On**{.ui}.
 2. On **Instruments**{.ui}, press **Add instrument**{.ui}, choose the simulated source meter (`SIM::1`) and add it.
    With a real source meter, add that instead.
-3. Its channel `c` is a diode. Set the limits of that channel: a current limit of `0.01` A. Without one
-   the meter holds the current at 1 µA and the curve turns flat ([Set the safety limits](../use/instruments.md#limits)).
+3. Its channel `c` is a diode. Set its limits: **Maximum voltage**{.ui} `5`, **Largest jump**{.ui} `0.5`,
+   **Wait between steps**{.ui} `0.05`, **Current limit (compliance)**{.ui} `0.01`; then press **Confirm limits**{.ui}.
+   At the default 1 µA the curve would turn flat ([Set the safety limits](../use/instruments.md#limits)).
 4. On **Experiments**{.ui}, open **Diode test**, give `smu` the channel `c` and press **Start**{.ui}.
 
 ## Change it, reopen, start again {#edit}
@@ -220,6 +221,9 @@ Run the tests too:
 ```sh
 uv run pytest
 ```
+
+The tests in `test_iv_curve.py` describe the example as it was made. After you change a column, a parameter or a
+name, change the tests that use it, or delete them; otherwise they fail.
 
 ### A plugin in another folder {#elsewhere}
 

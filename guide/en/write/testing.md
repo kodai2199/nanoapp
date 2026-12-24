@@ -95,8 +95,8 @@ When one of your functions returns something unusable, `testing.FormError` names
 
 ## Check the manifest in CI {#check}
 
-The app reads the manifest, which `sync` generates from your code. When they differ, the form shows what the
-code no longer does. Two checks catch it:
+`sync` generates the manifest in `pyproject.toml` from your code. The app makes its own for your plugins, but
+a plugin shared with Git, `nanoapp run` and the tests read the one in the folder. Two checks say it is current:
 
 - The test `testing.check_plugin()`, which every plugin carries. It fails when the generated part is missing
   or stale and says to run `python -m nanoapp_sdk sync`.
@@ -112,7 +112,7 @@ uv run python -m nanoapp_sdk check
 uv run pytest
 ```
 
-`--locked` fails when `uv.lock` is out of date, as the app would when it prepares the plugin.
+`--locked` fails when `uv.lock` is out of date: commit it up to date.
 
 ## The SDK command {#command}
 
@@ -134,8 +134,9 @@ environment). A problem it cannot get past prints one line starting `error:`, no
 - `--runs FOLDER ...` runs an analysis on stored runs (a folder holds `run.json` and `points.csv`).
   `--field FOLDER NAME=VALUE` gives the sample field (`remember="sample"`) of one of those folders; repeat it.
 
-Ctrl+C is Stop. Exit code 0 when done, 1 on failure, 130 when stopped. `run` never uses your own driver: to
-try one, call `testing.start` from a test or script. Analyses: [Writing an analysis](analysis.md#test).
+Ctrl+C is Stop. Exit code 0 when done, 1 on failure, 130 when stopped. This command never uses your own
+driver: to run on it, use `nanoapp run` with an instruments file ([A driver](driver.md#start)), or call
+`testing.start` from a test. Analyses: [Writing an analysis](analysis.md#test).
 
 ## Where the SDK comes from {#sdk-checkout}
 

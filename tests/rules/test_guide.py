@@ -245,7 +245,7 @@ def test_the_sample_has_one_copy() -> None:
 
 # M10 R27
 
-AUTHOR_PAGES = ("index", "first-experiment", "driver", "analysis")
+AUTHOR_PAGES = ("index", "first-experiment", "driver", "analysis", "testing")
 NEW_PLUGIN = {"en": "New plugin…", "it": "Nuovo plugin…"}
 FENCES = re.compile(r'^```(\w+)(?: title="([^"]+)")?\n(.*?)^```$', re.S | re.M)
 NANOAPP = "import sys; from nanoapp.app import main; sys.exit(main())"

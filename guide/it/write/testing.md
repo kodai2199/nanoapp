@@ -103,8 +103,8 @@ I ruoli si collegano come per `testing.start`, con in più, come terzo elemento,
 
 ## Controllare il manifest in CI {#check}
 
-L’app legge il manifest, che `sync` genera dal codice del plugin. Se i due non coincidono più, il modulo descrive
-ciò che il codice ormai non fa più. Due controlli se ne accorgono:
+`sync` genera il manifest in `pyproject.toml` dal codice. L’app ne crea uno proprio per i plugin dell’autore, ma un
+plugin condiviso con Git, `nanoapp run` e i test leggono quello nella cartella. Due controlli dicono se è aggiornato:
 
 - il test `testing.check_plugin()`, presente in ogni plugin, che fallisce se la parte generata manca o non è
   aggiornata e suggerisce di eseguire `python -m nanoapp_sdk sync`;
@@ -120,8 +120,7 @@ uv run python -m nanoapp_sdk check
 uv run pytest
 ```
 
-Con `--locked` il comando fallisce se `uv.lock` non è aggiornato, proprio come farebbe l’app quando prepara il
-plugin.
+Con `--locked` il comando fallisce se `uv.lock` non è aggiornato: va salvato nel repository aggiornato.
 
 ## Il comando dell’SDK {#command}
 
@@ -148,8 +147,9 @@ esperimento. `run` accetta queste opzioni:
   cartelle.
 
 Ctrl+C equivale a Ferma. Il codice di uscita è 0 se la misura arriva in fondo, 1 se fallisce e 130 se viene fermata.
-`run` non usa mai un driver scritto dall’autore del plugin: per provarne uno si chiama `testing.start` da un test o da
-uno script. Per le analisi si veda [Scrivere un’analisi](analysis.md#test).
+Questo comando non usa mai il proprio
+driver: per eseguire su di esso si usa `nanoapp run` con un file degli strumenti ([Scrivere un driver](driver.md#start)),
+oppure si chiama `testing.start` da un test. Per le analisi si veda [Scrivere un’analisi](analysis.md#test).
 
 ## Da dove viene l’SDK {#sdk-checkout}
 

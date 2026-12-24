@@ -27,8 +27,9 @@ La cartella è il proprio plugin:
    **Attivo**{.ui}.
 2. In **Strumenti**{.ui} si preme **Aggiungi strumento**{.ui}, si sceglie il source meter simulato (`SIM::1`) e lo
    si aggiunge. Con un source meter vero si aggiunge quello.
-3. Il suo canale `c` è un diodo. Se ne impostano i limiti: un limite di corrente di `0.01` A. Senza, lo strumento
-   tiene la corrente a 1 µA e la curva si appiattisce ([Impostare i limiti di sicurezza](../use/instruments.md#limits)).
+3. Il suo canale `c` è un diodo. Se ne impostano i limiti: **Tensione massima**{.ui} `5`, **Salto massimo**{.ui} `0.5`,
+   **Attesa tra i passi**{.ui} `0.05`, **Limite di corrente (compliance)**{.ui} `0.01`; poi si preme **Conferma i limiti**{.ui}.
+   Con il valore predefinito di 1 µA la curva si appiattirebbe ([Impostare i limiti di sicurezza](../use/instruments.md#limits)).
 4. In **Esperimenti**{.ui} si apre **Diode test**, si assegna a `smu` il canale `c` e si preme **Avvia**{.ui}.
 
 ## Modificare, riaprire, riavviare {#edit}
@@ -215,6 +216,9 @@ Si eseguono anche i test:
 ```sh
 uv run pytest
 ```
+
+I test in `test_iv_curve.py` descrivono l’esempio com’era appena creato. Dopo aver cambiato una colonna, un
+parametro o un nome, si modificano i test che li usano, oppure si eliminano; altrimenti falliscono.
 
 ### Un plugin in un’altra cartella {#elsewhere}
 

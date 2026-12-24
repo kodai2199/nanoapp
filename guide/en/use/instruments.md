@@ -130,7 +130,8 @@ reason is one step away: rest the pointer on the line, or open the card's menu. 
 
 ## Refresh the instruments {#refresh}
 
-**Refresh**{.ui} closes the instruments and opens them again, and lists the drivers installed since they were opened. It reads
+A driver installed while the instruments are open offers **Refresh**{.ui} on its plugin's row in **Settings**{.ui},
+**Plugins**{.ui}. It closes the instruments and opens them again, and lists the drivers installed since they were opened. It reads
 no plugin's code again: after you edit a driver, close NanoApp and open it again.
 
 It first brings every output to 0 V, asking as usual if one is on. If an output cannot be brought to zero, the instruments stay

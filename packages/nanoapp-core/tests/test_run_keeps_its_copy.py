@@ -1,7 +1,6 @@
 """A run keeps the copy the form showed (M10 R15, R18, R20, R23): real uv, offline, real
 workers, a file source meter; every wait is for an event."""
 
-import csv
 import dataclasses
 import json
 import shutil
@@ -16,6 +15,7 @@ from nanoapp_core.reading import read
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import RunSettings, SaveTo
 from nanoapp_core.runqueue import RunQueue
+from nanoapp_core.table import read_points
 
 from core_support import live as support
 from core_support.copies import fresh, write  # noqa: F401
@@ -155,10 +155,9 @@ def record(result) -> dict:
 
 
 def row(result) -> tuple[float, float]:
-    (path,) = result.folder.glob("*.csv")
-    with open(path, encoding="utf-8", newline="") as file:
-        (found,) = csv.DictReader(line for line in file if not line.startswith("#"))
-    x, dep = (float(v) for k, v in found.items() if k.split()[0] in ("x", "dep"))
+    ((x, dep),) = zip(
+        *(read_points(result.folder).to_pydict()[n] for n in ("x", "dep"))
+    )
     return x, dep
 
 
@@ -224,7 +223,7 @@ def test_no_look_in_the_folders_once_requested(app, bench, tmp_path, monkeypatch
     assert b.rc.confirm(asked).lines == ("first",)
     assert b.rc.plan(asked).error is None
     assert b.rc.spec(REF, asked.copy).name == "Demo first"
-    assert "Demo first" in b.rc.folder_name(asked)
+    assert "demo-first" in b.rc.folder_name(asked)
     queue = RunQueue(b.rc, keep_awake=FakeAwake([]))
     try:
         entry = queue.add(asked)

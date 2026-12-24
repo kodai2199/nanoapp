@@ -174,7 +174,8 @@ class RunQueue:
     ) -> None:
         self._control = control
         self._on_change = on_change
-        self._specs: dict[str, tuple[str, tuple[Mapping, ...], tuple[str, ...]]] = {}
+        # by experiment and copy
+        self._specs: dict[tuple, tuple[str, tuple[Mapping, ...], tuple[str, ...]]] = {}
         self._series_ids: set[str] = set()  # the ids this queue gave, one per series
         self._settling: Problem | None = None  # a step waits for the temperature
         self._wake = threading.Event()  # a Stop, a clear or a close ends that wait now
@@ -254,7 +255,7 @@ class RunQueue:
     ) -> tuple[ParamSpec | None, Problem | None]:
         """`(spec, problem)` of the numeric field `parameter` of `request`, which a series
         steps: the problems `series_values` reports before it reads the values."""
-        found = self._spec_of(request.experiment)
+        found = self._spec_of(request)
         if found is None:
             return None, Problem(
                 "unknown-experiment", {"experiment": request.experiment}
@@ -323,7 +324,7 @@ class RunQueue:
         waiting run."""
         shared: list[str] | None = None
         for item in self._selected(ids):
-            found = self._spec_of(item.request.experiment)
+            found = self._spec_of(item.request)
             names = [
                 p.name
                 for p in (found[1] if found else ())
@@ -357,7 +358,7 @@ class RunQueue:
 
     def sets_temperature(self, request: Request, parameter: str) -> bool:
         """Whether a series of `request` over `parameter` sets the instruments' temperature."""
-        found = self._spec_of(request.experiment)
+        found = self._spec_of(request)
         return found is not None and self._over_temperature(found[1], parameter)
 
     def _over_temperature(self, parameters, parameter: str) -> bool:
@@ -487,7 +488,7 @@ class RunQueue:
                 unknown,
                 problems,
             )
-        self._spec_of(request.experiment, fresh=fresh)
+        self._spec_of(request, fresh=fresh)
 
     def _confirm(self, request: Request) -> tuple:
         """The lines `RunControl.confirm` gives for `request`, asked once; () without asking
@@ -500,8 +501,7 @@ class RunQueue:
         ask = getattr(self._control, "confirm", None)
         if ask is None:
             return ()
-        look = getattr(self._control, "spec", lambda ref: None)
-        spec = look(request.experiment)
+        spec = self._block(request)
         if spec is not None and not spec.confirm:
             return ()
         try:
@@ -551,8 +551,7 @@ class RunQueue:
         setting is unknown, the pick is not made, or its `when` does not hold in the request as
         it stands."""
         role, index, setting = _SETTING.match(target).groups()
-        look = getattr(self._control, "spec", lambda ref: None)
-        found = look(request.experiment)
+        found = self._block(request)
         decl = None
         if found is not None:
             decl = next((r for r in found.roles if r.name == role), None)
@@ -897,33 +896,52 @@ class RunQueue:
     def _entry(self, item: Item, before: Request | None) -> QueueEntry:
         if item.kind == "hold":
             return QueueEntry(item.id, None, "", (), "hold")
-        title, parameters, in_name = self._specs.get(item.ref, (item.ref, (), ()))
+        title, parameters, in_name = self._specs.get(
+            (item.ref, item.request.copy), (item.ref, (), ())
+        )
         return QueueEntry(
             item.id,
             item.request,
             title,
-            _differs(parameters, in_name, item.request, before, self._decls(item.ref)),
+            _differs(
+                parameters, in_name, item.request, before, self._decls(item.request)
+            ),
             confirmation=item.request.confirmation,
         )
 
-    def _decls(self, ref: str) -> dict:
-        """The experiment's roles by name (for the units of settings); {} when unknown."""
+    def _block(self, request: Request):
+        """The manifest block of the experiment `request` asks for, in its copy; None when
+        unknown or the control has none."""
         look = getattr(self._control, "spec", None)
+        if look is None:
+            return None
+        if request.copy is None:
+            return look(request.experiment)
+        return look(request.experiment, request.copy)
+
+    def _decls(self, request: Request) -> dict:
+        """The experiment's roles by name (for the units of settings); {} when unknown."""
         try:
-            found = look(ref) if look is not None else None
+            found = self._block(request)
             return {r.name: r for r in found.roles} if found else {}
         except Exception:
             return {}
 
-    def _spec_of(self, ref: str, *, fresh: bool = False):
-        """`(title, parameters, in_name)` of an experiment, from the control's offers
-        (looked at once per add, not on every view)."""
-        if fresh or ref not in self._specs:
-            for offer in self._control.offers():
-                if offer.ref == ref and offer.problem is None:
-                    self._specs[ref] = (offer.name, offer.parameters, offer.in_name)
-                    break
-        return self._specs.get(ref)
+    def _spec_of(self, request: Request, *, fresh: bool = False):
+        """`(title, parameters, in_name)` of an experiment, of the request's copy or else
+        from the control's offers (looked at once per add, not on every view)."""
+        key = (request.experiment, request.copy)
+        if fresh or key not in self._specs:
+            if request.copy is not None:
+                spec = self._block(request)
+                if spec is not None:
+                    self._specs[key] = (spec.name, spec.parameters, spec.in_name)
+            else:
+                for offer in self._control.offers():
+                    if offer.ref == request.experiment and offer.problem is None:
+                        self._specs[key] = (offer.name, offer.parameters, offer.in_name)
+                        break
+        return self._specs.get(key)
 
     def _changed(self) -> None:
         if self._on_change is None:

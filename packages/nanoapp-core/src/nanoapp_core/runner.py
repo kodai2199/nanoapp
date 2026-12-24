@@ -506,13 +506,16 @@ class Runner:
         worker_factory: Callable[..., WorkerProcess] | None = None,  # a seam for tests
         actor: Actor | None = None,
         steps: Sequence[str] | None = None,
+        found: Sequence[Plugin] | None = None,  # instead of looking in the folders
     ) -> None:
         if steps is not None and actor is None:
             raise ValueError("steps need an actor to share")
         self._instrument_set = instrument_set
         self._settings = settings
         self._on_event = on_event
-        self.plugins: list[Plugin] = plugins.find(plugin_folders)
+        self.plugins: list[Plugin] = (
+            plugins.find(plugin_folders) if found is None else list(found)
+        )
         self._worker_factory = worker_factory or WorkerProcess
         self._to_close = [True]  # the instruments are let go of once
         self._resources_closed = threading.Event()
@@ -1432,6 +1435,7 @@ class Runner:
                     "name": name,
                     "plugin": driver.plugin,
                     "version": self._plugin(driver.plugin).version,
+                    **_code_of(self._plugin(driver.plugin)),
                     "sdk": None,
                     "address": instrument.address,
                     "identity": None,
@@ -1460,6 +1464,7 @@ class Runner:
                 "kind": entry.kind,
                 "plugin": entry.plugin,
                 "version": plugin.version,
+                **_code_of(plugin),
                 "entry": entry.ref,
                 "name": entry.name,
                 "sdk": None,
@@ -2649,6 +2654,11 @@ def _input_name(name: str, taken: set[str]) -> str:
         found = f"{stem} ({number}){suffix}"
     taken.add(found.lower())
     return found
+
+
+def _code_of(plugin: Plugin) -> dict[str, str]:
+    """An author edits many times under one version: the record names the copy too."""
+    return {"code": plugin.code} if plugin.code else {}
 
 
 def _core_version() -> str:

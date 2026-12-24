@@ -38,7 +38,8 @@ ColumnLayout {
     function newPlugin(): void {
         root.made = null
         root.notice = ""
-        newDialog.open()
+        newDialog.active = true
+        (newDialog.item as SettingsNewPluginDialog).open()
     }
 
     function holdsFocus(item: var): bool {
@@ -49,7 +50,8 @@ ColumnLayout {
     function askRemove(path: string): void {
         root.heldIndex = Plugins.items.findIndex(p => p.path === path)
         root.heldPath = path
-        removeDialog.open()
+        removeDialog.active = true
+        (removeDialog.item as AppConfirmDialog).open()
     }
 
     // The focus on the held plugin's row; gone, on the row in its place; none left, on "New plugin…".
@@ -332,41 +334,51 @@ ColumnLayout {
         onTriggered: itemId => root.choose(itemId, root.menuItem)
     }
 
-    SettingsNewPluginDialog {
+    // The two dialogs of this page's plugins are made when first asked for: made with the sheet, their
+    // window bindings crash Qt 6 while another popup opens (M10, review of part L).
+    Loader {
         id: newDialog
-        onCreated: (path, name, driver) => {
-            root.made = { name: name, path: path, driver: driver }
-            root.heldPath = path
+        active: false
+        visible: false
+        sourceComponent: SettingsNewPluginDialog {
+            onCreated: (path, name, driver) => {
+                root.made = { name: name, path: path, driver: driver }
+                root.heldPath = path
+            }
+            // after the dialog gave the focus back to what opened it
+            onClosed: if (root.made !== null)
+                root.restorePlace()
         }
-        // after the dialog gave the focus back to what opened it
-        onClosed: if (root.made !== null)
-            root.restorePlace()
     }
 
-    AppConfirmDialog {
+    Loader {
         id: removeDialog
-        objectName: "removePluginDialog"
-        title: qsTr("Remove plugin")
-        message: {
-            if (root.removing.path === undefined)
-                return ""
-            const name = SettingsWords.pluginLabel(root.removing)
-            return root.removing.link
-                ? qsTr("Remove “%1”? Its link in your plugins folder goes. The folder it leads to, with your code, stays.").arg(name)
-                : qsTr("Remove “%1”? Its folder, with your code, goes to the trash.").arg(name)
-        }
-        cancelText: qsTr("Cancel")
-        confirmText: qsTr("Remove")
-        danger: true
-        onConfirmed: root.run(() => Plugins.remove(root.removing.path))
-        // after the dialog gave the focus back to what opened it, if that is still there
-        onClosed: {
-            const row = repeater.itemAt(root.heldIndex)
-            if (row === null || !root.holdsFocus(row))
-                root.restorePlace()
-            // a refusal said at the top of the page is brought into sight
-            if (pluginsMessage.visible)
-                Qt.callLater(root.revealAsked, pluginsMessage)
+        active: false
+        visible: false
+        sourceComponent: AppConfirmDialog {
+            objectName: "removePluginDialog"
+            title: qsTr("Remove plugin")
+            message: {
+                if (root.removing.path === undefined)
+                    return ""
+                const name = SettingsWords.pluginLabel(root.removing)
+                return root.removing.link
+                    ? qsTr("Remove “%1”? Its link in your plugins folder goes. The folder it leads to, with your code, stays.").arg(name)
+                    : qsTr("Remove “%1”? Its folder, with your code, goes to the trash.").arg(name)
+            }
+            cancelText: qsTr("Cancel")
+            confirmText: qsTr("Remove")
+            danger: true
+            onConfirmed: root.run(() => Plugins.remove(root.removing.path))
+            // after the dialog gave the focus back to what opened it, if that is still there
+            onClosed: {
+                const row = repeater.itemAt(root.heldIndex)
+                if (row === null || !root.holdsFocus(row))
+                    root.restorePlace()
+                // a refusal said at the top of the page is brought into sight
+                if (pluginsMessage.visible)
+                    Qt.callLater(root.revealAsked, pluginsMessage)
+            }
         }
     }
 

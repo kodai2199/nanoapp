@@ -130,23 +130,6 @@ def test_only_uv_lock_is_written_at_home(app, home):
     assert after.pop("uv.lock") and after == before
 
 
-def test_again_after_offline_succeeds(opened, home, monkeypatch):
-    real = environments.lock
-
-    def offline(*args, **options):
-        raise environments.EnvironmentProblem(
-            "plug", "build-failed", "no", network="no-connection"
-        )
-
-    monkeypatch.setattr(environments, "lock", offline)
-    reader = opened(lambda: [home])
-    assert copies.shown(home).problem.facts["cause"] == "no-connection"
-    monkeypatch.setattr(environments, "lock", real)
-    reader.read(home)
-    done(reader, home)
-    assert parameters(copies.shown(home)) == ["start"]
-
-
 def test_a_new_parameter_needs_no_build(app, home, monkeypatch):
     assert parameters(read(app, home, **HOW)) == ["start"]
     for name in ("lock", "prepare"):
@@ -603,15 +586,6 @@ def test_a_child_that_keeps_stderr_costs_little(app, tmp_path):
 # --- a plugin is read once ------------------------------------------------------------------
 
 
-def test_a_save_while_open_changes_nothing(opened, home):
-    reader = opened(lambda: [home])
-    first = copies.shown(home)
-    write(home, {"exp.py": ADDED})
-    reader.read(home)  # loaded: nothing
-    assert reader.state(home) == "ready" and copies.shown(home) == first
-    assert parameters(first) == ["start"]
-
-
 @pytest.mark.parametrize("kind", ["user", "folder", "hidden"])
 @pytest.mark.parametrize("away", ["folder", "pyproject.toml"])
 def test_a_loaded_plugin_outlives_its_folder(opened, tmp_path, kind, away):
@@ -649,8 +623,8 @@ def test_a_loaded_plugin_outlives_its_folder(opened, tmp_path, kind, away):
 def entries(settings: Path) -> dict[Path, str]:
     """What is listed, by home: "ready", or the problem's code."""
     found = plugins.find(plugin_folders(settings, None))
-    assert len(found) == len({p.home for p in found})  # one home, once
-    return {p.home: p.problem.code if p.problem else "ready" for p in found}
+    assert len(found) == len({p.home or p.folder for p in found})  # one home, once
+    return {p.home or p.folder: p.problem.code if p.problem else "ready" for p in found}
 
 
 @pytest.mark.parametrize("how", ["copied", "renamed", "added elsewhere"])

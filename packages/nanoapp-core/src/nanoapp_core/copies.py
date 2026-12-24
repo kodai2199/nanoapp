@@ -166,10 +166,6 @@ def _files(home: Path) -> Iterator[tuple[str, Path, os.stat_result | None]]:
             yield name, path, info
 
 
-def _executable(info: os.stat_result) -> int:
-    return info.st_mode & 0o111
-
-
 def _read(path: Path, limit: int) -> bytes:
     with open(path, "rb") as file:
         return file.read(limit)
@@ -235,10 +231,10 @@ class Copies:
                 if left < 0:
                     raise _too_big()
                 (target / name).write_bytes(data)
-                if _executable(info):
+                if executable := info.st_mode & 0o111:
                     mark = b"x"
                     mode = (target / name).stat().st_mode
-                    (target / name).chmod(mode | _executable(info))
+                    (target / name).chmod(mode | executable)
             encoded = name.encode("utf-8", "surrogateescape")
             head = b"%d:%s%s%d:" % (len(encoded), encoded, mark, len(data))
             digest.update(head + data)
@@ -296,26 +292,23 @@ class Copies:
             found = re.fullmatch(r"(.+)-[0-9a-f]{16}(\..*\.old)?", folder.name)
             if not found or not folder.is_dir():
                 continue
-            if not found[2]:
-                if folder.name in wanted or found[1] in unreadable:
-                    continue
-                folder = self._take_env(folder)
-            if folder is not None:
-                doomed.append(folder)
+            if found[2]:
+                doomed.append(folder)  # moved aside before, not deleted
+                continue
+            if folder.name in wanted or found[1] in unreadable:
+                continue
+            try:
+                fd = lock_file(folder.with_name(folder.name + ".lock"))
+            except OSError:
+                continue
+            if fd is None:
+                continue  # being built, by a uv that outlived its app
+            try:
+                if moved := _move_aside(folder):
+                    doomed.append(moved)
+            finally:
+                unlock(fd)
         return doomed
-
-    def _take_env(self, env: Path) -> Path | None:
-        """Move `env` aside unless it is being built (a uv that outlived its app)."""
-        try:
-            fd = lock_file(env.with_name(env.name + ".lock"))
-        except OSError:
-            return None
-        if fd is None:
-            return None  # being built
-        try:
-            return _move_aside(env)
-        finally:
-            unlock(fd)
 
     def close(self) -> None:
         """Delete this app's copies. Call once its workers have ended."""

@@ -190,10 +190,12 @@ def test_one_installed_during_the_tidying_is_read(
     (tmp_path / "elsewhere").mkdir()
     far = created("iv-curve", "Far", tmp_path / "elsewhere")
     app.start()
-    app.open_project()
-    app.made.plugins.addFolder(str(far))
-    assert app.made.authors.state(str(far)) == "reading" and order == []
-    gate.set()
+    try:
+        app.open_project()
+        app.made.plugins.addFolder(str(far))
+        assert app.made.authors.state(str(far)) == "reading" and order == []
+    finally:
+        gate.set()  # a failure must not leave the close waiting
     app.offer("far", ready)
     assert order[:2] == ["moved aside", "reading"]
 

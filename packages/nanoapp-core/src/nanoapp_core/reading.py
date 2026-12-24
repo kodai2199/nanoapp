@@ -48,14 +48,6 @@ def _project(folder: Path) -> dict:
         raise ValueError(f"not UTF-8 (at line {line})") from None
 
 
-def _declared(folder: Path) -> list[dict]:
-    try:
-        blocks = _project(folder)["tool"]["nanoapp"]["declared"]
-        return [block for block in blocks if isinstance(block, dict)]
-    except OSError, ValueError, KeyError, TypeError:
-        return []
-
-
 # --- the one place that runs the plugin's code ----------------------------------------------
 
 
@@ -206,7 +198,12 @@ def _refuse_copy_path(copy: Copy) -> Problem | None:
             return next(filter(None, (find(one, name) for one in value)), None)
         return None
 
-    for block in _declared(copy.folder):
+    try:
+        blocks = _project(copy.folder)["tool"]["nanoapp"]["declared"]
+        blocks = [block for block in blocks if isinstance(block, dict)]
+    except OSError, ValueError, KeyError, TypeError:
+        return None
+    for block in blocks:
         name = find(block, str(block.get("entry", "")))
         if name is not None:
             return Problem("copy-path", {"name": author_text(name, copy)})
@@ -215,7 +212,9 @@ def _refuse_copy_path(copy: Copy) -> Problem | None:
 
 def _take(copies: Copies, home: Path) -> Copy:
     try:
-        return copies.take(home)
+        copy = copies.take(home)
+        (copy.folder / "pyproject.toml").stat()  # gone at this instant: a save
+        return copy
     except OSError as error:  # the folder's trouble, not the environment's
         name = Path(error.filename).name + ": " if error.filename else ""
         facts = {"detail": f"{name}{error.strerror or error}"}
@@ -338,12 +337,13 @@ class Reader:
                 return
             if found and found.copy:
                 return
-            copying.forget(home)  # an earlier mistake is over
-            reading = self._readings[home] = _Reading()
+            reading = _Reading()
             thread = threading.Thread(
                 target=self._run, args=(home, reading), name=f"read-{home.name}"
             )
-            thread.start()
+            thread.start()  # first: if it cannot, the plugin is not left "reading"
+            copying.forget(home)  # an earlier mistake is over
+            self._readings[home] = reading
             self._threads.append(thread)
 
     def forget(self, home: Path) -> None:

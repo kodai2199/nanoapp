@@ -138,10 +138,12 @@ class Authors(QObject):
             copies.forget(Path(home))
 
     def look(self) -> None:
-        """The list of plugins changed: read those not loaded, and tell the pages."""
+        """The list of plugins changed: read the folders never read, and tell the pages.
+        One that failed is read again by `read` alone."""
         if self.reader is not None:
             for home in self._homes():
-                self.reader.read(home)
+                if self.reader.state(home) == "reading":
+                    self.reader.read(home)
         elif self._root is not None:
             self._say_unusable()
         self.changed.emit("")

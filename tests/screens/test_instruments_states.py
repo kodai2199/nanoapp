@@ -90,7 +90,7 @@ def test_the_count_gives_way_when_the_buttons_leave_no_room(
     window = screen.shown.window
     window.resize(1024, 768)
     screen.shown.wait_until(lambda: window.width() == 1024, "the width")
-    screen.instruments.assign(zeroing=True, zeroRemaining=75)  # the longest button
+    screen.shown.bridges.queue.assign(waiting=3)  # its chip takes the room first
     screen.shown.settle()
     assert not screen.handle("header.countsLabel").property("visible")
 

@@ -1811,6 +1811,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>To 0 V · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All outputs to 0 V</source>
         <translation type="unfinished"></translation>
     </message>

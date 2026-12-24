@@ -236,12 +236,7 @@ class RunFiles:
         if ref is not None:
             self.stale(ref, name)
         form.values[name] = None
-        for found in (form.answers, form.keys):
-            found.pop(name, None)
-        form.disk.pop(name, None)
-        form.file_notes.pop(name, None)
-        form.changed.discard(name)
-        form.file_problems.pop(name, None)
+        form.forget_files(name)
         self._clear_problem(form, name)
 
     def _clear_problem(self, form: _Form, name: str) -> None:

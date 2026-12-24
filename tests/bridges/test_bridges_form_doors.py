@@ -487,3 +487,32 @@ def test_a_copy_closed_after_its_experiment_left_keeps_the_units(
     assert [code for _, code, _ in seen] == ["experiment-gone"]
     page.run.stop()
     until(lambda: ran, timeout=60, what="the run's end")
+
+
+def test_a_role_of_another_kind_starts_its_picks_again(page: Page) -> None:
+    page.run.setPickAtEnd("source", 0, "keep")
+    page.save(source(role="kinds.TemperatureController"))
+    assert page.run.picks["source"][0]["atEnd"] is None
+
+
+def test_choices_of_the_old_code_go_until_the_new_hook_answers(
+    page: Page, tmp_path: Path
+) -> None:
+    def text(gate: Path) -> str:
+        hooked = HOOKED.format(gate=str(gate), value=1.0, unit="V")
+        return hooked.replace("value=1.0 if new else None", "choices=[1.0, 2.0]")
+
+    def level() -> str:
+        return next(
+            p["kind"] for p in page.run.experiment["parameters"] if p["name"] == "level"
+        )
+
+    (tmp_path / "old").touch()
+    page.save(text(tmp_path / "old"))
+    (tmp_path / "t.csv").write_text("1\n")
+    page.run.chooseFile("table", str(tmp_path / "t.csv"))
+    until(lambda: level() == "choice", timeout=60, what="the file's choices")
+    page.save(text(tmp_path / "new"))  # its hook waits for the gate
+    assert level() == "number"
+    (tmp_path / "new").touch()
+    until(lambda: level() == "choice", timeout=60, what="the new choices")

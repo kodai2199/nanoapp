@@ -369,13 +369,13 @@ class _Form:
     check_notes: dict[str, Any] = field(default_factory=dict)
     file_notes: dict[str, dict[str, Any]] = field(default_factory=dict)
 
-    def forget_files(self) -> None:
-        self.answers.clear()
-        self.file_notes.clear()
-        self.keys.clear()
-        self.disk.clear()
-        self.changed.clear()
-        self.file_problems.clear()
+    def forget_files(self, *names: str) -> None:
+        """Drop what is held about the file fields `names`; with none, about all of them."""
+        held_by_name = (self.answers, self.file_notes, self.keys, self.disk)
+        for held in (*held_by_name, self.file_problems):
+            for name in names or tuple(held):
+                held.pop(name, None)
+        self.changed.difference_update(names or tuple(self.changed))
 
 
 @dataclass

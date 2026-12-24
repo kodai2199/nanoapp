@@ -287,12 +287,8 @@ class RunForm:
         if gone and self._kept is not None and self._kept[0] == offer.ref:
             self._was = {k: v for k, v in self._was.items() if k not in gone}
             self._set(nextWas=self._was)
-        for name in gone:
-            for held in (form.keys, form.disk, form.file_problems):
-                held.pop(name, None)
-            for held in (form.answers, form.file_notes):
-                held.pop(name, None)
-            form.changed.discard(name)
+        if gone:
+            form.forget_files(*gone)
         if form.copy != offer.copy:  # another code's hook answers again
             # the old choices may be in another unit; an empty answer is still "read before"
             form.answers = {name: {} for name in form.answers}

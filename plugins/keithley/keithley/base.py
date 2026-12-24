@@ -162,6 +162,11 @@ class Keithley(kinds.SourceMeter, DCMeter):
             else:
                 if on and sourcing_current:
                     raise _live(channel)
+                # off with a current left in it: switched on, it would source that
+                current = sourcing_current and volts != 0.0
+                if current and self._programmed_current(channel) != 0.0:
+                    self._voltage_function(channel)
+                    sourcing_current = False
                 if not sourcing_current:
                     self._volts.add(channel)
         if on is None and volts != 0.0:  # 0 V switches nothing on: it needs no answer
@@ -269,8 +274,9 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._unfinished.add(channel)  # until it returns: Stop raises mid-walk too
         try:
             self._put_back(channel)
-        except LimitError:  # refused with nothing sent: nothing is half done
-            self._unfinished.discard(channel)
+        except LimitError:
+            if channel not in self._meter:  # refused, and nothing was ours to undo
+                self._unfinished.discard(channel)
             raise
         self._unfinished.discard(channel)
 

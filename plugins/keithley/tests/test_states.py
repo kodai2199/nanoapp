@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from nanoapp_sdk import experiment, testing
+from nanoapp_sdk import LimitError, experiment, testing
 from nanoapp_sdk.transport import driver_dispatch
 from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
 from nanoapp_sdk.wire import Call, RunBegin, RunEnd, Safe
@@ -30,6 +30,7 @@ TOKENS = {
 }
 INSTRUMENT = {  # output, source function, current level
     "off": (False, "VOLT", 0.0),
+    "off, current function": (False, "CURR", 1e-3),
     "0 A": (True, "CURR", 0.0),
     "current": (True, "CURR", 1e-3),
     "voltage": (True, "VOLT", 0.0),
@@ -106,15 +107,30 @@ NOT_OFF = "Switch the output off before using it as a voltmeter"
 UNSEEN = {
     "set_voltage 0.5": {
         "off": ["v 0.5", "on"],
+        # switched on as it is, it would source the current left in it
+        "off, current function": ["volts", "v 0.5", "on"],
         "0 A": LIVE,
         "current": LIVE,
         "voltage": ["v 0.5"],
     },
-    "set_voltage 0": {"off": ["v 0"], "0 A": LIVE, "current": LIVE, "voltage": ["v 0"]},
+    "set_voltage 0": {
+        "off": ["v 0"],
+        "off, current function": ["v 0"],
+        "0 A": LIVE,
+        "current": LIVE,
+        "voltage": ["v 0"],
+    },
 }
-CONFIGURE = {"off": ["volts"], "0 A": LIVE, "current": LIVE, "voltage": ["volts"]}
+CONFIGURE = {
+    "off": ["volts"],
+    "off, current function": ["volts"],
+    "0 A": LIVE,
+    "current": LIVE,
+    "voltage": ["volts"],
+}
 VOLTMETER = {
     "off": ["amps", "on"],
+    "off, current function": ["amps", "on"],
     "0 A": NOT_OFF,
     "current": NOT_OFF,
     "voltage": NOT_OFF,
@@ -125,6 +141,7 @@ AGAIN = "has only now been put back"
 TABLE = {
     ("end_meter", "never"): {
         "off": [],
+        "off, current function": [],
         "0 A": ["off"],
         "current": LIVE,
         "voltage": [],
@@ -133,6 +150,7 @@ TABLE = {
     ("end_meter", "put back"): dict.fromkeys(INSTRUMENT, []),
     ("end_meter", "source"): {
         "off": [],
+        "off, current function": [],
         "0 A": ["off"],
         "current": LIVE,
         "voltage": [],
@@ -329,3 +347,35 @@ def test_a_meter_start_that_returns_after_the_takeover_is_undone(
     worker._end_of_input()
     thread.join(5)
     assert (fake.output[channel], fake.func[channel]) == (False, "VOLT")
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_walk_refused_for_its_steps_is_still_to_be_finished(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=True, level=2.0)
+    meter.start_meter(channel, "ammeter", 1e-3)
+    fake.preset(channel, on=True, level=2.0)  # raised at the panel
+
+    def too_long(start, target, send):
+        raise LimitError("too many steps")
+
+    meter._meter_walker(channel, too_long)
+    with pytest.raises(LimitError):
+        meter.end_meter(channel)
+    with pytest.raises(LimitError, match="too many steps"):  # not "is a meter"
+        meter.set_voltage(channel, 0.0)
+    assert press(meter, channel, max_step=0.5, max_voltage=20.0) == (None, None)
+    assert fake.level[channel] == 0.0
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_lost_voltmeter_is_off_and_clear_on_the_second_zero(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=True, func="CURR", external=2.0)
+    steps = {"max_step": 0.5, "max_voltage": 20.0}
+    failed, _ = press(meter, channel, **steps)  # ruling 3: refused at 0 V too
+    assert "switch it off at the instrument" in failed
+    assert press(meter, channel, **steps) == (None, None)
+    assert fake.output[channel] is False

@@ -679,9 +679,7 @@ def prepare(
                 before = fits()
                 if not before[0]:
                     raise ChangedMeanwhile(plugin)
-                # never stamped, so never given out: a build that was cut off, started over
-                if not (target / _STAMP).exists():
-                    shutil.rmtree(target, onexc=make_writable)
+                _drop_unstamped(plugin, target)
                 # copied, not linked: an edit in the author's .venv would reach ours and uv's cache
                 flags = ["--no-install-project", "--no-editable", "--link-mode=copy"]
                 # or uv installs what it once built under that name, rebuilt since or not
@@ -769,17 +767,54 @@ def _ensure(
         raise _lock_missing(plugin, folder)
     target = env_path(folder)
     outside = _is_outside(folder)
-    # --inexact leaves the author's test tools alone when they are there.
-    _sync(
-        plugin, folder, target if outside else None, ["--inexact"], uv, python,
-        offline, timeout, stop, progress,
-    )  # fmt: skip
-    wanted = needs(folder)
-    if wanted is not None:
-        (target / _STAMP).write_text(wanted, encoding="utf-8")
+    # no lock file beside a `.venv`: in a clone it would count as the user's work
+    between = (
+        _between_apps(target, plugin, stop, timeout)
+        if outside
+        else contextlib.nullcontext(())
+    )
+    with _told(plugin), between as held:
+        if is_current(folder):  # another app built it meanwhile
+            return python_path(folder)
+        # --inexact leaves the author's test tools alone when they are there.
+        flags = ["--inexact"]
+        again = False
+        if outside:
+            _drop_unstamped(plugin, target)
+        elif target.is_dir() and not (target / _STAMP).exists():
+            # theirs, so not deleted: what a cut-off build left is installed again
+            flags.append("--reinstall")
+            again = True
+
+        def sync(offline: bool) -> None:
+            _sync(
+                plugin, folder, target if outside else None, flags, uv, python,
+                offline, timeout, stop, progress, held,
+            )  # fmt: skip
+
+        try:
+            # from uv's cache first: online, --reinstall asks the index for all of it again
+            sync(offline or again)
+        except EnvironmentProblem as error:
+            if not again or offline or error.cause != "build-failed" or error.timeout:
+                raise
+            sync(False)
+        wanted = needs(folder)
+        if wanted is not None:
+            (target / _STAMP).write_text(wanted, encoding="utf-8")
     if outside:
         _remove_older(target)
     return _interpreter(target)
+
+
+def _drop_unstamped(plugin: str, target: Path) -> None:
+    """Delete the environment `target` of ours when it has no stamp: its build was cut off, and
+    uv would take a half-installed package as installed. Refused when a file stays (held open)."""
+    if (target / _STAMP).exists() or not target.exists():
+        return
+    shutil.rmtree(target, onexc=make_writable)
+    if target.exists():
+        raise _refused(plugin, "not-written", str(target))
 
 
 def _clean_environ() -> dict[str, str]:

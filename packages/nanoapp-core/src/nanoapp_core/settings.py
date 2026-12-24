@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar, Self
 
-from nanoapp_core.store import Store, StoreRefused, read_json, resolved
+from nanoapp_core.store import Store, StoreRefused, read_json, resolved, saving
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
@@ -295,26 +295,22 @@ def write_settings(folder: Path, settings: _Scope) -> None:
     Store(folder / SETTINGS_FILE, settings.format).write(settings.to_json())
 
 
-def on_file[S: _Scope](folder: Path, held: S, new: S) -> S:
-    """What to write for a change from ``held`` to ``new``: the file as it is now, with what
-    differs. Another app may have saved other settings since ``held`` was read."""
-    now = held
-    try:
-        data = read_json(folder / SETTINGS_FILE)
-    except OSError, ValueError:
-        data = None
-    if isinstance(data, dict) and data.get("format") == held.format:
-        for name in held.checks:
-            try:
-                now = now.with_value(name, data[name])
-            except KeyError, ValueError:
-                pass
-    changed = {
-        item.name: getattr(new, item.name)
-        for item in fields(new)
-        if getattr(new, item.name) != getattr(held, item.name)
-    }
-    return replace(now, **changed)
+def save_change[S: _Scope](folder: Path, held: S, new: S) -> None:
+    """Write the change from ``held`` to ``new`` on the file as it is now: another app may
+    have saved other settings since ``held`` was read. OSError when it cannot be done, a file
+    that cannot be read included."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with saving(folder / SETTINGS_FILE):
+        try:
+            data = read_json(folder / SETTINGS_FILE)
+        except FileNotFoundError, ValueError:
+            data = None
+        if isinstance(data, dict) and data.get("format") == held.format:
+            for name in held.checks:
+                if getattr(new, name) == getattr(held, name):
+                    with contextlib.suppress(KeyError, ValueError):
+                        new = new.with_value(name, data[name])
+        write_settings(folder, new)
 
 
 def instruments_path(folder: Path) -> Path:

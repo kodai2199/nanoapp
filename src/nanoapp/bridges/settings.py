@@ -12,7 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 
-from nanoapp_core.settings import MIN_SHARE, on_file, write_settings
+from nanoapp_core.settings import MIN_SHARE, save_change
 from nanoapp_core.problems import Problem
 from nanoapp.bridges.base import Bridge, action, problem_of, reason, refuse, said
 from nanoapp.bridges.context import AppContext, no_writer
@@ -169,7 +169,7 @@ class Settings(Bridge):
             if after == before:
                 return
             folder = self._context.folders.settings
-            write_settings(folder, on_file(folder, before, after))
+            save_change(folder, before, after)
             self._context.settings = after
         elif scope == "user":
             user = self._shell.current_user()

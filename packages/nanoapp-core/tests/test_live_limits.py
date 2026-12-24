@@ -3,6 +3,7 @@ what cannot change while a role walks."""
 
 from __future__ import annotations
 
+import threading
 from dataclasses import replace
 
 import pytest
@@ -10,9 +11,10 @@ from core_support.live import saved_limits, files, instrument, project
 from core_support.lend import refused
 from core_support.live import instruments_on_m1, finished, volts, step_limits
 import tomllib
-from core_support.live import FULL
-from nanoapp_core import instrument_files
+from core_support.live import FULL, WAIT
+from nanoapp_core import instrument_files, store
 from nanoapp_core.errors import Refused
+from nanoapp_core.store import lock_file, unlock
 from nanoapp_sdk.problem import Problem
 
 
@@ -259,7 +261,8 @@ def test_an_acceptance_is_never_written_to_disk(make_rig, tmp_path):
         # parsed, not raw: a Windows path is written with doubled backslashes
         mentions = accepts(tomllib.loads(path.read_text(encoding="utf-8")), tmp_path)
         assert not mentions, f"{path.name}: {mentions}"
-        assert [p.name for p in path.parent.iterdir()] == [path.name]
+        left = {p.name for p in path.parent.iterdir()} - {path.name + ".lock"}
+        assert left == {path.name}
     rig.close()
     again = make_rig(write=False).open()
     assert not again.role("gate").accepted and not again.role("gate").can_set
@@ -374,7 +377,7 @@ def test_limits_written_for_another_device_never_drive_the_connected_one(
         (rig.live.channels.set_limit, ("gate", "max_voltage", "100")),
         (connections.set_limit, ("m1", "a", "max_voltage", 100.0)),
         (connections.set_wired_to, ("m1", "b", "drain pad")),
-        (connections.set_switch, ("m1", "a", "output", True)),
+        (connections.set_switch, ("m1", "a", "spare", True)),
         (connections.rename_instrument, ("m1", "smu")),
         (connections.set_address, ("m1", "elsewhere")),
         (connections.remove_instrument, ("m1",)),
@@ -390,3 +393,85 @@ def test_limits_written_for_another_device_never_drive_the_connected_one(
     finished(rig, "gate")
     assert volts(rig)[len(sent) :] and volts(rig)[-1] == 0.0
     rig.live.zeroing.zero()
+
+
+@pytest.mark.parametrize(
+    "call, args, name",
+    [
+        ("set_limit", ("m1", "a", "max_step", 1.0), "m1"),
+        ("rename_instrument", ("m1", "smu"), "smu"),
+        ("set_address", ("m1", "third"), "m1"),
+        ("set_switch", ("m1", "a", "spare", True), "m1"),
+    ],
+)
+def test_a_first_change_here_keeps_what_another_app_saved(
+    make_rig, tmp_path, call, args, name
+):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    from_another_app(rig, max_voltage=2.0)
+    getattr(rig.live.connections, call)(*args)
+    items = instrument_files.load_instruments(rig.instruments_path)
+    assert items[name].limits_for("a")["max_voltage"] == 2.0 and "theirs" in items
+
+
+def test_nothing_saves_between_reading_again_and_writing(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    side = rig.instruments_path.with_name(rig.instruments_path.name + ".lock")
+    write = instrument_files.save_instruments
+    free = []
+
+    def look(path, items):
+        fd = lock_file(side)  # as another app would, to save a tighter limit now
+        free.append(fd is not None)
+        if fd is not None:
+            unlock(fd)
+        write(path, items)
+
+    monkeypatch.setattr(instrument_files, "save_instruments", look)
+    rig.live.connections.set_wired_to("m1", "b", "drain pad")
+    rig.live.channels.set_limit("gate", "max_voltage", "5")
+    rig.live.channels.set_channel_limit("m1", "a", "max_voltage", "4")
+    assert free == [False, False, False]
+
+
+def test_a_save_that_waits_for_another_app_holds_up_no_stop(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    rig.live.walks.set("gate", "1")
+    finished(rig, "gate")
+    path = rig.instruments_path
+    waiting = threading.Event()
+
+    def held(where):
+        fd = lock_file(where)
+        if fd is None:
+            waiting.set()
+        return fd
+
+    monkeypatch.setattr(store, "lock_file", held)
+    monkeypatch.setattr(store, "_SAVE_WAIT", WAIT)
+    fd = lock_file(path.with_name(path.name + ".lock"))
+    saver = threading.Thread(
+        target=rig.live.connections.set_wired_to, args=("m1", "b", "drain pad")
+    )
+    saver.start()
+    try:
+        assert waiting.wait(WAIT)
+        rig.live.walks.stop("gate")
+        finished(rig, "gate")
+        rig.live.zeroing.zero()
+        assert volts(rig)[-1] == 0.0 and saver.is_alive()
+        monkeypatch.setattr(store, "_SAVE_WAIT", 0.05)
+    finally:
+        unlock(fd)
+        saver.join(WAIT)
+    assert instrument_files.load_instruments(path)["m1"].wired_to == {"b": "drain pad"}
+    fd = lock_file(path.with_name(path.name + ".lock"))
+    try:  # never for ever
+        refusal = refused(rig.live.connections.set_wired_to, "m1", "b", "")
+        assert refusal.code == "not-saved"
+    finally:
+        unlock(fd)

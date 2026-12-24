@@ -2,14 +2,15 @@
 
 import contextlib
 import dataclasses
+import functools
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
 from nanoapp_sdk.spec import DriverSpec
 
-from nanoapp_core import instrument_files, plugins, search
+from nanoapp_core import instrument_files, plugins, search, store
 from nanoapp_core.instrument_files import InstrumentsError, Instrument
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments, State, Status
@@ -39,6 +40,17 @@ def _moved(held: Instrument, disk: Mapping[str, Instrument]) -> bool:
     return (now.driver, now.address) != (held.driver, held.address)
 
 
+def _saves(change):
+    """A change to the instruments file, made under `Connections.saving`."""
+
+    @functools.wraps(change)
+    def held(self, *args):
+        with self.saving():
+            return change(self, *args)
+
+    return held
+
+
 class Connections(Part):
     """The instruments of the PC: the `Instruments` handle, the latest status of each, the search in progress and its findings, the drivers installed and the names being removed, the instruments file of the PC (`instruments.toml`), the plugins that supply their drivers and the problems found reading the instruments' files. It owns that state; the instrument threads report into it and the actions on instruments go through it."""
 
@@ -66,6 +78,8 @@ class Connections(Part):
         self.instruments: Instruments | None = None
         self.removing: dict[str, threading.Event] = {}  # names being removed
         self._disk: dict[str, Instrument] = {}  # the file as last read
+        self._writer = threading.RLock()  # one thread of this app writes the file
+        self._writing = False  # and it holds the file against other apps
 
     def open(self) -> dict[str, Instrument]:
         """Find the drivers, make the `Instruments` for the shown items of the file and
@@ -88,6 +102,26 @@ class Connections(Part):
         with self._lock:
             self.status[name] = dataclasses.replace(self.status[name], reason=reason)
 
+    @contextlib.contextmanager
+    def saving(self) -> Iterator[None]:
+        """Hold the file for one change: read again and written with no other save between.
+        Taken before the instruments' lock, never under it, so that waiting for another app
+        holds up no Stop."""
+        with self._writer:
+            if self._writing:  # a change made by way of another
+                yield
+                return
+            try:
+                with store.saving(self._instruments_path):
+                    self._writing = True
+                    try:
+                        yield
+                    finally:
+                        self._writing = False
+            except TimeoutError as error:
+                raise Refused(Problem("not-saved", {"detail": str(error)})) from None
+
+    @_saves
     def add_instrument(self, name: str, driver: str, address: str) -> None:
         """Add an instrument (name, driver, address) to this PC's file and to the instruments."""
         with self._lock:
@@ -140,6 +174,7 @@ class Connections(Part):
         self._walks.mark_ready(agent)
         agent.wake.set()
 
+    @_saves
     def rename_instrument(self, name: str, new: str) -> None:
         """Rename an instrument; the roles bound to it follow, and the old name stays an alias."""
         with self._lock:
@@ -174,6 +209,7 @@ class Connections(Part):
         self._walks.spawn_op(agent, self._replace_op, agent, item, False, counted=True)
         self._notify.mark("instruments", "roles", "ready")
 
+    @_saves
     def set_address(self, name: str, address: str) -> None:
         """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
         with self._lock:
@@ -217,6 +253,7 @@ class Connections(Part):
         if reconnect and agent.want:
             self._connect_op(agent)
 
+    @_saves
     def remove_instrument(self, name: str) -> None:
         """Take an instrument off this PC's file; refused while a role on it is away from zero."""
         with self._lock:
@@ -514,6 +551,7 @@ class Connections(Part):
         self._save(_placed(disk, old, item), before)
         return before
 
+    @_saves
     def set_limit(
         self, name: str, channel: str | None, limit: str, value: float | None
     ) -> None:
@@ -542,6 +580,7 @@ class Connections(Part):
                     )
         self.put(dataclasses.replace(item, limits=limits, channel_limits=table))
 
+    @_saves
     def set_wired_to(self, name: str, channel: str, label: str) -> None:
         """Wire a channel of instrument ``name`` to ``label`` (free text; empty clears it).
         Saved at once; refused "not-saved" as `put`."""
@@ -557,6 +596,7 @@ class Connections(Part):
             self.put(dataclasses.replace(item, wired_to=wired))
             self._notify.mark("instruments", "roles", "ready")
 
+    @_saves
     def set_switch(self, name: str, channel: str, switch: str, on: bool) -> None:
         """Set one declared switch of a channel; saved at once, refused as ``put`` does."""
         with self._lock:

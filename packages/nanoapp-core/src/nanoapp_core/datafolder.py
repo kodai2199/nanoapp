@@ -28,7 +28,7 @@ from nanoapp_core.settings import (
     SETTINGS_FILE,
     UserSettings,
     read_settings,
-    on_file,
+    save_change,
     write_settings,
 )
 from nanoapp_core.store import Store, read_json, resolved
@@ -338,7 +338,7 @@ class DataFolder:
         """
         if not user.folder.is_dir():
             raise FileNotFoundError(f"{user.folder}: the user's folder is gone")
-        write_settings(user.folder, on_file(user.folder, user.settings, settings))
+        save_change(user.folder, user.settings, settings)
         return User(user.folder, settings)
 
     def projects(self, user: User) -> list[str]:

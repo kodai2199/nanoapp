@@ -209,10 +209,10 @@ def test_a_probe_that_cannot_be_removed_is_not_writable(
 def test_an_intro_mark_that_cannot_be_saved_changes_nothing(
     bridges: Set, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def refuse(folder: Path, settings: object) -> None:
+    def refuse(folder: Path, held: object, settings: object) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr(settings_module, "write_settings", refuse)
+    monkeypatch.setattr(settings_module, "save_change", refuse)
     failures = collect(bridges.settings)
     told: list[int] = []
     bridges.settings.introSeenChanged.connect(lambda: told.append(1))

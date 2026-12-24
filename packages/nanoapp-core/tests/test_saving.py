@@ -382,8 +382,5 @@ def test_an_ending_that_could_not_be_written_is_told_the_same_everywhere(
     run = table.open_run(result.folder)
     assert run.table().num_rows == result.points > 0
     assert result.error in lines(run)
-    if refused == "every ending":
-        assert run.record["state"] == "interrupted"
-        assert any("never written" in line for line in lines(run, level="warning"))
-    else:
-        assert (run.record["state"], run.record["error"]) == ("failed", result.error)
+    assert (run.record["state"], run.record["error"]) == ("failed", result.error)
+    assert not run.interrupted_now

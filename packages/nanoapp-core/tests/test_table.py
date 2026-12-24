@@ -475,17 +475,25 @@ def test_a_table_with_fewer_rows_than_were_recorded_is_said(tmp_path):
 
 
 @pytest.mark.parametrize("state", ["done", "running"])
-def test_a_damaged_table_is_made_again_from_the_journal_beside_it(tmp_path, state):
+@pytest.mark.parametrize("damage", ["footer", "page"])
+def test_a_damaged_table_is_made_again_from_the_journal_beside_it(
+    tmp_path, state, damage
+):
     make_run(
         tmp_path,
         [{"vg": 1.0}, {"vg": 2.0}],
         crash=state == "running",
         end={"state": state} if state == "done" else None,
     )
-    (tmp_path / POINTS).write_bytes(b"not a table")
+    bad = b"not a table"
+    if damage == "page":  # a sound footer over data that cannot be decoded
+        pq.write_table(pa.table({"vg": [1.0, 2.0]}), tmp_path / POINTS)
+        good = (tmp_path / POINTS).read_bytes()
+        bad = good[:4] + b"\xff" * 16 + good[20:]
+    (tmp_path / POINTS).write_bytes(bad)
     stored = open_run(tmp_path)
     assert stored.table().num_rows == 2 and not (tmp_path / JOURNAL).exists()
-    assert (tmp_path / (POINTS + ".damaged")).read_bytes() == b"not a table"
+    assert (tmp_path / (POINTS + ".damaged")).read_bytes() == bad
     assert any(
         "points.parquet.damaged" in x["message"] for x in read_log(tmp_path / LOG)
     )

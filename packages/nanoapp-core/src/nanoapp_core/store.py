@@ -80,7 +80,9 @@ def unlink(path: Path) -> None:
     _again(path.unlink, True)
 
 
-_SAVE_WAIT = 2.0  # seconds a save waits for another app's, never for ever
+# A save waits this long for another app's. The window's thread saves, so Stop waits behind
+# it: a save holds the file for milliseconds.
+_SAVE_WAIT = 0.25
 
 
 @contextlib.contextmanager

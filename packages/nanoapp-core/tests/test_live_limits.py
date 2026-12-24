@@ -509,7 +509,7 @@ def test_stop_and_zero_take_the_tighter_step_in_the_file(make_rig, tmp_path, pre
         ({"max_rate": 6.0}, (0.1, 1.0)),
         ({"max_rate": 6000.0}, (1.0, 1.0)),  # never a larger step for it
         ({}, (1.0, 0.01)),  # none there: what is held
-        ({"max_step": 0.25, "step_delay": 1e9}, (1.0, 0.01)),  # not a usable limit
+        ({"max_step": 0.25, "step_delay": 1e9}, (0.25, 0.01)),  # that delay is unusable
     ],
 )
 def test_only_a_slower_pace_is_taken_from_the_file(

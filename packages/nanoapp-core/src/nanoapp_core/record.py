@@ -600,8 +600,15 @@ class RecordWriter:
             self._record.update(fields)
             self._rewrite()
 
-    def close(self, **ending: object) -> dict:
-        """Close the files and write the final run.json; return the record. Never raises."""
+    def close(
+        self,
+        *,
+        unended: Callable[[dict, RecordError], None] | None = None,
+        **ending: object,
+    ) -> dict:
+        """Close the files and write the final run.json; return the record. Never raises.
+        After a failed write `unended` amends the record, written once more (the disk may
+        be back) while the run is still held."""
         with self._lock:
             if not self._closed:
                 self._closed = True
@@ -617,5 +624,9 @@ class RecordWriter:
                     self._rewrite()
                 except RecordError:
                     pass
+                if self._failed is not None and unended is not None:
+                    unended(self._record, self._failed)
+                    with contextlib.suppress(RecordError):
+                        self._rewrite()
                 self._release()  # only now: run.json says how it ended
             return dict(self._record)

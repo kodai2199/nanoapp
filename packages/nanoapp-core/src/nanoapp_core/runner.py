@@ -59,7 +59,6 @@ from nanoapp_core.plugins import Plugin, PluginNotFound, environment_problem
 from nanoapp_core.problems import reason_text, sentence
 from nanoapp_core.record import (
     INPUTS_DIR,
-    RUN_FILE,
     Input,
     Inputs,
     RecordError,
@@ -106,7 +105,6 @@ from nanoapp_core.runstate import (
     WorkerUp,
 )
 from nanoapp_core.runstate import InstrumentLost as LostEvent
-from nanoapp_core.store import Store
 from nanoapp_core.worker import (
     HELLO_TIMEOUT,
     WorkerDied,
@@ -1666,6 +1664,20 @@ class Runner:
         except RecordError as exc:
             self._save_failed(run, exc)
 
+    def _unended(self, run: _Run, record: dict, failure: RecordError) -> None:
+        """A write of the run's record or points failed: the run failed, whatever the ending
+        said. The log line lets the run be completed as failed when run.json cannot be
+        written at all. On the io lane."""
+        if run.save_error is None:  # the ending itself was refused
+            run.save_error = _unended(failure)
+        if record.get("state") != "failed":
+            record.pop("error_code", None)
+            record.pop("error_facts", None)
+            record.update(state="failed", error=run.save_error)
+        assert run.folder is not None
+        with contextlib.suppress(OSError):
+            table.append_log(run.folder, [(run.save_error, table.UNENDED, {})])
+
     def _save_problem(self, run: _Run) -> str | None:
         """The message of a failed write in `run`, if any (after every write emitted so far)."""
         return self._io.call(self._save_error, run)  # type: ignore[return-value]
@@ -1827,7 +1839,10 @@ class Runner:
                 )
             }
         )
+        folder = run.folder
+        assert folder is not None
         record = writer.close(
+            unended=lambda record, failure: self._unended(run, record, failure),
             state=state,
             ended=now_iso(),
             **closing,
@@ -1836,19 +1851,7 @@ class Runner:
             ran=not run.unstarted(),
             **({"problems": [dict(p) for p in run.problems]} if run.problems else {}),
         )
-        folder = run.folder
-        assert folder is not None
         warnings = []
-        if writer.failed is not None:  # the run failed, whatever the ending said
-            if run.save_error is None:  # the ending itself was refused
-                run.save_error = _unended(writer.failed)
-                warnings.append(run.save_error)
-            if record.get("state") != "failed":
-                record.pop("error_code", None)
-                record.pop("error_facts", None)
-                record.update(state="failed", error=run.save_error)
-            with contextlib.suppress(OSError):  # once more: the disk may be back
-                Store(folder / RUN_FILE, None).write(record)
         try:
             warnings += table.seal(folder, record)
         except Exception as exc:  # the journal stays; the run's outcome does not change

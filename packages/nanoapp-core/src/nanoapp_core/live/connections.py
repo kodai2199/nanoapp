@@ -549,12 +549,10 @@ class Connections(Part):
             theirs = disk[name].limits_for(channel)
         except InstrumentsError, OSError, KeyError:
             return limits
-        if (
-            held is None
-            or _moved(held, disk)
-            or _limit_error("step_delay", theirs.get("step_delay"))
-        ):
+        if held is None or _moved(held, disk):
             return limits
+        if _limit_error("step_delay", theirs.get("step_delay")):  # no usable delay
+            del theirs["step_delay"]
         (step, delay), (other, wait) = pace(limits), pace(theirs)
         steps = [one for one in (step, other) if one is not None]
         if (min(steps, default=None), max(delay, wait)) == (step, delay):

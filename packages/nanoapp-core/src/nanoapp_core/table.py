@@ -32,6 +32,7 @@ from nanoapp_sdk.problem import Problem
 POINTS = "points.parquet"
 _RECORD_KEY = b"nanoapp.run"
 _TORN = "The last point was cut off when the app stopped; it was left out."
+UNENDED = "ending-refused"  # the log key of a run whose ending could not be written
 _INTERRUPTED = (
     "The run was interrupted: its ending was never written. "
     "Its points up to then are kept."
@@ -120,10 +121,11 @@ def _short(rows: int, record: Mapping) -> list[str]:
 
 
 def _damaged(path: Path) -> bool:
-    """The table cannot be parsed; one that only cannot be read now is not called damaged."""
-    try:
-        pq.read_table(path)
-    except pa.ArrowInvalid:
+    """The table cannot be parsed. One that only cannot be read now raises OSError here."""
+    data = path.read_bytes()
+    try:  # from memory: an OSError of pyarrow is then a damaged page, not the disk
+        pq.read_table(pa.BufferReader(data))
+    except pa.ArrowInvalid, OSError:
         return True
     return False
 
@@ -271,12 +273,21 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
         if recording or record.get("run") in active:
             return StoredRun(folder, record, False)
         ended = _ended(folder, record)
+        # its writer's last word, when run.json itself could not be written
+        refused = next(
+            (x for x in read_log(folder / LOG) if x.get("key") == UNENDED), None
+        )
         warnings, rows = _seal(folder, record)
         record.update(state="interrupted", ended=ended, points=rows)
-        append_log(folder, [(_INTERRUPTED, "interrupted", {}), *warnings])
+        if refused is None:
+            warnings.insert(0, (_INTERRUPTED, "interrupted", {}))
+        else:
+            record.update(state="failed", error=refused.get("message"))
+        if warnings:
+            append_log(folder, warnings)
         Store(path, None).write(record)
         drop_lock(folder)
-        return StoredRun(folder, record, True)
+        return StoredRun(folder, record, refused is None)
     if (
         not recording
         and (folder / JOURNAL).exists()

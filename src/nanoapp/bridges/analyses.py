@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core import analyses, samples
+from nanoapp_core import analyses, copies, samples
 from nanoapp_core import plugins as plugins_module
 from nanoapp_core.instrument_files import InstrumentSet as CoreInstrumentSet
 from nanoapp_core.datafolder import is_run
@@ -56,9 +56,9 @@ def _folders(context: AppContext) -> list[Path]:
     )
 
 
-def _runner(folders: Sequence[Path]) -> Runner:
+def _runner(found: Sequence[Plugin]) -> Runner:
     """The runner of one analysis: an empty instruments, so no instrument is asked."""
-    return Runner(folders, CoreInstrumentSet({}, {}))
+    return Runner((), CoreInstrumentSet({}, {}), found=found)
 
 
 def _single(specs: Sequence[ParamSpec], field: str, text: object) -> object | None:
@@ -197,6 +197,9 @@ class Analyses(Bridge):
     mapping)` is `{ok, problems: {field: said problem}}`; `start(ref, runIds, values, mapping)` runs the
     analysis in a job and `finished(folder, state, error)` says how it ended (`error` is a said problem, `{}` for none;
     `stop()` ends it early).
+    The form keeps the plugins it was made from: `check` and `start` use them until the next
+    `formFor`, and `check` says under `plugin` why a newer save cannot be read. `pluginsChanged`
+    says a plugin was read again. `uses_plugin(name)`: an analysis of it is going.
     `analysesOf(folder)` and `inputsOf(folder)` are the links of a record. A slot that does not do what
     was asked says `refusedProblem(action, said)`: the core's own problem when it refused (an
     analysis that does not fit the runs says why), else `form-wrong`, `analysis-running`, `stopped`
@@ -207,6 +210,7 @@ class Analyses(Bridge):
     finished = Signal(
         str, str, "QVariantMap"
     )  # folder, state, error (a said problem, or {})
+    pluginsChanged = Signal()
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
@@ -214,7 +218,11 @@ class Analyses(Bridge):
         super().__init__(context, parent)
         self._shell = shell
         self._runner_now: Runner | None = None
-        self._form: tuple[str, tuple[str, ...], analyses.Offer, list[str]] | None = None
+        # ref, runs, offer, their samples, the plugins the offer was made from
+        self._form: (
+            tuple[str, tuple[str, ...], analyses.Offer, list[str], list[Plugin]] | None
+        ) = None
+        self._going = ""  # the plugin of the analysis that runs
         self._stopped = threading.Event()  # Stop was asked since the last Start
         self._shut = False
 
@@ -275,11 +283,12 @@ class Analyses(Bridge):
         if self._form is not None and self._form[:2] == (ref, key):
             return self._form[2]
         records = self._records(run_ids)
+        plugins = self._plugins()
         found = analyses.offer_for(
-            self._plugins(), ref, records, user_folder=self._user_folder()
+            plugins, ref, records, user_folder=self._user_folder()
         )
         names = list(dict.fromkeys(str(r.get("sample") or "") for r in records))
-        self._form = (ref, key, found, names)
+        self._form = (ref, key, found, names, plugins)
         return found
 
     def _samples_of(self) -> list[str]:
@@ -373,7 +382,18 @@ class Analyses(Bridge):
         """`{ok, problems}` of the form as filled; Start is allowed while `ok`."""
         offer = self._offer_of(ref, runIds)
         _, problems = self._problems(offer, values, mapping, self._samples_of())
+        newer = self._newer_problem(offer.plugin)
+        if newer:
+            problems["plugin"] = said(newer)
         return {"ok": not problems, "problems": problems}
+
+    def _newer_problem(self, name: str) -> Problem | None:
+        """Why the newest save of the form's plugin cannot be read (R23: Start is off)."""
+        for plugin in self._form[4] if self._form is not None else ():
+            if plugin.name == name and plugin.home is not None:
+                found = copies.shown(plugin.home)
+                return found.problem if found is not None else None
+        return None
 
     # running
 
@@ -386,6 +406,9 @@ class Analyses(Bridge):
         converted, problems = self._problems(offer, values, mapping, self._samples_of())
         if problems:
             refuse("form-wrong")
+        newer = self._newer_problem(offer.plugin)
+        if newer:
+            raise Refused(newer)
         specs = list(offer.decl.parameters)
         fields = _sample_fields(specs)
         owner = self._user_folder()
@@ -403,7 +426,9 @@ class Analyses(Bridge):
             k: v for k, v in converted.items() if v is not None and k not in fields
         }
         folders = [Path(str(r)) for r in runIds]
-        runner = _runner(_folders(self._context))
+        assert self._form is not None  # `_offer_of` made it
+        runner = _runner(self._form[4])
+        self._going = offer.plugin
         self._runner_now = runner
         self._stopped.clear()
         self.running = True
@@ -423,6 +448,9 @@ class Analyses(Bridge):
             self._ended,
             self._broke,
         )
+
+    def uses_plugin(self, name: str) -> bool:
+        return self.running and name == self._going
 
     @Slot()
     def stop(self) -> None:

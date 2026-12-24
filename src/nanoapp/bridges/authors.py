@@ -1,0 +1,147 @@
+"""The authors' plugins: this app's copies of them and the reader that follows each save.
+
+From here on an author's folder is used only through a copy. The reader calls on its own
+threads; everything this object says is said on the window's thread.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from pathlib import Path
+from typing import Any
+
+from nanoapp_core import copies, sources
+from nanoapp_core.copies import Copies, Shown
+from nanoapp_core.environments import folder_name
+from nanoapp_core.problems import Problem
+from nanoapp_core.reading import Reader
+from nanoapp_core.store import resolved
+from PySide6.QtCore import QObject, Qt, Signal
+
+from nanoapp._shipped import shipped_plugins
+from nanoapp.bridges.base import progress_map
+from nanoapp.bridges.context import AppContext
+
+log = logging.getLogger("nanoapp.authors")
+
+
+class Authors(QObject):
+    """`state(home)` is the reader's (`reading`, `preparing`, `mistake`, `changed`, `new` or
+    `ready`), `progress(home)` how its environment is being made (`progress_map`, or {}).
+    `changed(home)` says one of them, or what is shown of the plugin, is different ("" when
+    the list of folders changed). With no `context.author_root` there is nothing to follow.
+    """
+
+    changed = Signal(str)
+    _heard = Signal(str, object)  # from the reader's threads: (home, progress or None)
+
+    def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._root = context.author_root
+        self.reader: Reader | None = None
+        self._copies: Copies | None = None
+        self._starter: threading.Thread | None = None
+        self._progress: dict[str, dict] = {}
+        self._heard.connect(self._hear, Qt.ConnectionType.QueuedConnection)
+        if self._root is None:
+            return
+        settings, checkout = context.folders.settings, context.app_root
+        shipped = shipped_plugins()
+        # made before any bridge looks, so that a plugin created later is found (R7)
+        try:
+            (settings / "plugins").mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            log.error("The plugins folder cannot be made: %s", error)
+        # plain values only: asked from jobs' threads too
+        self._homes = lambda: sources.authors(
+            settings, shipped=shipped, checkout=checkout
+        )
+        homes = self._homes
+        copies.only_copies(lambda home: home in homes())
+
+    def start(self) -> None:
+        """Make this app's copies, tidy what earlier apps left and begin to read."""
+        if self._root is None or self.reader is not None:
+            return
+        try:
+            self._copies = Copies(self._root)
+        except OSError as error:  # no copy, so nothing of an author's can start
+            log.error("No copies of the authors' plugins: %s", error)
+            for home in self._homes():
+                facts = {"plugin": folder_name(home), "cause": "not-written"}
+                problem = Problem("environment", {**facts, "detail": str(error)})
+                copies.show(home, Shown(None, problem))
+            return
+        self.reader = Reader(
+            self._copies,
+            self._homes,
+            lambda home: self._heard.emit(str(home), None),
+            progress=lambda home, event: self._heard.emit(
+                str(home), progress_map(event)
+            ),
+        )
+        # deleting old environments may take long: not on the window's thread
+        self._starter = threading.Thread(
+            target=self._begin,
+            args=(self._copies, self.reader, self._homes),
+            name="tidy",
+        )
+        self._starter.start()
+
+    @staticmethod
+    def _begin(made: Copies, reader: Reader, homes: Any) -> None:
+        try:
+            made.tidy(homes())
+        except OSError as error:
+            log.warning("Old copies were not all removed: %s", error)
+        reader.start()
+
+    def _hear(self, home: str, progress: dict | None) -> None:
+        if self.reader is None:
+            return
+        if progress is not None:
+            self._progress[home] = progress
+        elif self.reader.state(Path(home)) != "preparing":
+            self._progress.pop(home, None)
+        self.changed.emit(home)
+
+    def state(self, home: str) -> str:
+        if self.reader is not None:
+            return self.reader.state(Path(home))
+        found = copies.shown(Path(home))
+        return "mistake" if found and found.problem else "ready"
+
+    def progress(self, home: str) -> dict:
+        return self._progress.get(str(resolved(Path(home))), {})
+
+    def again(self, home: str) -> None:
+        if self.reader is not None:
+            self.reader.again(Path(home))
+        else:  # the copies could not be made at start: try once more
+            self.start()
+            self.changed.emit(home)
+
+    def look(self) -> None:
+        """The list of folders changed: the reader sees it itself, the pages are told now."""
+        self.changed.emit("")
+
+    def shutdown(self) -> None:
+        """End every reading, then delete the copies. Call after the last worker ended."""
+        if self._root is None:
+            return
+        if self._starter is not None:
+            self._starter.join()
+        if self.reader is not None:
+            self.reader.close()
+            self.reader = None
+        if self._copies is not None:
+            try:
+                self._copies.close()
+            except OSError as error:
+                log.error("The copies were not removed: %s", error)
+            self._copies = None
+        for home in self._homes():  # what is shown is process-wide
+            copies.forget(home)
+        copies.only_copies(None)
+        self._root = None

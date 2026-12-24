@@ -58,6 +58,9 @@ class AppContext:
     app_problem: str = ""
     # The folder whose `plugins/` the instruments look in (none: only the settings folder's).
     app_root: Path | None = field(default_factory=checkout_root)
+    # Where the copies of the authors' plugins go (`_shipped.author_root()`); None: the app
+    # reads no plugin, their folders are used as they are (tests that ask for no reader).
+    author_root: Path | None = None
     # Builds the live instruments of a project; None is the core's `LiveInstruments`. Tests replace it.
     live_factory: Callable[..., Any] | None = None
     # Epoch seconds, for what the instruments dates (when an instrument's state began). Tests replace it.

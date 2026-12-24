@@ -67,6 +67,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
             set()
         )  # channels a source holds: set away from 0 V, not yet walked back
         self._meter = {}  # channel -> (mode, whether the run switched the output on)
+        self._restored = set()  # channels a meter was put back on: nothing left to undo
         self._walkers = {}  # channel -> the walk the DC meter kind gave: the channel's steps
 
     def identify(self):
@@ -228,6 +229,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._meter[channel] = (mode, not on)  # before: a raise leaves it to be undone
         if mode != "as_is" and not on:
             self._output_on(channel)
+        # last: a start given up that returns late is then put back once more
+        self._restored.discard(channel)
 
     def meter_voltage(self, channel):
         return self._metered(channel)[0]
@@ -239,6 +242,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
         """Put the channel back as found: switched on by the run, 0 and off; found on, 0 V."""
         self._on.pop(channel, None)  # it may be switched off here
         if channel not in self._meter:
+            if channel in self._restored:
+                return  # what the user has there now is theirs
             # a voltmeter's 0 A, left by a worker that was lost: electrically nothing
             on, sourcing_current = self._state(channel)
             if on and sourcing_current and self._programmed_current(channel) == 0.0:
@@ -253,6 +258,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
                 if mode == "voltmeter":
                     self._voltage_function(channel)  # its 0 A is off the channel now
         del self._meter[channel]  # only once undone: a failure is tried again
+        self._restored.add(channel)
 
     def _metered(self, channel):
         if channel not in self._meter:

@@ -20,6 +20,8 @@ ColumnLayout {
 
     // The last refusal's sentence; "" when none.
     required property string message
+    // The way out the refusal offers ("" none): its words, and `messageAction` is its click.
+    required property string messageActionText
     // The outputs the instruments could not make safe, and the banner that tells them.
     required property var notSafe
     required property var notSafeBanner
@@ -27,6 +29,7 @@ ColumnLayout {
     required property bool noDriver
 
     signal messageClosed
+    signal messageAction
 
     // The layout adds its spacing even when it is empty, so it is shown only when a child is (a child's own
     // `visible` is false while the layout is hidden, so they are not read here).
@@ -52,6 +55,8 @@ ColumnLayout {
         visible: root.message !== ""
         tone: "error"
         text: root.message
+        actionLabel: root.messageActionText
+        onAction: root.messageAction()
         closeLabel: qsTr("Close")
         onClosed: root.messageClosed()
         Layout.fillWidth: true

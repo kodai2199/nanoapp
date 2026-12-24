@@ -329,6 +329,8 @@ FocusScope {
                     notSafe: root.notSafe
                     notSafeBanner: root.notSafeBanner
                     noDriver: root.noDriver
+                    messageActionText: refusal.problem.code === "runs-waiting" ? qsTr("Open the queue") : "" // lint-ok: a code, not shown
+                    onMessageAction: Navigator.open("queue", {}) // lint-ok: a name, not shown
                     onMessageClosed: refusal.dismiss()
                     Layout.fillWidth: true
                 }

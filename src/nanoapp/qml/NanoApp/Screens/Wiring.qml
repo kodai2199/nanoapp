@@ -73,7 +73,10 @@ Item {
         // A refusal of the switch in Settings shows on the sheet; the others on the instruments screen.
         function onRefusedProblem(action, problem) {
             if (action === "setShowSimulated" && root.win.overlays.settings.opened)
+            {
                 root.win.overlays.settings.message = Messages.said(problem)
+                root.win.overlays.settings.queueMessage = problem.code === "runs-waiting" ? Messages.said(problem) : ""  // lint-ok: a code, not shown
+            }
             else if (action === "leave" || action === "setShowSimulated") {  // the instruments are left already: the message is for the screen that follows
                 root.win.message = Messages.said(problem)
                 if (root.win.inProject)

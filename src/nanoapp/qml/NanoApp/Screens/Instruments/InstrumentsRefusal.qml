@@ -39,6 +39,8 @@ Item {
         switch (root.problem.code) {
         case "busy":
             return !Instruments.zeroing
+        case "runs-waiting":
+            return Queue.waiting === 0
         case "not-connected":
             return Instruments.instruments.find(item => item.name === root.problem.facts.instrument)?.state === "connected"
         default:
@@ -49,6 +51,11 @@ Item {
     function check() {
         if (root.shown && root.causeGone())
             root.shown = false
+    }
+
+    Connections {
+        target: Queue
+        function onWaitingChanged() { root.check() }
     }
 
     Connections {

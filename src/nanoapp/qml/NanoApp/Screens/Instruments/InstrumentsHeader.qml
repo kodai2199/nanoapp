@@ -20,6 +20,7 @@ AppContentHeader {
     required property var reasons
     readonly property alias zeroButton: zeroButton
     readonly property alias experimentsButton: experimentsButton
+    readonly property alias refreshButton: refreshButton
     readonly property alias addButton: addButton
     readonly property alias countsLabel: countsLabel
     // The first stop after the crumbs.
@@ -32,7 +33,7 @@ AppContentHeader {
 
     wrapTexts: true
     actionShare: 0.85 // three buttons
-    nextItem: root.afterLinks
+    nextItem: refreshButton.enabled ? refreshButton : root.afterLinks
     initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
     crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
     linkedCrumbs: [0, 1]
@@ -49,7 +50,8 @@ AppContentHeader {
     }
     subtitle: InstrumentsWords.nextText(Instruments.todo, [])
 
-    detail: AppStateDot {
+    detail: [
+    AppStateDot {
         id: statusDot
         objectName: "instrumentsStatus"
         maxLines: 3
@@ -62,7 +64,29 @@ AppContentHeader {
             return root.reasons.length > 0 ? qsTr("Not ready · %1").arg(root.reasons.join(" · ")) : qsTr("Not ready")
         }
         Layout.fillWidth: true
+    },
+    // Quiet, beside the state line: it opens the instruments again, or says why it cannot.
+    AppButton {
+        id: refreshButton
+        objectName: "headerRefreshButton"
+        text: qsTr("Refresh")
+        variant: "quiet"
+        small: true
+        enabled: !Instruments.opening && !Instruments.closing && !Instruments.zeroing && !Instruments.stuck && !root.inRun
+        Layout.alignment: Qt.AlignTop
+        KeyNavigation.backtab: root.lastLink ?? root.prevItem
+        onClicked: Instruments.reload()
+        HoverHandler {
+            id: refreshHover
+        }
+        AppToolTip {
+            objectName: "refreshReason"
+            text: root.inRun ? InstrumentsWords.zeroReason(true)
+                : Instruments.opening ? qsTr("Opening the instruments…") : qsTr("Bringing outputs to zero…")
+            visible: refreshHover.hovered && !refreshButton.enabled
+        }
     }
+    ]
 
     AppButton {
         id: zeroButton
@@ -87,7 +111,7 @@ AppContentHeader {
             text: said
             visible: zeroHover.hovered && zeroButton.enabled && said !== ""
         }
-        KeyNavigation.backtab: root.lastLink ?? root.prevItem
+        KeyNavigation.backtab: refreshButton.enabled ? refreshButton : root.lastLink ?? root.prevItem
         onClicked: Instruments.zero()
     }
     // "Go to experiments" is white (plain), like "All outputs to 0 V"; "Add instrument" is the main (blue) button.

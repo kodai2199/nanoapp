@@ -521,21 +521,23 @@ QtObject {
     }
 
     // Leaving the project while a run goes or entries wait (`Run.leaveFacts`, `Run.leaveReason`).
-    function leaveRun(title) {
-        return qsTr("A run is going: %1. Stop it and leave?").arg(title)
+    // `refresh`: the instruments are asked to open again, the project stays (`Run.leaveFacts.refresh`).
+    function leaveRun(title, refresh) {
+        return (refresh ? qsTr("A run is going: %1. Stop it and refresh?") : qsTr("A run is going: %1. Stop it and leave?")).arg(title)
     }
 
     function leaveQueue(count) {
         return qsTr("%n run(s) are waiting in the queue and will be dropped.", "", count)
     }
 
-    function leaveQueueOn() {
-        return qsTr("The queue is on; leaving switches it off.")
+    function leaveQueueOn(refresh) {
+        return refresh ? qsTr("The queue is on; refreshing switches it off.") : qsTr("The queue is on; leaving switches it off.")
     }
 
     // Channels a run left on (`Run.leaveFacts.kept`): leaving closes the instruments, which brings every output to zero.
-    function leaveKept(count) {
-        return qsTr("%n channel(s) are kept on by a run. Leaving brings them to zero.", "", count)
+    function leaveKept(count, refresh) {
+        return refresh ? qsTr("%n channel(s) are kept on by a run. Refreshing brings them to zero.", "", count)
+            : qsTr("%n channel(s) are kept on by a run. Leaving brings them to zero.", "", count)
     }
 
     // One of them, as the instruments words it: "gate kept on at 1.200 V" (`item` from `Instruments.kept`, its value already text).
@@ -560,7 +562,9 @@ QtObject {
     function leaveChanging(plugin) {
         return qsTr("A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.").arg(plugin)
     }
-    function leaveConfirm(running, changing) {
+    function leaveConfirm(running, changing, refresh) {
+        if (refresh)
+            return running ? qsTr("Stop and refresh") : qsTr("Refresh")
         return running ? qsTr("Stop and leave") : changing ? qsTr("Quit anyway") : qsTr("Leave")
     }
 

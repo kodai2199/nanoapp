@@ -29,6 +29,7 @@ AppDialog {
     readonly property bool stuck: root.mode === "stuck"
     readonly property bool left: root.mode === "left"
     readonly property bool running: root.facts.running === true
+    readonly property bool refresh: root.facts.refresh === true
     readonly property int waiting: root.facts.waiting ?? 0
     readonly property var keptRows: root.facts.kept ?? []
 // The plugin a Git job is changing while the window is being closed ("" when none).
@@ -49,7 +50,7 @@ readonly property string changing: root.facts.changing ?? ""
     title: root.left ? qsTr("The project was closed")
         : root.stuck ? qsTr("The run would not end")
         : root.stopping ? qsTr("Stopping the run…")
-        : qsTr("Leave now?")
+        : root.refresh ? qsTr("Refresh the instruments now?") : qsTr("Leave now?")
     closePolicy: root.asking || root.left ? Popup.CloseOnEscape : Popup.NoAutoClose
     // Never on "Leave anyway" (the danger button): where it is offered the focus starts on the sheet itself
     // and the user Tabs to it; Enter on the sheet does nothing.
@@ -119,7 +120,7 @@ readonly property string changing: root.facts.changing ?? ""
     AppLabel {
         objectName: "leavingRun"
         visible: root.asking && root.running
-        text: ExperimentWords.leaveRun(root.facts.title ?? "")
+        text: ExperimentWords.leaveRun(root.facts.title ?? "", root.refresh)
         wrap: true
         Layout.fillWidth: true
     }
@@ -133,7 +134,7 @@ readonly property string changing: root.facts.changing ?? ""
     AppLabel {
         objectName: "leavingQueueOn"
         visible: root.asking && !root.running && root.facts.queueOn === true
-        text: ExperimentWords.leaveQueueOn()
+        text: ExperimentWords.leaveQueueOn(root.refresh)
         wrap: true
         Layout.fillWidth: true
     }
@@ -146,7 +147,7 @@ readonly property string changing: root.facts.changing ?? ""
     AppLabel {
         objectName: "leavingKept"
         visible: root.asking && root.keptRows.length > 0
-        text: ExperimentWords.leaveKept(root.keptRows.length)
+        text: ExperimentWords.leaveKept(root.keptRows.length, root.refresh)
         wrap: true
         Layout.fillWidth: true
     }
@@ -248,13 +249,13 @@ readonly property string changing: root.facts.changing ?? ""
             id: stayButton
             objectName: "leavingStay"
             visible: root.asking
-            text: qsTr("Stay")
+            text: root.refresh ? qsTr("Cancel") : qsTr("Stay")
             onClicked: root.stay()
         },
         AppButton {
             objectName: "leavingConfirm"
             visible: root.asking
-            text: ExperimentWords.leaveConfirm(root.running, root.changing !== "")
+            text: ExperimentWords.leaveConfirm(root.running, root.changing !== "", root.refresh)
             variant: "accent"
             onClicked: Run.leaveConfirm()
         },

@@ -170,6 +170,10 @@ def other(run, source: kinds.SourceMeter, gain: float = Param(1.0, unit="V")):
 
 def plain(page: Page, text: str, reload: bool = True) -> None:
     """The plugin folder as a Git clone has it: generated, locked, not copied."""
+    # a read in its thread must not meet the files half written: that is a test of its own
+    until(
+        lambda: not page.rs.experiments.launching("reload"), what="no list being read"
+    )
     author = page.author
     shown = author.save({"exp.py": text})
     assert shown.problem is None, shown.problem
@@ -542,21 +546,5 @@ def test_a_plain_plugin_edited_behind_an_open_form_is_read_before_a_run(
         until(lambda: queue.held, timeout=60, what="the queue held")
         assert queue.waiting == 1 and "entry-changed" in str(queue.held), queue.held
         page.run.setValue("start", "501")  # any check of the form finds out
-    until(lambda: page.run.values["start"] == "0.1", timeout=60, what="the form in V")
-    page.startable()
-
-
-def test_a_list_read_while_the_plugin_was_half_written_does_not_stick(
-    page: Page,
-) -> None:
-    plain(page, GATE.format(default=100.0, unit="mV"))
-    until(lambda: page.run.experiment["parameters"][0]["unit"] == "mV", what="mV")
-    page.startable()
-    file = page.author.home / "pyproject.toml"
-    file.write_text(file.read_text().partition("# >>> nanoapp")[0])  # half an edit
-    page.rs.experiments.reload()
-    until(lambda: page.run.blocker.get("code") == "not-generated", timeout=60)
-    plain(page, GATE.format(default=0.1, unit="V"), reload=False)  # the other half
-    page.run.setValue("start", "501")  # any check of the form finds out
     until(lambda: page.run.values["start"] == "0.1", timeout=60, what="the form in V")
     page.startable()

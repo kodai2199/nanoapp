@@ -150,6 +150,8 @@ methods the app calls:
   description, so the app can offer a list when the user adds an instrument. It needs no connection and
   must answer within a few seconds: after 15 s the app gives up on the driver.
 
+A setter sends one level and returns: the SDK does the steps, so do not ramp inside it.
+
 `set_current_limit` is the first call of a run, before the first voltage. `measure_voltage` has to be
 honest: before the first `set_voltage` of a run the kind asks it where the channel stands and walks from
 there.

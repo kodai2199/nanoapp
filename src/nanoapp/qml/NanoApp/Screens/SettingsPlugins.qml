@@ -18,6 +18,8 @@ ColumnLayout {
     property string notice
     // The plugin whose menu is open.
     property var menuItem: ({})
+    // The job running is Browse's own: its button stays on, to take the focus back from its dialog.
+    property bool browsing: false
     // The plugin just made by "New plugin…": `{name, path, driver}`, null when none.
     property var made: null
     // The plugin asked about removing, and whether the removed one was a link.
@@ -118,6 +120,11 @@ ColumnLayout {
     Connections {
         target: Plugins
 
+        function onBusyChanged(): void {
+            if (!Plugins.busy)
+                root.browsing = false
+        }
+
         function onDone(action: string, detail: string): void {
             // "Show folder" changes nothing: what was said stays
             if (action === "showFolder" || action === "create")
@@ -175,9 +182,13 @@ ColumnLayout {
         AppButton {
             objectName: "browseIndex"
             text: qsTr("Browse…")
-            enabled: !Plugins.busy
+            enabled: !Plugins.busy || root.browsing
             onClicked: {
-                root.run(() => Plugins.browse())
+                if (!Plugins.busy) {
+                    root.browsing = true // before the job starts, or the focus is lost
+                    root.run(() => Plugins.browse())
+                    root.browsing = Plugins.busy
+                }
                 indexDialog.open()
             }
         }

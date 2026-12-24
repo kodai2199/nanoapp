@@ -59,6 +59,47 @@ def test_each_plugin_gets_its_own_environment(tmp_path):
     assert version_in(py_two) == "2.0.0"
 
 
+def cut_off(env: Path) -> Path:
+    """Leave `env` as a killed build may: `thing` recorded as installed, its files gone, no
+    stamp. Returns the package's folder."""
+    (info,) = env.rglob("thing*.dist-info")
+    package = info.parent / "thing"
+    shutil.rmtree(package)
+    (env / "nanoapp-stamp").unlink()
+    return package
+
+
+@needs_uv
+def test_a_cut_off_dot_venv_is_installed_again_and_never_deleted(tmp_path):
+    folder = make_plugin(tmp_path, "plug", make_thing(tmp_path, "thing", "1.0.0"))
+    python = build("plug", folder)
+    theirs = folder / ".venv" / "the-authors-own"
+    theirs.write_text("", encoding="utf-8")
+    package = cut_off(folder / ".venv")
+    build("plug", folder)
+    assert theirs.is_file() and package.is_dir() and is_current(folder)
+    assert version_in(python) == "1.0.0"
+
+
+def test_a_dot_venv_is_installed_again_from_the_cache_before_the_network(
+    tmp_path, monkeypatch
+):
+    folder = tmp_path / "plug"
+    (folder / ".venv").mkdir(parents=True)
+    (folder / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (folder / "uv.lock").write_text("", encoding="utf-8")
+    ran = []
+
+    def cache_lacks_it(plugin, command, *rest):
+        ran.append(("--reinstall" in command, "--offline" in command))
+        if "--offline" in command:
+            raise EnvironmentProblem(plugin, "build-failed", "not in the cache")
+
+    monkeypatch.setattr(environments, "_uv", cache_lacks_it)
+    ensure("plug", folder, uv="uv")
+    assert ran == [(True, True), (True, False)]
+
+
 @needs_uv
 def test_changing_a_file_makes_the_environment_stale(tmp_path):
     folder = make_plugin(tmp_path, "plug", make_thing(tmp_path, "thing", "1.0.0"))

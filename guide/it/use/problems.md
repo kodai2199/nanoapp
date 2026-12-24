@@ -153,7 +153,8 @@ Il messaggio compare sotto il campo del parametro, e finché un campo non è cor
 
 La riga sotto **Valori**{.ui}, in **Aggiungi una serie**{.ui}, dice che cosa non va, e finché non è a posto non entra nulla in
 coda. Un elenco si scrive `0.1, 0.2, 0.5`; con la virgola decimale gli elementi si separano con il punto e virgola:
-`0,1; 0,2; 0,5`. Un intervallo si scrive `da:a:passo`, per esempio `0.1:0.5:0.1`, e comprende l’estremo finale se i passi ci
+`0,1; 0,2; 0,5`. Le virgole senza spazio dopo separano un elenco solo con tre valori o più, come `1,2,3`, o se ogni valore ha il punto, come `0.5,1.5`: `0,5` da solo viene
+rifiutato, e la riga dice i due modi di scriverlo. Un intervallo si scrive `da:a:passo`, per esempio `0.1:0.5:0.1`, e comprende l’estremo finale se i passi ci
 arrivano. Una serie produce al massimo 200 misure, e ogni valore deve essere accettato dal parametro.
 
 ??? note "Dettagli: i messaggi"

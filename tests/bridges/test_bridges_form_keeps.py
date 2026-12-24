@@ -1,6 +1,7 @@
 """The open form and a plugin replaced meanwhile (Settings): the form is made anew, and a past
 value goes in only under the same name, type and unit (M10 R13). Real core and real copies."""
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,7 @@ import pytest
 from core_support import live as core_live
 from core_support.copies import fresh  # noqa: F401
 from core_support.envs import needs_uv
+from nanoapp.bridges.queue import Queue
 from nanoapp.bridges.run.form import keep_typed
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import RunSettings
@@ -190,3 +192,45 @@ class TestSaves:
             REF, {"values": {"start": 4.0}, "sample": "S", "units": made["units"]}
         )
         assert page.run.values == {"begin": "1"}
+
+
+@needs_uv
+@pytest.mark.usefixtures("fresh")
+def test_an_optional_number_left_empty_is_none_to_the_run_and_stays_empty(
+    page: Page,
+) -> None:
+    page.save(
+        source(
+            f'{START}, gain: float | None = Param(None, unit="V"),'
+            ' high: int | None = Param(5, unit="V")'
+        )
+    )
+    run = page.run
+    assert run.values == {"start": "1", "gain": "", "high": "5"}
+    run.setValue("start", "")  # a required one still blocks
+    until(lambda: run.blocker, timeout=30, what="blocked")
+    run.setValue("start", "3")
+    run.setValue("high", "")
+    page.startable()
+    base = page.rs.base
+    queue = Queue(base.context, base.shell, base.instruments, page.rs.experiments, run)
+    until(lambda: queue._hub.queue is not None, what="the queue")
+    queue.add()
+    until(lambda: queue.waiting == 1, what="queued")
+
+    ran = []
+    page.rs.base.instruments.hub.control.on_ended(ran.append)
+    queue.run()
+    until(lambda: ran, timeout=60, what="the queued run")
+    queue.shutdown()
+    record = json.loads((ran[0].folder / "run.json").read_text(encoding="utf-8"))
+    found = {p["name"]: p["value"] for p in record["parameters"]}
+    assert found == {"start": 3.0, "gain": None, "high": None}
+    run.setValue("gain", "2")
+    run.setValue("high", "2")
+    page.rs.runs.useParameters(str(ran[0].folder))
+    until(
+        lambda: run.values == {"start": "3", "gain": "", "high": ""},
+        timeout=10,
+        what="filled",
+    )

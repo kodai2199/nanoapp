@@ -54,8 +54,16 @@ def _recorded(
         return type(value).__name__
 
     wanted = {s.name: s.type for s in new}
+    # an optional field left empty is recorded as none, whatever its type
+    optional = {s.name for s in new if s.optional}
     return [
-        ParamSpec(name, kind(value, wanted.get(name, "")), unit=units.get(name))
+        ParamSpec(
+            name,
+            wanted[name]
+            if value is None and name in optional
+            else kind(value, wanted.get(name, "")),
+            unit=units.get(name),
+        )
         for name, value in values.items()
     ]
 

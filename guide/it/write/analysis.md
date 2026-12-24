@@ -23,7 +23,7 @@ misura, che si apre, si esporta, si rinomina e si cerca come tutte le altre.
 
 ## Scrivere l’analisi più piccola {#smallest}
 
-In **Impostazioni**{.ui}, **Plugin**{.ui}, si preme **Nuovo plugin…**, si sceglie **Peak current**, si scrive
+In **Impostazioni**{.ui}, **Plugin**{.ui}, si preme **Nuovo plugin…**{.ui}, si sceglie **Peak current**, si scrive
 `My peaks` e si preme **Crea**{.ui}. L’analisi legge tensione e corrente di una o più curve IV e dà la corrente
 massima di ciascuna. `peak_current.py`, per intero:
 

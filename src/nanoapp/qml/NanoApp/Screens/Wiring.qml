@@ -72,7 +72,7 @@ Item {
         function onDriversChanged() { Qt.callLater(root.win.settle) }
         // A refusal of the switch in Settings shows on the sheet; the others on the instruments screen.
         function onRefusedProblem(action, problem) {
-            if (action === "setShowSimulated" && root.win.overlays.settings.opened)
+            if ((action === "setShowSimulated" || action === "reload") && root.win.overlays.settings.opened) // lint-ok: names of slots, not shown
             {
                 root.win.overlays.settings.message = Messages.said(problem)
                 root.win.overlays.settings.queueMessage = problem.code === "runs-waiting" ? Messages.said(problem) : ""  // lint-ok: a code, not shown

@@ -20,6 +20,9 @@ AppDialog {
     property bool toQueue: false
     // The page shown: "general", "data", "plugins" or "health".
     property string section: "general" // lint-ok: a section code, not shown
+    // "New plugin…" was asked from elsewhere: its dialog opens once the sheet has.
+    property bool toNewPlugin: false
+    property bool toExperiments: false
     // Another data folder is in use: the window starts again.
     signal folderChanged
 
@@ -39,18 +42,35 @@ AppDialog {
             root.folderChanged()
     }
 
+    function openNewPlugin(): void {
+        root.toNewPlugin = true
+        root.open()
+        root.section = "plugins" // lint-ok: a section code, not shown
+    }
+
     title: qsTr("Settings")
     width: parent ? Math.min(Theme.finderWidth + Theme.space7 * 2, parent.width - Theme.space6 * 2) : Theme.finderWidth
-    initialFocus: general.firstFocus
+    initialFocus: root.section === "plugins" ? plugins.newButton : general.firstFocus // lint-ok: a section code, not shown
+    onOpened: {
+        if (root.toNewPlugin)
+            plugins.newPlugin()
+        root.toNewPlugin = false
+    }
     onAboutToShow: {
         root.message = ""
         root.section = "general" // lint-ok: a section code, not shown
     }
     onSectionChanged: root.message = ""
+    // a refusal asked from far down the page is brought into view
+    onMessageChanged: if (root.message !== "")
+        Qt.callLater(root.reveal, banner)
     onClosed: {
         if (root.toQueue)
             Navigator.open("queue", {}) // lint-ok: a name, not shown
         root.toQueue = false
+        if (root.toExperiments)
+            Navigator.chooseSection("experiments") // lint-ok: a name, not shown
+        root.toExperiments = false
     }
 
     // Help cannot open over this sheet: F1 here opens the guide's page for Settings, when a guide ships.
@@ -60,6 +80,7 @@ AppDialog {
     }
 
     AppMessage {
+        id: banner
         objectName: "settingsMessage"
         visible: root.message !== ""
         tone: "error"
@@ -101,6 +122,12 @@ AppDialog {
     }
 
     SettingsPlugins {
+        id: plugins
+        onRefreshAsked: root.message = ""
+        onExperimentsAsked: {
+            root.toExperiments = true
+            root.close()
+        }
         visible: root.section === "plugins"
         active: root.opened && root.section === "plugins"
     }

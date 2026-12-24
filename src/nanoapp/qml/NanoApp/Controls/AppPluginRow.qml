@@ -25,11 +25,18 @@ AppRow {
     // button), and of the one that shows its folder.
     property string againText
     property string folderText
+    // Of a driver the open instruments do not have yet: its line and the button that opens them again.
+    property string waitText
+    property string refreshText
+    property bool refreshEnabled: true
+    // Lines the reason asks to paste somewhere: "Copy" beside it (empty: none).
+    property string copyValue
 
     // The Update button was pressed, and these two.
     signal updateRequested
     signal againRequested
     signal folderRequested
+    signal refreshRequested
 
     hasMenu: true
     accessibleTitle: [title, source, hidden ? hiddenText : "", stateText].filter(word => word !== "").join(", ")
@@ -114,13 +121,43 @@ AppRow {
                 Layout.preferredWidth: 0
             }
 
+            AppLabel {
+                objectName: "pluginWaits"
+                visible: root.waitText !== ""
+                text: root.waitText
+                role: "detail"
+                wrap: true
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+            }
+
             // Under the reason: beside it they would be cut, and they are the next action.
-            RowLayout {
-                visible: root.againText !== ""
+            Flow {
+                visible: root.againText !== "" || root.folderText !== "" || root.waitText !== "" || root.copyValue !== ""
                 spacing: Theme.space2
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+
+                AppCopyButton {
+                    objectName: "pluginCopy"
+                    visible: root.copyValue !== ""
+                    value: root.copyValue
+                    small: true
+                }
+
+                AppButton {
+                    objectName: "pluginRefresh"
+                    visible: root.waitText !== ""
+                    text: root.refreshText
+                    enabled: root.refreshEnabled
+                    variant: "accent"
+                    small: true
+                    onClicked: root.refreshRequested()
+                }
 
                 AppButton {
                     objectName: "pluginAgain"
+                    visible: root.againText !== ""
                     text: root.againText
                     variant: "accent"
                     small: true
@@ -129,6 +166,7 @@ AppRow {
 
                 AppButton {
                     objectName: "pluginFolder"
+                    visible: root.folderText !== ""
                     text: root.folderText
                     small: true
                     onClicked: root.folderRequested()

@@ -21,7 +21,7 @@ renames and searches like any other.
 
 ## Write the smallest analysis {#smallest}
 
-In **Settings**{.ui}, **Plugins**{.ui}, press **New plugin…**, choose **Peak current**, type `My peaks` and press
+In **Settings**{.ui}, **Plugins**{.ui}, press **New plugin…**{.ui}, choose **Peak current**, type `My peaks` and press
 **Create**{.ui}. It reads the voltage and the current of one or more IV curves and gives the largest current of
 each. `peak_current.py`, whole:
 

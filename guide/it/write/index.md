@@ -5,14 +5,14 @@ come scriverne uno. Basta un po’ di Python (funzioni, argomenti, un ciclo `for
 comunicazione con l’app si occupa l’SDK, la piccola libreria che il plugin importa.
 
 !!! abstract "In breve"
-    - Si parte da **Nuovo plugin…** in **Impostazioni**{.ui}, **Plugin**{.ui}. NanoApp scrive la cartella, la si modifica.
+    - Si parte da **Nuovo plugin…**{.ui} in **Impostazioni**{.ui}, **Plugin**{.ui}. NanoApp scrive la cartella, la si modifica.
     - Un plugin è una cartella. Dichiara **esperimenti**, **driver** e **analisi**.
     - L’app legge ogni plugin quando si apre e quando lo si aggiunge. Dopo una modifica si chiude NanoApp e la si riapre.
     - L’app esegue il codice del plugin in un programma a parte, così un crash resta lì.
 
 ## Partire da un esempio {#new}
 
-Si preme **Nuovo plugin…**, si sceglie uno dei tre esempi, si scrive un nome e si preme **Crea**{.ui}:
+Si preme **Nuovo plugin…**{.ui}, si sceglie uno dei tre esempi, si scrive un nome e si preme **Crea**{.ui}:
 
 | Esempio | Che cos’è | Da leggere |
 |---|---|---|
@@ -132,7 +132,7 @@ Se due plugin hanno lo stesso nome di progetto, il secondo viene ignorato e l’
 
 - La cartella `plugins` dentro la cartella delle impostazioni, cioè `~/.config/nanoapp` su Linux (oppure `nanoapp`
   dentro `XDG_CONFIG_HOME`, se questo è un percorso assoluto), `~/Library/Application Support/NanoApp` su macOS e
-  `%APPDATA%\NanoApp` su Windows. **Nuovo plugin…** mette qui i plugin; la cartella la crea l’app.
+  `%APPDATA%\NanoApp` su Windows. **Nuovo plugin…**{.ui} mette qui i plugin; la cartella la crea l’app.
 - La cartella `plugins` accanto alla cartella `src` dell’app, quando l’app gira da una copia del suo repository.
   La usano solo i plugin ufficiali.
 

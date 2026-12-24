@@ -12,7 +12,7 @@ on it unchanged.
 
 ## Start from one that works {#start}
 
-In **Settings**{.ui}, **Plugins**{.ui}, press **New plugin…**, choose **Pretend meter**, type `My meter` and press
+In **Settings**{.ui}, **Plugins**{.ui}, press **New plugin…**{.ui}, choose **Pretend meter**, type `My meter` and press
 **Create**{.ui}. In a terminal the same is:
 
 ```sh

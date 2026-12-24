@@ -379,11 +379,19 @@ FocusScope {
             Layout.fillHeight: true
 
             AppButton {
+                id: emptyNewPlugin
+                objectName: "emptyNewPlugin"
+                text: qsTr("New plugin…")
+                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.tab: emptyFolder.visible ? emptyFolder : emptyRefreshButton
+                onClicked: Navigator.open("settings", { newPlugin: true }) // lint-ok: a name or a code, not shown
+            }
+            AppButton {
                 id: emptyFolder
                 objectName: "emptyOpenFolder"
                 visible: Experiments.pluginFolders.length > 0
                 text: qsTr("Open folder")
-                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.backtab: emptyNewPlugin
                 KeyNavigation.tab: emptyRefreshButton
                 onClicked: Experiments.showPluginFolder(Experiments.pluginFolders[0])
             }
@@ -393,7 +401,7 @@ FocusScope {
                 text: qsTr("Refresh")
                 variant: "accent"
                 keys: [KeyLabels.enter]
-                KeyNavigation.backtab: emptyFolder.visible ? emptyFolder : root.prevItem
+                KeyNavigation.backtab: emptyFolder.visible ? emptyFolder : emptyNewPlugin
                 KeyNavigation.tab: root.nextItem
                 onClicked: Experiments.reload()
             }

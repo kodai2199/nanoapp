@@ -3,7 +3,7 @@
 In NanoApp ogni modello di strumento, ogni esperimento e ogni analisi proviene da un plugin. La sezione **Plugin**{.ui} delle
 [Impostazioni](settings.md#settings) (<kbd>Ctrl ,</kbd>) elenca tutti i plugin che NanoApp conosce, indicando per ciascuno da
 dove viene e se è pronto, e permette di aggiungerli, aggiornarli, nasconderli e rimuoverli. Per scrivere un plugin si veda la
-[guida per chi scrive plugin](../write/index.md#new): **Nuovo plugin…** ne crea uno proprio da un esempio.
+[guida per chi scrive plugin](../write/index.md#new): **Nuovo plugin…**{.ui} ne crea uno proprio da un esempio.
 
 ![La sezione Plugin delle Impostazioni](../assets/pictures/settings-plugins.png)
 
@@ -48,16 +48,16 @@ indica meno di tre, i sistemi per cui è fatto.
 | **Incluso in NanoApp**{.ui} | Fornito con l’app: la curva di trasferimento, la curva di uscita, la mappa gate–drain, le analisi FET, il source meter simulato, il lock-in simulato e il criostato simulato. È in sola lettura e si aggiorna insieme all’app; si può nascondere, ma non rimuovere. |
 | **Git**{.ui} | Aggiunto da un indirizzo Git. NanoApp ne conserva una copia nella cartella dei plugin e ne mostra il tag o il ramo. |
 | **Cartella**{.ui} | Aggiunto da una cartella. Resta dove si trova, così chi lo scrive può modificarlo lì; una modifica vale quando si riapre NanoApp. La riga ne mostra il percorso. |
-| **Cartella dei plugin dell’utente**{.ui} | Nella cartella `plugins` dentro la cartella delle impostazioni di NanoApp: creato con **Nuovo plugin…** o copiato a mano. |
+| **Cartella dei plugin dell’utente**{.ui} | Nella cartella `plugins` dentro la cartella delle impostazioni di NanoApp: creato con **Nuovo plugin…**{.ui} o copiato a mano. |
 | **Nella copia del progetto**{.ui} | Compare solo quando NanoApp viene eseguito da una copia del suo repository, e indica i plugin presenti in quella copia. |
 
 | Stato | Significato | Che cosa fare |
 |---|---|---|
 | **Pronto**{.ui} | Esperimenti e strumenti del plugin si possono usare. | |
-| **Lettura…** o **Preparazione…**{.ui} | NanoApp sta leggendo il plugin, o sta scaricando quello che gli serve. | Aspettare. |
+| **Lettura…**{.ui} o **Preparazione…**{.ui} | NanoApp sta leggendo il plugin, o sta scaricando quello che gli serve. | Aspettare. |
 | **Da preparare**{.ui} | Un plugin da Git o incluso nell’app, non ancora costruito. | Aprire un suo esperimento, o **Prepara di nuovo**{.ui}. |
 | **Non si è potuto preparare**{.ui} | La preparazione non è riuscita, o mancava la rete; la riga sotto il nome ne spiega il motivo. Si veda [Un plugin non si può preparare](problems.md#not-prepared). | **Prepara di nuovo**{.ui}. |
-| **Il suo codice ha un errore** | La riga sotto il nome dà file e riga. Vale anche per un file che dopo 60 secondi non ha finito di caricarsi. | Correggere il file, poi **Prepara di nuovo**{.ui}. |
+| **Il suo codice ha un errore**{.ui} | La riga sotto il nome dà file e riga. Vale anche per un file che dopo 60 secondi non ha finito di caricarsi. | Correggere il file, poi **Prepara di nuovo**{.ui}. |
 | **Non si riesce a leggere il suo manifesto**{.ui} | Il `pyproject.toml` del plugin ha un errore; la riga sotto il nome dice dove. | Correggerlo, poi **Prepara di nuovo**{.ui}. |
 | SDK troppo vecchio | La riga mostra le due righe da mettere in `pyproject.toml`. | Incollarle, poi **Prepara di nuovo**{.ui}. |
 | Troppo grande | Più di 2.000 file e cartelle, o 20 MB. | Spostare i dati fuori dalla cartella, o darli all’esperimento come file, poi **Prepara di nuovo**{.ui}. |
@@ -74,7 +74,7 @@ Quando per un plugin è uscito un aggiornamento, compaiono **aggiornamento: v0.3
 
 ## Creare un plugin nuovo {#new}
 
-Premere **Nuovo plugin…**. Si sceglie uno dei tre esempi (un esperimento, un driver di strumento, un’analisi), si scrive un
+Premere **Nuovo plugin…**{.ui}. Si sceglie uno dei tre esempi (un esperimento, un driver di strumento, un’analisi), si scrive un
 nome e si preme **Crea**{.ui}. NanoApp crea una cartella nella cartella dei plugin e la prepara; la riga mostra
 **Preparazione…**{.ui}, poi **Pronto**{.ui}. **Mostra cartella**{.ui} la apre. Un driver creato mentre gli strumenti sono
 aperti compare dopo **Aggiorna**{.ui} sulla sua riga. Si veda [Scrivere un plugin](../write/index.md).

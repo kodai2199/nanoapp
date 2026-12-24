@@ -3573,8 +3573,8 @@
         <translation>L’esperimento non si è fermato entro %1 s: il processo viene terminato.</translation>
     </message>
     <message>
-        <source>The run was interrupted: the app stopped before it ended. Its points up to then are kept.</source>
-        <translation>Misura interrotta: l’app si è chiusa prima della fine. I punti fino ad allora sono conservati.</translation>
+        <source>The run was interrupted: its ending was never written. Its points up to then are kept.</source>
+        <translation>Misura interrotta: la sua conclusione non è mai stata scritta. I punti fino ad allora sono conservati.</translation>
     </message>
     <message>
         <source>Older lines are in the log file only.</source>

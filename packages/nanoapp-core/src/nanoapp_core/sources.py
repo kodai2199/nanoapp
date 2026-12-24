@@ -672,7 +672,7 @@ def _load(settings: Path) -> tuple[list[Source], bool]:
     """The sources, and whether the file is damaged (present but not usable)."""
     path = record_path(settings)
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except FileNotFoundError:
         return [], False
     except OSError, UnicodeDecodeError, tomllib.TOMLDecodeError:

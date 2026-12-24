@@ -7,6 +7,7 @@ from nanoapp_core.instrument_files import (
     InstrumentsError,
     Instrument,
     load,
+    load_instruments,
     parse,
 )
 
@@ -172,6 +173,13 @@ def test_load_not_utf8(tmp_path: Path):
     with pytest.raises(InstrumentsError) as info:
         load(path)
     assert str(info.value).startswith(str(path))
+
+
+def test_a_bom_left_by_an_editor_is_read_past(tmp_path: Path):
+    path = tmp_path / "instruments.toml"
+    text = 'format = 2\n[instruments.k]\nplugin = "p"\naddress = "a"\n'
+    path.write_bytes(text.encode("utf-8-sig"))
+    assert list(load_instruments(path)) == ["k"]
 
 
 def refused(mutate, *words: str, source: str = "instruments") -> None:

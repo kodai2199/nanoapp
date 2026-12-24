@@ -63,6 +63,14 @@ def _empty() -> dict[str, Any]:
     }
 
 
+def _driver_said(problem: Problem | None) -> dict[str, Any]:
+    """A driver's problem as the Instruments page says it: an old SDK is one short sentence,
+    the lines to copy are in Settings > Plugins."""
+    if problem is not None and problem.code == "sdk-old":
+        problem = Problem("sdk-old-elsewhere")
+    return said(problem)
+
+
 def _kind_label(label: Any, name: str, language: str) -> str:
     """A kind's label in the app's language, else the kind's own name."""
     return say(label, language) or name
@@ -97,7 +105,7 @@ def convert(
             "wiredTo": dict(i.wired_to),
             "limits": {k: dict(v) for k, v in i.limits},
             "inUse": i.in_use,
-            "problem": said(i.problem),
+            "problem": _driver_said(i.problem),
             "needs": _needs(i.needs),
         }
         for i in view.instruments
@@ -157,7 +165,7 @@ def convert(
                 "name": say(d.name, language),
                 "simulated": d.simulated,
                 "canSearch": d.can_search,
-                "problem": said(d.problem),
+                "problem": _driver_said(d.problem),
                 "needs": _needs(d.needs),
             }
             for d in view.drivers

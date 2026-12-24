@@ -36,7 +36,14 @@ from nanoapp_core.datafolder import (
     User,
     is_run,
 )
-from nanoapp_core.record import RUN_FILE, RecordFormatError, check_format, read_record
+from nanoapp_core.record import (
+    RUN_FILE,
+    RecordFormatError,
+    check_format,
+    is_going,
+    read_record,
+    recording_in,
+)
 from nanoapp_core.store import Store, read_json, rename, resolved
 
 __all__ = [
@@ -115,10 +122,6 @@ def _folder_name_of(record: Mapping, name: str) -> str:
         name,
         chosen,
     )
-
-
-def _is_active(folder: Path, active: Collection[Path]) -> bool:
-    return resolved(folder) in {resolved(Path(one)) for one in active}
 
 
 def _read_record(folder: Path) -> dict:
@@ -213,7 +216,7 @@ def edit_run(
     left ``running`` and not active is completed first, as ``set_notes`` does.
     """
     folder = Path(run_folder)
-    if _is_active(folder, active):
+    if is_going(folder, {resolved(Path(one)) for one in active}):
         raise Refused("in-run", f"{folder} is a run going now.", folder)
     record = _read_record(folder)
     name = _line(name, "name")
@@ -316,7 +319,7 @@ def move_runs(
         )
     records: list[dict] = []
     for run in runs:
-        if _is_active(run, active):
+        if is_going(run, {resolved(Path(one)) for one in active}):
             raise Refused("in-run", f"{run} is a run going now.", run)
         records.append(_read_record(run))
         if resolved(run.parent) == resolved(target):
@@ -396,7 +399,7 @@ def rename_project(
     here = resolved(folder)
     if any(
         here == one or here in one.parents for one in map(resolved, map(Path, active))
-    ):
+    ) or recording_in(folder):
         raise Refused("in-run", f"A run is going in {project!r}.", folder)
     try:
         taken = any(

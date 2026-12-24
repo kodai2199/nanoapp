@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from nanoapp.bridges import settings as settings_module
 from nanoapp.bridges.context import AppContext
+from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.settings import AppSettings, read_settings
 
 from tests.bridges_support import Set, collect, make_project
@@ -208,13 +209,31 @@ def test_a_probe_that_cannot_be_removed_is_not_writable(
 def test_an_intro_mark_that_cannot_be_saved_changes_nothing(
     bridges: Set, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def refuse(folder: Path, settings: object) -> None:
+    def refuse(folder: Path, held: object, settings: object) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr(settings_module, "write_settings", refuse)
+    monkeypatch.setattr(settings_module, "save_change", refuse)
     failures = collect(bridges.settings)
     told: list[int] = []
     bridges.settings.introSeenChanged.connect(lambda: told.append(1))
     bridges.settings.set("app", "intro_seen", True)
     assert bridges.settings.introSeen is False and told == []
     assert failures and failures[0][0] == "os-error"
+
+
+def test_a_setting_saved_in_one_app_keeps_what_another_saved(
+    make_set, folders, tmp_path: Path
+) -> None:
+    a: Set = make_set(AppContext.load(folders))
+    a.shell.chooseUser(a.users.create("elodie"))
+    b: Set = make_set(AppContext.load(folders))
+    b.shell.chooseUser("elodie")
+    lab = tmp_path / "lab-share"
+    b.settings.set("user", "theme", "dark")
+    assert b.settings.setDataFolder(str(lab))
+    a.shell.saveWindowSize(1400, 900)  # what A does when its window closes
+    a.settings.set("user", "landing", "runs")
+    saved = AppContext.load(folders)
+    assert saved.data_folder.path == lab and saved.settings.window == (1400, 900)
+    user = DataFolder(folders.data).user("elodie")
+    assert (user.settings.theme, user.settings.landing) == ("dark", "runs")

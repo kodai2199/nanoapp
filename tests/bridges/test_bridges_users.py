@@ -276,3 +276,19 @@ def test_a_user_that_is_a_link_out_of_the_data_folder_is_not_opened(
     assert [code for code, _ in failures] == ["not-found"]
     assert bridges.users.openFolder("Twin")  # resolves inside: allowed
     assert opened == [data(bridges) / "Twin"]
+
+
+def test_a_user_with_a_run_another_app_is_recording_is_not_removed(
+    bridges: Set, trashed: list[Path]
+) -> None:
+    folder = bridges.users.create("elodie")
+    run = data(bridges) / folder / "g" / "r1"
+    run.mkdir(parents=True)
+    writer = RecordWriter(run, {"name": "r1"})
+    try:
+        failures = collect(bridges.users)
+        assert not bridges.users.remove(folder, 1)
+        assert [code for code, _ in failures] == ["in-run"]
+        assert trashed == [] and run.is_dir()
+    finally:
+        writer.close(state="done")

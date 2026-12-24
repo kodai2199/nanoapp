@@ -95,6 +95,7 @@ def test_an_interrupted_run_is_completed_with_the_interrupted_key(tmp_path):
     writer.points([{"vg": 1.0, "elapsed": 0.25}])
     for out in writer._outs:  # the process "died": run.json stays running
         out.close()
+    writer._release()
     assert read_json(folder / "run.json")["state"] == "running"
     stored = open_run(folder)
     assert stored.interrupted_now

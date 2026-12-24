@@ -47,7 +47,7 @@ def read(folder) -> dict:
     when it cannot be read."""
     path = Path(folder) / FILE
     try:
-        text = path.read_bytes().decode("utf-8")
+        text = path.read_bytes().decode("utf-8-sig")
         return tomllib.loads(text)
     except FileNotFoundError:
         return {}

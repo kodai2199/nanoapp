@@ -300,7 +300,7 @@ class Zeroing(Part):
                     binding["limits"],
                     True,
                 )
-                delay = pace(binding["limits"])[1]
+                delay = pace(walk.limits)[1]
                 wait = max(0.0, a.due.get(role, 0.0) - now)
                 left = self._walks.steps_left(a, role, walk)
                 longest = max(longest, wait + left * delay)

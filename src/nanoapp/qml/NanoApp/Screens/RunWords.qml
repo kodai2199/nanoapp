@@ -326,7 +326,7 @@ QtObject {
         case "stop-overdue":
             return typeof facts.seconds === "number" ? qsTr("The experiment did not stop within %1 s; its process is killed.").arg(facts.seconds) : text
         case "interrupted":
-            return qsTr("The run was interrupted: the app stopped before it ended. Its points up to then are kept.")
+            return qsTr("The run was interrupted: its ending was never written. Its points up to then are kept.")
         case "older-lines":
             return qsTr("Older lines are in the log file only.")
         default:

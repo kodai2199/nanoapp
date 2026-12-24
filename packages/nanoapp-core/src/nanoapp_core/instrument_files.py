@@ -154,7 +154,7 @@ def _read_toml(path: Path) -> dict:
     """Read the UTF-8 TOML file ``path``, or raise ``InstrumentsError`` naming it."""
     path = Path(path)
     try:
-        text = path.read_bytes().decode("utf-8")
+        text = path.read_bytes().decode("utf-8-sig")  # an editor's BOM
     except FileNotFoundError:
         raise InstrumentsError(f"{path}: the file does not exist") from None
     except OSError as error:

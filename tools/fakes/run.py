@@ -1518,6 +1518,9 @@ class FakeControl:
     def spec(self, ref: str) -> ExperimentSpec | None:
         return self.specs.get(ref)
 
+    def problem(self, ref: str) -> None:
+        return None
+
     def form(self, request: Request) -> FormResult:
         self._do("form", request)
         if self.form_hook is not None:
@@ -1688,6 +1691,9 @@ class StillControl(FakeControl):
             self._do("plan", request)
             return real_lockin_plan(request)
         return super().plan(request)
+
+    def problem(self, ref: str) -> None:
+        return None
 
     def spec(self, ref: str) -> ExperimentSpec | None:
         """The scene's manifest, or the roles alone of the offer (the connections open on a spec)."""

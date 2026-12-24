@@ -26,6 +26,7 @@ from nanoapp.bridges.base import Bridge, action, state
 from nanoapp.bridges.instruments.calls import Calls
 from nanoapp.bridges.instruments.feed import Feed
 from nanoapp.bridges.instruments.listing import Listing
+from nanoapp.bridges.authors import Authors
 from nanoapp.bridges.instruments.life import Life, Ports
 from nanoapp.bridges.instruments.problems import Problems
 from nanoapp.bridges.instruments.readiness import _told
@@ -108,6 +109,7 @@ class Instruments(Bridge):
         shell: Shell,
         settings: Settings,
         parent: QObject | None = None,
+        authors: Authors | None = None,
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
@@ -144,6 +146,7 @@ class Instruments(Bridge):
                 notify=self._notifier.core_changed,
             ),
             self,
+            authors=authors,
         )
         self._feed = Feed(
             context,

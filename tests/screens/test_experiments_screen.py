@@ -506,3 +506,19 @@ def test_long_names_and_sentences_overlap_and_clip_nothing(
 
 
 # F3b item 7: nothing false in the list's lines.
+
+
+def test_a_plugin_that_did_not_load_is_read_again_from_its_card(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen([BROKEN])
+    screen.experiments.shown = [dict(screen.experiments.shown[0], again=True)]
+    asked = []
+    screen.experiments.refusedProblem.connect(lambda name, _: asked.append(name))
+    button = screen.part(0, "againButton")
+    screen.wait(lambda: button.property("visible"), "the button")
+    assert button.property("text") == "Prepare again"
+    screen.shown.click(button)
+    screen.wait(lambda: asked == ["prepare"], "the press")
+    screen.press(Qt.Key.Key_Return)  # the keyboard's way, on the current card
+    screen.wait(lambda: asked == ["prepare", "prepare"], "Enter")

@@ -960,6 +960,10 @@ Module {
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
         }
+        Signal {
+            name: "replaced"
+            Parameter { name: "arg1"; type: "QString" }
+        }
         Signal { name: "itemsChanged" }
         Signal { name: "busyChanged" }
         Signal { name: "messageChanged" }

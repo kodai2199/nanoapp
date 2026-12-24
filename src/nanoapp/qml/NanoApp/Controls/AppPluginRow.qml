@@ -21,8 +21,15 @@ AppRow {
     // The Update button's words (empty: no button).
     property string updateText
 
-    // The Update button was pressed.
+    // Of a plugin that did not load: the words of the button that reads it again (empty: neither
+    // button), and of the one that shows its folder.
+    property string againText
+    property string folderText
+
+    // The Update button was pressed, and these two.
     signal updateRequested
+    signal againRequested
+    signal folderRequested
 
     hasMenu: true
     accessibleTitle: [title, source, hidden ? hiddenText : "", stateText].filter(word => word !== "").join(", ")
@@ -105,6 +112,27 @@ AppRow {
                 elide: Text.ElideRight
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
+            }
+
+            // Under the reason: beside it they would be cut, and they are the next action.
+            RowLayout {
+                visible: root.againText !== ""
+                spacing: Theme.space2
+
+                AppButton {
+                    objectName: "pluginAgain"
+                    text: root.againText
+                    variant: "accent"
+                    small: true
+                    onClicked: root.againRequested()
+                }
+
+                AppButton {
+                    objectName: "pluginFolder"
+                    text: root.folderText
+                    small: true
+                    onClicked: root.folderRequested()
+                }
             }
         }
 

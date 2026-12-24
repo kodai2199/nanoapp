@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Callable
+from collections.abc import Collection, Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -137,8 +137,11 @@ def add_git(
     *,
     git: str = "git",
     timeout: float = 120.0,
+    taken: Collection[str] = (),
 ) -> Source:
     """Clone ``url`` (at ``ref``: a tag or a branch; empty is the newest tag, else the head).
+
+    A plugin whose name is in `taken` is refused.
 
     The clone is made in ``<settings>/plugins/.incoming`` and moved to
     ``<settings>/plugins/<name>`` only when its manifest reads; on any failure nothing is left.
@@ -163,6 +166,8 @@ def add_git(
         dest = plugins_dir / name
         if dest.exists():
             raise SourceError("exists", f"{dest} already exists.")
+        if name in taken:
+            raise SourceError("plugin-name-taken", name)
         try:
             os.rename(clone, dest)  # never into a folder that appeared since the check
         except OSError as error:
@@ -196,17 +201,20 @@ def update(
     timeout: float = 120.0,
     in_use: Callable[[str], bool] | None = None,
     shipped: Path | None = None,
+    taken: Collection[str] = (),
 ) -> Source:
     """Fetch a Git plugin and check out its newest tag (or its branch's head).
 
     The record decides what is updated, not ``source``. The clone is the app's own: the checkouts
     use ``--force``, so any edit made inside it is discarded. When anything fails the previous
-    commit is checked out again. The plugin's environment is for the caller to prepare again.
+    commit is checked out again, also when the plugin's new name is in `taken`. The plugin's
+    environment is for the caller to prepare again.
     """
     source = _need_git(settings, source, shipped)
     folder = source.path
     _refuse_in_use(folder, in_use)
     before = _git(git, ["rev-parse", "HEAD"], folder, timeout).strip()
+    old = _name_of(folder)
     try:
         _git(
             git,
@@ -216,7 +224,9 @@ def update(
         )
         _refuse_in_use(folder, in_use)  # again: the fetch is slow
         _check_out(git, folder, source.ref, timeout, remote=True)
-        _plugin_in(folder)
+        name = _plugin_in(folder).name
+        if name != old and name in taken:
+            raise SourceError("plugin-name-taken", name)
     except (SourceError, OSError) as error:
         if isinstance(error, SourceError) and error.code == "in-use":
             raise  # nothing was checked out: a checkout would rewrite files in use

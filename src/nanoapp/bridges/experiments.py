@@ -102,6 +102,8 @@ def _offer_map(
     """One offer as the screen reads it. `since` is when its plugin's environment began to build."""
     blockers = [blocker_said(b, offer.kind_labels) for b in offer.blockers]
     building = offer.plugin in preparing
+    shown = copies.shown(_home(offer.folder)) if offer.problem else None
+    unread = None if shown is None or shown.copy else shown.problem
     return {
         "ref": offer.ref,
         "name": say(offer.name, language),
@@ -129,6 +131,8 @@ def _offer_map(
         "problem": said(offer.problem),
         "file": str(_home(offer.folder) / "pyproject.toml") if offer.problem else "",
         "preparing": building,
+        # it never loaded: `prepare` reads it again
+        "again": unread is not None and unread.code != "plugin-reading",
         "since": preparing.get(offer.plugin, 0.0) if building else 0.0,
     }
 
@@ -581,7 +585,8 @@ class Experiments(Bridge):
 
     @action("prepare", str)
     def prepare(self, ref: str) -> None:
-        """Build the environment of the experiment's plugin, in a job."""
+        """Build the environment of the experiment's plugin, in a job; one that never loaded
+        is read again."""
         offer = self._found.get(ref)
         if offer is not None and self._authors is not None:
             home = _home(offer.folder)

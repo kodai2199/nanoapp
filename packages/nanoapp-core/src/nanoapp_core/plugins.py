@@ -10,7 +10,7 @@ import hashlib
 import sys
 import threading
 import tomllib
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -161,13 +161,18 @@ def current_system() -> str:
     return _SYSTEMS.get(sys.platform, sys.platform)
 
 
-def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
+def find(
+    folders: Iterable[Path],
+    system: str | None = None,
+    hidden: Collection[Path] = (),
+) -> list[Plugin]:
     """Return the plugins in the sub-folders of ``folders`` (or the folder, if a plugin), by name.
 
     A sub-folder is a plugin when its ``pyproject.toml`` has a ``[tool.nanoapp]`` table; a
     plugin that cannot be used is listed with its ``problem`` set. The plugin's code is
     never imported. What was read is kept until the folder's ``pyproject.toml`` changes (its
     mtime, size or a hash of its bytes), so calling this on every form parses nothing.
+    A plugin of a folder in `hidden` holds no name: it hides none, and is no duplicate.
     """
     system = system or current_system()
     listed: dict[Path, Plugin] = {}  # by home: a link and its target are one
@@ -178,21 +183,35 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
         alone = [root] if _used(root, system) is not None else None
         if alone is None and not root.is_dir():
             continue
-        for folder in alone or sorted(root.iterdir(), key=lambda path: path.name):
+        try:
+            inside = alone or sorted(root.iterdir(), key=lambda path: path.name)
+        except OSError as error:  # said as a plugin of its own; the other folders go on
+            facts = {"plugin": root.name, "cause": "not-written", "detail": str(error)}
+            why = Problem("environment", facts)
+            listed[root] = Plugin(root.name, "", root, (), (), (), why, ())
+            continue
+        for folder in inside:
             if folder.name.startswith(".") or not (alone or folder.is_dir()):
                 continue
             plugin = _used(folder, system)
             if plugin is not None:
                 listed.setdefault(plugin.home or resolved(folder), plugin)
-    # who holds a name: the plugin loaded first under it, wherever it is listed and also
-    # when it is not; a name no loaded plugin has goes to the first one listed
-    holders: dict[str, Path] = {}
+    # a loaded plugin stays when no folder given leads to it any more
     for home in copies.loaded():
-        if loaded := _used(home, system):
-            holders.setdefault(loaded.name, home)
+        if home not in listed and (plugin := _used(home, system)):
+            listed[home] = plugin
+    # who holds a name: a plugin that is not copied (it came with the app, Git, a checkout),
+    # then the author's one loaded or asked first, then the first listed
+    holders: dict[str, Path] = {}
+    for home, plugin in listed.items():
+        if plugin.home is None and home not in hidden:
+            holders.setdefault(plugin.name, home)
+    for home in copies.claimed():
+        if home in listed and home not in hidden:
+            holders.setdefault(listed[home].name, home)
     found: list[Plugin] = []
     for home, plugin in listed.items():
-        other = holders.setdefault(plugin.name, home)
+        other = home if home in hidden else holders.setdefault(plugin.name, home)
         if other != home:
             facts = {"name": plugin.name, "other": str(other)}
             plugin = dataclasses.replace(

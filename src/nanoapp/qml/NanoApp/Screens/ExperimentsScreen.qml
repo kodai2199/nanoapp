@@ -93,7 +93,7 @@ FocusScope {
         if (!offer)
             return
         root.refusal = null
-        if (root.notPrepared(offer))
+        if (root.notPrepared(offer) || offer.again)
             Experiments.prepare(offer.ref)
         else if (!offer.preparing)
             Experiments.open(offer.ref) // a damaged plugin's is refused there, in words
@@ -452,6 +452,8 @@ FocusScope {
                     : card.line.action !== "" ? ExperimentWords.actionText(card.line.action) : ""
                 actionKeys: card.damaged ? ["D"] : card.line.action === "instruments" ? ["1"]
                     : card.line.action === "prepare" && card.selected ? [KeyLabels.enter] : []
+                againText: card.modelData.again ? qsTr("Prepare again") : ""
+                onAgainClicked: root.act(card.modelData, "prepare") // lint-ok: an action code, not shown
                 onClicked: root.chosen = true
                 onActionClicked: root.act(card.modelData, card.damaged ? "details" : card.line.action) // lint-ok: an action code, not shown
                 onActivated: root.chosen = true

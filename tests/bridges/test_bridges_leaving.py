@@ -719,3 +719,17 @@ def test_leave_anyway_abandons_off_the_window_thread_and_goes_on(leave: Leave) -
     assert order.index("control stop") < order.index("control abandoned")
     assert order.index("control abandoned") < order.index("live closing")
     assert leave.live.closed.is_set()
+
+
+def test_reload_is_refused_while_a_start_makes_its_checks(leave: Leave) -> None:
+    instruments = leave.qs.rs.base.instruments
+    refused = collect_codes(instruments.refusedProblem)
+    leave.control.start_gate = threading.Event()
+    leave.run.start()
+    instruments.reload()
+    settle()
+    leave.control.start_gate.set()
+    until(lambda: not leave.run._hub.starting, what="the start answered")
+    assert ("reload", "in-run") in refused
+    assert leave.live.called("zero") == [] and len(leave.qs.rs.live.made) == 1
+    assert leave.run.leaving == ""

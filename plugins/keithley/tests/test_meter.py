@@ -333,3 +333,42 @@ def test_a_walk_too_long_for_the_steps_is_refused_and_nothing_is_written(connect
     ).wait()
     assert result.state == "failed" and "steps" in str(result.error)
     assert levels(fake) == []
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_a_level_set_with_no_meter_started_ends_at_zero(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False)
+
+    @experiment(name="Poke", columns={"v": "V"})
+    def poke(run, meter: DCMeter):
+        meter.set_voltage(0.1)
+
+    run(meter, channel, poke)
+    assert levels(fake)[-1] == 0.0
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_a_meter_start_that_fails_mid_walk_still_ends_at_zero(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=True, level=3.0)
+    write, seen = fake.write, []
+
+    def second_step_lost(text):
+        if text.startswith((":SOUR:VOLT:LEV", "smua.source.levelv =")):
+            seen.append(text)
+            if len(seen) == 2:
+                raise OSError("bus")
+        write(text)
+
+    fake.write = second_step_lost
+
+    result = testing.start(
+        probe("ammeter", 1e-3),
+        roles={"meter": (meter, channel)},
+        limits={"meter": {"max_step": 1.0}},
+    ).wait()
+    assert result.state != "done"
+    assert levels(fake)[-1] == 0.0

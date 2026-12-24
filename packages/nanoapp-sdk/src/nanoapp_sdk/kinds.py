@@ -385,7 +385,10 @@ class Kind:
             )
         value = float(value)
         largest = link.limits.get(cls.bound) if cls.bound and bounded else None
-        if largest is not None and abs(value) > largest:
+        held, zero = link.state.get(name), float(cls.zero)
+        # a level left beyond a limit lowered since may always be walked down to zero
+        down = isinstance(held, float) and min(held, zero) <= value <= max(held, zero)
+        if largest is not None and abs(value) > largest and not down:
             raise LimitError(
                 f"{link.name}: {value} {unit} is beyond the limit of {largest} {unit} "
                 f"({cls.bound})"

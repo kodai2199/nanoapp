@@ -500,6 +500,10 @@ class Life:
         """A run goes or the queue is on (the run bridge's gate asks about those)."""
         try:
             control, queue = self._hub.control, self._hub.queue
+            if (
+                self._hub.starting is not None
+            ):  # its checks go: the control is not busy yet
+                return True
             if control is not None and control.view().busy:
                 return True
             return queue is not None and bool(queue.view().on)

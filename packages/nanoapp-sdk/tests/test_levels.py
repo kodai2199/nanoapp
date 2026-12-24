@@ -586,8 +586,8 @@ def test_an_ammeter_walks_with_the_walk_it_is_given(fail):
     assert (error is None) == (fail == "none")
     assert error is not None or inst.register == 0.0
     assert all(abs(e[3] - e[2]) <= STEP for e in commands(inst.log))
-    value = kept_state(testing.DCMeter, link)["value"]
-    assert value == (0.0 if fail == "none" else None)
+    # a failed walk is finished by the walk to zero, and still reported
+    assert kept_state(testing.DCMeter, link)["value"] == inst.register == 0.0
 
 
 def test_a_reading_over_the_bound_refuses_a_set_and_is_walked_down():

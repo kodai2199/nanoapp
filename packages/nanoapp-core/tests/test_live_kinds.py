@@ -16,6 +16,8 @@ from tests.harness.entries import experiment_entry
 from core_support import filemeter
 from core_support import live as support
 from core_support.lend_run import two_rig
+from core_support import roles
+from nanoapp_core.live.records import _Kept
 from core_support.lend import refusal
 
 
@@ -398,3 +400,28 @@ def test_a_set_that_cannot_be_walked_in_steps_is_refused_not_made_a_jump(
     )
     assert sent(tmp_path) == []
     assert [n.role for n in view.zero.not_safe] == ["probe:odd"]
+
+
+def test_a_kept_reference_stays_kept_when_the_channel_is_bound_as_a_lock_in(
+    make_rig,
+):
+    built = make_rig(
+        instruments=[roles.lockin()],
+        roles=Roles({"ref": Role("lockin1:ref", {})}),
+        waits=support.Waits("real"),
+        simulated=True,
+    ).open()
+    built.connected("lockin1")
+    live = built.live
+    channels = live.channels
+    channels.bind_scope(
+        "a", {"f": "lockin1:ref"}, [RoleSpec("f", "FrequencySource", ())]
+    )
+    with channels._lock:
+        channels.keep(_Kept("lockin1:ref", "lockin1", "ref", 100.0, "Hz", "r1", False))
+        channels.set_out("lockin1:ref", 100.0)
+    channels.unbind_scope("a")
+    channels.bind_scope("b", {"f": "lockin1:ref"}, [RoleSpec("f", "LockIn", ())])
+    assert channels.role_info("lockin1:ref").kind == "LockIn"
+    assert channels.kept_for("lockin1:ref").value == 100.0
+    assert channels.out_of("lockin1:ref") == 100.0

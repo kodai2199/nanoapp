@@ -418,3 +418,31 @@ def test_a_set_on_its_way_counts_as_a_walk(make_rig, tmp_path, monkeypatch):
     walks.set("m:a", "0.5")
     until(lambda: seen, "the set")
     assert seen == [True]
+
+
+@pytest.mark.parametrize("then", ["stop", "set", "zero"])
+def test_every_door_to_zero_works_under_a_limit_lowered_below_the_output(
+    make_rig, tmp_path, then
+):
+    limits = {k: v for k, v in FULL.items() if k != "max_voltage"}
+    rig = two_rig(make_rig, tmp_path, limits=limits)
+    live, folder = rig.live, tmp_path / "m"
+    set_to(live, folder, 5.0)
+    live.channels.set_channel_limit("m", None, "max_voltage", "2")  # the instrument's
+    before = len(filemeter.voltages(folder))
+    live.walks.set("m:a", "1")  # read back beyond its bound: refused, nothing sent
+    until(lambda: live.channels.is_lost("m:a"), "the refusal")
+    still(live)
+    assert len(filemeter.voltages(folder)) == before
+    if then == "set":
+        live.walks.set("m:a", "0")
+    elif then == "stop":
+        live.walks.stop("m:a")
+    else:
+        live.zeroing.zero()
+        until(lambda: rig.view().zero.state != "running", "zero")
+    still(live)
+    sent = [v for c, v in filemeter.voltages(folder)[before:] if c == "a"]
+    assert sent == sorted(sent, reverse=True) and sent[0] >= 4.5 and sent[-1] == 0.0
+    assert live.channels.out_of("m:a") == 0.0 and not live.channels.is_lost("m:a")
+    assert rig.view().zero.state == "idle"

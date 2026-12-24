@@ -665,11 +665,12 @@ class Walks(Part):
             if kind.level is not None:
                 # read as a new run would; refused: nothing is lost
                 value = self.call(a, role, "_look")
-                stop = walk.state == "stopping" and not walk.zero  # it goes down anyway
+                # Stop and a set to zero go down anyway: no bound holds them back
+                down = walk.target == self._channels.zero_of(role) and not walk.zero
                 try:
                     start = usable_level(
                         value,
-                        None if stop else limits.get(kind.bound),
+                        None if down else limits.get(kind.bound),
                         who=f"{kind.level}() ",
                         unit=kind.setting[1],
                         name=setting,

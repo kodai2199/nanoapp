@@ -111,8 +111,22 @@ class Channels(Part):
         leaves what there was. What was known of a channel at rest ends with its kind."""
         roles, kinds = self._expanded(scopes)
         changed = self._changed(roles)
+        # a level left on under the same setting is as true under the new kind
+        had = {i.name: i.kind for i in self.roles} | self._known_as
+        now = {i.name: i.kind for i in roles}
+        carried = {
+            at: kept
+            for at, kept in self._kept.items()
+            if kept.role in changed
+            and kinds[had[kept.role]].setting == kinds[now[kept.role]].setting
+        }
+        out = {
+            h.role: self._out[h.role] for h in carried.values() if h.role in self._out
+        }
         self.scopes, self.roles, self.kinds = scopes, roles, kinds
         self.forget(changed)
+        self._kept.update(carried)
+        self._out.update(out)
 
     def refresh(self) -> None:
         """A loan was just declared: the lent channels take the run's kind."""

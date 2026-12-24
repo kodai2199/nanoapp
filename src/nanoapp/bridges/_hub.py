@@ -206,6 +206,11 @@ class RunHub:
         self._live = live
         self._build(live)
 
+    def closed(self) -> None:
+        """The instruments closed cleanly: nothing of theirs is on or loaded any more. Not said
+        after a forced or late close, whose set goes on answering for what it lost (R19)."""
+        self._live = None
+
     def renew(self) -> None:
         """The instruments stay open (a cancel at the outputs-to-zero sheet) after the run bridge
         abandoned the control: that one is closed for good, so, with the queue first, it is
@@ -287,8 +292,13 @@ class RunHub:
         """True while a run starting, going or ending, an entry waiting in the queue or being
         started, or a form check in flight uses the plugin `name`: its experiment, or the driver of an
         instrument it picked or has lent. A run whose request is not known counts as using every
-        plugin."""
-        instruments = self._instruments()
+        plugin, and so does anything that cannot be read."""
+        live = self._live
+        try:
+            instruments = tuple(live.view().instruments) if live else ()
+        except Exception:
+            log.exception("The instruments were not asked about a plugin")
+            return True
         drivers = {i.name: str(i.driver).partition(":")[0] for i in instruments}
         lent = [i.name for i in instruments if i.in_use]
         for control in [self._control, *self._ending]:
@@ -297,7 +307,8 @@ class RunHub:
             try:
                 view = control.view()
             except Exception:
-                continue
+                log.exception("The run was not read")
+                return True
             if not view.busy:
                 continue
             if view.request is None or _request_uses(view.request, name, drivers):
@@ -315,7 +326,7 @@ class RunHub:
                 entries = queue.view().entries
             except Exception:
                 log.exception("The run queue was not read")
-                return False
+                return True
             for entry in entries:
                 if entry.request is not None and _request_uses(
                     entry.request, name, drivers
@@ -415,8 +426,9 @@ class RunHub:
 
     def _instruments(self) -> tuple[Any, ...]:
         """The instruments the live instruments show (none when it cannot say)."""
+        live = self._live  # one read: a clean close drops it, also while a job asks
         try:
-            return tuple(self._live.view().instruments) if self._live else ()
+            return tuple(live.view().instruments) if live else ()
         except Exception:
             return ()
 

@@ -87,10 +87,12 @@ def open_work(
     key: tuple,
     gen: int,
     notify: Callable[[int], None],
+    changing: set[str],
 ) -> Callable[[_Task], Any]:
     """The body of an open: find the plugins, make the live instruments and open it.
 
-    `notify` is what the core's threads call (the notifier's, never the bridge's)."""
+    `notify` is what the core's threads call (the notifier's, never the bridge's); the instruments
+    of a plugin in `changing` are not connected."""
     factory = context.live_factory or LiveInstruments
     names_path = instruments_path(context.folders.settings)
 
@@ -108,6 +110,7 @@ def open_work(
             plugins=found,
             simulated=key[2],
             on_change=lambda parts: notify(gen),
+            changing=changing,
         )
         task.live = live
         try:

@@ -224,7 +224,9 @@ def test_forget_after_the_project_was_left(
     instruments_ = ps.rs.base.instruments
     live = instruments_._life.live
     if close == "forced":
-        live.zero_not_safe = live.not_safe = (NotSafe("gate", "smu1:a", Problem("lost")),)
+        live.zero_not_safe = live.not_safe = (
+            NotSafe("gate", "smu1:a", Problem("lost")),
+        )
     ps.rs.base.shell.leaveProject()
     if close == "forced":
         until(lambda: instruments_.stuck, what="stuck")
@@ -274,7 +276,7 @@ def test_no_connect_while_the_drivers_plugin_is_changed(
         instruments=(instrument(driver="mine:Meter", state="not connected"),)
     )
     live.fire("instruments")
-    until(lambda: instruments_.instruments[0]["state"] == "not connected", what="it")
+    until(lambda: instruments_.instruments, what="the instrument")
     told = seen_problems(instruments_.refusedProblem)
     args = ["smu1"] if slot == "connectInstrument" else []
     instruments_.hub.set_changing("mine", True)

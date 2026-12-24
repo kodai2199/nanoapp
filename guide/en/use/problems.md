@@ -269,7 +269,7 @@ the card and the Plugins page of Settings say why.
     | "Git is not installed. Install it (the Health page says how), then try again." | Adding, updating or checking a plugin from Git needs the `git` program. | Install Git, then repeat. |
     | "Git could not do it: %1" | Git ran and failed; %1 is its message, as a wrong address or no network. | Fix the address or the connection, then repeat. |
     | "Something else is still being done. Try again when it ends." | The Plugins page does one job at a time, and one is running (a download, a build, a check for updates). | Wait for it to end, then repeat. |
-    | "A run or the queue is using this plugin. Try again when it ends." | A plugin cannot change while a run, a queue entry or, for a driver, an instrument connected on the instruments uses it. | Let the run and the queue end; for a driver, leave the project so the instruments close. Then repeat. |
+    | "A run, the queue, an analysis or an instrument is using this plugin. Try again when it ends." | A plugin cannot change while a run, a queue entry, an analysis or, for a driver, an instrument connected or left on uses it. | Let the run and the queue end; for a driver, leave the project so the instruments close. Then repeat. |
 
 ## An update failed {#update-problems}
 

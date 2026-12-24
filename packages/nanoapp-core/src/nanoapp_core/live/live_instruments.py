@@ -22,7 +22,7 @@ pause) until it has been brought to zero.
 
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 
 from nanoapp_core.instruments import Instruments, State
@@ -80,16 +80,19 @@ class LiveInstruments:
         clock: Callable[[], float] = time.monotonic,
         env: Mapping[str, object] | None = None,
         wait: Callable[[threading.Event, float], bool] | None = None,
+        changing: Collection[str] = (),
     ):
         """`wait(event, seconds)` is every pause of the instruments' threads (the tick between
         two readings, the delay between two steps of a walk): it returns True when the
         event was set. `clock` times the steps and the 10-second rule. Tests inject
-        their own; real time is the default."""
+        their own; real time is the default. An instrument whose driver's plugin is in
+        `changing` (being replaced on disk) is opened not connected, and says so."""
 
         self._lock = (
             threading.RLock()
         )  # shared by the parts; never held across a call out
 
+        self._changing = frozenset(changing)
         self._notify = Notifier(self._lock, on_change=on_change)
         self._life = Lifecycle(self._lock)
         self.channels = Channels(
@@ -125,8 +128,13 @@ class LiveInstruments:
         self._notify.start()
         for name in shown:
             self.walks.start_agent(name)
-        for name in shown:
-            self.connections.want_connected(self.walks.agents[name])
+        for name, item in shown.items():
+            plugin = str(item.driver).partition(":")[0]
+            if plugin in self._changing:
+                why = Problem("plugin-changing", {"plugin": plugin})
+                self.connections.hold_back(name, why)
+            else:
+                self.connections.want_connected(self.walks.agents[name])
         self._notify.mark("instruments", "roles", "ready", "problems")
 
     def view(self) -> InstrumentsView:

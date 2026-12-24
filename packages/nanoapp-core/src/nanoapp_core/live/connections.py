@@ -63,6 +63,11 @@ class Connections(Part):
         self.status = dict(self.instruments.all())
         return shown
 
+    def hold_back(self, name: str, reason: Problem) -> None:
+        """Leave `name` not connected, with why."""
+        with self._lock:
+            self.status[name] = dataclasses.replace(self.status[name], reason=reason)
+
     def add_instrument(self, name: str, driver: str, address: str) -> None:
         """Add an instrument (name, driver, address) to this PC's file and to the instruments."""
         with self._lock:

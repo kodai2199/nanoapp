@@ -238,7 +238,8 @@ class Life:
         self._gen += 1
         gen = self._gen
         task = _Task("open", key, gen)
-        work = open_work(self._context, key, gen, self._ports.notify)
+        changing = set(self._hub.changing_names())  # read here, on the GUI thread
+        work = open_work(self._context, key, gen, self._ports.notify, changing)
         self._ports.show(opening=True)
         self._start(task, work)
 
@@ -346,6 +347,8 @@ class Life:
         self._phase = ""
         self._ports.show(closing=False, active=False)
         self._ports.reset()
+        if not entries:
+            self._hub.closed()
         self._run_pending()
         if entries:
             self._ports.refused("leave", _leave_said(entries))
@@ -393,6 +396,14 @@ class Life:
         task = self._task
         if self._live is None and task is None:
             return False
+        if (
+            task is not None
+            and task.kind == "close"
+            and isinstance(change, Reopen)
+            and self._pending is not None
+            and not isinstance(self._pending, Reopen)
+        ):
+            return True  # a way out already closing stays the way out
         if self._refused_for_runs(change):
             if self._pending is None:
                 self._hub.renew()  # an abandoned run control is closed for good

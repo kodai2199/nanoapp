@@ -86,8 +86,7 @@ class Author:
 
 
 @pytest.fixture
-def app(tmp_path, monkeypatch):
-    monkeypatch.setattr(reading, "_outcomes", {})
+def app(tmp_path):
     made = Copies(tmp_path / "data")
     yield made
     made.close()

@@ -397,7 +397,9 @@ class Experiments(Bridge):
 
     @action("reload")
     def reload(self) -> None:
-        """Read the plugin folders again, in a job."""
+        """Read the plugin folders again, in a job; an author's not loaded yet is read."""
+        if self._authors is not None:
+            self._authors.look()
         self._recompute()
 
     @action("showPluginFolder", str)

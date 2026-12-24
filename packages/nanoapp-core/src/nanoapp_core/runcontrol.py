@@ -127,7 +127,7 @@ class Request:
     series: Mapping[str, object] | None = None
     # what its numbers were typed under (the form's, else `RunQueue`'s at add): a plugin
     # replaced since must still read them the same way
-    described: Described | None = field(default=None, repr=False)
+    described: Described | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)

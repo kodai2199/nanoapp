@@ -172,7 +172,6 @@ class TestSaves:
     def test_gone_experiment_closes_the_form(self, page: Page) -> None:
         page.open(OTHER)
         seen = collect_refusals(page.run.refusedProblem)
-        page.save(source().split('@experiment(name="Other"')[0].replace("Demo", "D"))
         page.author.entries = ["exp:demo"]
         page.save(source().split('@experiment(name="Other"')[0])
         until(lambda: not page.run.experiment, what="the form closed")

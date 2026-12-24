@@ -18,6 +18,7 @@ from nanoapp_core.record import Inputs, read_record
 from nanoapp_core.runner import Runner, RunSettings
 
 from nanoapp.bridges import analyses as analyses_module
+from nanoapp.bridges._hub import RunHub
 from nanoapp.bridges.analyses import Analyses
 from core_support import analyses as support
 from tests.bridges_support import until
@@ -75,7 +76,7 @@ def lab(rig: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch) -> Any:
             found=found,
         ),
     )
-    hub = built.bridges.instruments.hub
+    hub = RunHub(built.bridges.context, built.bridges.shell)
     bridge = Analyses(built.bridges.context, built.bridges.shell, hub=hub)
     finished: list[tuple[str, str, dict]] = []
     refused: list[tuple[str, str, dict]] = []
@@ -301,7 +302,7 @@ def test_start_runs_the_analysis_and_the_result_is_a_record_in_the_project(
 def test_no_analysis_starts_while_its_plugin_is_being_changed(lab: Lab) -> None:
     """An update or a removal is moving the plugin's files."""
     one = lab.run("r1", sample="S1")
-    hub, plugin = lab.rig.bridges.instruments.hub, MEAN.partition(":")[0]
+    hub, plugin = lab.bridge._hub, MEAN.partition(":")[0]
     hub.set_changing(plugin, True)
     lab.bridge.start(MEAN, [one], {"scale": "2", "length": "3e-6"}, MAPPING)
     assert lab.refused == [("start", "plugin-changing", {"plugin": plugin})]

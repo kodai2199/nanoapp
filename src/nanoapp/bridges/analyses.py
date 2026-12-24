@@ -30,6 +30,7 @@ from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
 from nanoapp_core.plotmodel import say
+from nanoapp.bridges._hub import RunHub
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, said, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.run.fields import _headings, _parameter, _text, _typed
@@ -210,10 +211,16 @@ class Analyses(Bridge):
     pluginsChanged = Signal()
 
     def __init__(
-        self, context: AppContext, shell: Shell, parent: QObject | None = None
+        self,
+        context: AppContext,
+        shell: Shell,
+        parent: QObject | None = None,
+        *,
+        hub: RunHub,
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
+        self._hub = hub  # says which plugins a job is changing
         self._runner_now: Runner | None = None
         # ref, runs, offer, their samples, the plugins the offer was made from
         self._form: (
@@ -418,6 +425,8 @@ class Analyses(Bridge):
         if self.running or self._shut:
             refuse("analysis-running")
         offer = self._offer_of(ref, runIds)
+        if self._hub.changing(offer.plugin):
+            raise Refused(Problem("plugin-changing", {"plugin": offer.plugin}))
         converted, problems = self._problems(offer, values, mapping, self._samples_of())
         if problems:
             refuse("form-wrong")

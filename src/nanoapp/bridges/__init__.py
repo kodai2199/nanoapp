@@ -230,7 +230,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     notifier = Notifier(lambda: context.settings)
     plugins = Plugins(context, instruments, experiments)
     health = Health(context, plugins, instruments)
-    analyses = Analyses(context, shell)
+    analyses = Analyses(context, shell, hub=instruments.hub)
     compare = Compare(context, shell)
     navigator = Navigator(
         context, shell, users, settings, instruments, run, experiments, runs

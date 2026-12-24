@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from core_support.copies import fresh  # noqa: F401
 from core_support.envs import needs_uv
-from nanoapp_core import create, environments, store
+from nanoapp_core import create, environments, sources, store
 
 from nanoapp.bridges import plugins as plugins_bridge
 
@@ -192,7 +192,7 @@ def test_a_users_plugin_goes_to_the_trash(
     app.start()
     page = app.made.plugins
     path = install(app, "iv-curve", "Mine")
-    assert item(app, "mine")["sourceKind"] == "user"
+    assert item(app, "mine")["sourceKind"] == "user" and not item(app, "mine")["link"]
     page.hide(str(path), True)
     # a manifest that says another name meanwhile: the loaded one is what is used
     edit(path / "pyproject.toml", '\nname = "mine"\n', '\nname = "other"\n')
@@ -236,11 +236,16 @@ def test_a_folder_added_from_elsewhere_is_only_forgotten(
     before = tree(far.parent)
     page.remove(str(far))
     until(lambda: not page.busy, what="refused")
-    assert refusals(app) == "not-git" and item(app, "far")["sourceKind"] == "folder"
+    assert refusals(app) == "added-folder"
+    assert item(app, "far")["sourceKind"] == "folder"
     page.forget(str(far))
     page.remove(str(app.plugins))  # nor the plugins folder itself
     until(lambda: not page.busy, what="refused")
     assert refusals(app) == "not-found" and app.plugins.is_dir()
+    (app.plugins / "my-notes").mkdir()  # no plugin, so not listed
+    page.remove(str(app.plugins / "my-notes"))
+    until(lambda: not page.busy, what="refused")
+    assert refusals(app) == "not-found"
     assert not item(app, "far") and trashed == [] and tree(far.parent) == before
 
 
@@ -253,7 +258,7 @@ def test_of_a_link_the_link_goes(app: App, tmp_path: Path, trashed: list) -> Non
     app.start()
     page = app.made.plugins
     until(lambda: item(app, "far").get("reading") == "ready", what="read")
-    assert item(app, "far")["sourceKind"] == "user"
+    assert item(app, "far")["sourceKind"] == "user" and item(app, "far")["link"]
     before = tree(far.parent)
     page.remove(item(app, "far")["path"])
     until(lambda: not page.busy, what="removed")
@@ -279,9 +284,7 @@ def test_a_driver_installed_while_open_waits_for_a_refresh(app: App) -> None:
     )
 
 
-def test_a_git_driver_prepared_or_updated_while_open_waits(
-    app: App, tmp_path: Path
-) -> None:
+def git_driver(tmp_path: Path) -> Path:
     repo = created("pretend-meter", "Meter", tmp_path)
     python = [sys.executable, "-m", "nanoapp_sdk", "sync"]
     subprocess.run(python, cwd=repo, check=True, capture_output=True)
@@ -290,6 +293,13 @@ def test_a_git_driver_prepared_or_updated_while_open_waits(
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "one")
     git(repo, "tag", "v1")
+    return repo
+
+
+def test_a_git_driver_prepared_or_updated_while_open_waits(
+    app: App, tmp_path: Path
+) -> None:
+    repo = git_driver(tmp_path)
     app.start()
     app.open_project()
     page = app.made.plugins
@@ -310,3 +320,85 @@ def test_a_git_driver_prepared_or_updated_while_open_waits(
     git(repo, "commit", "-qam", "two")
     git(repo, "tag", "v2")
     job(lambda: page.update(item(app, "meter")["path"]), True)
+
+
+@pytest.mark.parametrize(
+    "record", ['kind = "git"', 'kind = "folder"', 'kind = "shipped"\nhidden = true']
+)
+def test_a_new_plugin_takes_nothing_from_a_dead_record(app: App, record: str) -> None:
+    settings = app.context.folders.settings
+    settings.mkdir(parents=True, exist_ok=True)
+    where = (app.plugins / "mine").as_posix()
+    text = f"[[plugin]]\n{record}\npath = '{where}'\n"
+    sources.record_path(settings).write_text(text, encoding="utf-8")
+    app.start()
+    install(app, "iv-curve", "Mine")
+    row = item(app, "mine")
+    assert row["sourceKind"] == "user" and row["author"] and not row["hidden"]
+
+
+def test_a_folder_nobody_reads_waits_for_prepare_again(app: App) -> None:
+    app.start()
+    page = app.made.plugins
+    hand = created("iv-curve", "Hand", app.plugins)  # put there by hand
+    page.checkUpdates()  # reads the list again, and no folder
+    until(lambda: not page.busy and item(app, "hand"), what="listed")
+    row = item(app, "hand")
+    assert (row["reading"], row["env"], row["again"]) == ("", "to-prepare", True)
+    assert row["problem"] == {} and row["why"] == {}
+    page.prepare(str(hand))
+    until(lambda: item(app, "hand")["reading"] == "ready", what="read")
+    rows: list[dict] = []
+    page.done.connect(lambda *_: rows.append(item(app, "new")))
+    page.create("iv-curve", "New")
+    until(lambda: rows, what="created")
+    assert rows[0]["reading"] and not rows[0]["again"]  # read from the start
+
+
+def test_building_a_driver_the_instruments_have_asks_no_refresh(
+    app: App, tmp_path: Path
+) -> None:
+    repo = git_driver(tmp_path)
+    app.start()
+    page = app.made.plugins
+    page.addGit(repo.as_uri(), "")
+    until(lambda: not page.busy, timeout=60, what="added")
+    app.open_project()
+    page.refresh()  # read once while it has no environment
+    page.prepare(item(app, "meter")["path"])
+    until(lambda: not page.busy, timeout=60, what="built")
+    assert item(app, "meter")["env"] == "ready"
+    assert not item(app, "meter")["needsRefresh"]
+
+
+def test_a_hidden_users_plugin_is_never_built_in_its_folder(app: App) -> None:
+    app.start()
+    path = install(app, "iv-curve", "Mine")
+    app.made.plugins.hide(str(path), True)
+    app.close()
+    app.start()
+    until(lambda: item(app, "mine").get("reading") == "ready", what="read")
+    assert item(app, "mine")["author"]
+    app.made.plugins.prepare(str(path))
+    until(lambda: not app.made.plugins.busy, timeout=60, what="done")
+    assert not (path / ".venv").exists()
+
+
+def test_a_record_not_written_after_the_trash_is_said(
+    app: App, monkeypatch: pytest.MonkeyPatch, trashed: list
+) -> None:
+    app.start()
+    page = app.made.plugins
+    path = install(app, "iv-curve", "Mine")
+    page.hide(str(path), True)  # a record to drop
+
+    def full(*args: Any) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(sources, "_write", full)
+    page.remove(str(path))
+    until(lambda: not page.busy, what="said")
+    assert refusals(app) == "not-saved" and len(trashed) == 1
+    assert not item(app, "mine")
+    page.refresh()  # the record left behind is nothing
+    assert not item(app, "mine")

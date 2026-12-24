@@ -730,3 +730,40 @@ def test_git_refuses_a_name_a_listed_plugin_has(settings: Path, remote: Remote) 
         "pulse-check",
     )
     assert not (settings / "plugins").exists() and sources.read(settings) == []
+
+
+@needs_git
+@pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege there")
+def test_git_never_looks_above_a_folder_that_is_no_clone_any_more(
+    tmp_path: Path, remote: Remote
+) -> None:
+    home = tmp_path / "home"  # a Git work tree around the settings folder
+    home.mkdir()
+    (home / "notes.txt").write_text("committed")
+    git(home, "init", "-q")
+    git(home, "add", "notes.txt")
+    git(home, "commit", "-qm", "one")
+    (tmp_path / "link").symlink_to(home, target_is_directory=True)
+    settings = tmp_path / "link" / "settings"
+    source = sources.add_git(settings, remote.url)
+    rmtree(source.path / ".git")
+    (home / "notes.txt").write_text("not committed")
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, source)
+    assert error.value.code == "git-failed"
+    assert (home / "notes.txt").read_text() == "not committed"
+    rmtree(source.path)  # added again: the old record goes
+    assert sources.read(settings) == [sources.add_git(settings, remote.url)]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no such permission there")
+def test_remove_fails_when_the_plugins_folder_cannot_be_listed(settings: Path) -> None:
+    mine = make_plugin(settings / "plugins" / "mine")
+    moved: list[Path] = []
+    mine.parent.chmod(0o300)
+    try:
+        with pytest.raises(SourceError) as error:
+            sources.remove(settings, Source("git", mine), trashing(moved))
+    finally:
+        mine.parent.chmod(0o700)
+    assert error.value.code == "trash-failed" and mine.is_dir() and not moved

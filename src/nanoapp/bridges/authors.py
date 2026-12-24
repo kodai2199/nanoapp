@@ -117,7 +117,9 @@ class Authors(QObject):
         if self.reader is not None:
             return self.reader.state(Path(home))
         found = copies.shown(Path(home))
-        return "mistake" if found and found.problem else "ready"
+        if found is None or found.copy:
+            return "ready"
+        return "reading" if found.problem.code == "plugin-reading" else "mistake"
 
     def homes(self) -> list[Path]:
         return [] if self._root is None else self._homes()

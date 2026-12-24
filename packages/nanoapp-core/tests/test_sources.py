@@ -525,7 +525,7 @@ def test_remove_is_for_git_plugins_and_never_for_shipped_ones(
     added = sources.add_folder(settings, folder)
     with pytest.raises(SourceError) as error:
         sources.remove(settings, added, trashing([]))
-    assert error.value.code == "not-git"
+    assert error.value.code == "added-folder"
     assert folder.is_dir()
     shipped = tmp_path / "app"
     with pytest.raises(SourceError) as error:
@@ -592,7 +592,7 @@ def test_remove_and_update_act_on_the_recorded_entry_not_the_callers_kind(
     fake = Source("git", folder, "u", "")
     with pytest.raises(SourceError) as error:
         sources.remove(settings, fake, trashing(moved))
-    assert error.value.code == "not-git"
+    assert error.value.code == "added-folder"
     with pytest.raises(SourceError) as error:
         sources.update(settings, fake)
     assert error.value.code == "not-git"
@@ -730,3 +730,57 @@ def test_git_refuses_a_name_a_listed_plugin_has(settings: Path, remote: Remote) 
         "pulse-check",
     )
     assert not (settings / "plugins").exists() and sources.read(settings) == []
+
+
+@needs_git
+@pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege there")
+@pytest.mark.parametrize("clone,said", [("gone", "not-git"), ("empty", "git-failed")])
+def test_git_never_looks_above_a_folder_that_is_no_clone_any_more(
+    tmp_path: Path, remote: Remote, clone: str, said: str
+) -> None:
+    home = tmp_path / "home"  # a Git work tree around the settings folder
+    home.mkdir()
+    (home / "notes.txt").write_text("committed")
+    git(home, "init", "-q")
+    git(home, "add", "notes.txt")
+    git(home, "commit", "-qm", "one")
+    (tmp_path / "link").symlink_to(home, target_is_directory=True)
+    settings = tmp_path / "link" / "settings"
+    source = sources.add_git(settings, remote.url)
+    rmtree(source.path / ".git")
+    if clone == "empty":
+        (source.path / ".git").mkdir()
+    (home / "notes.txt").write_text("not committed")
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, source)
+    assert error.value.code == said
+    assert (home / "notes.txt").read_text() == "not committed"
+    rmtree(source.path)  # added again: the old record goes
+    assert sources.read(settings) == [sources.add_git(settings, remote.url)]
+
+
+@needs_git
+def test_the_environment_cannot_point_git_at_another_repository(
+    settings: Path, remote: Remote, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = sources.add_git(settings, remote.url)
+    other = tmp_path / "other"
+    other.mkdir()
+    git(other, "init", "-q")
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(other))
+    sources.update(settings, source)
+    assert not [path for path in other.iterdir() if path.name != ".git"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no such permission there")
+def test_remove_fails_when_the_plugins_folder_cannot_be_listed(settings: Path) -> None:
+    mine = make_plugin(settings / "plugins" / "mine")
+    moved: list[Path] = []
+    mine.parent.chmod(0o300)
+    try:
+        with pytest.raises(SourceError) as error:
+            sources.remove(settings, Source("git", mine), trashing(moved))
+    finally:
+        mine.parent.chmod(0o700)
+    assert error.value.code == "trash-failed" and mine.is_dir() and not moved

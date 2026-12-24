@@ -55,6 +55,9 @@ MEMBERS: dict[str, str] = {
     "PlotFeed.nearestIndex": "PlotFeed is made in QML by the run screen (M6 step 8); its members are read by AppPlot and the run bridge",
 }
 
+for _member in "examples creating nameProblem folderFor create".split():
+    MEMBERS[f"Plugins.{_member}"] = "the New plugin dialog reads it (M10 part L)"
+
 for _member in "analysesOf inputsOf".split():
     MEMBERS[f"Analyses.{_member}"] = (
         "the links of an analysis record and the runs it read: the run view's cards read them (M8 step 7b)"

@@ -220,6 +220,7 @@ def test_another_write_error_and_a_missing_parent(tmp_path, monkeypatch):
     assert problem.code == "cannot-create"
     assert sentence(problem) == (
         f"{tmp_path} cannot be written: {os.strerror(errno.EIO)}. Nothing was created."
+        " Check that folder, then try again."
     )
     assert refusal(tmp_path / "nowhere").code == "cannot-create"
     assert not (tmp_path / "nowhere").exists()

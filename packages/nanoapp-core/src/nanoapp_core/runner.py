@@ -2421,6 +2421,7 @@ class Runner:
                     name, RunBegin(run=run.id, bindings=run.bindings[name])
                 )
                 texts = self._ask_safe(run, name)
+                texts += self._unseen(run, name, texts)
                 self._instruments.ask(name, RunEnd(run=run.id))
             except InstrumentLost as exc:
                 problem = str(exc)
@@ -2450,6 +2451,35 @@ class Runner:
             args={"name": name, "problem": problem},
         )
         return [text]
+
+    def _unseen(self, run: _Run, name: str, said: list[Problem]) -> list[Problem]:
+        """The outputs a started-again driver gave no level for: a meter it has no record of,
+        or one only read. It moved nothing there, so they are not known, and a zero finds out."""
+        found = []
+        failed = {problem.facts.get("role") for problem in said}
+        for argument, (owner, channel) in run.roles.items():
+            decl = run.kind_decls.get(argument)
+            if owner != name or decl is None or not decl[0].zeroable:
+                continue
+            if argument in run.left_channels or argument in failed:
+                continue
+            problem = Problem("level-unknown", {"instrument": name})
+            where = _channel_text(name, channel)
+            self._emit(
+                "log",
+                run.id,
+                source="core",
+                text=f"{where}: could not be brought to its safe state: {sentence(problem)}",
+                key="not-safe",
+                args={
+                    "name": where,
+                    "problem": sentence(problem),
+                    "problemCode": problem.code,
+                    "problemFacts": {},
+                },
+            )
+            found.append(problem)
+        return found
 
     def _remember(self, run: _Run) -> None:
         """The model's effects name a run by id: keep the current and the previous one, and

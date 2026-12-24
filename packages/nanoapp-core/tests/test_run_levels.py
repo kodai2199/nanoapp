@@ -12,11 +12,12 @@ from nanoapp_sdk.wire import RunBegin, Safe
 
 from core_support import filemeter
 from core_support import live as support
-from core_support.lend import connected, until
+from core_support.lend import connected, instruments_rig, until
 from core_support.lend_run import two_rig
 from core_support.live import FULL
 from core_support.live_kept import result
 from core_support.runcontrol_rig import Request
+from core_support.runner import WAIT
 
 pytestmark = pytest.mark.usefixtures("short_waits")
 
@@ -446,3 +447,31 @@ def test_every_door_to_zero_works_under_a_limit_lowered_below_the_output(
     assert sent == sorted(sent, reverse=True) and sent[0] >= 4.5 and sent[-1] == 0.0
     assert live.channels.out_of("m:a") == 0.0 and not live.channels.is_lost("m:a")
     assert rig.view().zero.state == "idle"
+
+
+def test_a_meter_the_started_again_driver_did_not_move_is_not_known_until_zero(
+    make_rig, tmp_path, borrow
+):
+    roles = support.project(gate=("m:b", FULL), poked=("m:a", FULL))
+    rig = instruments_rig(make_rig, tmp_path, roles=roles)
+    live, folder, events = rig.live, tmp_path / "m", []
+    loan, runner = borrow(rig, ("poked",))
+    expect = runner._on_event
+    runner._on_event = lambda event: (events.append(event), expect(event))
+    filemeter.set_flags(folder, exit=["end_meter"], only_on_connect=1)
+    runner.start("keeps:keeps:meter_pokes", {"volts": 0.5})
+    result = runner.wait(WAIT)
+    assert filemeter.connects(folder) == 2 and filemeter.last(folder)["a"] == 0.5
+    assert not result.safe
+    assert [p.code for p in result.not_safe] == ["level-unknown"]
+    said = [e.data.get("key") for e in events if e.kind == "log"]
+    assert "not-safe" in said and "safe" not in said and "outputs-zeroed" not in said
+    loan.give_back(result)
+    until(lambda: not rig.view().lent, "the loan to end")
+    assert [entry.role for entry in rig.view().zero.not_safe] == ["m:a"]
+    live.channels.bind_scope("", {"poked": "m:a"}, [RoleSpec("poked", "DCMeter", ())])
+    assert refusal(rig, "DCMeter") == "output-not-zero"
+    live.zeroing.zero()
+    until(lambda: not rig.view().zero.not_safe, "the zero")
+    assert filemeter.last(folder)["a"] == 0.0
+    assert refusal(rig, "DCMeter") is None

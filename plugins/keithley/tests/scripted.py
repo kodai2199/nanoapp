@@ -146,6 +146,8 @@ class ScriptedKeithley:
             return self.func[ch]
         if command == ":SOUR:VOLT?":
             return f"{self.level[ch]:+.6E}"
+        if command == ":SOUR:CURR:LEV?":
+            return f"{self.ilevel[ch]:+.6E}"
         if command == ":ROUT:TERM?":
             return self.terminals
         if command == ":SYST:MEP:STAT?":
@@ -213,6 +215,8 @@ class ScriptedKeithley:
             return "1.00000e+00" if self.func[ch] == "VOLT" else "0.00000e+00"
         if what == "source.levelv":
             return f"{self.level[ch]:.5e}"
+        if what == "source.leveli":
+            return f"{self.ilevel[ch]:.5e}"
         if what == "measure.v()":
             return f"{self.volts(ch) if self.output[ch] else 0.0:.5e}"
         if what == "measure.i()":

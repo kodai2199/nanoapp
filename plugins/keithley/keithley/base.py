@@ -225,9 +225,9 @@ class Keithley(kinds.SourceMeter, DCMeter):
                     f"the {self._model.name} refused the {mode} setup of channel {channel}: "
                     + "; ".join(problems)
                 )
-            if not on:
-                self._output_on(channel)
-        self._meter[channel] = (mode, not on)
+        self._meter[channel] = (mode, not on)  # before: a raise leaves it to be undone
+        if mode != "as_is" and not on:
+            self._output_on(channel)
 
     def meter_voltage(self, channel):
         return self._metered(channel)[0]
@@ -237,18 +237,22 @@ class Keithley(kinds.SourceMeter, DCMeter):
 
     def end_meter(self, channel):
         """Put the channel back as found: switched on by the run, 0 and off; found on, 0 V."""
-        mode, switched_on = self._meter.pop(channel, ("as_is", False))
         self._on.pop(channel, None)  # it may be switched off here
-        if mode == "as_is":
-            return  # nothing was changed, nothing to put back
-        if not switched_on:
-            self._walk_to_zero(channel)  # an ammeter on a live output: 0 V, still on
+        if channel not in self._meter:
+            # a voltmeter's 0 A, left by a worker that was lost: electrically nothing
+            on, sourcing_current = self._state(channel)
+            if on and sourcing_current and self._programmed_current(channel) == 0.0:
+                self._output_off(channel)
             return
-        if mode == "ammeter":
-            self._walk_to_zero(channel)
-        self._output_off(channel)
-        if mode == "voltmeter":
-            self._voltage_function(channel)  # its 0 A is off the channel now
+        mode, switched_on = self._meter[channel]
+        if mode != "as_is":  # as it was found: nothing was changed, nothing to put back
+            if mode == "ammeter":  # found on: 0 V, and it stays on
+                self._walk_to_zero(channel)
+            if switched_on:
+                self._output_off(channel)
+                if mode == "voltmeter":
+                    self._voltage_function(channel)  # its 0 A is off the channel now
+        del self._meter[channel]  # only once undone: a failure is tried again
 
     def _metered(self, channel):
         if channel not in self._meter:

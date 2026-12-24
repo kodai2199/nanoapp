@@ -372,3 +372,52 @@ def test_a_meter_start_that_fails_mid_walk_still_ends_at_zero(connect, model):
     ).wait()
     assert result.state != "done"
     assert levels(fake)[-1] == 0.0
+
+
+def break_once(meter, name, *, after=False):
+    """The next call of ``name`` raises, ``after`` doing what it does when asked."""
+    real = getattr(meter, name)
+
+    def broken(*args):
+        setattr(meter, name, real)
+        if after:
+            real(*args)
+        raise OSError("no reply")
+
+    setattr(meter, name, broken)
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_what_a_meter_must_undo_is_kept_until_it_is_undone(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    # the output is switched on, and the reply is lost
+    break_once(meter, "_output_on", after=True)
+    with pytest.raises(OSError):
+        meter.start_meter(channel, "voltmeter", 5.0)
+    meter.end_meter(channel)
+    assert (fake.output[channel], fake.func[channel]) == (False, "VOLT")
+    # switching it off fails: the next end_meter tries again
+    meter.start_meter(channel, "voltmeter", 5.0)
+    break_once(meter, "_output_off")
+    with pytest.raises(OSError):
+        meter.end_meter(channel)
+    assert fake.output[channel] is True
+    meter.end_meter(channel)
+    assert (fake.output[channel], fake.func[channel]) == (False, "VOLT")
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_a_new_connection_switches_off_a_voltmeters_zero_amps_only(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    meter.start_meter(channel, "voltmeter", 5.0)
+    meter.connect("GPIB0::24::INSTR")  # as a worker started again: no record
+    meter.end_meter(channel)
+    assert fake.output[channel] is False
+    for func, amps, level in (("CURR", 1e-6, 0.0), ("VOLT", 0.0, 3.4)):
+        fake.preset(channel, on=True, func=func, level=level)
+        fake.ilevel[channel] = amps
+        before = len(fake.writes)
+        meter.end_meter(channel)
+        assert fake.output[channel] is True and len(fake.writes) == before

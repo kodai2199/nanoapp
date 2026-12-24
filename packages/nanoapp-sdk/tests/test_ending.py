@@ -472,6 +472,22 @@ def test_the_end_of_input_lets_a_slow_walk_finish_but_not_a_stuck_call(
     assert left.wait(5) and not later
 
 
+def test_the_simulated_meter_keeps_what_it_must_undo_until_it_is_undone():
+    sim = testing.SimSourceMeter()
+    sim.start_meter("a", "ammeter", 1e-3)
+    sim.set_voltage("a", 0.5)
+
+    def broken(start, target, send):
+        raise OSError("no reply")
+
+    sim._meter_walker("a", broken)
+    with pytest.raises(OSError):
+        sim.end_meter("a")
+    sim._meter_walker("a", lambda start, target, send: send(target))
+    sim.end_meter("a")
+    assert sim.voltages["a"] == 0.0
+
+
 def test_a_frozen_process_does_not_count_the_freeze_as_silence(monkeypatch):
     clock, pieces, gone = [0.0], [], threading.Event()
 

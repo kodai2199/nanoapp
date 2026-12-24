@@ -24,7 +24,8 @@ from nanoapp_sdk.declare.form import (
 from nanoapp_sdk.runtime.run import Run
 from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare.driver import DeclaredDriver
-from nanoapp_sdk.errors import Aborted, OutputOff, ParameterError
+from nanoapp_sdk.errors import Aborted, LimitError, OutputOff, ParameterError
+from nanoapp_sdk.kinds import _put_back
 from nanoapp_sdk.values import fill_values
 
 _SDK_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
@@ -115,7 +116,8 @@ class Link:
     @contextlib.contextmanager
     def setting(self, value):
         """Around whatever moves the setting to ``value``: it may apply it and then raise,
-        so until it returns ``state`` holds ``(low, high)``, the level somewhere between."""
+        so until it returns ``state`` holds ``(low, high)``, the level somewhere between.
+        A ``LimitError`` is a refusal before anything is sent: ``state`` stays as it was."""
         name, number = self._binding.kind.setting[0], _number(value)
         held = self.state.get(name)
         if held is None or number is None:
@@ -124,7 +126,11 @@ class Link:
             low, high = held if isinstance(held, tuple) else (held, held)
             low, high = min(low, number), max(high, number)
         self.state[name] = low, high
-        yield
+        try:
+            yield
+        except LimitError:
+            _put_back(self.state, name, held)
+            raise
         if number is not None:
             self.state[name] = number
 

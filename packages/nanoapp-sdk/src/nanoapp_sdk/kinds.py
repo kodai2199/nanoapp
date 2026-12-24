@@ -32,6 +32,14 @@ class BeyondBound(LimitError):
     """A level read back beyond its limit: a walk refuses it, never another level instead."""
 
 
+def _put_back(state, name, held):
+    """``state[name]`` as it was (None: absent), after a command was refused."""
+    if held is None:
+        state.pop(name, None)
+    else:
+        state[name] = held
+
+
 def usable_level(value, largest=None, *, who="", unit="", name="", bound=""):
     """A level read back from an instrument, as a float, or ``LimitError`` when it cannot
     start a walk: not a number (a bool or a text is not one), not finite, an overload's
@@ -480,18 +488,25 @@ class Kind:
             unit=cls.setting[1],
             limit=paced_by(link.limits),
         )
+        name = cls.setting[0]
+        held = link.state.get(name)
         if not blind:  # read or set: held from the first command, should one raise
-            link.state[cls.setting[0]] = float(start)
+            link.state[name] = float(start)
         first = blind and start != value
-        if first:
-            send(start)
-        while steps.left:
-            if first or steps.done:
-                link.checkpoint()
-                if delay > 0:
-                    link.sleep(delay)
-            send(steps.next_level)
-            steps.advance()
+        try:
+            if first:
+                send(start)
+            while steps.left:
+                if first or steps.done:
+                    link.checkpoint()
+                    if delay > 0:
+                        link.sleep(delay)
+                send(steps.next_level)
+                steps.advance()
+        except LimitError:  # refused: before any command returned, nothing moved
+            if not (steps.done or (first and link.state.get(name) == start)):
+                _put_back(link.state, name, held)
+            raise
 
     @classmethod
     def _check_shapes(cls, refuse):

@@ -58,6 +58,10 @@ Popup {
     function hasRing(item: var): bool {
         return item?.visualFocus === true
     }
+    // a text field has no visualFocus: the reason of its focus says it
+    function reachedByKeys(item: var): bool {
+        return hasRing(item) || item?.focusReason === Qt.TabFocusReason || item?.focusReason === Qt.BacktabFocusReason
+    }
 
     onAboutToShow: {
         focusReturn.save()
@@ -115,7 +119,7 @@ Popup {
             if (root.holds(item, root.contentItem)) {
                 root.lastInside = item
                 // reached by keyboard below the fold (or above it): brought into sight
-                if (root.hasRing(item) && root.holds(item, contentColumn))
+                if (root.reachedByKeys(item) && root.holds(item, contentColumn))
                     Qt.callLater(root.reveal, item)
             } else if (!root.inAPopup(item))
                 Qt.callLater(root.keepFocus)

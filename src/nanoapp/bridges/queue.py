@@ -464,9 +464,9 @@ class Queue(Bridge):
         if self._run.owed():  # the same wait as Start's
             self._refuse(action, "checks-running")
             return None
-        offer = self._experiments.offer(request.experiment)
-        if offer is not None and offer.newer is not None:  # before the check says so
-            self.refusedProblem.emit(action, said(offer.newer))
+        newer = self._run.newer  # the form's own offer, before the check says so
+        if newer is not None:
+            self.refusedProblem.emit(action, said(newer))
             return None
         own = self._run.ownBlocker
         # a form that cannot run is not lined up to wait for a set of instruments it does not get

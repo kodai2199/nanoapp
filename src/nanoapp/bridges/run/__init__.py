@@ -661,6 +661,12 @@ class Run(Bridge):
         """The form as a request (what the queue adds), or None with no experiment open."""
         return self._edit.request()
 
+    @property
+    def newer(self) -> Problem | None:
+        """Why the form on show is not its plugin's newest (`Offer.newer`)."""
+        offer = self._edit.offer
+        return offer.newer if offer is not None else None
+
     def fill_form(self, request: Request) -> Problem | None:
         """Give the form a request taken back from the queue and show its experiment.
         Answers None when done, else the problem that refused (`locked`, `unknown-experiment`)."""

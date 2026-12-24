@@ -233,6 +233,8 @@ class RunForm:
         self.files.stale(ref, *(s.name for s in edited.specs if _kind(s) == "file"))
         self.forms[ref] = kept
         offer = self._experiments.offer(ref)
+        if offer is None and self.offer is not None and self.offer.ref == ref:
+            offer = self.offer  # in no list, but the form on show still follows it
         if offer is not None:
             self._follow(offer, kept)
         if self.offer is not None and self.offer.ref == ref:
@@ -291,10 +293,7 @@ class RunForm:
             for held in (form.answers, form.file_notes):
                 held.pop(name, None)
             form.changed.discard(name)
-        if (
-            form.copy != offer.copy
-        ):  # another code's hook answers again, not as a new file
-            form.keys = {name: (sha, "") for name, (sha, _) in form.keys.items()}
+        if form.copy != offer.copy:  # another code's hook answers again
             # the old choices may be in another unit; an empty answer is still "read before"
             form.answers = {name: {} for name in form.answers}
         form.values = {**_defaults(offer), **kept}
@@ -483,7 +482,7 @@ class RunForm:
         `Run.useParameters`); wait for the offers when they are not read yet."""
         offer = self._experiments.offer(ref)
         if offer is None:
-            if self._experiments.loading or not self._experiments.offers:
+            if not self._experiments.listed:
                 self.wanted = (ref, dict(record))
             else:
                 self._refuse(
@@ -563,8 +562,7 @@ class RunForm:
         """The offer is not listed: close the form when its experiment left a plugin that
         reads well; a plugin that cannot be read keeps it, with Start off."""
         # a failed read is over too, but lists nothing
-        read = self._experiments._listed and not self._experiments.loading
-        if not (read and self._open_control()):
+        if not (self._experiments.listed and self._open_control()):
             unread = Problem("unknown-experiment", {"experiment": offer.ref})
             self.offer = replace(offer, newer=unread)  # no Start until a list has it
             return
@@ -588,7 +586,7 @@ class RunForm:
         """The first finished load of the offers settles a `useParameters` that waited for it: the
         experiment is there and the parameters go in, or it is not and the wish is dropped."""
         wanted = self.wanted
-        if wanted is None or self._experiments.loading:
+        if wanted is None or not self._experiments.listed:
             return
         self.wanted = None
         if self._experiments.offer(wanted[0]) is None:

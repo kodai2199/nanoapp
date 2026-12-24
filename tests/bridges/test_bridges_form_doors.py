@@ -421,9 +421,9 @@ def test_the_copy_goes_back_whole_and_the_notes_of_the_run_stay(page: Page) -> N
     page.run.start()
     until(lambda: page.run.view["state"] == "running", timeout=60, what="running")
     page.run.setNext(True)
-    page.run.setNext(True)  # the sheet over the page's copy keeps the first
     assert page.run.nextWas == {"start": "5"}
     page.run.setValue("start", "8")
+    page.run.setNext(True)  # the sheet over the page's copy keeps the first
     page.run.setNotes("seen while it ran")
     page.run.setNext(False)
     assert page.run.values == {"start": "5"} and page.run.nextWas == {}
@@ -459,3 +459,31 @@ def test_a_queued_run_of_a_plain_plugin_keeps_its_units(
     ]
     queue.edit(entry)
     assert (page.run.values, float(setting(page))) == ({"start": "0.1"}, 0.1)
+
+
+def test_a_copy_closed_after_its_experiment_left_keeps_the_units(
+    page: Page, real_queue_set: QueueSet
+) -> None:
+    slow = MV.replace("run.emit(x=1.0)", "run.emit(x=1.0)\n    run.sleep(30)")
+    volt = slow.replace("unit='mV'", "unit='V'").replace("100.0", "0.1")
+    page.save(slow)
+    until(lambda: page.run.experiment["roles"][0]["settings"], what="settings")
+    page.run.setValue("start", "500")
+    page.startable()
+    ran = []
+    page.rs.base.instruments.hub.control.on_ended(ran.append)
+    page.run.start()
+    until(lambda: page.run.view["state"] == "running", timeout=60, what="running")
+    page.run.setNext(True)
+    page.save(volt)
+    page.author.entries = ["exp:gone"]
+    page.author.save({"exp.py": volt.replace("def demo(", "def gone(")})
+    page.rs.experiments.reload()
+    until(lambda: page.rs.experiments.offer(REF) is None, timeout=60, what="gone")
+    page.run.setNext(False)
+    assert page.run.values == {"start": "0.1"}
+    seen = collect_refusals(real_queue_set.queue.refusedProblem)
+    real_queue_set.queue.add()
+    assert [code for _, code, _ in seen] == ["experiment-gone"]
+    page.run.stop()
+    until(lambda: ran, timeout=60, what="the run's end")

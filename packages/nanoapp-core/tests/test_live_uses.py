@@ -1,0 +1,57 @@
+"""`LiveInstruments.uses` (M10 R19): when is a driver's plugin in use."""
+
+from pathlib import Path
+
+import pytest
+from nanoapp_core import instrument_files
+from nanoapp_core.instruments import State
+from nanoapp_core.live import LiveInstruments
+
+ROLE = "m:a"
+
+
+def live_with(tmp_path: Path, monkeypatch, state: State, condition: str) -> object:
+    path = tmp_path / "instruments.toml"
+    item = instrument_files.Instrument("m", "meter:Meter", "x", {}, {})
+    instrument_files.save_instruments(path, {"m": item})
+    live = LiveInstruments(
+        instruments_path=path, plugins=[], simulated=False, on_change=lambda parts: None
+    )
+    live.connections.load()
+    channels = live.channels
+    monkeypatch.setattr(live.connections, "state_of", lambda name: state)
+    monkeypatch.setattr(channels, "roles_on", lambda name: [ROLE])
+    monkeypatch.setattr(channels, "keep_only", lambda role: condition == "kept-only")
+    monkeypatch.setattr(channels, "zero_of", lambda role, name=None: 0.0)
+    if condition in ("lost", "kept-only"):
+        channels._lost[ROLE] = None
+    elif condition == "away":
+        channels._out[ROLE] = 1.0
+    elif condition == "zero":
+        channels._out[ROLE] = 0.0
+    elif condition == "left-on":
+        channels._kept[("m", "a")] = object()
+    return live
+
+
+@pytest.mark.parametrize(
+    "state, condition, used",
+    [
+        (State.CONNECTED, "", True),
+        (State.CONNECTING, "", True),
+        (State.PREPARING, "", True),
+        (State.NOT_RESPONDING, "", True),
+        (State.NOT_CONNECTED, "", False),
+        (State.NOT_REACHABLE, "", False),
+        (State.NOT_CONNECTED, "zero", False),
+        (State.NOT_CONNECTED, "lost", True),
+        (State.NOT_REACHABLE, "lost", True),
+        (State.NOT_CONNECTED, "away", True),
+        (State.NOT_CONNECTED, "left-on", True),
+        (State.NOT_CONNECTED, "kept-only", True),  # a kind that only keeps, lost
+    ],
+)
+def test_uses(tmp_path, monkeypatch, state, condition, used) -> None:
+    live = live_with(tmp_path, monkeypatch, state, condition)
+    assert live.uses("meter") is used
+    assert live.uses("other") is False

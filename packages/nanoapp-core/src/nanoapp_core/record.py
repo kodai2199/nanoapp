@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import json
 import os
@@ -14,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO
 
-from nanoapp_core.store import Store, read_json
+from nanoapp_core.store import Store, lock_file, read_json, unlink, unlock
 
 RECORD_FORMAT = 5
 PREVIOUS_FORMAT = 4  # still read: its role rows lack `wired_to`
@@ -65,53 +66,45 @@ class RecordError(Exception):
         self.cause = cause
 
 
-# Held by a run's writer on its journal, so that every process knows the run is going; the
-# system frees it when the process dies. Windows refuses others the locked bytes themselves,
-# so the byte locked is far past any point.
-_LOCK_AT = 2**30
+# Held by a run's writer, on a file of its own that nobody reads or writes (a lock may refuse
+# the IO of others), so that every process knows the run is going; the system frees it when
+# the process dies.
+LOCK = "points.lock"
 
 
-def _lock(fd: int, *, shared: bool) -> bool:
-    """Lock without waiting; False when another holds it. OSError from a disk that cannot."""
+def _lock(fd: int) -> bool:
+    """Look without waiting; False when the writer holds it. OSError from a disk that cannot."""
     try:
         if sys.platform == "win32":  # it has no shared lock
             import msvcrt
 
-            os.lseek(fd, _LOCK_AT, os.SEEK_SET)
             msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
         else:
             import fcntl
 
-            how = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
-            fcntl.flock(fd, how | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
     except BlockingIOError, PermissionError:
         return False
     return True
 
 
-def _unlock(fd: int) -> None:
-    """Let go of a lock and close; closing alone frees it only some time later on Windows."""
-    try:
-        if sys.platform == "win32":
-            import msvcrt
-
-            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-    finally:
-        os.close(fd)
-
-
-def _hold(path: Path) -> int | None:
-    """The writer's lock on its journal; None where the disk cannot lock."""
-    fd = os.open(path, os.O_RDWR)
+def _hold(folder: Path) -> int | None:
+    """The writer's lock on its run; None where the disk cannot lock."""
     try:
         for _ in range(3):  # one looking at this moment holds it briefly
-            if _lock(fd, shared=False):
+            if (fd := lock_file(folder / LOCK)) is not None:
                 return fd
             time.sleep(0.01)
     except OSError:
         pass
-    os.close(fd)
+    drop_lock(folder)
     return None
+
+
+def drop_lock(folder: Path) -> None:
+    """Remove the lock file of a run that nobody records; one that cannot go is left."""
+    with contextlib.suppress(OSError):
+        unlink(folder / LOCK)
 
 
 def is_recording(folder: Path) -> bool:
@@ -120,13 +113,13 @@ def is_recording(folder: Path) -> bool:
     Ask before reading run.json: a record read first may be older than the answer.
     """
     try:
-        fd = os.open(Path(folder) / JOURNAL, os.O_RDONLY)
+        fd = os.open(Path(folder) / LOCK, os.O_RDONLY)
     except OSError:
         return False
     for _ in range(3):  # on Windows two who look at once hold each other off
         try:
-            if _lock(fd, shared=True):
-                _unlock(fd)
+            if _lock(fd):
+                unlock(fd)
                 return False
         except OSError:
             os.close(fd)
@@ -138,7 +131,7 @@ def is_recording(folder: Path) -> bool:
 
 def recording_in(folder: Path) -> bool:
     """Whether any run below `folder` is being recorded, readable record or not."""
-    return any(is_recording(found.parent) for found in Path(folder).rglob(JOURNAL))
+    return any(is_recording(found.parent) for found in Path(folder).rglob(LOCK))
 
 
 def now_iso() -> str:
@@ -430,7 +423,6 @@ class _Out:
         self.path = path
         self.file: IO[str] | None = open(path, "a", encoding="utf-8", newline="\n")
         self.synced = now
-        self.lock: int | None = None
 
     def write(self, text: str, now: Callable[[], float], every: float) -> None:
         assert self.file is not None
@@ -446,15 +438,8 @@ class _Out:
             os.fsync(self.file.fileno())
             self.synced = now()
 
-    def release(self) -> None:
-        lock, self.lock = self.lock, None
-        if lock is not None:
-            _unlock(lock)
-
-    def close(self, *, release: bool = True) -> None:
+    def close(self) -> None:
         """Sync and close; the file is dropped even if that fails."""
-        if release:
-            self.release()
         file, self.file = self.file, None
         if file is None:
             return
@@ -495,15 +480,16 @@ class RecordWriter:
             "format": RECORD_FORMAT,
             "points": 0,
         }
+        self._held: int | None = None
         path = self._folder / JOURNAL
-        try:  # locked before run.json says a run is here
+        try:
             self._journal = _Out(path, clock())
             self._outs.append(self._journal)
-            self._journal.lock = _hold(path)
             path = self._folder / LOG
             self._log = _Out(path, clock())
             self._outs.append(self._log)
             path = self._folder / RUN_FILE
+            self._held = _hold(self._folder)  # before run.json says a run is here
             Store(path, None).write(self._record)
         except OSError as error:
             for out in self._outs:
@@ -511,6 +497,7 @@ class RecordWriter:
                     out.close()
                 except OSError:
                     pass
+            self._release()
             self._closed = True
             self._failed = RecordError(path, error)
             raise self._failed from error
@@ -529,6 +516,12 @@ class RecordWriter:
     def failed(self) -> RecordError | None:
         with self._lock:
             return self._failed
+
+    def _release(self) -> None:
+        held, self._held = self._held, None
+        if held is not None:
+            unlock(held)
+            drop_lock(self._folder)
 
     def _fail(self, path: Path, error: OSError) -> RecordError:
         """Keep the first error; the caller raises it only if it is this one."""
@@ -608,7 +601,7 @@ class RecordWriter:
                 self._closed = True
                 for out in self._outs:
                     try:
-                        out.close(release=False)
+                        out.close()
                     except OSError as error:
                         self._fail(out.path, error)
                 self._record.update(
@@ -618,5 +611,5 @@ class RecordWriter:
                     self._rewrite()
                 except RecordError:
                     pass
-                self._journal.release()  # only now: run.json says how it ended
+                self._release()  # only now: run.json says how it ended
             return dict(self._record)

@@ -74,6 +74,11 @@ def rename(old: Path, new: Path) -> None:
     _again(os.rename, old, new)
 
 
+def unlink(path: Path) -> None:
+    """Remove a file that may be gone, tried again for a moment when Windows refuses it."""
+    _again(path.unlink, True)
+
+
 @dataclass(frozen=True)
 class Store:
     """One file we keep. ``version`` is None for a file without a version field."""

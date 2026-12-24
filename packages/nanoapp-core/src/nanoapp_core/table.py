@@ -20,12 +20,13 @@ from nanoapp_core.record import (
     RecordFormatError,  # noqa: F401  (re-exported: it is raised by open_run)
     check_format,
     is_recording,
+    drop_lock,
     now_iso,
     read_journal,
     read_log,
 )
 from nanoapp_core.errors import ProblemValueError
-from nanoapp_core.store import Store, _again, read_json
+from nanoapp_core.store import Store, read_json, unlink
 from nanoapp_sdk.problem import Problem
 
 POINTS = "points.parquet"
@@ -95,14 +96,14 @@ def _seal(folder: Path, record: Mapping) -> tuple[list[str], int]:
     points, torn = read_journal(folder / JOURNAL)
     if not points and (folder / POINTS).exists():
         # the journal went once this table held its points: never write nothing over them
-        (folder / JOURNAL).unlink(missing_ok=True)
+        unlink(folder / JOURNAL)
         return [], pq.read_metadata(folder / POINTS).num_rows
     table, warnings = build_table(points, record)
     if torn:
         warnings.insert(0, _TORN)
     with Store(folder / POINTS, None).writing() as part:
         pq.write_table(table, part)
-    _again((folder / JOURNAL).unlink, True)  # another app may be looking at its lock
+    unlink(folder / JOURNAL)
     return warnings, table.num_rows
 
 
@@ -254,6 +255,7 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
         record.update(state="interrupted", ended=ended, points=rows)
         append_log(folder, [(_INTERRUPTED, "interrupted", {}), *warnings])
         Store(path, None).write(record)
+        drop_lock(folder)
         return StoredRun(folder, record, True)
     if (folder / JOURNAL).exists() and not (folder / POINTS).exists():
         warnings, _ = _seal(folder, record)

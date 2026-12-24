@@ -24,7 +24,7 @@ from nanoapp_core.record import (
     RecordWriter,
     read_log,
 )
-from nanoapp_core.store import Store, read_json
+from nanoapp_core.store import Store, lock_file, read_json, unlock
 from nanoapp_core.table import (
     POINTS,
     RecordFormatError,
@@ -76,6 +76,7 @@ def make_run(
     else:
         for out in writer._outs:  # the process "died": files closed, run.json untouched
             out.close()
+        unlock(writer._held)  # the system frees it; the file stays
     return read_json(folder / RUN_FILE)
 
 
@@ -253,6 +254,7 @@ def test_interrupted_without_elapsed_ends_at_the_last_log_line(tmp_path):
     writer.log("info", "experiment", "hello", time="2026-11-28T13:05:00.000+00:00")
     for out in writer._outs:
         out.close()
+    unlock(writer._held)
     stored = open_run(folder)
     assert stored.record["ended"] == "2026-11-28T13:05:00.000+00:00"
 
@@ -422,8 +424,10 @@ def test_a_run_another_process_records_is_left_alone(tmp_path):
         other.wait()
         other.stdin.close()
         other.stdout.close()
+    assert (folder / "points.lock").exists()  # a killed writer leaves it
     assert open_run(folder).record["state"] == "interrupted"
     assert read_points(folder).num_rows == 1
+    assert not (folder / "points.lock").exists()
 
 
 def test_a_writer_holds_its_run_until_the_ending_is_written(tmp_path, monkeypatch):
@@ -440,10 +444,20 @@ def test_a_writer_holds_its_run_until_the_ending_is_written(tmp_path, monkeypatc
     assert seen == [True] and not is_recording(tmp_path)
 
 
+def test_the_lock_is_a_file_of_its_own_and_goes_with_the_run(tmp_path):
+    writer = RecordWriter(tmp_path, RECORD)
+    fd = lock_file(tmp_path / JOURNAL)  # a lock on the points would refuse their IO
+    assert fd is not None and is_recording(tmp_path)
+    unlock(fd)
+    writer.close(state="done")
+    assert not (tmp_path / "points.lock").exists()
+
+
 def test_a_disk_that_cannot_lock_is_recorded_on_without_one(tmp_path, monkeypatch):
     def unable(fd, *, shared):
         raise OSError(errno.ENOLCK, "No locks available")
 
+    monkeypatch.setattr(record, "lock_file", lambda path: unable(0, shared=False))
     monkeypatch.setattr(record, "_lock", unable)
     writer = RecordWriter(tmp_path, RECORD)
     writer.points([{"vg": 1.0}])

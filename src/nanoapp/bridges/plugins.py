@@ -67,8 +67,8 @@ INCOMING_KEPT = 3600.0  # seconds a clone is left alone: another app may be maki
 
 def clear_incoming(settings: Path) -> None:
     """Remove what an add or update that never ended left in `<settings>/plugins/.incoming`,
-    where the core clones first (a half-made clone is never on record). In a work folder older
-    than `INCOMING_KEPT` only the clone goes: anything else is an old folder of the user's."""
+    where the core clones first (a half-made clone is never on record). Only that folder is
+    touched, and in it only what is older than `INCOMING_KEPT`."""
     root = settings / "plugins"
     incoming = root / ".incoming"
     try:
@@ -82,12 +82,9 @@ def clear_incoming(settings: Path) -> None:
             function(path)
 
         for left in incoming.iterdir():
-            if time.time() - left.lstat().st_mtime <= INCOMING_KEPT:
-                continue
-            if not left.is_symlink() and (left / ".clone").is_dir():
-                shutil.rmtree(left / ".clone", onexc=writable)
-            with contextlib.suppress(OSError):
-                left.rmdir()
+            old = time.time() - left.lstat().st_mtime > INCOMING_KEPT
+            if old and not left.is_symlink():
+                shutil.rmtree(left, onexc=writable)
         with contextlib.suppress(OSError):  # not empty: a clone still being made
             incoming.rmdir()
     except OSError:
@@ -538,7 +535,9 @@ class Plugins(Bridge):
         """Drop a folder plugin from the list; the folder is left as it is."""
         self.message = {}
         self._free_to_drop(self._name_at(path))
-        if not self._stranded(path):
+        record, shown = self._record(path, ""), copies.shown(Path(path))
+        # one with no record that nothing leads to any more: its copy is all there is to drop
+        if record.kind or shown is None or shown.copy is None:
             sources.forget(
                 self._context.folders.settings,
                 self._record(path, "folder"),
@@ -628,18 +627,6 @@ class Plugins(Bridge):
         """What was read of a plugin that was at `folder` is nothing of what is made there."""
         if (made or not os.path.lexists(folder)) and copies.shown(folder):
             self._drop(str(folder))
-
-    def _stranded(self, path: str) -> bool:
-        """A loaded plugin, listed though no record and nothing in the plugins folder leads to
-        it any more: its copy is all there is to drop."""
-        shown = copies.shown(Path(path))
-        return (
-            shown is not None
-            and shown.copy is not None
-            and self._record(path, "").kind == ""
-            and resolved(Path(path)).parent != resolved(self._own_folder())
-            and not sources.entries_to(self._context.folders.settings, Path(path))
-        )
 
     def _drop(self, path: str) -> None:
         """Removed or forgotten: added again, it is read anew, and its forms are made anew."""
@@ -853,6 +840,8 @@ class Plugins(Bridge):
         self._changing = ""
 
     def _job_failed(self, kind: str, path: str, error: BaseException) -> None:
+        if isinstance(error, SourceError) and error.code == "update-lost":
+            self._reload(changed=True)  # it is in the trash: off every list
         try:
             if isinstance(error, SourceError) and error.code == "in-use":
                 # the job asked again whether a run uses the plugin: the code, not the core's words

@@ -53,7 +53,7 @@ class SourceError(Exception):
     """A plugin source could not be added, updated or removed.
 
     ``code`` is one of "no-manifest", "bad-manifest", "exists", "not-found", "git-missing",
-    "git-failed", "in-use", "update-files", "not-put-back", "not-git", "not-folder", "added-folder", "trash-failed" or
+    "git-failed", "in-use", "update-files", "update-lost", "not-git", "not-folder", "added-folder", "trash-failed" or
     "shipped";
     ``detail`` is a plain sentence.
     """
@@ -153,7 +153,7 @@ def add_git(
     """
     settings = Path(settings)
     try:
-        with _release(settings, url, ref, git, timeout) as (_, clone, found):
+        with _release(settings, url, ref, git, timeout) as (clone, found):
             name = found.name
             dest = settings / "plugins" / name
             if dest.exists():
@@ -189,13 +189,14 @@ def update(
     shipped: Path | None = None,
     taken: Collection[str] = (),
 ) -> Source:
-    """Install a Git plugin's newest tag (or its branch's head) as `add_git` does, beside its
-    folder; then the two change places and the old folder goes to ``trash`` whole.
+    """Get a Git plugin's newest tag (or its branch's head) as `add_git` does; then the folder
+    goes to ``trash`` whole and the new one takes its place. With nothing new, nothing changes.
 
     The record decides what is updated, not ``source``, and neither it nor the folder's path
-    changes. Refused ("update-files", one name a line) while the folder holds work of the
-    user's. When anything fails, the old folder is in its place as it was. The plugin's
-    environment is for the caller to prepare again.
+    changes. Refused ("update-files": the url, then one name a line) while the folder holds
+    work of the user's. What fails leaves the folder as it was, but for "update-lost": it is in
+    the trash and the new one could not be put there. The environment is for the caller to
+    prepare again.
     """
     settings = Path(settings)
     source = _need_git(settings, source, shipped)
@@ -207,17 +208,29 @@ def update(
 
     def ready() -> None:
         _refuse_in_use(folder, in_use)
-        _refuse_users_work(git, folder, timeout)
+        _refuse_users_work(git, folder, source.url, timeout)
 
     ready()
     old = _name_of(folder)
     try:
         with _release(settings, source.url, source.ref, git, timeout) as release:
-            work, clone, found = release
+            clone, found = release
+            if _head(git, clone, timeout) == _head(git, folder, timeout):
+                return source
             if found.name != old and found.name in taken:
                 raise SourceError("plugin-name-taken", found.name)
             ready()  # again: the clone is slow
-            _replace(folder, clone, work / folder.name, trash)
+            done, detail = trash(folder)
+            if not done:
+                raise SourceError(
+                    "trash-failed", detail or f"Could not trash {folder}."
+                )
+            try:
+                rename(clone, folder)
+            except OSError as error:
+                raise SourceError(
+                    "update-lost", error.strerror or str(error)
+                ) from error
     except OSError as error:
         raise SourceError(
             "git-failed", f"Could not update {folder}: {error}"
@@ -228,11 +241,10 @@ def update(
 @contextlib.contextmanager
 def _release(
     settings: Path, url: str, ref: str, git: str, timeout: float
-) -> Iterator[tuple[Path, Path, plugins.Plugin]]:
+) -> Iterator[tuple[Path, plugins.Plugin]]:
     """A fresh clone of `url` on `ref` in a work folder of ``<settings>/plugins/.incoming``,
     and the plugin read from it: what both `add_git` and `update` install. Yields
-    `(work, clone, plugin)`. After it the clone goes, and each folder made here that is left
-    empty: whatever else was put in the work folder stays."""
+    `(clone, plugin)`; a clone not moved to its place is removed after it."""
     plugins_dir = settings / "plugins"
     incoming = plugins_dir / _INCOMING
     created = not plugins_dir.exists()
@@ -248,43 +260,20 @@ def _release(
             raise SourceError(
                 "bad-manifest", f"The plugin name {name!r} cannot be a folder."
             )
-        yield work, clone, found
+        yield clone, found
     finally:
-        _remove_tree(work / _CLONE)
+        _remove_tree(work)
         with contextlib.suppress(OSError):  # not empty: other adds, the user's plugins
-            work.rmdir()
             incoming.rmdir()
             if created:
                 plugins_dir.rmdir()
 
 
-def _replace(
-    folder: Path,
-    clone: Path,
-    aside: Path,
-    trash: Callable[[Path], tuple[bool, str]],
-) -> None:
-    """Put `clone` where `folder` is and give the old folder, moved `aside`, to `trash`.
-    When anything fails it is put back; when even that fails it stays `aside`."""
-    try:
-        rename(folder, aside)  # Windows: refused while a file in it is open
-    except OSError as error:
-        raise SourceError("trash-failed", error.strerror or str(error)) from None
-    try:
-        rename(clone, folder)
-        done, detail = trash(aside)
-        if not done:
-            rename(folder, clone)
-            raise SourceError("trash-failed", detail or f"Could not trash {aside}.")
-    except BaseException:
-        try:
-            rename(aside, folder)
-        except OSError as error:
-            raise SourceError("not-put-back", str(aside)) from error
-        raise
+def _head(git: str, folder: Path, timeout: float) -> str:
+    return _git(git, ["rev-parse", "HEAD"], folder, timeout).strip()
 
 
-def _refuse_users_work(git: str, folder: Path, timeout: float) -> None:
+def _refuse_users_work(git: str, folder: Path, url: str, timeout: float) -> None:
     """Refuse to update a clone the user has work in, edits or commits of their own: a
     calibration that silently went back to the release's would give wrong measurements."""
 
@@ -298,7 +287,7 @@ def _refuse_users_work(git: str, folder: Path, timeout: float) -> None:
     names = {
         line[3:]
         for line in status
-        if not (line.startswith("??") and _made_by_preparing(line[3:]))
+        if not (line.startswith("??") and _not_work(line[3:]))
     }
     names.update(
         said(
@@ -307,15 +296,15 @@ def _refuse_users_work(git: str, folder: Path, timeout: float) -> None:
         )
     )
     if names:
-        raise SourceError("update-files", "\n".join(sorted(names)))
+        raise SourceError("update-files", "\n".join([url, *sorted(names)]))
 
 
-def _made_by_preparing(name: str) -> bool:
-    """Whether the untracked `name` is what building the environment leaves in a clone."""
-    return any(
-        part in (".venv", "__pycache__") or part.endswith(".egg-info")
-        for part in Path(name).parts
-    )
+_NOT_WORK = (".venv", "__pycache__", ".DS_Store", "desktop.ini", "Thumbs.db")
+
+
+def _not_work(name: str) -> bool:
+    """Whether the untracked `name` is left by building the environment, or by a file manager."""
+    return any(p in _NOT_WORK or p.endswith(".egg-info") for p in Path(name).parts)
 
 
 def remove(

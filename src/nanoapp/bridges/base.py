@@ -103,9 +103,11 @@ def source_problem(error: SourceError) -> Problem:
     if error.code in ("exists", "not-found"):
         return Problem(error.code, {"what": "plugin"})
     if error.code == "update-files":  # three names, and how many more
-        names = error.detail.split("\n")
+        url, *names = error.detail.split("\n")
         more = str(len(names) - 3) if len(names) > 3 else ""
-        return Problem(error.code, {"names": ", ".join(names[:3]), "more": more})
+        return Problem(
+            error.code, {"url": url, "names": ", ".join(names[:3]), "more": more}
+        )
     return Problem(error.code, {"detail": one_line(error.detail)})
 
 

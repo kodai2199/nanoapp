@@ -1558,16 +1558,16 @@ it = "Questo plugin non viene da Git, quindi non c’è nulla da aggiornare."
 by = "more"
 
 [update-files.en]
-none = "Not updated: you changed or added files in the plugin’s folder: {names}. Copy your changes elsewhere, then remove the plugin (its folder goes to the trash) and add it again."
-some = "Not updated: you changed or added files in the plugin’s folder: {names} and {more} more. Copy your changes elsewhere, then remove the plugin (its folder goes to the trash) and add it again."
+none = "Not updated: you changed or added files in the plugin’s folder: {names}. Copy your changes elsewhere, then remove the plugin (its folder goes to the trash) and add it again from {url}"
+some = "Not updated: you changed or added files in the plugin’s folder: {names} and {more} more. Copy your changes elsewhere, then remove the plugin (its folder goes to the trash) and add it again from {url}"
 
 [update-files.it]
-none = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names}. Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo."
-some = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names} (e {more} in più). Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo."
+none = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names}. Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo da {url}"
+some = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names} (e {more} in più). Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo da {url}"
 
-[not-put-back]
-en = "The update did not finish, and the plugin’s old folder could not be put back. It is whole, here: {detail}. Close what holds it, then move it to the plugins folder, in place of any folder of the same name."
-it = "L’aggiornamento non è terminato, e non si è potuta rimettere al suo posto la vecchia cartella del plugin. È intera, qui: {detail}. Chiudere ciò che la tiene occupata, poi spostarla nella cartella dei plugin, al posto dell’eventuale cartella con lo stesso nome."
+[update-lost]
+en = "The new version could not be put in the plugin’s place: {detail}. The old folder is in the trash: restore it from there, then Update again."
+it = "Non si è potuta mettere la nuova versione al posto del plugin: {detail}. La vecchia cartella è nel cestino: ripristinarla da lì, poi Aggiorna di nuovo."
 
 [added-folder]
 en = "This plugin is in a folder you added, so it is not removed. Use Forget: the folder stays as it is."

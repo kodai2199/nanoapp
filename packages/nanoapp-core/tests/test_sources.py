@@ -446,7 +446,12 @@ def test_update_puts_the_new_release_in_place_and_trashes_the_old_folder(
     added = sources.add_git(settings, remote.url)
     (added.path / ".git" / "info" / "exclude").write_text("mine.txt\n")
     (added.path / "mine.txt").write_text("ignored")
-    for made in (".venv", "src/__pycache__", "src/pulse.egg-info"):  # by the app
+    for made in (
+        ".venv",
+        "src/__pycache__",
+        "src/pulse.egg-info",
+        ".DS_Store",
+    ):  # by the app
         (added.path / made).mkdir(parents=True)
         (added.path / made / "made").write_text("x")
     remote.release("v2.0")
@@ -503,7 +508,10 @@ def test_update_changes_nothing_where_the_user_has_work(
     remote.release("v2.0")
     with pytest.raises(SourceError) as error:
         sources.update(settings, added, binned(tmp_path))
-    assert (error.value.code, error.value.detail) == ("update-files", names)
+    assert (error.value.code, error.value.detail) == (
+        "update-files",
+        f"{remote.url}\n{names}",
+    )
     after = tree(added.path), head(added), git(added.path, "status", "--porcelain")
     assert after == before and not (tmp_path / "bin").exists()
 
@@ -519,18 +527,6 @@ def test_update_is_refused_when_git_cannot_say_what_is_there(
     assert error.value.code == "git-failed" and "status" in error.value.detail
 
 
-def refusing(monkeypatch: pytest.MonkeyPatch, refused) -> None:
-    """Renames that `refused(old, new)` picks fail, as of a folder with an open file."""
-    real = sources.rename
-
-    def rename(old: Path, new: Path) -> None:
-        if refused(Path(old), Path(new)):
-            raise PermissionError(13, "held open", str(old))
-        real(old, new)
-
-    monkeypatch.setattr(sources, "rename", rename)
-
-
 @needs_git
 @pytest.mark.parametrize(
     "fault,code",
@@ -538,13 +534,11 @@ def refusing(monkeypatch: pytest.MonkeyPatch, refused) -> None:
         ("clone", "git-failed"),
         ("manifest", "no-manifest"),
         ("taken", "plugin-name-taken"),
-        ("open file", "trash-failed"),
-        ("second rename", "git-failed"),
         ("trash", "trash-failed"),
     ],
 )
 def test_an_update_that_fails_leaves_the_old_folder_whole_and_in_place(
-    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch, fault, code
+    settings: Path, remote: Remote, fault: str, code: str
 ) -> None:
     added = sources.add_git(settings, remote.url)
     (added.path / "mine.txt").write_text("ignored")
@@ -557,10 +551,6 @@ def test_an_update_that_fails_leaves_the_old_folder_whole_and_in_place(
     remote.release("v2.0", broken=fault == "manifest")
     if fault == "clone":
         rmtree(remote.bare)
-    if fault == "open file":
-        refusing(monkeypatch, lambda old, new: old == added.path)
-    if fault == "second rename":
-        refusing(monkeypatch, lambda old, new: old.name == ".clone")
     trash = keeping if fault == "trash" else trashing([])
     with pytest.raises(SourceError) as error:
         sources.update(settings, added, trash, taken={"other"})
@@ -574,26 +564,56 @@ def keeping(path: Path) -> tuple[bool, str]:
 
 
 @needs_git
-@pytest.mark.parametrize("stuck", ["old one back", "new one out"])
-def test_an_old_folder_that_cannot_be_put_back_is_kept_and_named(
-    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch, stuck: str
+def test_a_release_that_cannot_take_its_place_says_the_old_one_is_in_the_trash(
+    settings: Path, remote: Remote, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     added = sources.add_git(settings, remote.url)
     before = tree(added.path)
-    if stuck == "old one back":
-        refusing(monkeypatch, lambda old, new: new == added.path)
-        trash = trashing([])
-    else:  # the trash refuses, and then the new folder cannot be moved away
-        refusing(
-            monkeypatch, lambda old, new: old == added.path and new.name != old.name
-        )
-        trash = keeping
-        remote.release("v2.0")
+    remote.release("v2.0")
+
+    def held(old: Path, new: Path) -> None:
+        raise PermissionError(13, "held open", str(old))
+
+    monkeypatch.setattr(sources, "rename", held)
     with pytest.raises(SourceError) as error:
-        sources.update(settings, added, trash)
-    (parked,) = (settings / "plugins" / ".incoming").glob("*/pulse-check")
-    assert error.value.code == "not-put-back" and error.value.detail == str(parked)
-    assert tree(parked) == before and not (parked.parent / ".clone").exists()
+        sources.update(settings, added, binned(tmp_path))
+    assert (error.value.code, error.value.detail) == ("update-lost", "held open")
+    assert tree(tmp_path / "bin") == before and not added.path.exists()
+
+
+@needs_git
+def test_update_with_nothing_new_changes_nothing(
+    settings: Path, remote: Remote
+) -> None:
+    added = sources.add_git(settings, remote.url)
+    git(remote.work, "commit", "-q", "--allow-empty", "-m", "off every branch")
+    git(remote.work, "tag", "v1.5")  # a release on a tag alone
+    git(remote.work, "push", "-q", "origin", "v1.5")
+    moved: list = []
+    sources.update(settings, added, trashing(moved))
+    first = head(added)
+    assert len(moved) == 1
+    sources.update(settings, added, trashing(moved))
+    assert len(moved) == 1 and head(added) == first
+
+
+@needs_git
+def test_work_that_begins_while_the_release_is_fetched_is_seen(
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    added = sources.add_git(settings, remote.url)
+    remote.release("v2.0")
+    real = sources._check_out
+
+    def slow(*args) -> None:
+        real(*args)
+        (added.path / "gain.txt").write_text("measured here\n")
+
+    monkeypatch.setattr(sources, "_check_out", slow)
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, added, trashing([]))
+    assert error.value.code == "update-files"
+    assert (added.path / "gain.txt").read_text() == "measured here\n"
 
 
 @needs_git

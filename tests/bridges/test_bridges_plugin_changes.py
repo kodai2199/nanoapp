@@ -234,14 +234,10 @@ def test_the_leftovers_of_a_cut_short_add_are_removed_when_the_bridge_starts(
     kept = make_plugin(ps.settings / "plugins" / "kept", "kept")
     young = ps.settings / "plugins" / ".incoming" / "tmpnew"
     young.mkdir()  # another app may be making it
-    parked = ps.settings / "plugins" / ".incoming" / "tmpold"
-    (parked / "mine").mkdir(parents=True)  # an old folder an update could not put back
-    for work in (half.parents[1], parked):
-        os.utime(work, times=(0, 0))
+    os.utime(half.parents[1], times=(0, 0))
     rs = ps.rs
     Plugins(rs.base.context, rs.base.instruments, rs.experiments).release()
-    left = (ps.settings / "plugins" / ".incoming").iterdir()
-    assert sorted(left) == [young, parked] and (parked / "mine").is_dir()
+    assert list((ps.settings / "plugins" / ".incoming").iterdir()) == [young]
     assert kept.is_dir()  # only .incoming is touched
 
 
@@ -260,3 +256,11 @@ def test_a_linked_incoming_folder_is_not_followed(
     )
     clear_incoming(ps.settings)
     assert (outside / "file").is_file()
+    (ps.settings / "plugins" / ".incoming").unlink()
+    inside = ps.settings / "plugins" / ".incoming" / "tmpabc"
+    inside.parent.mkdir()
+    inside.symlink_to(outside, target_is_directory=True)
+    os.utime(inside, times=(0, 0), follow_symlinks=False)
+    outside.chmod(0o755)
+    clear_incoming(ps.settings)
+    assert (outside / "file").is_file() and outside.stat().st_mode & 0o777 == 0o755

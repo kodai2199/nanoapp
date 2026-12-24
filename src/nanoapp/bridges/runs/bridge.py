@@ -78,8 +78,9 @@ class Runs(Bridge):
     scopeChanged = Signal()
     done = Signal(str, str)  # action, detail
     # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
-    # atEnd}] ({} for a record without any)
-    parametersWanted = Signal(str, "QVariantMap", str, "QVariantMap")
+    # atEnd}] ({} for a record without any), and {units, code}: the unit of each value and the
+    # code that ran
+    parametersWanted = Signal(str, "QVariantMap", str, "QVariantMap", "QVariantMap")
     # an analysis result's analysis (ref), the folders of the runs it read and its
     # parameters: the Analyse form asks for them
     analysisWanted = Signal(str, "QVariantList", "QVariantMap")
@@ -626,7 +627,15 @@ class Runs(Bridge):
             if isinstance(item, Mapping) and "name" in item
         }
         sample = str(record.get("sample") or "")
-        self.parametersWanted.emit(ref, values, sample, _picks_of(record))
+        made = {
+            "units": {
+                str(item["name"]): item.get("unit")
+                for item in record.get("parameters") or ()
+                if isinstance(item, Mapping) and "name" in item
+            },
+            "code": read_record(record).made_by.get("code") or "",
+        }
+        self.parametersWanted.emit(ref, values, sample, _picks_of(record), made)
 
     def _analysis_wanted(self, record: Mapping[str, Any], inputs: list[Path]) -> None:
         """`useParameters` of an analysis result: its analysis, the runs it read (each found

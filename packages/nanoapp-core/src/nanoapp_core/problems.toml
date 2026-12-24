@@ -1655,3 +1655,7 @@ some = "{file}: il programma è terminato durante il caricamento (uscita {code})
 [sdk-new]
 en = "This plugin uses an SDK newer than this NanoApp. Update NanoApp."
 it = "Questo plugin usa un SDK più nuovo di questo NanoApp. Aggiornare NanoApp."
+
+[experiment-gone]
+en = "“{name}” is no longer in its plugin."
+it = "“{name}” non è più nel suo plugin."

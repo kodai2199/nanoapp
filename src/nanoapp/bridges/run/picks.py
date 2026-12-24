@@ -14,6 +14,7 @@ from nanoapp_core.problems import Problem
 from nanoapp.bridges.run.parts import drop_callbacks
 from nanoapp.bridges.run.fields import (
     _decls,
+    keep_typed,
     _defaults_of,
     _at_end_default,
     _field,
@@ -263,7 +264,11 @@ class RunPicks:
         self._changed(form, role)
 
     def put_back(
-        self, offer: Offer, form: _Form, roles: Mapping[str, Any] | None
+        self,
+        offer: Offer,
+        form: _Form,
+        roles: Mapping[str, Any] | None,
+        then: Mapping[str, Sequence[Any]] | None = None,
     ) -> None:
         """The picks of a request in the form: their settings and at_end as given. A channel the
         instruments no longer has is dropped, and the form says so (`problems`) until the person picks."""
@@ -288,7 +293,12 @@ class RunPicks:
                     continue
                 settings = _defaults_of(decl.settings)
                 known = {s.name: s for s in decl.settings}
-                for name, value in (item.settings or {}).items():
+                given_settings = item.settings or {}
+                if then is not None:  # as typed under the run's own description
+                    given_settings = keep_typed(
+                        then.get(decl.name, ()), decl.settings, given_settings
+                    )
+                for name, value in given_settings.items():
                     if name in known and value is not None:
                         settings[name] = _typed(known[name], value)
                 kept.append(

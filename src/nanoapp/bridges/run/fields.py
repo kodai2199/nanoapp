@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from functools import lru_cache
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -14,7 +16,13 @@ from nanoapp_core.experiments import (
     check_parameter_specs,
 )
 from nanoapp_core.formcheck import Pick
-from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
+from nanoapp_core.plugins import (
+    ExperimentSpec,
+    ParamSpec,
+    RoleSpec,
+    When,
+    find_experiment,
+)
 from nanoapp_core.problems import Problem
 
 from nanoapp_core.plotmodel import say
@@ -130,6 +138,13 @@ def _decls(offer: Offer, spec: ExperimentSpec | None) -> tuple[RoleSpec, ...]:
     if spec is not None:
         return spec.roles
     return tuple(RoleSpec(name, kind, ()) for name, kind in offer.roles)
+
+
+@lru_cache(maxsize=32)  # a copy never changes; rows are built on the window's thread
+def copy_spec(copy: Path, ref: str) -> ExperimentSpec | None:
+    """The experiment `ref` as the copy in `copy` declares it, or None."""
+    found = find_experiment((), ref, copy)
+    return found[1].spec if found else None
 
 
 def _base(name: str) -> str:
@@ -295,6 +310,16 @@ def _experiment_map(
     }
 
 
+def keep_typed(
+    old: Sequence[ParamSpec], new: Sequence[ParamSpec], values: Mapping
+) -> dict:
+    """The `values` that may stay when `old` becomes `new`: name, type and unit match. A number
+    is never converted: anything else takes the new default."""
+    was = {s.name: (s.type, s.unit or "") for s in old}
+    now = {s.name: (s.type, s.unit or "") for s in new}
+    return {n: v for n, v in values.items() if n in now and was.get(n) == now[n]}
+
+
 def _defaults(offer: Offer) -> dict[str, object]:
     return {s.name: _typed(s, s.default) for s in offer.parameters}
 
@@ -313,6 +338,10 @@ class _Form:
     """What is typed for one experiment."""
 
     values: dict[str, object]
+    # the description the values were typed under
+    specs: tuple[ParamSpec, ...] = ()
+    decls: tuple[RoleSpec, ...] = ()
+    copy: Path | None = None
     name: str = ""
     sample: str = ""
     notes: str = ""

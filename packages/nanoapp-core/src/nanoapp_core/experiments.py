@@ -80,6 +80,7 @@ class Offer:
     blockers: tuple[Problem, ...]
     problem: Problem | None = None
     copy: Path | None = None  # of an author's plugin: what a request for it carries
+    newer: Problem | None = None  # also in `blockers`: the newest save is not shown
     # column name -> the label people read, as written (a text or one per language); only those
     # that have one
     column_labels: Mapping[str, str | Mapping[str, str]] = field(default_factory=dict)
@@ -184,6 +185,7 @@ def offers(
                     plots=spec.plots,
                     in_name=spec.in_name,
                     blockers=(*newer, *blocked),
+                    newer=newer[0] if newer else None,
                     copy=plugin.folder if plugin.code else None,
                     column_labels={c.name: c.label for c in spec.columns if c.label},
                     kind_labels=labels,

@@ -4,15 +4,19 @@ it and how it becomes a request."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer
+from nanoapp_core import copies
 from nanoapp_core.plugins import ExperimentSpec
-from nanoapp_core.problems import Problem
+from nanoapp_core.plotmodel import say
+from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runcontrol import Request
+from nanoapp_sdk.spec import ParamSpec
 from PySide6.QtCore import QObject
 
 from nanoapp.bridges.base import said
@@ -21,6 +25,9 @@ from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run.fields import (
     _decls,
     _defaults,
+    _defaults_of,
+    copy_spec,
+    keep_typed,
     _experiment_map,
     _Form,
     _kind,
@@ -33,6 +40,28 @@ from nanoapp.bridges.run.files import _file_entry, _is_file, _not_read
 from nanoapp.bridges.run.picks import RunPicks
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.run.parts import Face, drop_callbacks
+
+
+def _recorded(
+    values: Mapping, units: Mapping, new: Sequence[ParamSpec]
+) -> list[ParamSpec]:
+    """The declarations a past run's values were written under, as far as its record says: the
+    unit, and the type its JSON value shows."""
+
+    def kind(value: object, wanted: str) -> str:
+        if isinstance(value, bool):
+            return "bool"
+        if isinstance(value, list):
+            found = {type(v).__name__ for v in value}
+            fits = wanted.startswith("list[") and found <= {wanted[5:-1]}
+            return wanted if fits else "list"
+        return type(value).__name__
+
+    wanted = {s.name: s.type for s in new}
+    return [
+        ParamSpec(name, kind(value, wanted.get(name, "")), unit=units.get(name))
+        for name, value in values.items()
+    ]
 
 
 def _read_start(
@@ -71,6 +100,7 @@ class RunForm:
         used_roles: Callable[[], list[str]],
         instruments_roles: Callable[[], list[Mapping[str, Any]]],
         spec: Callable[[Offer | None], ExperimentSpec | None],
+        open_control: Callable[[], bool],
         not_locked: Callable[..., None],
         locked_for: Callable[[str], bool],
         record_notes: Callable[[str], None],
@@ -91,6 +121,7 @@ class RunForm:
         self._used_roles = used_roles
         self._instruments_roles = instruments_roles
         self._spec = spec
+        self._open_control = open_control
         self._not_locked = not_locked
         self._locked_for = locked_for
         self._record_notes = record_notes
@@ -191,10 +222,46 @@ class RunForm:
         self._sync_shown()
         form = self.forms.get(offer.ref)
         if form is None:
-            form = _Form(_defaults(offer))
+            form = self._new(offer)
             self.forms[offer.ref] = form
             self._read_last(offer, form)
+        self._follow(offer, form)
         self.show()
+
+    def _new(self, offer: Offer) -> _Form:
+        decls = _decls(offer, self._spec(offer))
+        return _Form(_defaults(offer), offer.parameters, decls, offer.copy)
+
+    def _follow(self, offer: Offer, form: _Form) -> bool:
+        """The description moved since the form's values were typed: keep what still means
+        the same. True when it did."""
+        specs, decls = offer.parameters, _decls(offer, self._spec(offer))
+        if (form.specs, form.decls, form.copy) == (specs, decls, offer.copy):
+            return False
+        kept = keep_typed(form.specs, specs, form.values)
+        gone = [s.name for s in form.specs if s.name not in kept]
+        self.files.stale(offer.ref, *gone)
+        for name in gone:
+            for held in (form.keys, form.disk, form.file_problems):
+                held.pop(name, None)
+            for held in (form.answers, form.file_notes):
+                held.pop(name, None)
+            form.changed.discard(name)
+        if form.copy != offer.copy:
+            form.keys.clear()  # another code's hook answers again
+        form.values = {**_defaults(offer), **kept}
+        old = {d.name: d.settings for d in form.decls}
+        new = {d.name: d.settings for d in decls}
+        for role, picks in (form.picks or {}).items():
+            settings = new.get(role, ())
+            for pick in picks:
+                pick.settings = {
+                    **_defaults_of(settings),
+                    **keep_typed(old.get(role, ()), settings, pick.settings),
+                }
+        form.specs, form.decls, form.copy = specs, decls, offer.copy
+        form.check_notes, form.error = {}, None
+        return True
 
     def _read_last(self, offer: Offer, form: _Form) -> None:
         user = self._shell.current_user()
@@ -359,7 +426,12 @@ class RunForm:
         self._schedule()
 
     def use_parameters(
-        self, ref: str, values: Mapping, sample: str, roles: Mapping | None = None
+        self,
+        ref: str,
+        values: Mapping,
+        sample: str,
+        roles: Mapping | None = None,
+        made: Mapping | None = None,
     ) -> None:
         """`useParameters`, and the picks of that run too: role -> [{channel, settings, atEnd}]
         (the form's `picks` shape). A channel the instruments no longer has is dropped and the form
@@ -372,6 +444,7 @@ class RunForm:
                     dict(values),
                     sample,
                     dict(roles) if roles else None,
+                    dict(made or {}),
                 )  # the offers are not read yet
             else:
                 self._refuse(
@@ -380,7 +453,7 @@ class RunForm:
                 )
             return
         self.wanted = None
-        self.use(offer, values, sample, roles)
+        self.use(offer, values, sample, roles, made)
 
     def use(
         self,
@@ -388,17 +461,24 @@ class RunForm:
         values: Mapping,
         sample: str,
         roles: Mapping | None = None,
+        made: Mapping | None = None,
     ) -> None:
+        """`made`: what the run's record says of its values, `{units, code}`."""
         self._not_locked(offer.ref)
-        form = self.forms.get(offer.ref) or _Form(_defaults(offer))
+        form = self.forms.get(offer.ref) or self._new(offer)
+        self._follow(offer, form)
         form.read = True
         form.touched = True
-        known = {s.name: s for s in offer.parameters}
-        for name, value in values.items():
-            # a past run's file comes without its bytes: keep the file the form has
-            if name in known and value is not None and known[name].type != "file":
-                form.values[name] = _typed(known[name], value)
+        made = made or {}
+        self._take(offer, form, values, made.get("units") or {})
         form.sample = sample
+        # a record has no units for the roles' settings: only the same code vouches for them
+        code = copies.copy_of(offer.copy).code if offer.copy else ""
+        if roles and code != (made.get("code") or ""):
+            roles = {
+                name: [{**item, "settings": {}} for item in items]
+                for name, items in roles.items()
+            }
         self.forms[offer.ref] = form
         self.offer = offer
         if roles:  # the old run's picks, put back as a request's are
@@ -413,15 +493,54 @@ class RunForm:
         self.show()
         self._shell.setSection("experiments")
 
+    def _take(self, offer: Offer, form: _Form, values: Mapping, units: Mapping) -> None:
+        """Put a past run's values in the form; one that now means something else is left at
+        its default."""
+        known = {s.name: s for s in offer.parameters}
+        # a past run's file comes without its bytes: keep the file the form has
+        values = {
+            n: v
+            for n, v in values.items()
+            if n in known and v is not None and known[n].type != "file"
+        }
+        old = _recorded(values, units, offer.parameters)
+        # a record writes a float as one, and an int as an int
+        kept = keep_typed(old, offer.parameters, values)
+        for name in values:
+            spec = known[name]
+            form.values[name] = _typed(spec, kept.get(name, spec.default))
+
     def offers_changed(self) -> None:
         offer = self.offer
         if offer is not None:
             fresh = self._experiments.offer(offer.ref)
-            if fresh is not None:  # its manifest may have moved with the offer not
+            if fresh is None:
+                self._gone(offer)
+            else:  # its manifest may have moved with the offer not
                 self.offer = fresh
-                self.refresh_roles()
+                if self._follow(fresh, self.form):
+                    self.show()
+                else:
+                    self.refresh_roles()
         self.resolve_wanted()
         self._schedule()
+
+    def _gone(self, offer: Offer) -> None:
+        """The offer is not listed: close the form when its experiment left a plugin that
+        reads well; a plugin that cannot be read keeps it, with Start off."""
+        if self._experiments.loading or not self._open_control():
+            return
+        broken = self._experiments.offer(offer.plugin)
+        if broken is not None and broken.problem is not None:
+            self.offer = replace(offer, newer=broken.problem)
+            return
+        name = {
+            language: say(offer.name, language) or offer.ref for language in LANGUAGES
+        }
+        self.forms.pop(offer.ref, None)
+        self.offer = None
+        self.show()
+        self._refuse("open", said(Problem("experiment-gone", {"name": name})))
 
     def resolve_wanted(self) -> None:
         """The first finished load of the offers settles a `useParameters` that waited for it: the
@@ -454,6 +573,7 @@ class RunForm:
             form.notes,
             roles=self.picks.roles_of(form),
             confirmation=tuple(confirmation),
+            copy=offer.copy,
         )
 
     def refresh_roles(self) -> None:
@@ -478,16 +598,21 @@ class RunForm:
         offer = self._experiments.offer(request.experiment)
         if offer is None:
             return Problem("unknown-experiment", {"experiment": request.experiment})
-        form = self.forms.get(offer.ref) or _Form(_defaults(offer))
+        form = self.forms.get(offer.ref) or self._new(offer)
+        self._follow(offer, form)
+        # the request's values were typed under the description of its own copy
+        ran = copy_spec(request.copy, offer.ref) if request.copy else None
+        old = offer.parameters if request.copy is None else ran and ran.parameters
+        kept = keep_typed(old or (), offer.parameters, request.values)
         known = {s.name: s for s in offer.parameters}
-        form.values = {
-            **form.values,
-            **{
-                name: _typed(known[name], value) if name in known else value
-                for name, value in request.values.items()
-            },
-        }
-        for name, value in request.values.items():
+        form.values.update(
+            {
+                name: _typed(spec, kept.get(name, spec.default))
+                for name, spec in known.items()
+                if name in request.values
+            }
+        )
+        for name, value in kept.items():
             if name in known and known[name].type == "file":
                 self.files.stale(offer.ref, name)  # a read in flight is not this value
             # taken back: read before (so not watched), its values the request's
@@ -500,7 +625,10 @@ class RunForm:
         form.touched = form.read = True
         self.forms[offer.ref] = form
         self.offer = offer
-        self.picks.put_back(offer, form, request.roles)
+        then = {d.name: d.settings for d in (ran.roles if ran else ())}
+        if request.copy is None:
+            then = {d.name: d.settings for d in form.decls}
+        self.picks.put_back(offer, form, request.roles, then)
         self.since_run = False
         self.show()
         self._shell.setSection("experiments")
@@ -510,14 +638,16 @@ class RunForm:
         form = self.forms.get(ref)
         if form is None or form.touched:
             return
-        values, sample = outcome
+        last, sample = outcome
         offer = self._experiments.offer(ref) or self.offer
-        known = {s.name: s for s in (offer.parameters if offer else ())}
-        if values:
-            for name, value in (values.get("parameters") or {}).items():
-                # a past run's file comes without its bytes: keep the form's file
-                if name in known and value is not None and known[name].type != "file":
-                    form.values[name] = _typed(known[name], value)
+        if last and offer is not None and offer.ref == ref:
+            self._follow(offer, form)
+            self._take(
+                offer,
+                form,
+                last.get("parameters") or {},
+                last.get("units") or {},
+            )
         if sample and not form.sample:
             form.sample = sample
         if self.form is form:

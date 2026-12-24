@@ -449,7 +449,7 @@ def last_parameters(project_folder: Path, experiment: str) -> Mapping | None:
     """What a form starts from: the newest run of `experiment` (not an analysis) directly in this project.
 
     `experiment` is the name the experiment declares. Folders below it are not looked at, nor are
-    runs whose record cannot be read. Returns `{"parameters": {name: value}, "sample": text}`,
+    runs whose record cannot be read. Returns `{"parameters": {name: value}, "units": {name: unit}, "sample": text}`,
     or None when the project has no such run.
     """
     best: tuple[str, str, dict] | None = None
@@ -471,11 +471,13 @@ def last_parameters(project_folder: Path, experiment: str) -> Mapping | None:
     if best is None:
         return None
     record = best[2]
-    parameters = {}
+    parameters, units = {}, {}
     for item in record.get("parameters") or ():
         if isinstance(item, dict) and "name" in item:
             parameters[str(item["name"])] = item.get("value")
-    return {"parameters": parameters, "sample": str(record.get("sample") or "")}
+            units[str(item["name"])] = item.get("unit")
+    sample = str(record.get("sample") or "")
+    return {"parameters": parameters, "units": units, "sample": sample}
 
 
 def set_notes(run_folder: Path, notes: str, *, active: Collection[Path] = ()) -> None:

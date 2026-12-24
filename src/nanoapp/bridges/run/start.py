@@ -106,6 +106,9 @@ class RunStart:
             raise Refused(Problem("queue-on"))
         if self.going:
             raise Refused(Problem("run-active"))
+        offer = self._offer()
+        if offer is not None and offer.newer is not None:
+            raise Refused(offer.newer)
         if self._check.owed():  # a file's hook has not answered
             raise Refused(Problem("checks-running"))
         changing = self._hub.changing_for(request)

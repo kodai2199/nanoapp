@@ -194,6 +194,7 @@ class Run(Bridge):
             used_roles=self._used_roles,
             instruments_roles=lambda: self._instruments_roles(),
             spec=self._spec,
+            open_control=lambda: self._hub.control is not None,
             not_locked=self._not_locked,
             locked_for=self._locked_for,
             record_notes=self._record_notes,
@@ -328,7 +329,7 @@ class Run(Bridge):
         experiments.on_listed = self._edit.resolve_wanted
         experiments.offersChanged.connect(self._edit.offers_changed)
         experiments.loadingChanged.connect(self._edit.resolve_wanted)
-        runs.parametersWanted.connect(self.useParametersWithRoles)
+        runs.parametersWanted.connect(self.useRecorded)
         self._hub.subscribe(self._watch.control_moved)
         self._hub.on_changing = self._leave.refresh
         closing = getattr(instruments, "closingChanged", None)
@@ -398,6 +399,8 @@ class Run(Bridge):
         there is a control. Computed from the views, so a queue start or a leave clears it too."""
         can = (
             self._check.form_ok
+            and self._offer is not None
+            and self._offer.newer is None
             and not (
                 self.view["busy"] or self.locked or self.confirming or self._start.going
             )
@@ -592,6 +595,15 @@ class Run(Bridge):
     def useParameters(self, ref: str, values: Mapping, sample: str) -> None:
         """Open the experiment `ref` with these parameters and sample (what a past run used)."""
         self._edit.use_parameters(ref, values, sample, None)
+
+    def useRecorded(
+        self, ref: str, values: Mapping, sample: str, roles: Mapping, made: Mapping
+    ) -> None:
+        """A past run's parameters, with what its record says of them (`{units, code}`)."""
+        try:
+            self._edit.use_parameters(ref, values, sample, roles, made)
+        except Refused as refused:
+            self._refuse("useParameters", self.refusal(refused))
 
     @action("useParameters", str, "QVariantMap", str, "QVariantMap")
     def useParametersWithRoles(
@@ -815,7 +827,7 @@ class Run(Bridge):
             cut(signal)
         cut(self._experiments.offersChanged, self._edit.offers_changed)
         cut(self._experiments.loadingChanged, self._edit.resolve_wanted)
-        cut(self._runs.parametersWanted, self.useParametersWithRoles)
+        cut(self._runs.parametersWanted, self.useRecorded)
         if self._connections is not None:
             cut(self._connections.rolesChanged, self._check.instruments_moved)
             cut(self.experimentChanged, self._follow_experiment)

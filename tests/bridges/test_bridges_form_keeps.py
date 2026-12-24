@@ -19,6 +19,7 @@ from tests.run_support import RunSet, collect_refusals
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
+LIMITS = (("max_voltage", "10"), ("max_step", "0.5"), ("step_delay", "0.01"))
 REF = "plug:exp:demo"
 OTHER = "plug:exp:other"
 START = 'start: float = Param(1.0, unit="V")'
@@ -79,7 +80,12 @@ class Page:
         )
 
     def startable(self) -> None:
-        until(lambda: self.run.canStart, timeout=60, what="the form checked")
+        try:
+            until(lambda: self.run.canStart, timeout=30, what="the form checked")
+        except AssertionError:
+            raise AssertionError(
+                f"not startable: {self.run.blocker} {self.run.problems}"
+            ) from None
 
 
 @pytest.fixture
@@ -101,6 +107,7 @@ def page(app, run_set: RunSet, tmp_path: Path) -> Page:  # noqa: F811
     until(lambda: run_set.experiments.offers, what="the offers")
     instruments.addInstrument("smu1", "sim-source-meter", "SIM::1")
     until(lambda: instruments.todo["code"] == "connect", what="the next step")
+    instruments.setChannelLabel("smu1", "a", "source")
     found = Page(run_set, author)
     found.open()
     until(
@@ -108,7 +115,7 @@ def page(app, run_set: RunSet, tmp_path: Path) -> Page:  # noqa: F811
         what="the connection",
     )
     for channel in ("a", "b"):
-        for limit, text in (("max_voltage", "10"), ("max_step", "0.5")):
+        for limit, text in LIMITS:
             instruments.setChannelLimit("smu1", channel, limit, text)
     until(lambda: instruments.ready, what="ready")
     found.startable()

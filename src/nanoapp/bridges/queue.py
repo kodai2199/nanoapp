@@ -29,7 +29,13 @@ from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, blocker_said
 from nanoapp.bridges.run import Run
-from nanoapp.bridges.run.fields import _decls, _parameter, _role_map, _text
+from nanoapp.bridges.run.fields import (
+    _decls,
+    _parameter,
+    _role_map,
+    _text,
+    copy_spec,
+)
 from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.run")
@@ -318,34 +324,27 @@ class Queue(Bridge):
                 "title": "",
                 "experiment": "",
                 "differs": [],
+                "edited": False,
                 "confirmation": [],
                 "next": False,
             }
         language = self._context.language
-        offer = self._experiments.offer(entry.request.experiment)
-        labels = (
-            {s.name: say(s.label, language) or s.name for s in offer.parameters}
-            if offer
-            else {}
-        )
-        shown = [_parameter(s, language) for s in offer.parameters] if offer else []
+        request = entry.request
+        offer = self._experiments.offer(request.experiment)
+        parameters, decls = self._described(request)
+        kinds = offer.kind_labels if offer else {}
+        labels = {s.name: say(s.label, language) or s.name for s in parameters}
+        shown = [_parameter(s, language) for s in parameters]
         choices = {
             p["name"]: dict(zip(p["choices"], p["choiceLabels"], strict=True))
             for p in shown
             if p["choices"]
         }
-        roles = {str(name) for name, _ in offer.roles} if offer else set()
-        form_roles = (  # the entry's own declaration, whichever form is open
-            {
-                str(r["name"]): r
-                for r in (
-                    _role_map(decl, (), language, offer.kind_labels)
-                    for decl in _decls(offer, self._experiments.spec(offer.ref))
-                )
-            }
-            if offer
-            else {}
-        )
+        roles = {decl.name for decl in decls}
+        form_roles = {  # the entry's own declaration, whichever form is open
+            str(r["name"]): r
+            for r in (_role_map(decl, (), language, kinds) for decl in decls)
+        }
         differs = [
             _row(name, value, unit, labels, roles, form_roles, language, choices)
             for name, value, unit in entry.differs
@@ -361,12 +360,25 @@ class Queue(Bridge):
                 if isinstance(value, str | int | float | bool)
             },
             "differs": differs,
+            "edited": offer is not None
+            and request.copy is not None
+            and offer.copy != request.copy,
             "confirmation": [
                 keep_units(say(line, language)) for line in entry.confirmation or ()
             ],
             "series": dict(entry.request.series or {}),
             "next": first,
         }
+
+    def _described(self, request: Any) -> tuple[tuple, tuple]:
+        """`(parameters, roles)` of a request's experiment, as its own copy declares them."""
+        if request.copy is not None:
+            spec = copy_spec(request.copy, request.experiment)
+            return (spec.parameters, spec.roles) if spec else ((), ())
+        offer = self._experiments.offer(request.experiment)
+        if offer is None:
+            return (), ()
+        return offer.parameters, _decls(offer, self._experiments.spec(offer.ref))
 
     def _control_moved(self, now: Any, before: Any) -> None:
         """A project opened or went: what jobs told of the other queue is dropped."""
@@ -450,6 +462,10 @@ class Queue(Bridge):
         if self._run.owed():  # the same wait as Start's
             self._refuse(action, "checks-running")
             return None
+        offer = self._experiments.offer(request.experiment)
+        if offer is not None and offer.newer is not None:  # before the check says so
+            self.refusedProblem.emit(action, said(offer.newer))
+            return None
         own = self._run.ownBlocker
         # a form that cannot run is not lined up to wait for a set of instruments it does not get
         if own.get("code"):
@@ -468,14 +484,14 @@ class Queue(Bridge):
             self._refuse(action, "plugin-changing", plugin=name)
         return bool(name)
 
-    def _series_said(self, problem: Problem) -> dict[str, Any]:
+    def _series_said(self, problem: Problem, request: Any = None) -> dict[str, Any]:
         """A problem of a series, said; `not-numeric` names the parameter by its label."""
         if problem.code != "not-numeric":
             return said(problem)
         name = str(problem.facts["parameter"])
-        request = self._run.present_request()
-        offer = self._experiments.offer(request.experiment) if request else None
-        labels = {p.name: p.label for p in offer.parameters} if offer else {}
+        request = request or self._run.present_request()
+        parameters = self._described(request)[0] if request else ()
+        labels = {p.name: p.label for p in parameters}
         label = {
             language: say(labels.get(name), language) or name for language in LANGUAGES
         }
@@ -606,14 +622,9 @@ class Queue(Bridge):
         if not chosen:
             return []
         language = self._context.language
-        offer = self._experiments.offer(chosen[0].request.experiment)
+        parameters, _ = self._described(chosen[0].request)
         names = queue.shared_targets([int(i) for i in ids])
-        found = {
-            p["name"]: p
-            for p in (
-                _parameter(s, language) for s in (offer.parameters if offer else ())
-            )
-        }
+        found = {p["name"]: p for p in (_parameter(s, language) for s in parameters)}
         return [self._target(name, found, language) for name in names]
 
     @staticmethod
@@ -680,7 +691,9 @@ class Queue(Bridge):
                 "count": len(values),
                 "runs": runs,
                 "values": [_text(v) for v in values[:PREVIEW_VALUES]],
-                "problem": {} if problem is None else self._series_said(problem),
+                "problem": {}
+                if problem is None
+                else self._series_said(problem, chosen[0].request),
             },
         )
 

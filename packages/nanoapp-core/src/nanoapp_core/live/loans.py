@@ -176,6 +176,7 @@ class Loans(Part):
         event = threading.Event()
         with self._lock:
             self._life.check_open()
+            self._connections.reread()  # a run uses the limits in the file now
             if self.loan is not None:
                 raise Refused(Problem("lent"))
             if self.paused:

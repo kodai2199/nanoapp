@@ -20,6 +20,18 @@ from nanoapp_core.store import Store
 from nanoapp_sdk.problem import Problem
 
 
+def _placed(
+    items: dict[str, Instrument], old: str, item: Instrument
+) -> dict[str, Instrument]:
+    """`items` with `item` in the place of `old`, or added."""
+    if old not in items:
+        return {**items, item.name: item}
+    return {
+        (item.name if key == old else key): (item if key == old else value)
+        for key, value in items.items()
+    }
+
+
 class Connections(Part):
     """The instruments of the PC: the `Instruments` handle, the latest status of each, the search in progress and its findings, the drivers installed and the names being removed, the instruments file of the PC (`instruments.toml`), the plugins that supply their drivers and the problems found reading the instruments' files. It owns that state; the instrument threads report into it and the actions on instruments go through it."""
 
@@ -46,6 +58,7 @@ class Connections(Part):
         self.drivers: tuple[search.DriverInfo, ...] = ()
         self.instruments: Instruments | None = None
         self.removing: dict[str, threading.Event] = {}  # names being removed
+        self._disk: dict[str, Instrument] = {}  # the file as last read
 
     def open(self) -> dict[str, Instrument]:
         """Find the drivers, make the `Instruments` for the shown items of the file and
@@ -72,6 +85,7 @@ class Connections(Part):
         """Add an instrument (name, driver, address) to this PC's file and to the instruments."""
         with self._lock:
             self._life.check_open()
+            self.reread()
             text = self.check_name(name)
             ref = driver.strip() if isinstance(driver, str) else ""
             entry, _, _ = self.lookup(ref) if ref else (None, None, None)
@@ -100,7 +114,7 @@ class Connections(Part):
     def _check_address(self, name: str, driver: str, address: str) -> None:
         """Refuse an address another instrument of this PC has under the same driver,
         the hidden simulated ones included."""
-        for other in self.file.values():
+        for other in self._every().values():
             if (
                 other.name != name
                 and other.driver == driver
@@ -123,6 +137,7 @@ class Connections(Part):
         """Rename an instrument; the roles bound to it follow, and the old name stays an alias."""
         with self._lock:
             self._life.check_open()
+            self.reread()
             old = self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
@@ -154,6 +169,7 @@ class Connections(Part):
         """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
         with self._lock:
             self._life.check_open()
+            self.reread()
             old = self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
@@ -196,6 +212,7 @@ class Connections(Part):
         """Take an instrument off this PC's file; refused while a role on it is away from zero."""
         with self._lock:
             self._life.check_open()
+            self.reread()
             self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
@@ -441,6 +458,24 @@ class Connections(Part):
         except InstrumentsError:
             self._file = {}
             self.set_aside("damaged-instruments", self._instruments_path)
+        self._disk = dict(self._file)
+
+    def reread(self) -> dict[str, Instrument]:
+        """The file as it is now, which another app may have changed: the instruments held
+        here take its values, and a change is made on what this returns. Refused "not-saved"
+        when it cannot be read, so that an older copy is never written over it."""
+        with self._lock:
+            if not self._instruments_path.exists():
+                return dict(self._file)
+            try:
+                disk = instrument_files.load_instruments(self._instruments_path)
+            except (InstrumentsError, OSError) as error:
+                raise Refused(Problem("not-saved", {"detail": str(error)})) from None
+            self._file = {
+                name: disk.get(name, item) for name, item in self._file.items()
+            }
+            self._disk = disk
+            return dict(disk)
 
     def put(
         self, item: Instrument, replacing: str | None = None
@@ -448,16 +483,11 @@ class Connections(Part):
         """Save `item` under its name, in place of the instrument `replacing` (a rename) or
         of one of its name; returns the file as it was, for `restore`. Refused "not-saved"
         (and nothing changes) when the file cannot be written."""
+        disk = self.reread()
         before = dict(self._file)
         old = item.name if replacing is None else replacing
-        if old in self._file:
-            self._file = {
-                (item.name if key == old else key): (item if key == old else value)
-                for key, value in self._file.items()
-            }
-        else:
-            self._file[item.name] = item
-        self._save(before)
+        self._file = _placed(self._file, old, item)
+        self._save(_placed(disk, old, item), before)
         return before
 
     def set_limit(
@@ -467,6 +497,7 @@ class Connections(Part):
         None clears it. A max_edge above the max_voltage is refused, whichever was
         written last, at either scope. Saved at once; refused "not-saved" (and nothing changes) when the
         file cannot be written."""
+        self.reread()
         item = self._file[name]
         limits = dict(item.limits)
         table = {k: dict(v) for k, v in item.channel_limits.items()}
@@ -492,6 +523,7 @@ class Connections(Part):
         Saved at once; refused "not-saved" as `put`."""
         with self._lock:
             self._life.check_open()
+            self.reread()
             item = self.instrument(name)
             if not isinstance(channel, str) or not isinstance(label, str):
                 raise Refused(Problem("invalid", {"reason": "not-text"}))
@@ -505,6 +537,7 @@ class Connections(Part):
         """Set one declared switch of a channel; saved at once, refused as ``put`` does."""
         with self._lock:
             self._life.check_open()
+            self.reread()
             item = self.instrument(name)
             spec = self.declares(self.lookup(item.driver)[0])
             if not spec or switch not in spec.switches:
@@ -516,9 +549,11 @@ class Connections(Part):
 
     def remove(self, name: str) -> None:
         """Take the instrument off the file; refused "not-saved" when it cannot be written."""
+        disk = self.reread()
         before = dict(self._file)
         del self._file[name]
-        self._save(before)
+        disk.pop(name, None)
+        self._save(disk, before)
 
     def restore(self, before: dict[str, Instrument]) -> None:
         """Put the file back as `put` returned it (the file on disk is not rewritten)."""
@@ -565,7 +600,7 @@ class Connections(Part):
         if not _NAME.fullmatch(text):
             raise Refused(Problem("bad-name", {"name": text}))
         taken = {}
-        for name, item in self._file.items():
+        for name, item in self._every().items():
             if name == besides:
                 continue
             taken[name.casefold()] = name
@@ -575,9 +610,15 @@ class Connections(Part):
             raise Refused(Problem("exists", {"name": text, "what": "instrument"}))
         return text
 
-    def _save(self, before: dict[str, Instrument]) -> None:
+    def _every(self) -> dict[str, Instrument]:
+        """The instruments held here and those another app has added to the file."""
+        return {**self._disk, **self._file}
+
+    def _save(
+        self, written: dict[str, Instrument], before: dict[str, Instrument]
+    ) -> None:
         try:
-            instrument_files.save_instruments(self._instruments_path, self._file)
+            instrument_files.save_instruments(self._instruments_path, written)
         except (InstrumentsError, OSError) as error:
             self._file = before
             raise Refused(Problem("not-saved", {"detail": str(error)})) from None

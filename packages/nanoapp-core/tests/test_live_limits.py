@@ -3,12 +3,15 @@ what cannot change while a role walks."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from core_support.live import saved_limits, files, instrument, project
 from core_support.lend import refused
 from core_support.live import instruments_on_m1, finished, volts, step_limits
 import tomllib
 from core_support.live import FULL
+from nanoapp_core import instrument_files
 from nanoapp_sdk.problem import Problem
 
 
@@ -259,3 +262,52 @@ def test_an_acceptance_is_never_written_to_disk(make_rig, tmp_path):
     rig.close()
     again = make_rig(write=False).open()
     assert not again.role("gate").accepted and not again.role("gate").can_set
+
+
+# another app on the same instruments file: every change is made on the file as it is now
+
+
+def from_another_app(rig, **limits):
+    """Save `limits` on m1, and a second instrument, as another app would."""
+    path = rig.instruments_path
+    items = instrument_files.load_instruments(path)
+    items["m1"] = replace(items["m1"], limits={}, channel_limits={"a": limits})
+    items["theirs"] = replace(items["m1"], name="theirs", address="elsewhere")
+    instrument_files.save_instruments(path, items)
+
+
+def test_a_label_saved_here_does_not_undo_what_another_app_saved(make_rig, tmp_path):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    from_another_app(rig, max_voltage=2.0)
+    rig.live.connections.set_wired_to("m1", "b", "drain pad")
+    items = instrument_files.load_instruments(rig.instruments_path)
+    assert items["m1"].limits_for("a") == {"max_voltage": 2.0}
+    assert items["m1"].wired_to == {"b": "drain pad"} and "theirs" in items
+    # what both changed is the last person's, and only that
+    rig.live.connections.set_limit("m1", "a", "max_voltage", 5.0)
+    items = instrument_files.load_instruments(rig.instruments_path)
+    assert items["m1"].limits_for("a") == {"max_voltage": 5.0}
+    assert items["m1"].wired_to == {"b": "drain pad"} and "theirs" in items
+    taken = refused(
+        rig.live.connections.add_instrument, "theirs", "file-source-meter", "new"
+    )
+    assert taken.code == "exists"
+
+
+def test_a_run_and_a_set_use_the_limits_in_the_file_now(make_rig, tmp_path):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    from_another_app(rig, max_voltage=2.0, max_step=0.5, step_delay=0.0)
+    assert refused(rig.live.walks.set, "gate", "3") == Problem(
+        "beyond-limit", {"value": 2.0}
+    )
+    loan = rig.live.loans.lend(["gate"])
+    assert loan.instrument_set.instruments["m1"].limits_for("a")["max_voltage"] == 2.0
+    loan.give_back()
+
+
+def test_a_file_that_cannot_be_read_is_not_written_over(make_rig, tmp_path):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    rig.instruments_path.write_text("half of an edit [", encoding="utf-8")
+    before = files(rig)
+    found = refused(rig.live.connections.set_wired_to, "m1", "b", "drain pad")
+    assert found.code == "not-saved" and files(rig) == before

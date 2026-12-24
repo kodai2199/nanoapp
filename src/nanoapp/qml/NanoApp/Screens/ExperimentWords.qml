@@ -406,7 +406,7 @@ QtObject {
 
     // The problems of a series (`Queue.seriesPreview().problem.code`, or a refusal of `addSeries`).
     readonly property var seriesCodes: [
-        "series-empty", "series-not-a-number", "bad-range", "step-zero", "step-away", "series-too-many", // lint-ok: codes, not shown
+        "series-empty", "series-not-a-number", "series-ambiguous", "bad-range", "step-zero", "step-away", "series-too-many", // lint-ok: codes, not shown
         "series-not-an-integer", "series-below-min", "series-above-max", "series-not-a-choice", "not-numeric", // lint-ok: codes, not shown
         "series-unknown-parameter", "series-invalid" // lint-ok: codes, not shown
     ]

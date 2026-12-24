@@ -231,10 +231,10 @@ class RunQueue:
         settle: Mapping[str, object] | None = None,
     ) -> tuple[tuple[float | int, ...], Problem | None]:
         """`(values, problem)` of a series over one numeric parameter. `text` is a
-        list ("0,1; 0,2" with ";" when there is one, else ","), or a range
+        list ("0,1; 0,2" with ";" when there is one, else ",", see `_two_ways`), or a range
         `from:to:step` (to included when the steps land on it). Problem is
         a `Problem`: unknown-experiment, series-unknown-parameter, not-numeric,
-        series-empty, series-not-a-number (`value`), bad-range, step-zero, step-away,
+        series-empty, series-not-a-number (`value`), series-ambiguous (`value`, `list`, `decimal`), bad-range, step-zero, step-away,
         series-too-many (`count`), series-not-an-integer (`value`), series-below-min /
         series-above-max / series-not-a-choice (`value`, the bound, `unit`);
         values are still returned for the last four. Over the temperature, `settle` (texts or
@@ -1025,9 +1025,26 @@ def _read_series(text: str) -> tuple[list[float], Problem | None]:
         if number is None:
             return [], Problem("series-not-a-number", {"value": item})
         values.append(number)
+    if ";" not in text and (problem := _two_ways(text, items)):
+        return [], problem
     if len(values) > MAX_SERIES:
         return [], Problem("series-too-many", {"count": len(values)})
     return values, None
+
+
+def _two_ways(text: str, items: list[str]) -> Problem | None:
+    """A series never guesses: commas with no space after them are a list only when there are
+    three numbers or more and every comma is like that. Else both ways to write what was typed."""
+    after = text.split(",")[1:]
+    tight = [not raw[0].isspace() for raw in after]
+    if not any(tight) or (all(tight) and len(tight) > 1):
+        return None
+    decimal = items[0]
+    for is_tight, item in zip(tight, items[1:]):
+        decimal += ("." if is_tight else "; ") + item
+    reads = all(parse_number(one) is not None for one in decimal.split("; "))
+    facts = {"value": text, "list": "; ".join(items)}
+    return Problem("series-ambiguous", facts | {"decimal": decimal if reads else None})
 
 
 def _read_range(text: str) -> tuple[list[float], Problem | None]:

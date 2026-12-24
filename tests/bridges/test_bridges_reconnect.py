@@ -61,7 +61,9 @@ def no_way_past(way: str, b: Set, factory: FakeFactory, slow: bool) -> None:
     settle()
     assert live.called("close") == [] and len(factory.made) == 1
     assert b.context.settings.simulated is False
-    assert b.instruments.stuck is not slow and b.instruments.closing is slow
+    assert b.instruments.stuck is not slow
+    # still on the zero: a close would only be seen once its thread had run
+    assert b.instruments._life.phase == ("zero" if slow else "")
     gate.set()
 
 

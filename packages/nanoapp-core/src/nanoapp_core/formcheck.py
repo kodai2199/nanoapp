@@ -740,14 +740,18 @@ class FormCheck:
             if held is not None and held.worker.alive and held.stamp == stamp:
                 return held
             if held is not None:  # dead, or its environment changed: a call in flight
-                with self._small:  # gets an error and the next call starts anew
-                    slot.held = None
-                if held.stamp[0] == plugin.folder:
+                if (
+                    held.stamp[0] == plugin.folder
+                ):  # gets an error, the next starts anew
+                    with self._small:
+                        slot.held = None
                     _stop(held.worker)
-                else:  # another copy: the queue's call on the old one is not cut off
-                    with held.lock:
+                else:  # another copy: the queue's call on the old one is not cut off,
+                    with held.lock:  # and `close` still finds its worker meanwhile
                         held.replaced = True
                         _stop(held.worker)
+                    with self._small:
+                        slot.held = None
             with self._build_lock(plugin.folder):  # one uv sync per folder at a time
                 if self._closed:  # closed while this call waited its turn
                     raise WorkerDied(_CLOSED)

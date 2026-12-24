@@ -135,6 +135,20 @@ class Station:
 
 
 @pytest.fixture
+def queued():
+    """A queue over a station's run control, closed at the end."""
+    made = []
+
+    def build(station):
+        made.append(RunQueue(station.rc, keep_awake=FakeAwake([])))
+        return made[-1]
+
+    yield build
+    for queue in made:
+        queue.close()
+
+
+@pytest.fixture
 def station(make_rig, tmp_path):
     made = []
 
@@ -162,31 +176,24 @@ def row(result) -> tuple[float, float]:
     return x, dep
 
 
-def test_queued_runs_use_the_old_code_and_packages(app, station, tmp_path):
+def test_queued_runs_use_the_old_code_and_packages(app, station, queued, tmp_path):
     author = Author(tmp_path, app)
     b = station(tmp_path / "mine")
     old = b.offer()
-    queue = RunQueue(b.rc, keep_awake=FakeAwake([]))
-    try:
-        entries = [queue.add(request(old)), queue.add(request(old, start=2))]
-        assert [e.confirmation for e in entries] == [("first",), ("first",)]
-        # the loop, the summary, a parameter and a dependency
-        author.save(
-            {
-                "exp.py": code(
-                    20, "second", extra=', stop: float = Param(2.0, unit="V")'
-                )
-            },
-            thing=make_thing(tmp_path, "thing", "2.0"),
-        )
-        new = b.offer()
-        assert new.copy != old.copy
-        assert [p.name for p in new.parameters] == ["start", "stop"]
-        queue.run()
-        first, second = b.results(2)
-        assert queue.view().held is None
-    finally:
-        queue.close()
+    queue = queued(b)
+    entries = [queue.add(request(old)), queue.add(request(old, start=2))]
+    assert [e.confirmation for e in entries] == [("first",), ("first",)]
+    # the loop, the summary, a parameter and a dependency
+    author.save(
+        {"exp.py": code(20, "second", extra=', stop: float = Param(2.0, unit="V")')},
+        thing=make_thing(tmp_path, "thing", "2.0"),
+    )
+    new = b.offer()
+    assert new.copy != old.copy
+    assert [p.name for p in new.parameters] == ["start", "stop"]
+    queue.run()
+    first, second = b.results(2)
+    assert queue.view().held is None
     assert [row(first), row(second)] == [(11.0, 1.0), (12.0, 1.0)]
     assert record(first)["made_by"]["code"] == copies.copy_of(old.copy).code
     assert record(second)["made_by"]["code"] == copies.copy_of(old.copy).code
@@ -209,7 +216,9 @@ def test_reading_between_check_and_start(app, station, tmp_path, monkeypatch):
     assert record(result)["made_by"]["code"] == copies.copy_of(old.copy).code
 
 
-def test_no_look_in_the_folders_once_requested(app, station, tmp_path, monkeypatch):
+def test_no_look_in_the_folders_once_requested(
+    app, station, queued, tmp_path, monkeypatch
+):
     author = Author(tmp_path, app)
     b = station(tmp_path / "mine")
     asked = request(b.offer())
@@ -225,15 +234,12 @@ def test_no_look_in_the_folders_once_requested(app, station, tmp_path, monkeypat
     assert b.rc.plan(asked).error is None
     assert b.rc.spec(REF, asked.copy).name == "Demo first"
     assert "demo-first" in b.rc.folder_name(asked)
-    queue = RunQueue(b.rc, keep_awake=FakeAwake([]))
-    try:
-        entry = queue.add(asked)
-        assert entry.title == "Demo first"
-        assert queue.view().entries[0].title == "Demo first"
-        queue.run()
-        assert row(b.results(1)[0])[0] == 11.0
-    finally:
-        queue.close()
+    queue = queued(b)
+    entry = queue.add(asked)
+    assert entry.title == "Demo first"
+    assert queue.view().entries[0].title == "Demo first"
+    queue.run()
+    assert row(b.results(1)[0])[0] == 11.0
 
 
 def test_confirm_and_plan_ask_the_pinned_copy(app, station, tmp_path):
@@ -253,26 +259,23 @@ def test_confirm_and_plan_ask_the_pinned_copy(app, station, tmp_path):
         assert list(asked) == [("first",), ("second",)] * 4
 
 
-def test_queue_runs_while_the_newest_save_is_broken(app, station, tmp_path):
+def test_queue_runs_while_the_newest_save_is_broken(app, station, queued, tmp_path):
     author = Author(tmp_path, app)
     b = station(tmp_path / "mine")
     old = b.offer()
-    queue = RunQueue(b.rc, keep_awake=FakeAwake([]))
-    try:
-        queue.add(request(old))
-        shown = author.save({"exp.py": "def ("})
-        broken = b.offer()
-        assert shown.problem is not None and shown.problem in broken.blockers
-        assert broken.copy == old.copy and broken.parameters == old.parameters
-        (found,) = plugins.find([tmp_path / "mine"])
-        assert found.newer == shown.problem and found.problem is None
-        # the manifest file itself broken: the plugin stays listed
-        write(author.home, {"pyproject.toml": "[tool"})
-        assert b.offer().copy == old.copy
-        queue.run()
-        assert row(b.results(1)[0])[0] == 11.0
-    finally:
-        queue.close()
+    queue = queued(b)
+    queue.add(request(old))
+    shown = author.save({"exp.py": "def ("})
+    broken = b.offer()
+    assert shown.problem is not None and shown.problem in broken.blockers
+    assert broken.copy == old.copy and broken.parameters == old.parameters
+    (found,) = plugins.find([tmp_path / "mine"])
+    assert found.newer == shown.problem and found.problem is None
+    # the manifest file itself broken: the plugin stays listed
+    write(author.home, {"pyproject.toml": "[tool"})
+    assert b.offer().copy == old.copy
+    queue.run()
+    assert row(b.results(1)[0])[0] == 11.0
 
 
 def test_not_read_yet(app, tmp_path):
@@ -283,14 +286,48 @@ def test_not_read_yet(app, tmp_path):
     assert found.problem.code == "plugin-reading" and found.entries == ()
 
 
-def test_renamed_role_runs_from_the_old_copy(app, station, tmp_path):
+def test_renamed_role_runs_from_the_old_copy(app, station, queued, tmp_path):
+    author = Author(tmp_path, app)
+    b = station(tmp_path / "mine")
+    queue = queued(b)
+    queue.add(request(b.offer()))
+    author.save({"exp.py": code(20, "second", role="smu")})
+    new = b.offer()
+    decls = b.rc.spec(REF, new.copy).roles
+    b.rig.live.channels.bind_scope(REF, {"smu": "m:a"}, decls)  # the new form's page
+    queue.add(request(new, role="smu"))
+    queue.run()
+    assert [row(result)[0] for result in b.results(2)] == [11.0, 21.0]
+    assert queue.view().held is None
+
+
+def test_close_finds_the_worker_another_copy_waits_for(app, station, tmp_path):
     author = Author(tmp_path, app)
     b = station(tmp_path / "mine")
     old = b.offer()
-    author.save({"exp.py": code(20, "second", role="smu")})
-    new = b.offer()
-    assert row(b.run(request(old)))[0] == 11.0
-    assert row(b.run(request(new, role="smu")))[0] == 21.0
+    b.rc.confirm(request(old))
+    forms = b.rc._forms
+    ((pid,), (slot,)) = forms.pids(), forms._slots.values()
+    author.save({"exp.py": code(20, "second")})
+    new, lock, reached = b.offer(), slot.held.lock, threading.Event()
+
+    class Watched:
+        def __enter__(self):
+            reached.set()
+            lock.acquire()
+
+        def __exit__(self, *exc):
+            lock.release()
+
+    with lock:  # a call on the old copy is in flight
+        slot.held.lock = Watched()
+        asking = threading.Thread(target=b.rc.confirm, args=(request(new),))
+        asking.start()
+        assert reached.wait(WAIT)
+        assert forms.pids() == [pid]
+        forms.close()
+    asking.join(WAIT)
+    assert not asking.is_alive() and forms.pids() == []
 
 
 def test_a_plugin_made_after_the_instruments_opened(app, station, tmp_path):

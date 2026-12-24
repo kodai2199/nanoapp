@@ -221,7 +221,7 @@ QtObject {
 
     // Left not connected by the open because Settings was changing its driver's plugin.
     function waitsForPlugin(item) {
-        return item.reason?.code === "plugin-changing" // lint-ok: a problem code, not shown
+        return item.reason?.code === "plugin-changing"
     }
 
     // The next step on the card: stop a connect in progress, try a failed one again, or connect

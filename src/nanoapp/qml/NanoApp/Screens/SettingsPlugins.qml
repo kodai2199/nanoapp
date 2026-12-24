@@ -48,6 +48,16 @@ ColumnLayout {
     }
 
     // The focus on the held plugin's row; gone, on the row in its place; none left, on "New plugin…".
+    // The row asked about is held from the question on: the list may be made anew under it.
+    function askRemove(path: string): void {
+        for (let i = 0; i < repeater.count; i++) {
+            if ((repeater.itemAt(i) as AppPluginRow)?.path === path)
+                root.heldIndex = i
+        }
+        root.heldPath = path
+        removeDialog.open()
+    }
+
     function restorePlace(): void {
         if (!root.visible)
             return
@@ -96,8 +106,8 @@ ColumnLayout {
                 break
             case "remove":
                 root.removing = item
-                if (item.sourceKind === "user") // lint-ok: a code, not shown
-                    removeDialog.open()
+                if (item.sourceKind === "user")
+                    root.askRemove(item.path)
                 else
                     Plugins.remove(item.path)
                 break
@@ -124,9 +134,9 @@ ColumnLayout {
 
         function onDone(action: string, detail: string): void {
             // "Show folder" changes nothing: what was said stays
-            if (action === "showFolder" || action === "create") // lint-ok: codes, not shown
+            if (action === "showFolder" || action === "create")
                 return
-            root.notice = action === "remove" && root.removing.link ? qsTr("Removed. The folder it leads to was not touched.") // lint-ok: a code, not shown
+            root.notice = action === "remove" && root.removing.link ? qsTr("Removed. The folder it leads to was not touched.")
                 : SettingsWords.pluginDone(action, detail)
         }
     }
@@ -196,7 +206,7 @@ ColumnLayout {
     AppMessage {
         objectName: "pluginsMessage"
         // a failure of "New plugin…" is said in its dialog
-        visible: root.notice === "" && Messages.has(Plugins.message) && Plugins.message.action !== "create" // lint-ok: a code, not shown
+        visible: root.notice === "" && Messages.has(Plugins.message) && Plugins.message.action !== "create"
         tone: "error"
         text: SettingsWords.pluginBanner(Plugins.message, Plugins.items)
         Layout.fillWidth: true
@@ -308,7 +318,7 @@ ColumnLayout {
                 waitText: modelData.needsRefresh ? qsTr("New; refresh the instruments to list it") : ""
                 refreshText: qsTr("Refresh")
                 refreshEnabled: !Instruments.opening && !Instruments.closing && !Instruments.zeroing && !Instruments.stuck
-                copyValue: modelData.problem.code === "sdk-old" ? modelData.problem.facts.lines : "" // lint-ok: a code, not shown
+                copyValue: modelData.problem.code === "sdk-old" ? modelData.problem.facts.lines : ""
                 onRefreshRequested: {
                     root.refreshAsked()
                     Instruments.reload()
@@ -359,6 +369,12 @@ ColumnLayout {
         confirmText: qsTr("Remove")
         danger: true
         onConfirmed: root.run(() => Plugins.remove(root.removing.path))
+        // after the dialog gave the focus back to what opened it, if that is still there
+        onClosed: {
+            const row = repeater.itemAt(root.heldIndex)
+            if (row === null || !root.holds(row))
+                root.restorePlace()
+        }
     }
 
     SettingsIndexDialog {

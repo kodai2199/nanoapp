@@ -45,7 +45,7 @@ FocusScope {
     readonly property bool showList: root.shown.length > 0
     readonly property var current: root.shown[grid.currentIndex]
     readonly property bool overlayOpen: false
-    readonly property Item firstItem: header.firstLink ?? (root.showList ? mainButton : root.hasOffers ? find.field : root.none ? emptyRefreshButton : null)
+    readonly property Item firstItem: header.firstLink ?? (root.showList ? mainButton : root.hasOffers ? find.field : root.none ? emptyNewPlugin : null)
     readonly property Item lastItem: root.hasOffers ? refreshButton : root.none ? emptyRefreshButton : null
     // The last stop before the folder links (and Refresh).
     readonly property Item listStop: root.showList ? grid : root.nothingFound ? clearButton : orderSwitch
@@ -275,7 +275,7 @@ FocusScope {
             id: header
             objectName: "experimentsHeader"
             prevItem: root.prevItem
-            nextItem: root.showList ? mainButton : root.hasOffers ? find.field : root.none ? emptyRefreshButton : null
+            nextItem: root.showList ? mainButton : root.hasOffers ? find.field : root.none ? emptyNewPlugin : null
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
             crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
             linkedCrumbs: [0, 1]

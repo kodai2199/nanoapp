@@ -50,7 +50,7 @@ AppDialog {
 
     title: qsTr("Settings")
     width: parent ? Math.min(Theme.finderWidth + Theme.space7 * 2, parent.width - Theme.space6 * 2) : Theme.finderWidth
-    initialFocus: root.section === "plugins" ? plugins.newButton : general.firstFocus // lint-ok: a section code, not shown
+    initialFocus: root.section === "plugins" ? plugins.newButton : general.firstFocus
     onOpened: {
         if (root.toNewPlugin)
             plugins.newPlugin()

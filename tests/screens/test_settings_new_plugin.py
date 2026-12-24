@@ -235,6 +235,8 @@ def test_no_experiments_and_the_finder_offer_new_plugin(
     app.key(Key.Key_Escape)
     closed(app, "newPluginDialog")
     app.wait_until(lambda: app.focus_name() == "newPlugin", "back")
+    app.key(Key.Key_Escape)
+    closed(app, "settingsSheet")
     assert "New plugin…" in [
         entry["title"] for entry in app.bridges.finder.find("new plugin")
     ]

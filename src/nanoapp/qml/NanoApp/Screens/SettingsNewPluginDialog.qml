@@ -59,7 +59,7 @@ AppFormDialog {
             if (action !== "create")
                 return
             const made = root.typed
-            const driver = Plugins.examples[examples.current].kind === "driver" // lint-ok: a code, not shown
+            const driver = Plugins.examples[examples.current].kind === "driver"
             root.close()
             root.created(detail, made, driver)
         }
@@ -154,8 +154,8 @@ AppFormDialog {
     function exampleTitle(entry: var): string {
         if (!entry)
             return ""
-        const kind = entry.kind === "driver" ? qsTr("instrument driver") // lint-ok: a code, not shown
-            : entry.kind === "analysis" ? qsTr("analysis") : qsTr("experiment") // lint-ok: a code, not shown
+        const kind = entry.kind === "driver" ? qsTr("instrument driver")
+            : entry.kind === "analysis" ? qsTr("analysis") : qsTr("experiment")
         return entry.name + " · " + kind
     }
 

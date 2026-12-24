@@ -139,7 +139,7 @@ QtObject {
             entries.push({ id: "prepare", text: qsTr("Prepare again") }) // lint-ok: prepare, the id of a menu entry, not shown
         if (item.sourceKind === "shipped" || item.sourceKind === "checkout")
             entries.push({ id: item.hidden ? "show" : "hide", text: item.hidden ? qsTr("Show") : qsTr("Hide") }) // lint-ok: hide, the id of a menu entry, not shown
-        if (item.sourceKind === "git" || item.sourceKind === "user" && item.problem.code !== "plugins-folder") // lint-ok: a code, not shown
+        if (item.sourceKind === "git" || item.sourceKind === "user" && item.problem.code !== "plugins-folder")
             entries.push({ separator: true }, { id: "remove", text: qsTr("Remove"), iconName: "trash-2", danger: true }) // lint-ok: remove, the id of a menu entry, not shown
         if (item.sourceKind === "folder")
             entries.push({ separator: true }, { id: "forget", text: qsTr("Forget"), iconName: "x" }) // lint-ok: forget, the id of a menu entry, not shown

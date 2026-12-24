@@ -339,10 +339,10 @@ class Kind:
     def _ask_level(cls, link, tries=1):
         """Hold the level the instrument says it is programmed to; with none, keep ours.
         ``tries``: how often a question that raises is put."""
-        if not link.has("_programmed_level"):
-            return
         for _ in range(tries):
             try:
+                if not link.has("_programmed_level"):
+                    return
                 level = link.send("_programmed_level")
             except Exception:
                 continue

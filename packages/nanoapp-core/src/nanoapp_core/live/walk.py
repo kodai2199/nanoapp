@@ -30,7 +30,7 @@ from nanoapp_sdk.problem import Problem
 def _why(error: BaseException) -> Problem:
     """Why a step or a zero failed: the driver's words, the worker's, or the cause an
     instrument was lost for."""
-    if isinstance(error, BeyondBound | Refused) and hasattr(error, "problem"):
+    if isinstance(error, BeyondBound | Refused) and getattr(error, "problem", None):
         return error.problem  # the core's own words
     told = getattr(error, "message", None)
     if told:  # the driver's own words: the app labels them as the plugin's

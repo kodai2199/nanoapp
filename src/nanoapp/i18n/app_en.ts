@@ -157,6 +157,10 @@
         </translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No analysis is installed.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -191,6 +195,13 @@
     <name>AppColumn</name>
     <message>
         <source>Drag to change the width · double-click for the default</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AppCopyButton</name>
+    <message>
+        <source>Copy</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1151,6 +1162,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Reading…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Preparing plugin (first time only)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1243,6 +1258,13 @@
         <source>The queue is on; leaving switches it off.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%n channel(s) are kept on by a run. Refreshing brings them to zero.</source>
+        <translation>
+            <numerusform>%n channel is kept on by a run. Refreshing brings it to zero.</numerusform>
+            <numerusform>%n channels are kept on by a run. Refreshing brings them to zero.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Nothing to confirm</source>
         <translation type="unfinished"></translation>
@@ -1253,6 +1275,10 @@
     </message>
     <message>
         <source>A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1347,6 +1373,10 @@
     </message>
     <message>
         <source>details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>copy</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1708,6 +1738,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Preparing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No instrument models to choose from</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1762,6 +1796,14 @@
     </message>
     <message>
         <source>Not ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bringing outputs to zero…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1872,6 +1914,10 @@
     </message>
     <message>
         <source>zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2248,8 +2294,16 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Refresh the instruments now?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Stay</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Leave anyway</source>
@@ -4235,6 +4289,10 @@
         <translation>Settings</translation>
     </message>
     <message>
+        <source>Open the queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4899,6 +4957,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>“Cancel” goes back to the instruments: the outputs keep going to zero there.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the instruments, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4909,6 +4971,10 @@
     <message>
         <source>Stay</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Try again</source>

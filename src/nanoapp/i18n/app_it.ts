@@ -157,6 +157,10 @@
         </translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation>Prepara di nuovo</translation>
+    </message>
+    <message>
         <source>No analysis is installed.</source>
         <translation>Nessuna analisi è installata.</translation>
     </message>
@@ -192,6 +196,13 @@
     <message>
         <source>Drag to change the width · double-click for the default</source>
         <translation>Trascina per cambiare la larghezza · doppio clic per quella predefinita</translation>
+    </message>
+</context>
+<context>
+    <name>AppCopyButton</name>
+    <message>
+        <source>Copy</source>
+        <translation>Copia</translation>
     </message>
 </context>
 <context>
@@ -1151,6 +1162,10 @@
         <translation>Completamento…</translation>
     </message>
     <message>
+        <source>Reading…</source>
+        <translation>Lettura…</translation>
+    </message>
+    <message>
         <source>Preparing plugin (first time only)</source>
         <translation>Preparazione del plugin (solo la prima volta)</translation>
     </message>
@@ -1243,6 +1258,13 @@
         <source>The queue is on; leaving switches it off.</source>
         <translation>La coda è attiva; uscendo viene disattivata.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n channel(s) are kept on by a run. Refreshing brings them to zero.</source>
+        <translation>
+            <numerusform>%n&#xa0;canale è lasciato acceso da una misura. Aggiornando viene azzerato.</numerusform>
+            <numerusform>%n&#xa0;canali sono lasciati accesi da una misura. Aggiornando vengono azzerati.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Nothing to confirm</source>
         <translation>Niente da confermare</translation>
@@ -1254,6 +1276,10 @@
     <message>
         <source>A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.</source>
         <translation>Un plugin è in modifica: %1. Uscendo ora il lavoro si ferma e resta incompleto.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
     </message>
     <message>
         <source>Stop and leave</source>
@@ -1348,6 +1374,10 @@
     <message>
         <source>details</source>
         <translation>dettagli</translation>
+    </message>
+    <message>
+        <source>copy</source>
+        <translation>copia</translation>
     </message>
     <message>
         <source>Experiments</source>
@@ -1708,6 +1738,10 @@
         <translation>Apertura degli strumenti…</translation>
     </message>
     <message>
+        <source>Preparing…</source>
+        <translation>Preparazione…</translation>
+    </message>
+    <message>
         <source>No instrument models to choose from</source>
         <translation>Nessun modello di strumento tra cui scegliere</translation>
     </message>
@@ -1763,6 +1797,14 @@
     <message>
         <source>Not ready</source>
         <translation>Non pronto</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Bringing outputs to zero…</source>
+        <translation>Uscite a zero in corso…</translation>
     </message>
     <message>
         <source>All outputs to 0 V · %1</source>
@@ -1873,6 +1915,10 @@
     <message>
         <source>zero</source>
         <translation>azzera</translation>
+    </message>
+    <message>
+        <source>Open the queue</source>
+        <translation>Apri la coda</translation>
     </message>
     <message>
         <source>open</source>
@@ -2248,8 +2294,16 @@
         <translation>Uscire adesso?</translation>
     </message>
     <message>
+        <source>Refresh the instruments now?</source>
+        <translation>Aggiornare ora gli strumenti?</translation>
+    </message>
+    <message>
         <source>Stay</source>
         <translation>Resta</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Leave anyway</source>
@@ -4235,6 +4289,10 @@
         <translation>Impostazioni</translation>
     </message>
     <message>
+        <source>Open the queue</source>
+        <translation>Apri la coda</translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -4899,6 +4957,10 @@
         <translation>“Resta” torna agli strumenti: le uscite continuano ad andare a zero lì.</translation>
     </message>
     <message>
+        <source>“Cancel” goes back to the instruments: the outputs keep going to zero there.</source>
+        <translation>“Annulla” torna agli strumenti: le uscite continuano ad andare a zero.</translation>
+    </message>
+    <message>
         <source>The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the instruments, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.</source>
         <translation>Gli strumenti sono ancora connessi. “Riprova” porta di nuovo le uscite a zero, “Resta” torna agli strumenti e “Esci comunque” si scollega dagli strumenti: ciascuno tenterà un’ultima volta di portarsi a zero.</translation>
     </message>
@@ -4909,6 +4971,10 @@
     <message>
         <source>Stay</source>
         <translation>Resta</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Try again</source>

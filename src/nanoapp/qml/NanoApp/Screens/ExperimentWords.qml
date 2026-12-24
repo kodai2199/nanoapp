@@ -32,8 +32,9 @@ QtObject {
 
     // How many experiments the list holds and how many plugins could not be read.
     function count(offers) {
-        const faulty = offers.filter(offer => Messages.has(offer.problem))
-        const found = offers.length - faulty.length
+        const found = offers.filter(offer => !Messages.has(offer.problem)).length
+        // being read is no fault, and no experiment yet
+        const faulty = offers.filter(offer => Messages.has(offer.problem) && offer.problem.code !== "plugin-reading")
         const line = qsTr("%n experiment(s) found", "", found)
         // by cause: a duplicate or a manifest not synced is not an unreadable one
         const count = code => faulty.filter(offer => offer.problem.code === code).length
@@ -92,6 +93,10 @@ QtObject {
             return ended ? "" : "run" // lint-ok: a code, not shown (a run that is over has nowhere to go to)
         case "preparing":
             return "prepare" // lint-ok: a code, not shown
+        case "driver-replaced":  // not "instruments": the whole sentence stays under Start
+            return "refresh" // lint-ok: a code, not shown
+        case "form-outdated":
+            return "open" // lint-ok: a code, not shown
         default:
             return ""
         }
@@ -106,6 +111,7 @@ QtObject {
     function actionText(action) {
         switch (action) {
         case "instruments":
+        case "refresh":
             return qsTr("Go to the instruments")
         case "run":
             return qsTr("Go to the run")
@@ -158,6 +164,8 @@ QtObject {
     // is the clock in seconds, as `offer.since` is. `progress` says how the build goes (`Experiments.prepareProgress`
     // of the offer's plugin), when it is known.
     function status(offer, now, ended, progress) {
+        if (offer.problem?.code === "plugin-reading")
+            return { tone: "busy", text: qsTr("Reading…"), action: "" }
         if (Messages.has(offer.problem))
             return { tone: "bad", text: qsTr("Not listed as an experiment"), action: "" }
         if (offer.preparing)
@@ -534,8 +542,10 @@ QtObject {
     }
 
     // Channels a run left on (`Run.leaveFacts.kept`): leaving closes the instruments, which brings every output to zero.
-    function leaveKept(count) {
-        return qsTr("%n channel(s) are kept on by a run. Leaving brings them to zero.", "", count)
+    // `refresh`: the instruments are asked to open again, the project stays (`Run.leaveFacts.refresh`).
+    function leaveKept(count, refresh) {
+        return refresh ? qsTr("%n channel(s) are kept on by a run. Refreshing brings them to zero.", "", count)
+            : qsTr("%n channel(s) are kept on by a run. Leaving brings them to zero.", "", count)
     }
 
     // One of them, as the instruments words it: "gate kept on at 1.200 V" (`item` from `Instruments.kept`, its value already text).
@@ -560,7 +570,9 @@ QtObject {
     function leaveChanging(plugin) {
         return qsTr("A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.").arg(plugin)
     }
-    function leaveConfirm(running, changing) {
+    function leaveConfirm(running, changing, refresh) {
+        if (refresh)  // never asked while a run goes
+            return qsTr("Refresh")
         return running ? qsTr("Stop and leave") : changing ? qsTr("Quit anyway") : qsTr("Leave")
     }
 

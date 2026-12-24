@@ -251,7 +251,7 @@ class Life:
             self._hub.changing_names,
             self._authors,
         )
-        self._ports.show(opening=True)
+        self._ports.show(opening=True, openingProgress={})
         self._start(task, work)
 
     def _start_zero(self, live: Any) -> None:
@@ -527,6 +527,14 @@ class Life:
         """Runs wait in the queue, or are on their way into it or out of it: reopening the
         instruments would close it and lose them."""
         return self._hub.queue_has_work()
+
+    def reopen_refusal(self) -> str:
+        """Why the switch may not open the instruments again now, as a code ("" it may). A run
+        that goes or a queue that is on refuses it as they refuse a reload: no sheet of a
+        refresh ever stops a run or leaves one behind."""
+        if self.runs_waiting():  # first: its refusal offers the queue
+            return "runs-waiting"
+        return "in-run" if self._in_run() else ""
 
     def reload(self) -> None:
         """Read the plugin folders again: the instruments are reopened through the usual gate

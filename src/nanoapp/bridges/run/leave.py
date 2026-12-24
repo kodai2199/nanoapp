@@ -23,6 +23,12 @@ LEAVE_FORCE_AFTER = 10.0  # seconds in "stopping" before "Leave anyway" is offer
 ABANDON_REASON = "The project was left while the run was still going: it was abandoned."
 
 
+def _worded(facts: dict[str, Any], change: Callable[[], None]) -> dict[str, Any]:
+    """`facts`, with `refresh` when the sheet asks about a refresh and not a way out."""
+    facts = {name: value for name, value in facts.items() if name != "refresh"}
+    return {**facts, "refresh": True} if isinstance(change, Reopen) else facts
+
+
 class RunLeave:
     """Owns the way out asked (`_kept`: what to do once nothing is busy, and whether it quits),
     the abandon under way and when the stop began, and the timer that offers "Leave anyway". It
@@ -106,13 +112,18 @@ class RunLeave:
             return False  # nothing open to leave; a quit still asks about a plugin job
         if self._get("leaving"):
             self._kept = (change, hold)
+            if self._get("leaving") == "asking":  # the words follow what is asked now
+                self._publish(leaveFacts=_worded(self._get("leaveFacts"), change))
             return True
         facts = self.facts(hold)
         if facts is None:
             return bool(self._instruments().request(change, hold))
         self._kept = (change, hold)
         self._publish(
-            leaveFacts=facts, leaving="asking", leaveCanForce=False, leaveReason={}
+            leaveFacts=_worded(facts, change),
+            leaving="asking",
+            leaveCanForce=False,
+            leaveReason={},
         )
         return True
 
@@ -380,4 +391,4 @@ class RunLeave:
         if facts is None:
             self._hand_over()
         else:
-            self._publish(leaveFacts=facts)
+            self._publish(leaveFacts=_worded(facts, self._kept[0]))

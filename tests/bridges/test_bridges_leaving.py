@@ -688,6 +688,77 @@ def test_nothing_reopens_the_instruments_while_runs_wait(
     assert leave.run.leaving == ""
 
 
+def _reopen(leave: Leave, way: str) -> None:
+    base = leave.qs.rs.base
+    if way == "reload":
+        base.instruments.reload()
+    else:
+        base.settings.setShowSimulated(not base.settings.showSimulated)
+    settle()
+
+
+# The switch of the simulated instruments opens the project again as Refresh does: it is refused
+# whenever Refresh is, so no sheet of a refresh can stop, stick on or abandon a run.
+@pytest.mark.parametrize("way", ["reload", "simulated"])
+@pytest.mark.parametrize("scene", ["run", "gap", "starting"])
+def test_no_refresh_and_no_switch_asks_about_a_run(
+    leave: Leave, way: str, scene: str
+) -> None:
+    base = leave.qs.rs.base
+    refused = collect_codes(base.instruments.refusedProblem)
+    if scene == "run":
+        leave.going()
+    elif scene == "gap":
+        leave.fake.show(entries=(), on=True, position=1, total=2)
+    else:  # its checks go: the control is not busy yet
+        leave.run._hub.starting = object()
+    before = base.settings.showSimulated
+    _reopen(leave, way)
+    action = "reload" if way == "reload" else "setShowSimulated"
+    assert refused == [(action, "in-run")]
+    assert leave.run.leaving == "" and base.settings.showSimulated == before
+    assert leave.live.called("zero") == [] and leave.control.called("stop") == []
+    assert len(leave.qs.rs.live.made) == 1
+
+
+@pytest.mark.parametrize("way", ["reload", "simulated"])
+def test_a_refresh_takes_no_leave_s_place_while_it_stops(
+    leave: Leave, way: str
+) -> None:
+    stopping(leave)
+    _reopen(leave, way)
+    assert leave.run.leaving == "stopping"
+    leave.ends()
+    until(lambda: _shell(leave).project == "", what="the leave, not a refresh")
+
+
+@pytest.mark.parametrize("way", ["reload", "simulated"])
+def test_a_refresh_asked_about_a_kept_output_keeps_its_words(
+    leave: Leave, way: str
+) -> None:
+    kept_output(leave)
+    _reopen(leave, way)
+    assert leave.run.leaving == "asking" and leave.run.leaveFacts["refresh"] is True
+    leave.fake.show(entries=(), on=False)
+    leave.run._hub.set_changing("plug", True)
+    settle()
+    assert leave.run.leaveFacts["refresh"] is True
+    # no run starts under the question, so its answer never stops one
+    refused = collect_codes(leave.run.refusedProblem)
+    assert leave.qs.queue.leaving()
+    leave.run.start()
+    until(lambda: refused, what="the start refused")
+    assert refused == [("start", "leaving")] and leave.control.called("start") == []
+    leave.run.leaveConfirm()
+    assert leave.run.leaving == "" and leave.control.called("abandon") == []
+
+
+def kept_output(leave: Leave) -> None:
+    instruments = leave.qs.rs.base.instruments
+    row = {"role": "gate", "instrument": "smu1", "channel": "a"}
+    instruments.kept_now = lambda: [{**row, "value": "1", "unit": "V", "run": "r"}]
+
+
 def test_quit_anyway_closes_and_a_job_that_ends_first_lets_it_through(
     leave: Leave,
 ) -> None:

@@ -99,6 +99,16 @@ FocusScope {
             Experiments.open(offer.ref) // a damaged plugin's is refused there, in words
     }
 
+    // The lines "Copy" takes: of an SDK too old, while the card says it whole ("" none).
+    function copyOf(offer) {
+        return offer?.problem?.code === "sdk-old" && root.faultsOpen[offer.ref] === true ? offer.problem.facts.lines : ""
+    }
+
+    // A card with a fault to show: a plugin being read has none yet.
+    function faulty(offer) {
+        return !!offer && Messages.has(offer.problem) && offer.problem.code !== "plugin-reading"
+    }
+
     // A way out on a card.
     function toggleFault(offer) {
         const open = Object.assign({}, root.faultsOpen)
@@ -113,8 +123,10 @@ FocusScope {
         root.refusal = null
         if (action === "details") {
             root.toggleFault(offer)
-        } else if (action === "instruments") {
+        } else if (action === "instruments" || action === "refresh") {  // Refresh is on the Instruments page
             root.goTo("instruments") // lint-ok: a code, not shown
+        } else if (action === "open") {  // a form made before the plugin changed: opened anew
+            Experiments.open(offer.ref)
         } else if (action === "run") {
             const name = offer.blocker.facts.experiment
             const going = root.offers.find(item => item.name === name)?.ref ?? (Run.runRef !== "" ? Run.runRef : offer.ref)
@@ -196,7 +208,8 @@ FocusScope {
         objectName: "experimentsActions"
         inherit: root.windowActions
         actions: [
-            { id: "details", key: "D", label: qsTr("details"), enabled: root.showList && grid.activeFocus && !!root.current && Messages.has(root.current.problem), shown: root.showList && !!root.current && Messages.has(root.current.problem), run: () => root.toggleFault(root.current) } // lint-ok: keys and ids, not shown: D, details
+            { id: "copy", key: "C", label: qsTr("copy"), enabled: root.showList && grid.activeFocus && root.copyOf(root.current) !== "", shown: root.showList && root.copyOf(root.current) !== "", run: () => (grid.cardAt(grid.currentIndex) as AppExperimentCard).copyButton.clicked() }, // lint-ok: keys and ids, not shown: C, copy
+            { id: "details", key: "D", label: qsTr("details"), enabled: root.showList && grid.activeFocus && root.faulty(root.current), shown: root.showList && root.faulty(root.current), run: () => root.toggleFault(root.current) } // lint-ok: keys and ids, not shown: D, details
         ]
         set: root.showList ? "list" : root.hasOffers ? "offers" : "none" // lint-ok: names, not shown
         sets: ({
@@ -204,6 +217,7 @@ FocusScope {
                 { keys: [KeyLabels.enter], label: qsTr("open"), by: "the cards" }, // lint-ok: keys and ids, not shown: the cards
                 { ids: ["find-experiments"], label: qsTr("filter") },
                 { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }, // lint-ok: keys and ids, not shown: section-1, section-2, section-3
+                "copy", // lint-ok: an action id, not shown
                 "details", // lint-ok: an action id, not shown
                 { keys: KeyLabels.vertical, label: qsTr("move"), by: "the cards" } // lint-ok: keys and ids, not shown: the cards
             ],
@@ -438,19 +452,22 @@ FocusScope {
 
                 name: card.modelData.name
                 details: card.modelData.version !== "" ? qsTr("%1 %2").arg(SettingsWords.labelOf(card.modelData.plugin)).arg(card.modelData.version) : SettingsWords.labelOf(card.modelData.plugin)
-                rolesText: ExperimentWords.needs(card.modelData.roles)
-                problem: card.damaged ? Messages.saidShort(card.modelData.problem) : "" // why, in a few words: the tag says it cannot be opened
+                rolesText: card.reading ? Messages.said(card.modelData.problem) : ExperimentWords.needs(card.modelData.roles)
+                // still being read is no fault: the card says it whole, with nothing to press
+                readonly property bool reading: card.modelData.problem?.code === "plugin-reading"
+                problem: card.damaged && !card.reading ? Messages.saidShort(card.modelData.problem) : "" // why, in a few words: the tag says it cannot be opened
                 fault: Messages.said(card.modelData.problem)
                 faultShown: card.damaged && root.faultsOpen[card.modelData.ref] === true
                 file: card.modelData.file
-                tag: card.damaged ? qsTr("Cannot be opened")
-                    : card.modelData.ref === Experiments.lastUsed ? ExperimentWords.lastRun() : ""
+                copyValue: root.copyOf(card.modelData)
+                tag: card.damaged && !card.reading ? qsTr("Cannot be opened")
+                    : !card.reading && card.modelData.ref === Experiments.lastUsed ? ExperimentWords.lastRun() : ""
                 tagTone: Messages.has(card.modelData.problem) ? "danger" : "accent"
                 status: card.line.tone
                 statusText: card.line.text
-                actionText: card.damaged ? (card.faultShown ? qsTr("Hide details") : qsTr("Details"))
+                actionText: card.reading ? "" : card.damaged ? (card.faultShown ? qsTr("Hide details") : qsTr("Details"))
                     : card.line.action !== "" ? ExperimentWords.actionText(card.line.action) : ""
-                actionKeys: card.damaged ? ["D"] : card.line.action === "instruments" ? ["1"]
+                actionKeys: card.damaged ? ["D"] : card.line.action === "instruments" || card.line.action === "refresh" ? ["1"]
                     : card.line.action === "prepare" && card.selected ? [KeyLabels.enter] : []
                 againText: card.modelData.again ? qsTr("Prepare again") : ""
                 onAgainClicked: root.act(card.modelData, "prepare") // lint-ok: an action code, not shown

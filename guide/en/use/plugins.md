@@ -57,12 +57,14 @@ for its state. The line gives the source, then the version, and the systems when
 | **Could not be prepared**{.ui} | The build failed, or there was no network; the line under the row says why. See [A plugin cannot be prepared](problems.md#not-prepared). | **Prepare again**{.ui}. |
 | **Its code has a mistake**{.ui} | The line under the row gives the file and the line. A file that does not finish loading in 60 seconds counts too. | Correct the file, then **Prepare again**{.ui}. |
 | **Its manifest cannot be read**{.ui} | The plugin's `pyproject.toml` has a mistake; the line under the row says where. | Correct it, then **Prepare again**{.ui}. |
-| SDK too old | The row shows the two lines to put in `pyproject.toml`. | Paste them in, then **Prepare again**{.ui}. |
+| SDK too old | The row shows the two lines to put in `pyproject.toml`, with **Copy**{.ui}. | Paste them in, then **Prepare again**{.ui}. |
 | Too big | More than 2,000 files and folders, or 20 MB. | Move the data out of the folder, or give it to the experiment as a file, then **Prepare again**{.ui}. |
 | **Not made for Linux** (or **Windows**, **macOS**) | The plugin says it was made for other systems. It stays in the list and may not work here. | |
 | **Not generated**{.ui} | A plugin from Git whose manifest lacks something its code declares. | Its author runs `python -m nanoapp_sdk sync`. |
 | **Ignored: same name as another**{.ui} | Another folder already provides a plugin of this name; the line under the row names it. | |
 | **Cannot be used**{.ui} | Another problem; the line under the row says it. | |
+
+![Plugin rows in different states, each with its next step](../assets/pictures/plugin-rows.png)
 
 **Prepare again**{.ui} is offered for a plugin that could not be read. One that was read keeps its code until NanoApp is opened
 again, also when you move or delete its files.

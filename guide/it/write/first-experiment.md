@@ -12,6 +12,8 @@ si modifica. Servono NanoApp, un editor di testo e, la prima volta, la rete. Nes
    Si aspetta **Pronto**{.ui}.
 4. Si preme **Mostra cartella**{.ui}.
 
+![La finestra Nuovo plugin: i tre esempi, il nome Diode test e la cartella che verrà creata](../assets/pictures/new-plugin.png)
+
 La cartella è il proprio plugin:
 
 | File | Contenuto |
@@ -28,9 +30,13 @@ La cartella è il proprio plugin:
 2. In **Strumenti**{.ui} si preme **Aggiungi strumento**{.ui}, si sceglie il source meter simulato (`SIM::1`) e lo
    si aggiunge. Con un source meter vero si aggiunge quello.
 3. Il suo canale `c` è un diodo. Se ne impostano i limiti: **Tensione massima**{.ui} `5`, **Salto massimo**{.ui} `0.5`,
-   **Attesa tra i passi**{.ui} `0.05`, **Limite di corrente (compliance)**{.ui} `0.01`; poi si preme **Conferma i limiti**{.ui}.
+   **Attesa tra i passi**{.ui} `0.05`, **Limite di corrente (compliance)**{.ui}
+   `10 mA` (la casella parte in µA: si scrive anche l’unità); poi si preme **Conferma i limiti**{.ui}.
    Con il valore predefinito di 1 µA la curva si appiattirebbe ([Impostare i limiti di sicurezza](../use/instruments.md#limits)).
-4. In **Esperimenti**{.ui} si apre **Diode test**, si assegna a `smu` il canale `c` e si preme **Avvia**{.ui}.
+4. In **Esperimenti**{.ui} si apre **Diode test**, si assegna a `smu` il canale `c`, si preme **Conferma i collegamenti**{.ui}
+   e poi **Avvia**{.ui}.
+
+![Il modulo di Diode test: il collegamento e i tre parametri](../assets/pictures/run-iv-form.png)
 
 ## Modificare, riaprire, riavviare {#edit}
 
@@ -54,10 +60,10 @@ e il ciclo diventa:
 Si salva. L’app aperta continua con il codice che aveva quando si è aperta. **Si chiude NanoApp e la si riapre**:
 ora il modulo ha il campo **Wait**. Premendo **Avvia**{.ui} gira il codice nuovo.
 
-Ora si lascia una parentesi aperta, si salva e si riapre. Il modulo mostra l’errore con file e riga, ad esempio
-`iv_curve.py:14: SyntaxError: '(' was never closed`, e **Avvia**{.ui} è disattivato. Si corregge il file, si salva
-e si preme **Prepara di nuovo**{.ui}. Il pulsante serve solo per un plugin che non si è potuto leggere; uno già
-letto viene riletto quando si riapre NanoApp.
+Ora si lascia una parentesi aperta, si salva e si riapre. In **Esperimenti**{.ui} la scheda del plugin, `diode-test`,
+dice **Non si può aprire**{.ui} e indica file e riga, ad esempio `iv_curve.py:14: SyntaxError: '(' was never closed`.
+Si corregge il file, si salva e si preme **Prepara di nuovo**{.ui} sulla scheda. Il pulsante serve solo per un plugin che
+non si è potuto leggere; uno già letto viene riletto quando si riapre NanoApp.
 
 Riaprendo l’app si chiudono anche gli strumenti. Mentre si scrive un ciclo conviene provarlo
 [dal terminale](#sync-run), che non richiede riaperture.
@@ -95,9 +101,9 @@ Un parametro è un numero, un intero, un testo, un interruttore o un file che l�
 - Il primo valore di `Param` è quello che il modulo mostra.
 - `unit` compare accanto al campo. `min` e `max` limitano il valore, estremi compresi; un valore fuori viene
   rifiutato prima che parta qualsiasi cosa.
-- `label` dà il nome al campo e `help` è la frase sotto. Senza `label` il nome dell’argomento viene reso leggibile:
-  `vg_start` diventa "Vg start". I testi italiani non si scrivono qui: vanno in `strings.toml`
-  ([Etichette in più lingue](languages.md)).
+- `label` dà il nome al campo e `help` è una frase sotto (i campi affiancati ne condividono una riga). Senza `label`
+  il nome dell’argomento viene reso leggibile: `vg_start` diventa "Vg start". I testi italiani non si scrivono qui:
+  vanno in `strings.toml` ([Etichette in più lingue](languages.md)).
 
 Nella funzione un parametro è un valore normale. Tutte le firme sono nel [riferimento API](api.md).
 

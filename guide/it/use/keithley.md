@@ -96,8 +96,10 @@ Il driver rispetta le regole della vecchia app del laboratorio, e le porta un pa
   sulla portata automatica e il limite di corrente, tutto in modo esplicito, così il reset non serve per arrivare a uno
   stato noto.
 - **Dopo una misura l’uscita resta accesa a 0 V.** La misura riporta la tensione a 0 V a passi, entro i limiti degli strumenti,
-  e lascia l’uscita accesa; non spegne mai un’uscita. Un canale [lasciato acceso](instruments.md#kept) resta alla tensione
+  e lascia l’uscita accesa; una misura non spegne mai un’uscita che era accesa. Un canale [lasciato acceso](instruments.md#kept) resta alla tensione
   scelta.
+- **Una sorgente impostata a mano a 0 A viene spenta** da **Azzera**{.ui}, da **Tutte le uscite a 0 V**{.ui} e dalla chiusura
+  degli strumenti, su un canale usato da un ruolo.
 - **Un valore che lo strumento non sa dare viene rifiutato prima di inviarlo.** Una tensione oltre il campo del modello,
   un limite di corrente fuori dalla sua tabella e una tensione che il limite di corrente in uso non consente fanno
   terminare la misura con un messaggio che nomina il modello e il limite.

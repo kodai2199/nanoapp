@@ -144,16 +144,18 @@ scheda. Si veda [Uno strumento non risponde](problems.md#instruments-instruments
 
 ## Aggiornare gli strumenti {#refresh}
 
-Un driver installato mentre gli strumenti sono aperti offre **Aggiorna**{.ui} sulla riga del suo plugin in
-**Impostazioni**{.ui}, **Plugin**{.ui}. Il pulsante chiude gli strumenti e li riapre, ed elenca i driver installati da quando erano stati aperti. Non rilegge
-il codice di alcun plugin: dopo aver modificato un driver si chiude NanoApp e la si riapre.
+**Aggiorna**{.ui}, accanto alla riga che dice se gli strumenti sono pronti, chiude gli strumenti e li riapre, ed elenca i driver
+installati da quando erano stati aperti. Un driver installato nel frattempo offre **Aggiorna**{.ui} anche sulla riga del suo
+plugin in **Impostazioni**{.ui}, **Plugin**{.ui}. L’aggiornamento non rilegge il codice di alcun plugin: dopo aver modificato
+un driver si chiude NanoApp e la si riapre.
 
-Prima porta ogni uscita a 0 V, chiedendo come sempre se una è accesa. Se un’uscita non si riesce a portare a zero, gli
+Prima porta ogni uscita a 0 V. Se una misura ha lasciato acceso un canale, prima lo chiede
+(**Aggiornare ora gli strumenti?**{.ui}, con **Annulla**{.ui} e **Aggiorna**{.ui}). Se un’uscita non si riesce a portare a zero, gli
 strumenti restano aperti e non si riconnette nulla: si sceglie **Riprova**{.ui}; oppure **Annulla**{.ui}, si connette di
 nuovo lo strumento perso, se ne porta l’uscita a zero e si aggiorna.
 
 L’aggiornamento è rifiutato mentre una misura è in corso, e mentre ci sono misure in coda, perché chiudere gli strumenti le
-perderebbe: prima si eseguono o si svuota la coda. Anche attivare o disattivare gli strumenti simulati li riapre, ed è
+perderebbe: prima si eseguono o si svuota la coda (il messaggio offre **Apri la coda**{.ui}). Anche attivare o disattivare gli strumenti simulati li riapre, ed è
 rifiutato allo stesso modo.
 
 ## Dare ai canali una parola e dei limiti {#wired-to}
@@ -211,6 +213,7 @@ Un canale che si limita a leggere (un misuratore, un ingresso del lock-in) non n
 I numeri piccoli si leggono con i prefissi SI: un limite di corrente appare come **1 µA**, mai 0.000001 A. Si possono anche
 scrivere così: `1 µA`, `1u`, `5 mV` o `10 ms` (un numero, un prefisso facoltativo e l’unità del campo; un’unità diversa da
 quella del campo viene rifiutata).
+Un numero da solo prende l’unità mostrata nella casella: in una che mostra µA, `10 mA` va scritto con l’unità.
 
 Si scrivono i valori e si preme **Conferma i limiti**{.ui}, che invia in una volta tutti i campi di quel canale; <kbd>↵</kbd>
 o uscire da un campo invia solo quel campo, e <kbd>Esc</kbd> ripristina l’ultimo valore accettato. Un campo vuoto (un trattino

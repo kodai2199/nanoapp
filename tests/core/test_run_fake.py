@@ -11,7 +11,7 @@ PROMISED = (
     "running-noprogress paused stopping making-safe done stopped failed notsafe lost awake nosave "
     "queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-held-refused "
     "queue-held-notsafe queue-held-point leaving-run leaving-queue leaving-stopping leaving-stuck "
-    "done-kept queue-confirm leaving-kept family curves map map-symmetric"
+    "done-kept queue-confirm leaving-kept family curves map map-symmetric iv-form"
 ).split()
 GOING = ("starting", "running", "paused", "stopping", "making safe")
 FINAL = ("done", "stopped", "failed")

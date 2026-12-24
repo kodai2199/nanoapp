@@ -12,6 +12,8 @@ change it. You need NanoApp, a text editor, and the network the first time. No i
    for **Ready**{.ui}.
 4. Press **Show folder**{.ui}.
 
+![The New plugin dialog: the three examples, the name Diode test and the folder it will make](../assets/pictures/new-plugin.png)
+
 The folder is your plugin:
 
 | File | What it is |
@@ -28,9 +30,13 @@ The folder is your plugin:
 2. On **Instruments**{.ui}, press **Add instrument**{.ui}, choose the simulated source meter (`SIM::1`) and add it.
    With a real source meter, add that instead.
 3. Its channel `c` is a diode. Set its limits: **Maximum voltage**{.ui} `5`, **Largest jump**{.ui} `0.5`,
-   **Wait between steps**{.ui} `0.05`, **Current limit (compliance)**{.ui} `0.01`; then press **Confirm limits**{.ui}.
+   **Wait between steps**{.ui} `0.05`, **Current limit (compliance)**{.ui} `10 mA`
+   (the box starts in µA, so type the unit); then press **Confirm limits**{.ui}.
    At the default 1 µA the curve would turn flat ([Set the safety limits](../use/instruments.md#limits)).
-4. On **Experiments**{.ui}, open **Diode test**, give `smu` the channel `c` and press **Start**{.ui}.
+4. On **Experiments**{.ui}, open **Diode test**, give `smu` the channel `c`, press **Confirm connections**{.ui} and then
+   **Start**{.ui}.
+
+![The form of Diode test: the connection and the three parameters](../assets/pictures/run-iv-form.png)
 
 ## Change it, reopen, start again {#edit}
 
@@ -54,10 +60,10 @@ and the loop becomes:
 Save. The open app goes on with the code it had when it opened. **Close NanoApp and open it again**: the
 form now has the field **Wait**. Press **Start**{.ui}; the new code runs.
 
-Now leave a bracket open, save and reopen. The form shows the mistake with the file and the line, such as
-`iv_curve.py:14: SyntaxError: '(' was never closed`, and **Start**{.ui} is off. Correct the file, save and
-press **Prepare again**{.ui}. That button is only for a plugin that could not be read; one that was read is
-read again when NanoApp is reopened.
+Now leave a bracket open, save and reopen. On **Experiments**{.ui} the plugin's card, `diode-test`, says
+**Cannot be opened**{.ui} and gives the file and the line, such as `iv_curve.py:14: SyntaxError: '(' was never closed`.
+Correct the file, save and press **Prepare again**{.ui} on the card. That button is only for a plugin that could not be
+read; one that was read is read again when NanoApp is reopened.
 
 Reopening the app also closes the instruments. While you are writing a loop, try it
 [from the terminal](#sync-run): that needs no reopening.
@@ -97,9 +103,9 @@ before **Start**{.ui}. Write it as an argument whose default is a `Param`:
 - The first value of `Param` is what the form shows.
 - `unit` appears beside the field. `min` and `max` bound the value, both included; a value outside
   is refused before anything runs.
-- `label` names the field and `help` is the sentence under it. Without a `label` the argument's name is
-  made readable: `vg_start` shows as "Vg start". The Italian texts are not written here: they go in
-  `strings.toml` ([Labels in languages](languages.md)).
+- `label` names the field and `help` is a sentence under it (fields side by side share one line of them). Without a
+  `label` the argument's name is made readable: `vg_start` shows as "Vg start". The Italian texts are not written
+  here: they go in `strings.toml` ([Labels in languages](languages.md)).
 
 Inside the function a parameter is an ordinary value. Every signature is in the [API reference](api.md).
 

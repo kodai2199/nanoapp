@@ -965,6 +965,28 @@ def _fit_columns(window) -> None:  # noqa: ANN001
             item.setProperty("screenHeight", window.width() * 9 // 16)
 
 
+def _hide_clipped_shapes(window) -> None:  # noqa: ANN001
+    """Qt's software renderer, which draws the pictures, paints a `Shape` that is scrolled wholly out of
+    sight as if nothing clipped it: over the page's header. A graphics card does not."""
+    for item in _items(window.contentItem()):
+        if not item.inherits("QQuickShape"):
+            continue
+        # of its lines alone: a flat one can be out of sight while its item is not
+        seen = item.mapRectToScene(item.property("boundingRect"))
+        parent = item.parentItem()
+        while parent is not None:
+            if parent.clip() and not seen.intersects(
+                parent.mapRectToScene(parent.boundingRect())
+            ):
+                item.setVisible(False)
+                break
+            parent = parent.parentItem()
+    # what they left is outside what the renderer paints again: everything is painted anew
+    window.contentItem().setOpacity(0)
+    window.grabWindow()
+    window.contentItem().setOpacity(1)
+
+
 def _grab_still(window):  # noqa: ANN001, ANN202
     """Grab the window once nothing moves: the loading marks stopped, then two grabs
     `_STILL_AFTER` apart the same, so a switch or a panel that is still sliding has arrived."""
@@ -972,6 +994,7 @@ def _grab_still(window):  # noqa: ANN001, ANN202
 
     _freeze_busy(window)
     _fit_columns(window)
+    _hide_clipped_shapes(window)
     image = window.grabWindow()
     deadline = time.monotonic() + READY_TIMEOUT
     while True:

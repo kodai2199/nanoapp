@@ -92,8 +92,10 @@ The driver keeps the rules of the lab's old app, and keeps them one step further
   channel in a run sets the source to voltage, the current reading to automatic range and the current limit, all
   explicitly, so a reset is not needed to reach a known state.
 - **The output stays on at 0 V after a run.** The run walks the voltage back to 0 V in steps, under the instruments' limits,
-  and leaves the output switched on; it never switches an output off. A channel [kept on](instruments.md#kept) is kept
+  and leaves the output switched on; a run never switches off an output that was on. A channel [kept on](instruments.md#kept) is kept
   at the voltage you chose.
+- **A source set by hand to 0 A is switched off** by **Zero**{.ui}, by **All outputs to 0 V**{.ui} and by closing the
+  instruments, on a channel a role uses.
 - **A value the instrument cannot give is refused before it is sent.** A voltage beyond the model's range, a current limit
   outside its table, and a voltage that the current limit in force does not allow all end the run with a message that
   names the model and the limit.

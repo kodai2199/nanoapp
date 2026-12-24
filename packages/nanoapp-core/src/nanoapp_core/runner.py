@@ -1841,6 +1841,9 @@ class Runner:
             warnings = [
                 f"The points table could not be made: {exc}. The journal is kept."
             ]
+        if writer.failed is not None and run.save_error is None:
+            run.save_error = _unsaved(writer.failed)  # the ending itself was refused
+            warnings.append(run.save_error)
         if warnings:
             try:
                 table.append_log(folder, warnings)
@@ -2200,6 +2203,13 @@ class Runner:
                     result = replace(result, points=run.writer.points_written)
             except Exception as exc:
                 self._note(run, notes, f"could not close the record: {exc}")
+            if run.save_error is not None and result.state is not RunState.FAILED:
+                result = replace(
+                    result,
+                    state=RunState.FAILED,
+                    error=run.save_error,
+                    error_detail={"type": "RecordError", "message": run.save_error},
+                )
         finally:
             run.result = result
             self._record_closed(run)

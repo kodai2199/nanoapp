@@ -92,6 +92,10 @@ def build_table(
 
 def _seal(folder: Path, record: Mapping) -> tuple[list[str], int]:
     points, torn = read_journal(folder / JOURNAL)
+    if not points and (folder / POINTS).exists():
+        # the journal went once this table held its points: never write nothing over them
+        (folder / JOURNAL).unlink(missing_ok=True)
+        return [], pq.read_metadata(folder / POINTS).num_rows
     table, warnings = build_table(points, record)
     if torn:
         warnings.insert(0, _TORN)
@@ -204,6 +208,10 @@ def _ended(folder: Path, record: Mapping) -> str:
     """When an interrupted run ended: the last point's elapsed, else the last log line, else its start."""
     started = record.get("started")
     points, _ = read_journal(folder / JOURNAL)
+    if (
+        not points and (folder / POINTS).exists()
+    ):  # sealed, and run.json not yet written
+        points = pq.read_table(folder / POINTS).to_pylist()
     elapsed = points[-1].get("elapsed") if points else None
     if started and isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool):
         try:

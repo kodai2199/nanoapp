@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import math
+from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from nanoapp_core import table
 from nanoapp_core.record import (
     JOURNAL,
     LOG,
@@ -282,6 +285,62 @@ def test_opening_twice_changes_nothing_the_second_time(tmp_path):
     assert (tmp_path / RUN_FILE).read_bytes() == run_json
     assert (tmp_path / LOG).read_bytes() == log
     assert (tmp_path / POINTS).read_bytes() == parquet
+
+
+class Killed(BaseException):
+    """The app dies here: nothing after it runs."""
+
+
+def cut_short_at(patch, step: str, failure: type[BaseException]) -> None:
+    """Fail the completion of a run just before `step`."""
+
+    def fail(*args, **kwargs):
+        raise failure(errno.ENOSPC, "No space left on device")
+
+    if step == "journal-removal":  # the table is in place
+        unlink = Path.unlink
+        patch.setattr(
+            Path,
+            "unlink",
+            lambda self, **kw: fail() if self.name == JOURNAL else unlink(self, **kw),
+        )
+    elif step == "log":  # the journal is gone
+        patch.setattr(table, "append_log", fail)
+    else:  # run.json
+        write = Store.write
+        patch.setattr(
+            Store,
+            "write",
+            lambda self, data: (
+                fail() if self.path.name == RUN_FILE else write(self, data)
+            ),
+        )
+
+
+@pytest.mark.parametrize("step", ["journal-removal", "log", "record"])
+@pytest.mark.parametrize("failure", [Killed, OSError])
+@pytest.mark.parametrize("times", [1, 2])
+def test_completing_a_run_cut_short_loses_no_point(
+    tmp_path, monkeypatch, step, failure, times
+):
+    make_run(
+        tmp_path,
+        [{"vg": 1.0, "elapsed": 0.25}, {"vg": 2.0, "elapsed": 1.5}],
+        crash=True,
+    )
+    with open(tmp_path / JOURNAL, "a", encoding="utf-8") as f:
+        f.write('{"vg": 3.0, "elaps')
+    with monkeypatch.context() as patch:
+        cut_short_at(patch, step, failure)
+        for _ in range(times):
+            with pytest.raises(failure):
+                open_run(tmp_path)
+    for _ in range(2):
+        stored = open_run(tmp_path)
+        assert stored.table()["vg"].to_pylist() == [1.0, 2.0]
+        assert stored.record["state"] == "interrupted"
+        assert stored.record["points"] == 2
+        assert stored.record["ended"] == "2026-11-28T13:02:15.012+00:00"
 
 
 def test_an_active_run_is_returned_as_is(tmp_path):

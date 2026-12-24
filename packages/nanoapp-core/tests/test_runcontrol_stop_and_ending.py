@@ -5,15 +5,17 @@ events, never fixed sleeps. The rig and the bundle are those of test_runcontrol.
 """
 
 import dataclasses
+import errno
 import logging
 import threading
 
 import pytest
 
-from nanoapp_core import runcontrol
-from nanoapp_core.runcontrol import Guard, RunControl
+from nanoapp_core import record, runcontrol, table
+from nanoapp_core.runcontrol import Guard, Request, RunControl
 from nanoapp_core.errors import RunRefused, StoppedBeforeStart
 from nanoapp_core.runstate import RunState
+from nanoapp_core.store import Store
 from nanoapp_core.runner import Runner
 
 from core_support import filemeter
@@ -21,6 +23,7 @@ from core_support import live as support
 from core_support.live import WAIT
 from core_support.lend import until
 from core_support.runcontrol_rig import endless, tagged
+from core_support.runner import exp
 
 pytestmark = pytest.mark.usefixtures("short_waits")
 
@@ -348,3 +351,30 @@ def test_a_finishing_thread_that_cannot_start_is_replaced_by_the_caller(
     assert result is not None and result.state is RunState.STOPPED
     b.settled()
     assert b.spy.given == [result]
+
+
+def test_a_run_whose_last_record_write_is_refused_is_failed_and_keeps_its_points(
+    control, monkeypatch
+):
+    """A full quota or a held file at the very end: never DONE with nothing said."""
+    write = Store.write
+
+    def refuse(self, data):
+        if self.path.name == record.RUN_FILE and data.get("state") != "running":
+            raise PermissionError(errno.EACCES, "Access is denied", str(self.path))
+        write(self, data)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Store, "write", refuse)
+        b = control()
+        b.rc.start(Request(exp("sweep"), {"stop": 2.0, "step": 0.1}))
+        result = b.rc.wait(WAIT)
+        b.settled()
+    view = b.rc.view()
+    assert (result.state, view.state) == (RunState.FAILED, "failed")
+    assert "could not be saved" in result.error and view.error == result.error
+    assert result.error in [
+        line["message"] for line in record.read_log(view.folder / record.LOG)
+    ]
+    done = table.open_run(view.folder)
+    assert done.table().num_rows == done.record["points"] == 21

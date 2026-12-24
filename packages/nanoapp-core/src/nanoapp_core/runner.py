@@ -2459,12 +2459,15 @@ class Runner:
         failed = {problem.facts.get("role") for problem in said}
         for argument, (owner, channel) in run.roles.items():
             decl = run.kind_decls.get(argument)
-            if owner != name or decl is None or not decl[0].zeroable:
+            if owner != name or decl is None or decl[0].setting is None:
                 continue
+            if decl[0].at_end and "zero" not in decl[0].at_end:
+                continue  # only ever kept: no `safe` walks it, and it blocks nothing
             if argument in run.left_channels or argument in failed:
                 continue
-            problem = Problem("level-unknown", {"instrument": name})
             where = _channel_text(name, channel)
+            facts = {"role": argument, "where": where}
+            problem = Problem("level-unknown", {**facts, "instrument": name})
             self._emit(
                 "log",
                 run.id,
@@ -2475,7 +2478,7 @@ class Runner:
                     "name": where,
                     "problem": sentence(problem),
                     "problemCode": problem.code,
-                    "problemFacts": {},
+                    "problemFacts": facts,
                 },
             )
             found.append(problem)

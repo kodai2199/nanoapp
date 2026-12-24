@@ -15,7 +15,7 @@ from nanoapp_core.instruments import InstrumentLost, Instruments, State
 from nanoapp_sdk.wire import lock_file, unlock
 
 from core_support import filemeter
-from core_support.crashes import force_kill
+from core_support.crashes import force_kill, wait_gone
 from core_support.runner import alive
 
 PLUGINS = Path(__file__).resolve().parent / "plugins"
@@ -87,12 +87,13 @@ def test_an_instrument_that_was_lost_is_not_named_as_the_holder(make, tmp_path):
     address = tmp_path / "m"
     one = make(a=spec(address, check_every=0), b=spec(address))
     connected(one, "a")
-    force_kill(one.pids()[0])
+    (pid,) = one.pids()
+    force_kill(pid)
     with pytest.raises(InstrumentLost):
         one.request("a", "identify")
-    fd = None
-    while fd is None:  # the killed worker lets go as it dies
-        fd = lock_file(Path(instruments._lock_of(str(address))))
+    wait_gone([pid])
+    fd = lock_file(Path(instruments._lock_of(str(address))))
+    assert fd is not None
     try:  # another process has the address now
         refused(one.connect("b"))
     finally:

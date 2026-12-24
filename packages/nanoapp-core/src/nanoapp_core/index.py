@@ -66,7 +66,7 @@ def _words(row: dict, key: str, where: str) -> dict[str, str]:
 
 def parse(text: str) -> tuple[Entry, ...]:
     """The entries of an index file; raises ``ValueError`` saying what is wrong."""
-    data = tomllib.loads(text)
+    data = tomllib.loads(text.removeprefix("\ufeff"))
     if data.get("version") != 1:
         raise ValueError("version must be 1")
     rows = data.get("plugin", [])

@@ -362,7 +362,9 @@ def python_path(folder: Path) -> Path:
 def _project(folder: Path) -> dict:
     """The folder's pyproject.toml; {} when it cannot be read."""
     try:
-        return tomllib.loads((folder / "pyproject.toml").read_bytes().decode("utf-8"))
+        return tomllib.loads(
+            (folder / "pyproject.toml").read_bytes().decode("utf-8-sig")
+        )
     except OSError, ValueError:
         return {}
 

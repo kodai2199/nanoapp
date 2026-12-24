@@ -137,6 +137,17 @@ def test_find_imports_nothing(tmp_path: Path) -> None:
     assert sys.path == before_path
 
 
+def test_a_pyproject_saved_with_a_bom_is_a_plugin_like_any_other(
+    tmp_path: Path,
+) -> None:
+    path = make(tmp_path, "demo") / "pyproject.toml"
+    path.write_bytes(path.read_text("utf-8").encode("utf-8-sig"))
+    (found,) = plugins.find([tmp_path])
+    assert found.problem is None and [e.name for e in found.entries] == [
+        "Name of demo_mod:demo"
+    ]
+
+
 def test_invalid_toml_is_a_problem_not_a_crash(tmp_path: Path) -> None:
     make(tmp_path, "good")
     bad = tmp_path / "bad"

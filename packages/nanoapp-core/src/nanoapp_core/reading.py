@@ -43,7 +43,7 @@ def _project(folder: Path) -> dict:
     """pyproject.toml; raises OSError, or ValueError (which names the line)."""
     data = (folder / "pyproject.toml").read_bytes()
     try:
-        return tomllib.loads(data.decode("utf-8"))
+        return tomllib.loads(data.decode("utf-8-sig"))
     except UnicodeDecodeError as error:
         line = data.count(b"\n", 0, error.start) + 1
         raise ValueError(f"not UTF-8 (at line {line})") from None

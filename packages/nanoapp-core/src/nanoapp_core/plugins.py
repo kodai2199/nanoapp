@@ -173,12 +173,13 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
     seen: dict[str, Plugin] = {}
     for root in folders:
         root = Path(root).resolve()  # workers start in the plugin folder
-        if not root.is_dir():
-            continue
-        # a folder given as itself a plugin (added from a folder, in place) is that plugin alone
+        # a folder given as itself a plugin (added from a folder, in place) is that plugin
+        # alone, also when it is away and runs from its copy
         alone = [root] if _used(root, system) is not None else None
+        if alone is None and not root.is_dir():
+            continue
         for folder in alone or sorted(root.iterdir(), key=lambda path: path.name):
-            if folder.name.startswith(".") or not folder.is_dir():
+            if folder.name.startswith(".") or not (alone or folder.is_dir()):
                 continue
             plugin = _used(folder, system)
             if plugin is None:

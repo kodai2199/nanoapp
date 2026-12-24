@@ -242,6 +242,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     )  # the result is a record in the list
     authors.changed.connect(experiments.refresh)
     authors.changed.connect(analyses.pluginsChanged)
+    plugins.itemsChanged.connect(authors.look)  # installed, or found by a Refresh
     language.engine = engine
     # the author texts they show, the compare view's axes and legend
     for shown in (instruments, runs, experiments, run, queue, compare, connections):

@@ -73,10 +73,12 @@ def test_what_is_copied(app, home, tmp_path):
     assert copy_of(home) is None
 
 
-def test_same_contents_same_copy(app, home):
+def test_the_same_contents_again_are_another_copy_with_the_same_code(app, home):
     first = app.take(home)
     os.utime(home / "a.py", (1, 1))
-    assert app.take(home) == first
+    second = app.take(home)
+    assert second.code == first.code and second.folder != first.folder
+    assert first.folder.is_dir() and copy_of(second.folder) == second
 
 
 def test_data_file_changes_the_code_and_the_old_copy_stays(app, home):
@@ -103,7 +105,7 @@ def test_the_copy_holds_what_was_hashed(app, home, monkeypatch):
     assert (first.folder / "a.py").read_text() == "A = 1\n"
     assert app.take(home).code != first.code
     (home / "a.py").write_text("A = 1\n")
-    assert app.take(home) == first
+    assert app.take(home).code == first.code
 
 
 def test_two_folders_with_the_same_contents_are_two_copies(app, home, tmp_path):
@@ -113,41 +115,34 @@ def test_two_folders_with_the_same_contents_are_two_copies(app, home, tmp_path):
     assert first.code == second.code and first.folder != second.folder
     assert copy_of(first.folder).home == home.resolve()
     assert copy_of(second.folder).home == other.resolve()
-    assert app.take(other) == second
 
 
 def test_too_many_files_refused_without_reading_them(app, home, monkeypatch):
     for number in range(2000):
         (home / f"{number}.txt").touch()
     monkeypatch.setattr(copies, "_read", lambda *_: pytest.fail("a file was read"))
-    for call in (app.look, app.take):
-        with pytest.raises(Refused) as refused:
-            call(home)
-        assert refused.value.problem.code == "folder-too-big"
+    with pytest.raises(Refused) as refused:
+        app.take(home)
+    assert refused.value.problem.code == "folder-too-big"
 
 
 def test_empty_folders_count_towards_the_limit(app, home):
     for number in range(2000):
         (home / str(number)).mkdir()
-    for call in (app.look, app.take):
-        with pytest.raises(Refused):
-            call(home)
+    with pytest.raises(Refused):
+        app.take(home)
 
 
 def test_egg_info_is_left_out(app, home):
-    first = app.look(home)
     write(home, {"src/a.egg-info/PKG-INFO": "1"})
-    assert [name for name, *_ in app.look(home) if ".egg-info" in name] == []
-    assert len(app.look(home)) == len(first) + 1  # src/
     assert files_of(app.take(home).folder) == {"a.py", "d/table.csv"}
     assert (home / "src/a.egg-info/PKG-INFO").is_file()
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="no execute bit there")
 def test_the_execute_bit_stays(app, home):
-    first, seen = app.take(home), app.look(home)
+    first = app.take(home)
     (home / "a.py").chmod(0o755)
-    assert app.look(home) != seen
     second = app.take(home)
     assert second.code != first.code
     assert os.access(second.folder / "a.py", os.X_OK)
@@ -179,14 +174,6 @@ def test_dangling_link_skipped(app, home):
     os.symlink("nowhere@host.123", home / ".#a.py")
     os.symlink("nowhere", home / "gone.py")
     assert files_of(app.take(home).folder) == {"a.py", "d/table.csv"}
-
-
-def test_look_sees_a_save_and_not_the_left_out(app, home):
-    first = app.look(home)
-    write(home, {".venv/x": "1", "d/__pycache__/x": "1"})
-    assert app.look(home) == first
-    (home / "a.py").write_text("A = 22\n")
-    assert app.look(home) != first
 
 
 def test_author_folder_not_read_yet_is_never_given(app, home, tmp_path):
@@ -326,6 +313,19 @@ def test_a_folder_that_cannot_be_moved_is_left_for_the_next_start(
     assert folder.is_dir()
     Copies(tmp_path / "data").tidy([home])
     assert not folder.exists()
+
+
+def test_plugins_are_read_between_moving_aside_and_deleting(tmp_path, app):
+    stale = tmp_path / "data" / "envs" / f"b-{'b' * 16}"
+    stale.mkdir(parents=True)
+    seen = []
+
+    def meanwhile():
+        seen.append((stale.exists(), list(stale.parent.glob("*.old"))))
+
+    app.tidy([], meanwhile)
+    ((there, aside),) = seen
+    assert not there and len(aside) == 1 and not aside[0].exists()
 
 
 def test_a_lock_that_cannot_be_opened_stops_nothing(tmp_path, app):

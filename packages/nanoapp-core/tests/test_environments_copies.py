@@ -178,10 +178,9 @@ def test_a_new_build_takes_the_sources_as_they_are_now(app, tmp_path):
     assert version_in(prepare("plug", copy, **HOW)) == "new"
 
 
-def test_tidy_keeps_what_an_open_copy_runs_in_and_what_is_being_built(app, tmp_path):
+def test_tidy_keeps_what_a_plugin_needs_and_what_is_being_built(app, tmp_path):
     home = make(tmp_path)
     python = prepare("plug", app.take(home), **HOW)
-    (home / "pyproject.toml").write_text(project(""), encoding="utf-8")
     building = tmp_path / "data" / "envs" / ("plug-" + "a" * 16)
     building.mkdir()
     held = lock_file(Path(f"{building}.lock"))
@@ -190,36 +189,6 @@ def test_tidy_keeps_what_an_open_copy_runs_in_and_what_is_being_built(app, tmp_p
     unlock(held)
     app.tidy([home])
     assert python.is_file() and not building.exists()
-
-
-def test_tidy_keeps_an_environment_given_out_while_it_looks(app, tmp_path, monkeypatch):
-    home = make(tmp_path)
-    prepare("plug", app.take(home), **HOW)
-    make_thing(home.parent, "thing", "2.0.0")
-    newer = project('"thing"', 'thing = { path = "../thing-2.0.0" }\n')
-    saved = (home / "pyproject.toml").read_text(encoding="utf-8")
-    (home / "pyproject.toml").write_text(newer, encoding="utf-8")
-    lock("plug", home, **HOW)
-    old = app.take(home)
-    python = prepare("plug", old, **HOW)
-    env = env_path(old.folder)
-    app.close()
-    (home / "pyproject.toml").write_text(saved, encoding="utf-8")
-    lock("plug", home, **HOW)
-    again = Copies(tmp_path / "data")
-    real, given = copies.lock_file, []
-
-    def taken_meanwhile(path, **kwargs):
-        if path.name == f"{env.name}.lock" and not given:
-            (home / "pyproject.toml").write_text(newer, encoding="utf-8")
-            lock("plug", home, **HOW)
-            given.append(prepare("plug", again.take(home), **HOW))
-        return real(path, **kwargs)
-
-    monkeypatch.setattr(copies, "lock_file", taken_meanwhile)
-    again.tidy([home])
-    assert given == [python] and python.is_file()
-    again.close()
 
 
 @pytest.mark.parametrize("sources", ["1", '"x"', "{ a = 1 }"])

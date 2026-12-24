@@ -1150,6 +1150,8 @@ def _hidden(parameters, values: Mapping[str, object], name: str) -> bool:
 def _normal(spec: ParamSpec, value: object) -> object:
     """A number typed as text, read as the number the parameter takes."""
     if spec.type in ("int", "float") and isinstance(value, str):
+        if spec.optional and not value.strip():
+            return None
         number, problem = as_number(spec.type, value, True)
         return value if problem is not None else number
     return value

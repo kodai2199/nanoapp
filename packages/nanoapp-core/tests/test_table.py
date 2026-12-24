@@ -519,3 +519,50 @@ def test_a_look_at_the_same_moment_costs_neither_side_the_lock(tmp_path, monkeyp
     monkeypatch.setattr(record, "_lock", lambda fd: held.pop())
     monkeypatch.setattr(record, "unlock", os.close)
     assert not is_recording(tmp_path)
+
+
+def test_a_lock_that_cannot_be_looked_at_leaves_a_going_run_alone(
+    tmp_path, monkeypatch
+):
+    writer = RecordWriter(tmp_path, RECORD)
+    writer.points([{"vg": 1.0}])
+
+    def no_more_files(*args):
+        raise OSError(errno.EMFILE, "Too many open files")
+
+    with monkeypatch.context() as full:
+        full.setattr(record.os, "open", no_more_files)
+        assert is_recording(tmp_path)
+    assert open_run(tmp_path).record["state"] == "running"
+    writer.close(state="done")
+
+
+def test_a_table_unreadable_for_a_moment_is_not_set_aside(tmp_path, monkeypatch):
+    make_run(tmp_path, [{"vg": 1.0}], end={"state": "done"})
+    pq.write_table(pa.table({"vg": [1.0]}), tmp_path / POINTS)
+
+    read = Path.read_bytes
+
+    def held(self):
+        if self.name == POINTS:
+            raise PermissionError(errno.EACCES, "in use")
+        return read(self)
+
+    with monkeypatch.context() as busy:
+        busy.setattr(Path, "read_bytes", held)
+        with pytest.raises(PermissionError):
+            open_run(tmp_path)
+    assert not list(tmp_path.glob("*.damaged")) and (tmp_path / JOURNAL).exists()
+
+
+def test_a_damaged_log_keeps_no_run_from_being_completed(tmp_path):
+    make_run(tmp_path, [{"vg": 1.0, "elapsed": 1.0}], crash=True)
+    (tmp_path / LOG).write_text("not json\n{}\n", encoding="utf-8")
+    assert open_run(tmp_path).record["state"] == "interrupted"
+
+
+def test_an_ending_that_cannot_be_put_in_words_frees_the_run(tmp_path):
+    writer = RecordWriter(tmp_path, RECORD)
+    with pytest.raises(UnicodeEncodeError):
+        writer.close(state="failed", error="\ud800")
+    assert not is_recording(tmp_path)

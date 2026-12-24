@@ -63,6 +63,7 @@ class _Walk:
         # before (a first step that fails keeps it)
         self.takes_over = takes_over
         self.plan: list | None = None  # [start, delta, steps, done]
+        self.held: dict[str, float] | None = None  # `limits` before a slower pace
 
 
 class _Agent:
@@ -92,6 +93,7 @@ class _Agent:
         self.bindings: dict[str, dict] = {}
         self.last_set: dict[str, float] = {}  # what this run knows of each channel
         self.due: dict[str, float] = {}  # earliest clock time of a role's next set
+        self.slower: dict[str, float] = {}  # what a slower pace another app saved added
         self.walks: dict[str, _Walk] = {}
         self.zero_requested = False
         self.zero_active = False
@@ -262,6 +264,7 @@ class Walks(Part):
         """The next set of `role` is due `delay` seconds from now. The agent's own thread
         calls it, without `plock`."""
         agent.due[role] = self.clock() + delay
+        agent.slower.pop(role, None)
 
     def clear_walk_error(self, agent: _Agent, role: str) -> None:
         """`role` has no problem to report. Takes `plock`."""
@@ -597,11 +600,17 @@ class Walks(Part):
     def _walk_round(self, a: _Agent) -> float | None:
         """One step of every walk that is due; the delay before the next one is."""
         now = self.clock()
+        if self._life.closing:  # it has a deadline: the pace held here
+            for role, added in a.slower.items():
+                a.due[role] = a.due.get(role, 0.0) - added
+            a.slower.clear()
         with a.plock:
             current = list(a.walks.items())
         sent = False
         delay: float | None = None
         for role, walk in current:
+            if walk.held is not None and self._life.closing:
+                walk.limits, walk.held, walk.plan = walk.held, None, None
             due = a.due.get(role, 0.0)
             if due > now:
                 left = due - now
@@ -693,12 +702,14 @@ class Walks(Part):
                         )
                     self.lose_unknown(a, role, _why(error))
                     raise
-            if walk.state == "stopping":  # a slower pace another app saved is taken
+            # a slower pace another app saved is taken, but a close could not wait for it
+            if walk.state == "stopping" and not self._life.closing:
                 channel = a.bindings[role]["channel"]
                 slower = self._connections.tightened(a.name, channel, limits)
                 with contextlib.suppress(LimitError):  # too many steps: as held
                     Stepper(start, walk.target, pace(slower)[0])
-                    limits = walk.limits = slower
+                    walk.held, limits = walk.limits, slower
+                    walk.limits = slower
             try:
                 walk.plan = Stepper(
                     start,
@@ -735,7 +746,9 @@ class Walks(Part):
             raise
         plan.advance()
         a.last_set[role] = value
-        a.due[role] = self.clock() + pace(limits)[1]
+        delay = pace(limits)[1]
+        a.due[role] = self.clock() + delay
+        a.slower[role] = delay - pace(walk.held)[1] if walk.held else 0.0
         self._channels.set_out(role, value)
         if walk.takes_over or (
             not plan.left and walk.target == self._channels.zero_of(role)
@@ -759,9 +772,9 @@ class Walks(Part):
         """Walk the role's channel to a voltage, under its limits; returns at once."""
         with self._lock:
             self._life.check_open()
-            self._connections.reread()  # the limits in the file now
             self._loans.check_lent(self._channels.channel_key(role).partition(":")[0])
             info = self._channels.hold(role)
+            # the limits in the file now
             self._connections.reread(self._channels.target(role).instrument)
             self._loans.check_lent_role(role)
             why = self.why_not_set(info)

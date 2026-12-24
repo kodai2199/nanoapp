@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from collections.abc import Container, Mapping, Sequence
@@ -274,15 +275,16 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
             return StoredRun(folder, record, False)
         ended = _ended(folder, record)
         # its writer's last word, when run.json itself could not be written
-        refused = next(
-            (x for x in read_log(folder / LOG) if x.get("key") == UNENDED), None
-        )
+        refused = None
+        with contextlib.suppress(ValueError):  # a damaged log keeps no run from ending
+            log = read_log(folder / LOG)
+            refused = next((x for x in log if x.get("key") == UNENDED), None)
         warnings, rows = _seal(folder, record)
         record.update(state="interrupted", ended=ended, points=rows)
         if refused is None:
             warnings.insert(0, (_INTERRUPTED, "interrupted", {}))
         else:
-            record.update(state="failed", error=refused.get("message"))
+            record.update(refused["args"])
         if warnings:
             append_log(folder, warnings)
         Store(path, None).write(record)

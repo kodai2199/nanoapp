@@ -792,6 +792,9 @@ it = "NON in sicurezza: {role} potrebbe essere ancora sotto tensione"
 en = "Nothing was changed: the file could not be written ({detail})."
 it = "Non è stato modificato nulla: non è stato possibile scrivere il file ({detail})."
 
+[saving-elsewhere]
+en = "Nothing was changed: another window is saving the instruments. Try again."
+it = "Non è stato modificato nulla: un’altra finestra sta salvando gli strumenti. Riprovare."
 
 [changed-elsewhere]
 en = "{name} was changed in another window. Nothing was done: open the project again."

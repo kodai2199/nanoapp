@@ -114,8 +114,10 @@ def is_recording(folder: Path) -> bool:
     """
     try:
         fd = os.open(Path(folder) / LOCK, os.O_RDONLY)
-    except OSError:
+    except FileNotFoundError, NotADirectoryError:
         return False
+    except OSError:  # it is there: a run that may be going is left alone
+        return True
     for _ in range(3):  # on Windows two who look at once hold each other off
         try:
             if _lock(fd):
@@ -601,6 +603,20 @@ class RecordWriter:
             self._record.update(fields)
             self._rewrite()
 
+    def _end(self, ending: dict[str, object]) -> None:
+        for out in self._outs:
+            try:
+                out.close()
+            except OSError as error:
+                self._fail(out.path, error)
+        self._record.update({"ended": now_iso(), **ending, "points": self._written})
+        with contextlib.suppress(RecordError):
+            self._rewrite()
+        if self._failed is not None and self.unended is not None:
+            self.unended(self._record, self._failed)
+            with contextlib.suppress(RecordError):
+                self._rewrite()
+
     def close(self, **ending: object) -> dict:
         """Close the files and write the final run.json; return the record. Never raises.
         After a failed write `unended` amends the record, written once more (the disk may
@@ -608,21 +624,8 @@ class RecordWriter:
         with self._lock:
             if not self._closed:
                 self._closed = True
-                for out in self._outs:
-                    try:
-                        out.close()
-                    except OSError as error:
-                        self._fail(out.path, error)
-                self._record.update(
-                    {"ended": now_iso(), **ending, "points": self._written}
-                )
                 try:
-                    self._rewrite()
-                except RecordError:
-                    pass
-                if self._failed is not None and self.unended is not None:
-                    self.unended(self._record, self._failed)
-                    with contextlib.suppress(RecordError):
-                        self._rewrite()
-                self._release()  # only now: run.json says how it ended
+                    self._end(ending)
+                finally:
+                    self._release()  # only now: run.json says how it ended
             return dict(self._record)

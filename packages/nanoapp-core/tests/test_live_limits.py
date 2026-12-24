@@ -6,6 +6,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import threading
+import time
 from dataclasses import replace
 
 import pytest
@@ -403,6 +404,7 @@ def test_limits_written_for_another_device_never_drive_the_connected_one(
     "call, args, name",
     [
         ("set_limit", ("m1", "a", "max_step", 1.0), "m1"),
+        ("add_instrument", ("new", "file-source-meter", "new"), "m1"),
         ("rename_instrument", ("m1", "smu"), "smu"),
         ("set_address", ("m1", "third"), "m1"),
         ("set_switch", ("m1", "a", "spare", True), "m1"),
@@ -416,6 +418,15 @@ def test_a_first_change_here_keeps_what_another_app_saved(
     getattr(rig.live.connections, call)(*args)
     items = instrument_files.load_instruments(rig.instruments_path)
     assert items[name].limits_for("a")["max_voltage"] == 2.0 and "theirs" in items
+
+
+def test_a_name_another_app_has_just_added_is_taken(make_rig, tmp_path):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    from_another_app(rig, max_voltage=2.0)
+    before = files(rig)
+    add = rig.live.connections.add_instrument
+    assert refused(add, "theirs", "file-source-meter", "new").code == "exists"
+    assert files(rig) == before
 
 
 def test_nothing_saves_between_reading_again_and_writing(
@@ -477,7 +488,8 @@ def test_a_save_that_waits_for_another_app_holds_up_no_stop(
     fd = lock_file(path.with_name(path.name + ".lock"))
     try:  # never for ever
         refusal = refused(rig.live.connections.set_wired_to, "m1", "b", "")
-        assert refusal.code == "not-saved"
+        assert refusal.code == "saving-elsewhere"
+        assert rig.live.channels.fitting("SourceMeter")  # a look waits for nobody
     finally:
         unlock(fd)
 
@@ -519,6 +531,39 @@ def test_only_a_slower_pace_is_taken_from_the_file(
     from_another_app(rig, **theirs)
     held = {"max_voltage": 10.0, "max_step": 1.0, "step_delay": 0.01}
     assert pace(rig.live.connections.tightened("m1", "a", held)) == expected
+
+
+def test_the_pace_of_another_device_is_not_taken_by_a_stop(make_rig, tmp_path):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    moved_elsewhere(rig, "address")
+    held = {"max_step": 1.0, "step_delay": 0.01}
+    path = rig.instruments_path
+    items = instrument_files.load_instruments(path)
+    items["m1"] = replace(items["m1"], channel_limits={"a": {"max_step": 0.25}})
+    instrument_files.save_instruments(path, items)
+    assert rig.live.connections.tightened("m1", "a", held) == held
+
+
+@pytest.mark.parametrize("first", [None, "stop", "zero", "stopped"])
+def test_a_close_never_waits_for_the_slower_pace_of_another_app(
+    make_rig, tmp_path, first
+):
+    roles = project(gate=("m1:a", step_limits(1.0)))
+    rig = instruments_on_m1(
+        make_rig, tmp_path, roles=roles, wait=threading.Event.wait, clock=time.monotonic
+    )
+    rig.live.walks.set("gate", "0.25" if first == "stopped" else "5")
+    finished(rig, "gate")
+    sent = len(volts(rig))
+    from_another_app(rig, max_voltage=10.0, max_step=0.25, step_delay=60.0)
+    if first is not None:
+        rig.live.zeroing.zero() if first == "zero" else rig.live.walks.stop("gate")
+        rig.wait_until(lambda v: len(volts(rig)) > sent, what="the slow walk")
+        assert volts(rig)[-1] == (0.0 if first == "stopped" else 4.75)
+    assert rig.live.close(timeout=WAIT) == ()
+    now = volts(rig)[sent - 1 :]
+    assert now[-1] == 0.0
+    assert all(abs(a - b) <= 1.0 for a, b in zip(now, now[1:]))
 
 
 def test_a_step_too_small_for_one_walk_refuses_no_stop(make_rig, tmp_path):

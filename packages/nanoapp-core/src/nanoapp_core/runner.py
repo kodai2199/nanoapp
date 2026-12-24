@@ -59,6 +59,7 @@ from nanoapp_core.errors import ProblemError
 from nanoapp_core.plugins import Plugin, PluginNotFound, environment_problem
 from nanoapp_core.problems import reason_text, sentence
 from nanoapp_core.record import (
+    RUN_FILE,
     INPUTS_DIR,
     Input,
     Inputs,
@@ -1669,15 +1670,17 @@ class Runner:
         """A write of the run's record or points failed: the run failed, whatever the ending
         said. The log line lets the run be completed as failed when run.json cannot be
         written at all. On the io lane."""
-        if run.save_error is None:  # the ending itself was refused
-            run.save_error = _unended(failure)
+        if run.save_error is None:
+            points = failure.path.name != RUN_FILE  # else the ending itself
+            run.save_error = (_unsaved if points else _unended)(failure)
         if record.get("state") != "failed":
             record.pop("error_code", None)
             record.pop("error_facts", None)
             record.update(state="failed", error=run.save_error)
         assert run.folder is not None
+        ending = {k: record[k] for k in _ENDING if k in record}
         with contextlib.suppress(OSError):
-            table.append_log(run.folder, [(run.save_error, table.UNENDED, {})])
+            table.append_log(run.folder, [(run.save_error, table.UNENDED, ending)])
 
     def _save_problem(self, run: _Run) -> str | None:
         """The message of a failed write in `run`, if any (after every write emitted so far)."""
@@ -2731,6 +2734,11 @@ def _core_version() -> str:
         return importlib.metadata.version("nanoapp-core")
     except importlib.metadata.PackageNotFoundError:
         return "unknown"
+
+
+# what the record says of a run's ending
+_ENDING = ("state", "ended", "source", "error", "error_code", "error_facts")
+_ENDING += ("ran", "problems")
 
 
 def _unended(exc: RecordError) -> str:

@@ -119,8 +119,8 @@ class Connections(Part):
                         yield
                     finally:
                         self._writing = False
-            except TimeoutError as error:
-                raise Refused(Problem("not-saved", {"detail": str(error)})) from None
+            except TimeoutError:
+                raise Refused(Problem("saving-elsewhere")) from None
 
     @_saves
     def add_instrument(self, name: str, driver: str, address: str) -> None:

@@ -580,7 +580,7 @@ class Channels(Part):
     def fitting(self, kind: str) -> list[Candidate]:
         """The channels on this PC that can play a role of `kind`, with the label each is
         wired to, in the instruments' order."""
-        with self._connections.saving(), self._lock:
+        with self._lock:
             shown = {
                 name: item
                 for name, item in self._connections.file.items()

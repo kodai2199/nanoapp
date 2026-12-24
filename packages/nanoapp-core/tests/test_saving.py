@@ -377,10 +377,13 @@ def test_an_ending_that_could_not_be_written_is_told_the_same_everywhere(
     rig.runner.start(exp("sweep"), {"stop": 1.0, "step": 0.5}, save=target(tmp_path))
     result = rig.finish()
     assert result.state is RunState.FAILED
-    assert result.error.startswith("The run's ending could not be written: ")
+    what = "data" if refused == "the journal" else "run's ending"
+    verb = "saved" if refused == "the journal" else "written"
+    assert result.error.startswith(f"The {what} could not be {verb}: ")
     monkeypatch.setattr(Store, "write", write)
     run = table.open_run(result.folder)
     assert run.table().num_rows == result.points > 0
     assert result.error in lines(run)
     assert (run.record["state"], run.record["error"]) == ("failed", result.error)
     assert not run.interrupted_now
+    assert run.record["source"]["bench"]["safe"] is True and run.record["ran"]

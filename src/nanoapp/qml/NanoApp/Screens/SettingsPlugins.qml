@@ -38,7 +38,7 @@ ColumnLayout {
     function newPlugin(): void {
         root.made = null
         root.notice = ""
-        newDialog.active = true
+        newDialog.active = true;
         (newDialog.item as SettingsNewPluginDialog).open()
     }
 
@@ -50,7 +50,7 @@ ColumnLayout {
     function askRemove(path: string): void {
         root.heldIndex = Plugins.items.findIndex(p => p.path === path)
         root.heldPath = path
-        removeDialog.active = true
+        removeDialog.active = true;
         (removeDialog.item as AppConfirmDialog).open()
     }
 

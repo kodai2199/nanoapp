@@ -495,3 +495,23 @@ def test_edit_reads_a_folder_changed_on_disk_first(
     )
     queue.edit(queue.entries[0]["id"])
     assert page.run.values == {"start": "0.1", "kept": "7"}
+
+
+def test_edit_of_a_plugin_that_cannot_be_read_keeps_the_entry(
+    page: Page, real_queue_set: QueueSet
+) -> None:
+    """R8: the plugin's own problem, and no value is dropped."""
+    queue = real_queue_set.queue
+    plain(page, source("start: float = Param(100.0, unit='mV')"))
+    until(lambda: page.run.experiment["parameters"][0]["unit"] == "mV", what="mV")
+    page.startable()
+    queue.add()
+    until(lambda: queue.waiting == 1, what="waiting")
+    entry = queue.entries[0]["id"]
+    (page.author.home / "pyproject.toml").write_text(
+        "[tool.nanoapp\n", encoding="utf-8"
+    )
+    refused = collect(queue)
+    queue.edit(entry)
+    assert [code for code, _ in refused] == ["manifest"]
+    assert [e["id"] for e in queue.entries] == [entry]

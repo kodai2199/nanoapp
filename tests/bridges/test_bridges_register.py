@@ -226,7 +226,9 @@ def test_the_interpreter_exits_cleanly_with_live_engines_and_bridges() -> None:
 
 
 def test_the_bridge_names_are_the_documented_ones() -> None:
-    assert [f for f in Bridges.__dataclass_fields__] == [n.lower() for n in NAMES]
+    # `authors` follows them: the bridges' own, no singleton of the QML
+    fields = [n.lower() for n in NAMES] + ["authors"]
+    assert [f for f in Bridges.__dataclass_fields__] == fields
     assert bridges_package.register is register
 
 

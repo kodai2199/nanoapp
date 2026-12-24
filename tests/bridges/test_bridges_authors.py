@@ -221,9 +221,12 @@ def test_analysis_keeps_its_copy(app: App, monkeypatch: pytest.MonkeyPatch) -> N
     edit(plugin / "peak_current.py", "def peak_current(", "def peak_current((")
     app.state(plugin, "mistake")
     until(lambda: heard, what="the page told")
-    assert analyses.check(ref, [str(run)], {}, {"v": "v", "i": "i"})["problems"][
-        "plugin"
-    ]["code"] == "plugin-mistake"
+    assert (
+        analyses.check(ref, [str(run)], {}, {"v": "v", "i": "i"})["problems"]["plugin"][
+            "code"
+        ]
+        == "plugin-mistake"
+    )
     edit(plugin / "peak_current.py", "def peak_current((", "def peak_current(")
     edit(plugin / "peak_current.py", "def peak_current(", "raise_here = 1\ndef gone(")
     app.state(plugin, "mistake")

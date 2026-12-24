@@ -69,9 +69,10 @@ def lab(rig: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch) -> Any:
         analyses_module,
         "_runner",
         lambda found: Runner(
-            found,
+            (),
             CoreInstrumentSet({}, {}),
             settings=RunSettings(env=support.ENV, stop_grace=2.0),
+            found=found,
         ),
     )
     bridge = Analyses(built.bridges.context, built.bridges.shell)

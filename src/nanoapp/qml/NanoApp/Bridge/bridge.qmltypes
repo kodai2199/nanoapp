@@ -1081,6 +1081,7 @@ Module {
             Parameter { name: "arg2"; type: "QString" }
             Parameter { name: "arg3"; type: "QVariantMap" }
         }
+        Signal { name: "pluginsChanged" }
         Signal { name: "runningChanged" }
         Method {
             name: "offer"

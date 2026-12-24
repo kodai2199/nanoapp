@@ -169,7 +169,7 @@ class Instruments(Bridge):
         )
         shell.gate = self.request
         settings.report = self._refuse
-        settings.reopen_loses = self._life.runs_waiting
+        settings.reopen_refusal = self._life.reopen_refusal
         shell.projectChanged.connect(self._life.project_moved)
         shell.userChanged.connect(self._life.sync)
         settings.showSimulatedChanged.connect(self._life.sync)

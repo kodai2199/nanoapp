@@ -1243,10 +1243,6 @@
         <source>A run is going: %1. Stop it and leave?</source>
         <translation>Una misura è in corso: %1. Fermarla e uscire?</translation>
     </message>
-    <message>
-        <source>A run is going: %1. Stop it and refresh?</source>
-        <translation>È in corso una misura: %1. Fermarla e aggiornare?</translation>
-    </message>
     <message numerus="yes">
         <source>%n run(s) are waiting in the queue and will be dropped.</source>
         <translation>
@@ -1257,10 +1253,6 @@
     <message>
         <source>The queue is on; leaving switches it off.</source>
         <translation>La coda è attiva; uscendo viene disattivata.</translation>
-    </message>
-    <message>
-        <source>The queue is on; refreshing switches it off.</source>
-        <translation>La coda è attiva; aggiornando si spegne.</translation>
     </message>
     <message numerus="yes">
         <source>%n channel(s) are kept on by a run. Refreshing brings them to zero.</source>
@@ -1280,10 +1272,6 @@
     <message>
         <source>A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.</source>
         <translation>Un plugin è in modifica: %1. Uscendo ora il lavoro si ferma e resta incompleto.</translation>
-    </message>
-    <message>
-        <source>Stop and refresh</source>
-        <translation>Ferma e aggiorna</translation>
     </message>
     <message>
         <source>Refresh</source>

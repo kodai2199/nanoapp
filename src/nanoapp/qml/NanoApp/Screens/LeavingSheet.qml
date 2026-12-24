@@ -120,7 +120,7 @@ readonly property string changing: root.facts.changing ?? ""
     AppLabel {
         objectName: "leavingRun"
         visible: root.asking && root.running
-        text: ExperimentWords.leaveRun(root.facts.title ?? "", root.refresh)
+        text: ExperimentWords.leaveRun(root.facts.title ?? "")
         wrap: true
         Layout.fillWidth: true
     }
@@ -134,7 +134,7 @@ readonly property string changing: root.facts.changing ?? ""
     AppLabel {
         objectName: "leavingQueueOn"
         visible: root.asking && !root.running && root.facts.queueOn === true
-        text: ExperimentWords.leaveQueueOn(root.refresh)
+        text: ExperimentWords.leaveQueueOn()
         wrap: true
         Layout.fillWidth: true
     }

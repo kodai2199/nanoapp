@@ -1243,10 +1243,6 @@
         <source>A run is going: %1. Stop it and leave?</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>A run is going: %1. Stop it and refresh?</source>
-        <translation type="unfinished"></translation>
-    </message>
     <message numerus="yes">
         <source>%n run(s) are waiting in the queue and will be dropped.</source>
         <translation>
@@ -1256,10 +1252,6 @@
     </message>
     <message>
         <source>The queue is on; leaving switches it off.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The queue is on; refreshing switches it off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
@@ -1279,10 +1271,6 @@
     </message>
     <message>
         <source>A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stop and refresh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

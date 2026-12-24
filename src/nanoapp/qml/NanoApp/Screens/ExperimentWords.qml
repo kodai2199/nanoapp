@@ -32,8 +32,9 @@ QtObject {
 
     // How many experiments the list holds and how many plugins could not be read.
     function count(offers) {
-        const faulty = offers.filter(offer => Messages.has(offer.problem))
-        const found = offers.length - faulty.length
+        const found = offers.filter(offer => !Messages.has(offer.problem)).length
+        // being read is no fault, and no experiment yet
+        const faulty = offers.filter(offer => Messages.has(offer.problem) && offer.problem.code !== "plugin-reading") // lint-ok: a code, not shown
         const line = qsTr("%n experiment(s) found", "", found)
         // by cause: a duplicate or a manifest not synced is not an unreadable one
         const count = code => faulty.filter(offer => offer.problem.code === code).length
@@ -528,20 +529,20 @@ QtObject {
     }
 
     // Leaving the project while a run goes or entries wait (`Run.leaveFacts`, `Run.leaveReason`).
-    // `refresh`: the instruments are asked to open again, the project stays (`Run.leaveFacts.refresh`).
-    function leaveRun(title, refresh) {
-        return (refresh ? qsTr("A run is going: %1. Stop it and refresh?") : qsTr("A run is going: %1. Stop it and leave?")).arg(title)
+    function leaveRun(title) {
+        return qsTr("A run is going: %1. Stop it and leave?").arg(title)
     }
 
     function leaveQueue(count) {
         return qsTr("%n run(s) are waiting in the queue and will be dropped.", "", count)
     }
 
-    function leaveQueueOn(refresh) {
-        return refresh ? qsTr("The queue is on; refreshing switches it off.") : qsTr("The queue is on; leaving switches it off.")
+    function leaveQueueOn() {
+        return qsTr("The queue is on; leaving switches it off.")
     }
 
     // Channels a run left on (`Run.leaveFacts.kept`): leaving closes the instruments, which brings every output to zero.
+    // `refresh`: the instruments are asked to open again, the project stays (`Run.leaveFacts.refresh`).
     function leaveKept(count, refresh) {
         return refresh ? qsTr("%n channel(s) are kept on by a run. Refreshing brings them to zero.", "", count)
             : qsTr("%n channel(s) are kept on by a run. Leaving brings them to zero.", "", count)
@@ -570,8 +571,8 @@ QtObject {
         return qsTr("A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.").arg(plugin)
     }
     function leaveConfirm(running, changing, refresh) {
-        if (refresh)
-            return running ? qsTr("Stop and refresh") : qsTr("Refresh")
+        if (refresh)  // never asked while a run goes
+            return qsTr("Refresh")
         return running ? qsTr("Stop and leave") : changing ? qsTr("Quit anyway") : qsTr("Leave")
     }
 

@@ -102,8 +102,8 @@ class Settings(Bridge):
         context.write_setting = self.write
         # Where a refusal the Instruments can show goes: (action, problem); the Instruments sets it.
         self.report: Callable[[str, Problem], None] | None = None
-        # True while reopening the instruments would lose waiting runs
-        self.reopen_loses: Callable[[], bool] | None = None
+        # why the instruments may not be opened again now ("" they may); Instruments sets it
+        self.reopen_refusal: Callable[[], str] | None = None
 
     def release(self) -> None:
         """Cut the context's hold on this bridge (the app closing)."""
@@ -246,13 +246,15 @@ class Settings(Bridge):
 
         With a set of instruments open it closes first (see `Shell.gated`) and reopens with the new value.
         If the save fails nothing changes and it is reported as ``refused`` to the Instruments;
-        so is `runs-waiting`, while runs wait in the queue.
+        so are `runs-waiting`, while runs wait in the queue, and `in-run`, while a run goes or
+        the queue is on.
         """
         if value == self._context.settings.simulated:
             return
-        if self.reopen_loses is not None and self.reopen_loses():
-            if self.report is not None:  # set with `reopen_loses`
-                self.report("setShowSimulated", Problem("runs-waiting"))
+        refusal = self.reopen_refusal() if self.reopen_refusal is not None else ""
+        if refusal:
+            if self.report is not None:  # set with `reopen_refusal`
+                self.report("setShowSimulated", Problem(refusal))
             return
         save = Reopen("setShowSimulated", lambda: self._save_simulated(value))
         if self._shell.gated(save):

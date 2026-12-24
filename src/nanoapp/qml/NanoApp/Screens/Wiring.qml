@@ -77,7 +77,8 @@ Item {
                 root.win.overlays.settings.message = Messages.said(problem)
                 root.win.overlays.settings.queueMessage = problem.code === "runs-waiting" ? Messages.said(problem) : ""  // lint-ok: a code, not shown
             }
-            else if (action === "leave" || action === "setShowSimulated") {  // the instruments are left already: the message is for the screen that follows
+            // the instruments are left already, or the switch was not pressed on them: the message is for the screen that follows
+            else if (action === "leave" || action === "setShowSimulated" && (Shell.section !== "instruments" || problem.code === "os-error")) {  // lint-ok: codes and names, not shown
                 root.win.message = Messages.said(problem)
                 if (root.win.inProject)
                     root.win.instrumentsMessage = root.win.message

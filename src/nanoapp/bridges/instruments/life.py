@@ -528,6 +528,14 @@ class Life:
         instruments would close it and lose them."""
         return self._hub.queue_has_work()
 
+    def reopen_refusal(self) -> str:
+        """Why the switch may not open the instruments again now, as a code ("" it may). A run
+        that goes or a queue that is on refuses it as they refuse a reload: no sheet of a
+        refresh ever stops a run or leaves one behind."""
+        if self.runs_waiting():  # first: its refusal offers the queue
+            return "runs-waiting"
+        return "in-run" if self._in_run() else ""
+
     def reload(self) -> None:
         """Read the plugin folders again: the instruments are reopened through the usual gate
         (the question about kept outputs, then every output to zero). Nothing happens while a way out is waiting, the instruments close or a job

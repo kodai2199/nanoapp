@@ -11,6 +11,8 @@ from PySide6.QtGui import QGuiApplication
 from tools.fakes import instruments as instruments_fake
 from tools.fakes import run as run_fake
 
+from nanoapp.bridges.base import said
+
 from tests.bridges_support import until
 from tests.harness.experiments import Make as MakeExperiments
 from tests.harness.experiments import offer
@@ -106,6 +108,57 @@ def test_the_simulated_switch_with_runs_waiting_offers_the_queue(
     until(lambda: not sheet.property("visible"), what="Settings closed")
 
 
+def test_the_settings_refusal_stays_on_settings(
+    instruments_screen: Make,
+) -> None:
+    screen = ready(instruments_screen)
+    screen.shown.bridges.settings.reopen_refusal = lambda: "runs-waiting"
+    screen.shown.bridges.navigator.open("settings", {})
+    screen.open_sheet("settingsSheet")
+    screen.shown.bridges.settings.setShowSimulated(False)
+    screen.shown.settle()
+    assert screen.find("settingsMessage").property("visible")
+    assert not screen.handle("banners.messageBanner").shown()
+    assert screen.shown.window.property("message") == ""
+
+
+@pytest.mark.parametrize("cause", ["queue", "lent"])
+def test_a_refusal_for_a_run_goes_when_the_run_has_gone(
+    instruments_screen: Make, monkeypatch: pytest.MonkeyPatch, cause: str
+) -> None:
+    screen = ready(instruments_screen)
+    queue = screen.shown.bridges.queue
+    if cause == "queue":
+        queue.assign(on=True)
+    else:
+        screen.instruments.assign(lent=True)
+    screen.shown.bridges.instruments.refusedProblem.emit(
+        "reload", said(Problem("in-run"))
+    )
+    screen.shown.settle()
+    banner = screen.handle("banners.messageBanner")
+    assert banner.shown()
+    if cause == "queue":
+        queue.assign(on=False)
+    else:
+        screen.instruments.assign(lent=False)
+    screen.shown.settle()
+    assert not banner.shown()
+
+
+def test_tab_from_refresh_goes_on_with_nothing_to_zero(
+    instruments_screen: Make,
+) -> None:
+    screen = ready(instruments_screen)
+    screen.instruments.assign(canZero=False)
+    screen.shown.settle()
+    screen.focus_on(button(screen))
+    screen.key(Qt.Key.Key_Tab)
+    assert screen.focus_name() == "experimentsButton"
+    screen.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
+    assert screen.focus_name() == "headerRefreshButton"
+
+
 def test_refresh_is_off_with_its_reason_in_a_run(
     instruments_screen: Make,
 ) -> None:
@@ -165,6 +218,24 @@ def test_a_plugin_being_read_is_not_shown_as_broken(
     assert (card.property("tag"), card.property("actionText")) == ("", "")
     assert card.property("problem") == ""  # no red card
     assert "still being read" in card.part("rolesLabel").property("text")
+
+
+def test_a_plugin_being_read_is_not_counted_and_enter_says_so(
+    experiments_screen: MakeExperiments,
+) -> None:
+    reading = Problem("plugin-reading", {"plugin": "iv"})
+    broken = Problem("manifest", {"reason": "x"})
+    screen = experiments_screen(
+        (offer("IV", problem=reading), offer("Bad", problem=broken)), real_open=True
+    )
+    line = screen.find("experimentsHeader").property("subtitle")
+    assert line == "0 experiments found · 1 plugin cannot be read"
+    refused: list = []
+    screen.shown.bridges.experiments.refusedProblem.connect(
+        lambda action, problem: refused.append(problem["code"])
+    )
+    screen.shown.bridges.experiments.open("iv:iv:iv")
+    assert refused == ["plugin-reading"]
 
 
 def test_an_sdk_too_old_gives_its_lines_to_copy_by_key(

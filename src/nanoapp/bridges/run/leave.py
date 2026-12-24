@@ -391,4 +391,4 @@ class RunLeave:
         if facts is None:
             self._hand_over()
         else:
-            self._publish(leaveFacts=facts)
+            self._publish(leaveFacts=_worded(facts, self._kept[0]))

@@ -114,6 +114,7 @@ AppContentHeader {
             visible: zeroHover.hovered && zeroButton.enabled && said !== ""
         }
         KeyNavigation.backtab: refreshButton.enabled ? refreshButton : root.lastLink ?? root.prevItem
+        KeyNavigation.tab: experimentsButton  // else Refresh, pointed at from here, goes nowhere while this is off
         onClicked: Instruments.zero()
     }
     // "Go to experiments" is white (plain), like "All outputs to 0 V"; "Add instrument" is the main (blue) button.

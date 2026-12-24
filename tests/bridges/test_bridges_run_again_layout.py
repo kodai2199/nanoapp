@@ -243,3 +243,15 @@ def test_a_channel_the_instruments_no_longer_has_is_dropped_and_shown(
         "not-on-instruments",
         {"channels": ["gone:ch"]},
     )
+
+
+def test_settings_of_another_codes_run_take_their_defaults(run_set: RunSet) -> None:
+    """A record has no units for the settings: only the same code vouches for them."""
+    open_lockin(run_set)
+    pick = {"channel": "sr830:aux1", "settings": {"points": 21}, "atEnd": "keep"}
+    run_set.runs.parametersWanted.emit(
+        run_fake.LOCKIN, {}, "S1", {"sources": [pick]}, {"code": "older"}
+    )
+    until(lambda: run_set.run.sample == "S1", what="the values")
+    (shown,) = run_set.run.picks["sources"]
+    assert shown["channel"] == "sr830:aux1" and shown["settings"]["points"] != "21"

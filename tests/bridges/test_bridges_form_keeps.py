@@ -25,13 +25,13 @@ OTHER = "plug:exp:other"
 START = 'start: float = Param(1.0, unit="V")'
 
 
-def source(params: str = START) -> str:
+def source(params: str = START, role: str = "kinds.SourceMeter") -> str:
     return f"""import thing
 from nanoapp_sdk import Param, experiment, kinds
 
 
 @experiment(name="Demo", columns={{"x": "V"}})
-def demo(run, source: kinds.SourceMeter, {params}):
+def demo(run, source: {role}, {params}):
     run.emit(x=1.0)
 
 
@@ -192,3 +192,14 @@ class TestSaves:
         assert [code for _, code, _ in seen] == ["plugin-mistake"]
         page.save(source())
         page.startable()
+
+    def test_a_field_the_run_did_not_have_takes_its_default(self, page: Page) -> None:
+        asked = page.run.present_request()
+        page.save(source('begin: float = Param(1.0, unit="V")'))
+        page.run.setValue("begin", "9")
+        assert page.run.fill_form(asked) is None
+        assert page.run.values == {"begin": "1"}
+        page.run.setValue("begin", "9")
+        made = {"units": {"start": "V"}, "code": "older"}
+        page.rs.runs.parametersWanted.emit(REF, {"start": 4.0}, "S", {}, made)
+        assert page.run.values == {"begin": "1"}

@@ -246,8 +246,10 @@ class RunForm:
             for held in (form.answers, form.file_notes):
                 held.pop(name, None)
             form.changed.discard(name)
-        if form.copy != offer.copy:
-            form.keys.clear()  # another code's hook answers again
+        if (
+            form.copy != offer.copy
+        ):  # another code's hook answers again, not as a new file
+            form.keys = {name: (sha, "") for name, (sha, _) in form.keys.items()}
         form.values = {**_defaults(offer), **kept}
         old = {d.name: d.settings for d in form.decls}
         new = {d.name: d.settings for d in decls}
@@ -473,7 +475,12 @@ class RunForm:
         form.sample = sample
         # a record has no units for the roles' settings: only the same code vouches for them
         code = copies.copy_of(offer.copy).code if offer.copy else ""
-        if roles and code != (made.get("code") or ""):
+        other = code != (made.get("code") or "")
+        if other:  # a field the record has not may be new since: its default
+            for spec in offer.parameters:
+                if spec.name not in values and _kind(spec) != "file":
+                    form.values[spec.name] = _typed(spec, spec.default)
+        if roles and other:
             roles = {
                 name: [{**item, "settings": {}} for item in items]
                 for name, items in roles.items()
@@ -536,10 +543,14 @@ class RunForm:
         name = {
             language: say(offer.name, language) or offer.ref for language in LANGUAGES
         }
+        gone = Problem("experiment-gone", {"name": name})
+        if self._locked_for(offer.ref):  # its run goes: the page keeps its Stop
+            self.offer = replace(offer, newer=gone)
+            return
         self.forms.pop(offer.ref, None)
         self.offer = None
         self.show()
-        self._refuse("open", said(Problem("experiment-gone", {"name": name})))
+        self._refuse("open", said(gone))
 
     def resolve_wanted(self) -> None:
         """The first finished load of the offers settles a `useParameters` that waited for it: the
@@ -604,11 +615,13 @@ class RunForm:
         old = offer.parameters if request.copy is None else ran and ran.parameters
         kept = keep_typed(old or (), offer.parameters, request.values)
         known = {s.name: s for s in offer.parameters}
+        same = keep_typed(old or (), offer.parameters, dict.fromkeys(known))
+        # a new or changed field takes its default, not what the form held
         form.values.update(
             {
                 name: _typed(spec, kept.get(name, spec.default))
                 for name, spec in known.items()
-                if name in request.values
+                if name in request.values or name not in same
             }
         )
         for name, value in kept.items():

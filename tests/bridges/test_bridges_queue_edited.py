@@ -73,3 +73,16 @@ def test_edit_of_a_gone_experiment_keeps_the_entry(
     queue.edit(queue.entries[0]["id"])
     assert [code for _, code, _ in seen] == ["unknown-experiment"]
     assert queue.waiting == 1
+
+
+def test_edited_holds_for_a_gone_experiment(
+    page: Page,  # noqa: F811
+    real_queue_set: QueueSet,
+) -> None:
+    queue = real_queue_set.queue
+    page.open(OTHER)
+    page.startable()
+    queued(page, queue)
+    page.author.entries = ["exp:demo"]
+    page.save(source().split('@experiment(name="Other"')[0])
+    until(lambda: queue.entries[0]["edited"], what="edited since")

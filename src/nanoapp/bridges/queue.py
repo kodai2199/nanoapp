@@ -16,6 +16,7 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Any
 
+from nanoapp_core import copies
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runqueue import MAX_SERIES, TEMPERATURE
@@ -54,6 +55,13 @@ UNEXPECTED = ""  # the key under which the core puts an error it did not expect
 
 def _no() -> bool:
     return False
+
+
+def _edited(copy: Any) -> bool:
+    """The run's copy is not the one its plugin shows now."""
+    ran = copies.copy_of(copy) if copy is not None else None
+    now = copies.shown(ran.home) if ran is not None else None
+    return now is not None and now.copy is not None and now.copy.folder != copy
 
 
 def _held(held: Problem | None, language: str = "en") -> dict[str, Any]:
@@ -360,9 +368,7 @@ class Queue(Bridge):
                 if isinstance(value, str | int | float | bool)
             },
             "differs": differs,
-            "edited": offer is not None
-            and request.copy is not None
-            and offer.copy != request.copy,
+            "edited": _edited(request.copy),
             "confirmation": [
                 keep_units(say(line, language)) for line in entry.confirmation or ()
             ],

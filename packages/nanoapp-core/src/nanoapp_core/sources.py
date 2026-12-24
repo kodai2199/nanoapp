@@ -53,8 +53,7 @@ class SourceError(Exception):
 
     ``code`` is one of "no-manifest", "bad-manifest", "exists", "not-found", "git-missing",
     "git-failed", "in-use", "not-git", "not-folder", "added-folder", "trash-failed" or "shipped";
-    ``detail`` is a
-    plain sentence.
+    ``detail`` is a plain sentence.
     """
 
     def __init__(self, code: str, detail: str):

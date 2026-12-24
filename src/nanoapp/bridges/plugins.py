@@ -302,11 +302,9 @@ class Plugins(Bridge):
 
     def _waits(self, plugin: plugins.Plugin, path: str, env: str) -> bool:
         """Whether the open instruments do not have the driver of `plugin` as it is now."""
-        if not self._instruments.active or plugin.problem is not None:
+        if not self._instruments.active or plugin.problem or env != "ready":
             return False
         if not any(entry.kind == "driver" for entry in plugin.entries):
-            return False
-        if env != "ready":
             return False
         opened = self._hub.opened_plugins()
         had = next(
@@ -488,8 +486,9 @@ class Plugins(Bridge):
             refuse("plugins-busy")
         parent, taken = self._own_folder(), [item["name"] for item in self.items]
         # here, not in the job: the record has no lock
-        slug = making.plugin_name(name)
-        sources.drop_dead(self._context.folders.settings, parent / slug)
+        if making.check_name(name, parent, taken) is None:
+            folder = parent / making.plugin_name(name)
+            sources.drop_dead(self._context.folders.settings, folder)
 
         def work() -> Path:
             with contextlib.suppress(OSError):  # `create` says what is wrong with it

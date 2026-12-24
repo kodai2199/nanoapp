@@ -332,6 +332,10 @@ def test_a_new_plugin_takes_nothing_from_a_dead_record(app: App, record: str) ->
     text = f"[[plugin]]\n{record}\npath = '{where}'\n"
     sources.record_path(settings).write_text(text, encoding="utf-8")
     app.start()
+    kept = sources.read(settings)
+    app.made.plugins.create("iv-curve", "pytest")  # refused: nothing is dropped
+    until(lambda: not app.made.plugins.creating, what="refused")
+    assert sources.read(settings) == kept
     install(app, "iv-curve", "Mine")
     row = item(app, "mine")
     assert row["sourceKind"] == "user" and row["author"] and not row["hidden"]

@@ -601,7 +601,7 @@ def test_a_read_after_a_voltmeter_run_asks_and_finds_the_output_off(connect, mod
     meter.set_current_limit(channel, 1e-6)
     meter.set_voltage(channel, 1.0)
     fake.output[channel] = False
-    meter._held.clear()
+    meter._level.clear()
     meter.start_meter(channel, "voltmeter", 10.0)
     meter.end_meter(channel)
     assert meter.measure_voltage(channel) == 0.0 and not fake.output[channel]

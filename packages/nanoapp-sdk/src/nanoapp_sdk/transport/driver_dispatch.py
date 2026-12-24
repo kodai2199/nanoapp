@@ -651,7 +651,9 @@ def _look(kind, link, zero=False):
         with contextlib.suppress(kinds.LimitError):
             link.state[name] = level = kinds.usable_level(value)
             return level
-    if held is not None and not isinstance(held, tuple):
+    if zero and held == kind.zero and "zero" in kind.at_end:
+        kind._zero_at_once(link)  # it was there once: no proof that it is there now
+    elif held is not None and not isinstance(held, tuple):
         return held
     if error is not None:
         raise error

@@ -53,10 +53,10 @@ def break_once(meter, name):
 STEPS = {"max_step": 0.5, "max_voltage": 20.0}
 
 
-def press(meter, channel, target=0.0, kind="DCMeter", **limits):
-    """Zero, or a hand set, as the app presses it, through the driver's worker: look,
-    walk, and safe after a zero. The walk's error (or None) and what ``safe`` says of
-    the channel."""
+def press(meter, channel, target=0.0, kind="DCMeter", stop=False, **limits):
+    """Zero, a hand set, or Stop (and a set to 0), as the app presses it, through the
+    driver's worker: look, walk in steps, and ``safe`` after a Zero only. The walk's error
+    (or None) and what ``safe`` says of the channel."""
     if kind == "SourceMeter":
         limits = {"current_limit": 1e-6, **limits}
     binding = {"name": "m", "channel": channel, "kind": kind, "limits": limits}
@@ -73,12 +73,14 @@ def press(meter, channel, target=0.0, kind="DCMeter", **limits):
 
     failed = None
     try:
-        if call("_look", target == 0.0) != target:
-            call("set_voltage", target)
+        level, step = call("_look", target == 0.0), limits.get("max_step", 1e9)
+        while level != target:
+            level += max(-step, min(step, target - level))
+            call("set_voltage", level)
     except Exception as error:
         failed = str(error)
     said = None
-    if target == 0.0:
+    if target == 0.0 and not stop:
         said = worker._safe(Safe.from_json({"run": 1}))["results"]["m"]
     return failed, said
 
@@ -522,6 +524,93 @@ def test_a_lost_voltmeter_is_off_and_clear_after_one_zero(connect, model):
     assert fake.output[channel] is False
 
 
+@pytest.mark.parametrize("kind", ["DCMeter", "SourceMeter"])
+@pytest.mark.parametrize("stop", [True, False])
+@pytest.mark.parametrize("model", MODELS)
+def test_a_mute_instrument_is_walked_to_zero_once(connect, model, kind, stop):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    assert press(meter, channel, 2.0, kind, **STEPS)[0] is None
+    before = len(fake.writes)
+    real = fake.query
+    mute(fake)
+    failed, _ = press(meter, channel, 0.0, kind, stop, **STEPS)
+    assert "no reply" in failed
+    sent = [t for t in tokens(fake.writes[before:]) if t != "volts"]
+    assert sent[:4] == ["v 1.5", "v 1", "v 0.5", "v 0"]
+    assert set(sent[4:]) <= {"v 0"}, "raised again on the way down"
+    fake.query = real
+    assert press(meter, channel, 0.5, kind, **STEPS) == (None, None)
+    assert fake.level[channel] == 0.5
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_new_limit_forgets_no_level_of_a_mute_instrument(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 2.0, **STEPS)
+    mute(fake)
+    press(meter, channel, **{**STEPS, "max_voltage": 10.0})
+    assert fake.level[channel] == 0.0
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_zero_with_one_lost_write_never_switches_the_output_on(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 8.0, "SourceMeter", **STEPS)
+    fake.preset(channel, on=True, func="CURR", external=2.0)  # the user's 0 A source
+    break_once(meter, "_configure")
+    before = len(fake.writes)
+    press(meter, channel, 0.0, "SourceMeter", **STEPS)
+    assert "on" not in tokens(fake.writes[before:])
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_runs_set_never_switches_a_current_source_on(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, stop=True)
+    fake.preset(channel, on=False, func="CURR")
+    fake.ilevel[channel] = 1e-3
+
+    @experiment(name="Set", columns={"v": "V"})
+    def body(run, meter: DCMeter):
+        meter.set_voltage(2.0)
+
+    testing.start(body, roles={"meter": (meter, channel)}).wait()
+    assert fake.func[channel] == "VOLT"
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_the_app_dying_switches_nothing_on(connect, monkeypatch, model):
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 8.0, **STEPS)
+    fake.preset(channel, on=False, level=8.0)  # at the panel
+    before = len(fake.writes)
+    meter.live[0]._end_of_input()
+    assert "on" not in tokens(fake.writes[before:])
+    assert fake.level[channel] == 0.0
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_zero_that_cannot_read_is_not_taken_for_done(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 2.0, **STEPS)
+    press(meter, channel, stop=True, **STEPS)
+    fake.preset(channel, on=True, level=3.0)  # at the panel
+
+    def unread(channel):
+        raise OSError("no reply")
+
+    meter._read = unread
+    assert "no reply" in press(meter, channel, **STEPS)[0]
+    assert fake.level[channel] == 0.0
+
+
 class Faulty:
     """Fails some of the instrument's lines, and notes each move of a live voltage output."""
 
@@ -529,6 +618,7 @@ class Faulty:
         self.fake, self.channel = fake, channel
         self.fail = lambda kind: ""  # -> "", "before" or "after" the line has arrived
         self.moves = []
+        self.touched = False  # by a hand at the panel, and not read since
         self.query, self.write = fake.query, fake.write
         fake.query, fake.write = self.asked, self.sent
 
@@ -551,18 +641,10 @@ class Faulty:
             raise OSError("write timed out")
 
 
-def link_level(meter):
-    """The level the app's worker holds for the channel; 0 when none."""
-    live = getattr(meter, "live", None)
-    if live is None:
-        return 0.0
-    return live[0]._active.links["m"][1].state.get("voltage", 0.0)
-
-
 def one_action(random, meter, fake, link, channel):
-    """A press, a run or a hand at the panel; what must hold after each."""
+    """A press, a run, a hand at the panel or the app's death; what must hold after each."""
     faults = random.choice(("none", "none", "once", "mute"))
-    left = [random.randrange(12)]
+    left = [random.randrange(25)]
 
     def once(kind):
         left[0] -= 1
@@ -575,9 +657,11 @@ def one_action(random, meter, fake, link, channel):
     }[faults]
     link.moves.clear()
     before = len(fake.writes)
-    action = random.choice(("zero", "set", "run", "panel"))
-    was = (fake.output[channel], fake.func[channel], fake.ilevel[channel])
-    current = was[0] and was[1] == "CURR"
+    action = random.choice(("zero", "stop", "set", "run", "panel", "death"))
+    kind = random.choice(("DCMeter", "SourceMeter"))
+    limits = random.choice((STEPS, {**STEPS, "max_voltage": 10.0}))
+    current = fake.output[channel] and fake.func[channel] == "CURR"
+    was = fake.output[channel]
     if action == "panel":
         link.fail = lambda kind: ""
         func = random.choice(("VOLT", "CURR"))
@@ -586,23 +670,34 @@ def one_action(random, meter, fake, link, channel):
         outside = random.choice((0.0, 2.0))
         on = random.random() < 0.7
         fake.preset(channel, on=on, func=func, level=volts, external=outside)
-    elif action == "run":
-        mode = random.choice(("voltmeter", "ammeter", "as_is", "never"))
+        link.touched = True
+        return
+    if action == "run":
+        mode = random.choice(("voltmeter", "ammeter", "as_is", "never", "sets"))
 
         @experiment(name="Any", columns={"v": "V"})
         def body(run, meter: DCMeter):
-            if mode != "never":
+            if mode == "sets":
+                meter.set_voltage(1.5)
+            elif mode != "never":
                 meter.start_meter(mode, 1e-3)
                 meter.meter_voltage()
 
+        meter.__dict__.pop("live", None)  # a run of its own: the presses' run was ended
         roles = {"meter": (meter, channel)}
         testing.start(body, roles=roles, limits={"meter": STEPS}).wait()
         if current and mode in ("as_is", "never") and not meter._meter:
             assert len(fake.writes) == before, "a run changed what it only reads"
+    elif action == "death":
+        if hasattr(meter, "live"):
+            meter.live[0]._end_of_input()
+        meter.__dict__.pop("live", None)
+        meter.__init__()  # another worker takes the instrument
+        link.fail = lambda kind: ""
+        meter.connect("GPIB0::24::INSTR")
     else:
-        target = 0.0 if action == "zero" else random.choice((0.5, 2.0))
-        held, walked = channel in meter._held, link_level(meter)
-        failed, said = press(meter, channel, target, **STEPS)
+        target = random.choice((0.5, 2.0)) if action == "set" else 0.0
+        failed, said = press(meter, channel, target, kind, action == "stop", **limits)
         flows = fake.output[channel] and fake.func[channel] == "CURR"
         if failed is None and said is None:  # what the app then shows is true
             assert not flows, "a current source is up, and nothing is said"
@@ -611,16 +706,23 @@ def one_action(random, meter, fake, link, channel):
         if target and current and faults == "none":
             assert "sourcing" in failed or "put back" in failed
         if target == 0.0 and faults == "mute":
-            # but a level left by a run whose own zero failed: no walk knows it, and it is said
-            left = link.at() == 0.0 or (failed and held and not walked)
-            assert left, "it obeys, and was left up"
-    if faults != "mute":  # one that never answers may be sent its zero directly
+            assert link.at() == 0.0, "it obeys, and was left up"
+    if action != "set" and action != "run":
+        assert was or not fake.output[channel], "a way down switched it on"
+    if faults != "mute" and not link.touched:
+        # one that never answers may be sent its zero directly, and one a hand has moved
+        # may be walked from what was asked last
         assert max(link.moves, default=0.0) <= 0.5 + 1e-9, "a jump"
+    if faults == "none" and action in ("zero", "stop", "set"):  # it was read
+        link.touched = False
 
 
 @pytest.mark.parametrize("model", MODELS)
-@pytest.mark.parametrize("seed", range(150))
-def test_nothing_jumps_and_nothing_is_said_that_is_not_so(connect, model, seed):
+@pytest.mark.parametrize("seed", range(200))
+def test_nothing_jumps_and_nothing_is_said_that_is_not_so(
+    connect, monkeypatch, model, seed
+):
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
     random = Random(seed)
     meter, fake = connect(model)
     channel = CHANNEL[model]

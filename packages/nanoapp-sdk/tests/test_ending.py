@@ -435,6 +435,16 @@ def test_a_look_that_cannot_read(held, answer):
         assert math.isnan(call(made, "a", "_look")["value"])
 
 
+def test_a_zero_that_cannot_be_read_is_sent_and_not_taken_for_done():
+    made, sim, _asked = meter()
+    call(made, "a", "set_voltage", 0.0)
+    sim.voltages["a"] = 3.0  # at the panel
+    sim.measure_voltage = fails
+    with pytest.raises(OSError):
+        call(made, "a", "_look", True)
+    assert sim.voltages["a"] == 0.0
+
+
 def test_a_look_asks_again_after_one_lost_reply():
     made, sim, _asked = meter()
     call(made, "a", "set_voltage", 1.0)

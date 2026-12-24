@@ -268,7 +268,9 @@ class Plugins(Bridge):
             env = "to-prepare"
         waits = not hidden and self._waits(plugin, path, env)
         why = _why(problem)
-        if env == "to-prepare" and shown is not None and shown.copy:  # its button is gone
+        if (
+            env == "to-prepare" and shown is not None and shown.copy
+        ):  # its button is gone
             why = said(Problem("environment-gone"))
         return {
             "name": plugin.name,

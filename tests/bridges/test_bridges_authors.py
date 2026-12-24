@@ -625,7 +625,9 @@ def test_a_folder_about_to_be_made_takes_nothing_over(
     app.made.plugins.analysing = lambda name: False
     assert told(app, door, *args) == "done"
     shown = copies.shown(home)
-    assert shown is None or not (shown.copy and (shown.copy.folder / "iv_curve.py").exists())
+    assert shown is None or not (
+        shown.copy and (shown.copy.folder / "iv_curve.py").exists()
+    )
 
 
 def test_a_loaded_plugin_whose_environment_went_says_to_reopen(app: App) -> None:
@@ -641,11 +643,15 @@ def test_a_loaded_plugin_whose_environment_went_says_to_reopen(app: App) -> None
     row = next(i for i in app.made.plugins.items if i["name"] == "mine")
     assert row["why"]["code"] == "environment-gone" and not row["again"]
     with pytest.raises(environments.EnvironmentProblem, match="not prepared"):
-        environments.ensure("mine", Path(app.made.experiments.offer(offer["ref"]).folder))
+        environments.ensure(
+            "mine", Path(app.made.experiments.offer(offer["ref"]).folder)
+        )
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege there")
-def test_a_loaded_plugin_nothing_leads_to_is_forgotten(app: App, tmp_path: Path) -> None:
+def test_a_loaded_plugin_nothing_leads_to_is_forgotten(
+    app: App, tmp_path: Path
+) -> None:
     (tmp_path / "work" / "w").mkdir(parents=True)
     real = created("iv-curve", "far", tmp_path / "work" / "w")
     app.plugins.mkdir(parents=True, exist_ok=True)

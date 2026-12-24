@@ -5,6 +5,7 @@ meters and a fake clock; no real sleeping."""
 
 from __future__ import annotations
 
+import pytest
 import threading
 import time
 from nanoapp_core.live.views import NotSafe
@@ -24,6 +25,7 @@ from core_support.lend import connected, refused
 from core_support.live import WAIT
 from nanoapp_core.live.walk import Walks
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.wire import RemoteError
 from nanoapp_core.errors import Refused
 
 
@@ -892,3 +894,40 @@ def test_a_zero_of_an_instrument_lost_behind_a_busy_connection_ends_at_once(
         free.set()
         if holder is not None:
             holder.join(WAIT)
+
+
+@pytest.mark.parametrize("busy", [False, True])
+def test_a_stop_dropped_by_a_refused_re_bind_is_said(
+    make_rig, tmp_path, monkeypatch, busy
+):
+    rig = instruments_on_m1(
+        make_rig, tmp_path, project(gate=("m1:a", FULL), drain=("m1:b", FULL))
+    )
+    rig.live.walks.set("gate", "3")
+    finished(rig)
+    rig.waits.hold(rig.waits.steps + 1)
+    rig.live.walks.stop("gate")
+    rig.waits.wait_for_steps(rig.waits.steps + 1)
+    instruments, begins = rig.live.instruments, []
+    real = instruments.request
+
+    def request(name, method, /, **kwargs):
+        if method == "run.begin":
+            begins.append(1)
+            if busy and len(begins) == 1:
+                raise RemoteError("Busy", "one moment")  # tried again, and taken
+            if not busy:
+                raise RuntimeError("begin boom")
+        return real(name, method, **kwargs)
+
+    monkeypatch.setattr(instruments, "request", request)
+    rig.live.channels.set_limit("drain", "max_voltage", "4")  # a new run is needed
+    rig.waits.release()
+    rig.wait_until(
+        lambda v: (
+            rig.role("gate").walk is None
+            and any(p.facts.get("role") == "m1:a" for p in v.problems)
+        ),
+        what="the dropped Stop to be said",
+    )
+    assert rig.role("gate").output > 0.0

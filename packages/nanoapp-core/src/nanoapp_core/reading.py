@@ -637,6 +637,10 @@ class Reader:
                     _outcomes.pop(plugin.newest, None)
                 plugin.read, plugin.again, plugin.due = look, False, 0
                 plugin.busy = "reading"
+                found = copying.shown(home)
+                if found and found.copy and not plugin.driver:  # nothing starts now
+                    reading = Problem("plugin-reading", {"plugin": home.name})
+                    copying.show(home, Shown(found.copy, reading))
                 plugin.thread = threading.Thread(
                     target=self._run, args=(home, plugin), name=f"read-{home.name}"
                 )

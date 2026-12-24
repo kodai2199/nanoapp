@@ -111,9 +111,11 @@ class Watched:
         return list(self.homes)
 
     def until(self, home: Path, *states: str) -> copies.Shown:
-        while self.reader.state(home) not in states:
+        while True:
+            shown = copies.shown(home)  # first: a reading may begin after the state
+            if self.reader.state(home) in states:
+                return shown
             self.changes.get(timeout=WAIT)
-        return copies.shown(home)
 
     def looked(self, times: int = 4) -> None:
         with self.ticks:
@@ -156,6 +158,28 @@ def test_only_uv_lock_is_written_at_home(app, home):
     assert read(app, home, **HOW).problem is None
     after = {name: (home / name).read_bytes() for name in files_of(home)}
     assert after.pop("uv.lock") and after == before
+
+
+def test_a_save_being_read_says_so(watched, home, monkeypatch):
+    seen = watched(home)
+    good = seen.until(home, "ready")
+    begun, go, real = threading.Event(), threading.Event(), reading._describe
+
+    def held(*args):
+        begun.set()
+        assert go.wait(WAIT)
+        return real(*args)
+
+    monkeypatch.setattr(reading, "_describe", held)
+    write(home, {"exp.py": ADDED})
+    assert begun.wait(WAIT)
+    now = copies.shown(home)
+    assert (now.copy, now.problem.code) == (good.copy, "plugin-reading")
+    assert seen.reader.state(home) == "reading"
+    go.set()
+    while copies.shown(home).copy == good.copy:
+        seen.changes.get(timeout=WAIT)
+    assert parameters(copies.shown(home)) == ["start", "stop"]
 
 
 def test_new_parameter_without_uv(watched, home, monkeypatch):
@@ -293,7 +317,8 @@ def test_save_during_a_reading_is_read_next(watched, home, tmp_path):
     while True:
         seen.changes.get(timeout=WAIT)
         shown = copies.shown(home)
-        if shown and shown.copy and parameters(shown) == ["start", "stop"]:
+        good = shown and shown.copy and shown.problem is None
+        if good and parameters(shown) == ["start", "stop"]:
             return
 
 

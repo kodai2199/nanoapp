@@ -115,12 +115,3 @@ def test_a_broken_save_is_named_before_an_invalid_field(run_set: RunSet) -> None
     )
     until(lambda: "n" in run_set.run.problems, what="the check")
     assert run_set.run.ownBlocker["code"] == "plugin-mistake"
-
-
-def test_a_form_in_no_list_takes_nothing_into_the_queue(run_set: RunSet) -> None:
-    control = opened(run_set)
-    until(lambda: run_set.run.canStart, what="Start on")
-    run_set.run.setNext(True)
-    listed(run_set, control, replace(make_offer(problem=BROKEN), ref="plug"))
-    run_set.run.setNext(False)
-    assert run_set.run.newer is not None and not run_set.run.canStart

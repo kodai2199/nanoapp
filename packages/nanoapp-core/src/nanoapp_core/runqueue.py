@@ -214,8 +214,8 @@ class RunQueue:
         """Line a request up at the end. RunRefused (with `problems`, or the
         blocker `unknown-experiment`) when it could not run on whatever instruments; what the
         instruments lack does not refuse."""
-        self._accept(request)
         request = self._stamped(request)
+        self._accept(request)
         request = replace(request, confirmation=self._confirm(request))
         last = self._control.view().request
         item = self._ask(QAdd(request.experiment, request))

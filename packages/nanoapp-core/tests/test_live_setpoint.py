@@ -17,7 +17,7 @@ ROLE = "cryo:sample"
 COLD = {"max_temperature": 400.0, "max_rate": 600.0}  # 10 K a step, one a second
 
 
-class Bench:
+class Cryo:
     def __init__(self, rig, monkeypatch):
         self.rig, self.live, self.walks = rig, rig.live, rig.live.walks
         self.agent = self.walks.agents["cryo"]
@@ -65,7 +65,7 @@ class Bench:
 
 
 @pytest.fixture
-def bench(make_rig, monkeypatch):
+def cryo(make_rig, monkeypatch):
     cryostat = instrument_files.Instrument(
         "cryo", "sim-cryostat", "CRYO::100000", {}, {}, check_every=0.0
     )
@@ -73,20 +73,20 @@ def bench(make_rig, monkeypatch):
         instruments=[cryostat], roles=project(controller=(ROLE, COLD)), simulated=True
     ).open()
     rig.connected("cryo")
-    bench = Bench(rig, monkeypatch)
-    until(lambda: bench.agent.bindings, "the instruments run")
-    bench.set(350)
-    return bench
+    cryo = Cryo(rig, monkeypatch)
+    until(lambda: cryo.agent.bindings, "the instruments run")
+    cryo.set(350)
+    return cryo
 
 
-def limit(bench, monkeypatch):
-    bench.new_run(
-        lambda: bench.live.channels.set_limit("controller", "max_temperature", "390")
+def limit(cryo, monkeypatch):
+    cryo.new_run(
+        lambda: cryo.live.channels.set_limit("controller", "max_temperature", "390")
     )
 
 
-def busy(bench, monkeypatch):
-    instruments = bench.live.connections.instruments
+def busy(cryo, monkeypatch):
+    instruments = cryo.live.connections.instruments
     ask, refusals = instruments.ask, []
 
     def refusing(name, message, *args, **kwargs):
@@ -96,47 +96,47 @@ def busy(bench, monkeypatch):
         return ask(name, message, *args, **kwargs)
 
     monkeypatch.setattr(instruments, "ask", refusing)
-    limit(bench, monkeypatch)
+    limit(cryo, monkeypatch)
     assert refusals
 
 
-def pause(bench, monkeypatch):
-    assert bench.live.loans.pause_live().wait(10)
-    bench.new_run(bench.live.loans.resume_live)
+def pause(cryo, monkeypatch):
+    assert cryo.live.loans.pause_live().wait(10)
+    cryo.new_run(cryo.live.loans.resume_live)
 
 
-def failed_set(bench, monkeypatch):
-    bench.fail = "set_temperature"
-    assert bench.set(340) == []
-    bench.fail = None
+def failed_set(cryo, monkeypatch):
+    cryo.fail = "set_temperature"
+    assert cryo.set(340) == []
+    cryo.fail = None
 
 
-def failed_set_and_pause(bench, monkeypatch):
-    failed_set(bench, monkeypatch)
-    pause(bench, monkeypatch)
+def failed_set_and_pause(cryo, monkeypatch):
+    failed_set(cryo, monkeypatch)
+    pause(cryo, monkeypatch)
 
 
-def closed_page(bench, monkeypatch):
-    bench.live.channels.unbind_scope("")
-    until(lambda: bench.rig.waits.tick() or bench.agent.run_id is None, "the run's end")
-    bench.new_run(lambda: bind_roles(bench.live, {"controller": ROLE}))
+def closed_page(cryo, monkeypatch):
+    cryo.live.channels.unbind_scope("")
+    until(lambda: cryo.rig.waits.tick() or cryo.agent.run_id is None, "the run's end")
+    cryo.new_run(lambda: bind_roles(cryo.live, {"controller": ROLE}))
 
 
-def moved_by_a_run_never_heard_of_again(bench, monkeypatch):
-    bench.set(340)
-    bench.outside(350.0)
-    bench.borrow(
+def moved_by_a_run_never_heard_of_again(cryo, monkeypatch):
+    cryo.set(340)
+    cryo.outside(350.0)
+    cryo.borrow(
         ROLE,
         "gate",
         "TemperatureController",
-        lambda loan: bench.live.loans.reclaim("the run did not end"),
+        lambda loan: cryo.live.loans.reclaim("the run did not end"),
     )
 
 
-def moved_by_a_run_not_known_safe(bench, monkeypatch):
-    bench.set(340)
-    bench.outside(350.0)
-    bench.borrow(
+def moved_by_a_run_not_known_safe(cryo, monkeypatch):
+    cryo.set(340)
+    cryo.outside(350.0)
+    cryo.borrow(
         ROLE,
         "gate",
         "TemperatureController",
@@ -144,16 +144,16 @@ def moved_by_a_run_not_known_safe(bench, monkeypatch):
     )
 
 
-def moved_by_raw_commands(bench, monkeypatch):
-    bench.set(340)
-    bench.outside(350.0)
-    bench.borrow("cryo", "raw", "Raw", lambda loan: loan.give_back(None))
+def moved_by_raw_commands(cryo, monkeypatch):
+    cryo.set(340)
+    cryo.outside(350.0)
+    cryo.borrow("cryo", "raw", "Raw", lambda loan: loan.give_back(None))
 
 
-def moved_with_the_page_closed(bench, monkeypatch):
-    bench.set(340)
-    bench.outside(350.0)
-    closed_page(bench, monkeypatch)
+def moved_with_the_page_closed(cryo, monkeypatch):
+    cryo.set(340)
+    cryo.outside(350.0)
+    closed_page(cryo, monkeypatch)
 
 
 EVENTS = [
@@ -178,14 +178,14 @@ def judge(sent, start, target):
 
 
 @pytest.mark.parametrize("event", EVENTS, ids=lambda event: event.__name__)
-def test_a_hand_set_starts_from_the_controllers_set_point(bench, monkeypatch, event):
-    event(bench, monkeypatch)
-    judge(bench.set(325), 350.0, 325.0)
+def test_a_hand_set_starts_from_the_controllers_set_point(cryo, monkeypatch, event):
+    event(cryo, monkeypatch)
+    judge(cryo.set(325), 350.0, 325.0)
 
 
-def test_a_run_that_only_reads_leaves_the_set_point_alone(bench, control):
-    bundle = control(bench.rig)
-    bench.new_run(
+def test_a_run_that_only_reads_leaves_the_set_point_alone(cryo, control):
+    bundle = control(cryo.rig)
+    cryo.new_run(
         lambda: (
             bundle.rc.start(
                 Request(
@@ -195,47 +195,47 @@ def test_a_run_that_only_reads_leaves_the_set_point_alone(bench, control):
             bundle.rc.wait(40),
         )
     )
-    assert bench.rig.role("controller").output == 350.0
-    judge(bench.set(325), 350.0, 325.0)
+    assert cryo.rig.role("controller").output == 350.0
+    judge(cryo.set(325), 350.0, 325.0)
 
 
-def test_a_controller_connected_again_is_asked(bench):
+def test_a_controller_connected_again_is_asked(cryo):
     """It started again, at 300 K."""
-    connections = bench.live.connections
+    connections = cryo.live.connections
     connections.disconnect("cryo")
-    until(lambda: bench.agent.ops == 0, "disconnected")
-    bench.new_run(lambda: connections.connect("cryo"))
-    judge(bench.set(285), 300.0, 285.0)
+    until(lambda: cryo.agent.ops == 0, "disconnected")
+    cryo.new_run(lambda: connections.connect("cryo"))
+    judge(cryo.set(285), 300.0, 285.0)
 
 
-def test_a_set_point_that_cannot_be_read_sends_nothing(bench, monkeypatch):
-    pause(bench, monkeypatch)
-    bench.fail = "_look"
-    assert bench.set(325) == []
-    assert [p.code for p in bench.rig.view().problems] == ["set-failed"]
+def test_a_set_point_that_cannot_be_read_sends_nothing(cryo, monkeypatch):
+    pause(cryo, monkeypatch)
+    cryo.fail = "_look"
+    assert cryo.set(325) == []
+    assert [p.code for p in cryo.rig.view().problems] == ["set-failed"]
 
 
 @pytest.mark.parametrize("known", ["set_before", "read"])
-def test_a_set_point_equal_to_the_answer_is_sent(bench, monkeypatch, known):
+def test_a_set_point_equal_to_the_answer_is_sent(cryo, monkeypatch, known):
     """With the loop off the answer is the measured temperature: the set turns it on."""
     if known == "read":
-        moved_with_the_page_closed(bench, monkeypatch)
-    assert bench.set(350) == [350.0]
+        moved_with_the_page_closed(cryo, monkeypatch)
+    assert cryo.set(350) == [350.0]
 
 
-def test_stop_leaves_the_set_point_where_the_walk_was(bench, monkeypatch):
+def test_stop_leaves_the_set_point_where_the_walk_was(cryo, monkeypatch):
     """0 K is no safe state: a Stop that walked there would cool the cryostat."""
-    noting = bench.walks.call
+    noting = cryo.walks.call
 
     def pressing(a, role, method, *args):
         value = noting(a, role, method, *args)
-        if method == "set_temperature" and len(bench.sent) == 2:
-            bench.walks.stop("controller")
+        if method == "set_temperature" and len(cryo.sent) == 2:
+            cryo.walks.stop("controller")
         return value
 
-    monkeypatch.setattr(bench.walks, "call", pressing)
-    assert bench.set(300) == [340.0, 330.0]
-    assert bench.rig.role("controller").output == 330.0
-    bench.sent.clear()
-    bench.walks.stop("controller")  # nothing walks: nothing is done
-    assert not bench.walks.walking("controller") and bench.sent == []
+    monkeypatch.setattr(cryo.walks, "call", pressing)
+    assert cryo.set(300) == [340.0, 330.0]
+    assert cryo.rig.role("controller").output == 330.0
+    cryo.sent.clear()
+    cryo.walks.stop("controller")  # nothing walks: nothing is done
+    assert not cryo.walks.walking("controller") and cryo.sent == []

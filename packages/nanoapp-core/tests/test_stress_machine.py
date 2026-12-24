@@ -25,7 +25,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from nanoapp_core import instrument_files, environments
+from nanoapp_core import instrument_files, environments, plugins
 from nanoapp_core import runner as runner_module
 from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import Loan
@@ -155,6 +155,7 @@ class FakeLive:
         self._lock = threading.Lock()
         self.out: list[int] = []  # loans not yet taken back
         self.channels = FakeChannels()
+        self.connections = SimpleNamespace(plugins=plugins.find([PLUGINS]))
         self.loans = self  # run control reaches `lend` and `reclaim` through the part
         self.lent = 0
         self.taken = 0

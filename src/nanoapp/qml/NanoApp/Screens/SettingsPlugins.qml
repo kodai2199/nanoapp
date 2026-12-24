@@ -41,6 +41,10 @@ ColumnLayout {
         newDialog.open()
     }
 
+    function holdsFocus(item: var): bool {
+        return Tree.holds(item, root.Window.activeFocusItem)
+    }
+
     // The row asked about is held from the question on: the list may be made anew under it.
     function askRemove(path: string): void {
         root.heldIndex = Plugins.items.findIndex(p => p.path === path)
@@ -274,7 +278,7 @@ ColumnLayout {
             model: Plugins.items
 
             onItemRemoved: (index, item) => {
-                if (!Tree.holds(item, root.Window.activeFocusItem))
+                if (!root.holdsFocus(item))
                     return
                 root.heldPath = (item as AppPluginRow).path
                 root.heldIndex = index
@@ -358,7 +362,7 @@ ColumnLayout {
         // after the dialog gave the focus back to what opened it, if that is still there
         onClosed: {
             const row = repeater.itemAt(root.heldIndex)
-            if (row === null || !Tree.holds(row, root.Window.activeFocusItem))
+            if (row === null || !root.holdsFocus(row))
                 root.restorePlace()
             // a refusal said at the top of the page is brought into sight
             if (pluginsMessage.visible)

@@ -141,9 +141,7 @@ TABLE = {
     ("set_voltage 0.5", "metered"): dict.fromkeys(INSTRUMENT, METER),
     ("set_voltage 0", "metered"): dict.fromkeys(INSTRUMENT, METER),
     **{(call, k): UNSEEN[call] for call in UNSEEN for k in ("never", "put back")},
-    **{
-        ("set_current_limit", k): CONFIGURE for k in ("never", "put back", "source")
-    },
+    **{("set_current_limit", k): CONFIGURE for k in ("never", "put back", "source")},
     ("set_current_limit", "metered"): dict.fromkeys(INSTRUMENT, METER),
     **{("start_meter", k): VOLTMETER for k in ("never", "put back")},
     ("start_meter", "metered"): dict.fromkeys(INSTRUMENT, ONCE),

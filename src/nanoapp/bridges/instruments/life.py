@@ -247,7 +247,7 @@ class Life:
         work = open_work(
             self._context, key, gen, self._ports.notify, changing, self._authors
         )
-        self._ports.show(opening=True)
+        self._ports.show(opening=True, openingProgress={})
         self._start(task, work)
 
     def _start_zero(self, live: Any) -> None:

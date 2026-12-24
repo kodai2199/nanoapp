@@ -28,6 +28,7 @@ def _worded(facts: dict[str, Any], change: Callable[[], None]) -> dict[str, Any]
     facts = {name: value for name, value in facts.items() if name != "refresh"}
     return {**facts, "refresh": True} if isinstance(change, Reopen) else facts
 
+
 class RunLeave:
     """Owns the way out asked (`_kept`: what to do once nothing is busy, and whether it quits),
     the abandon under way and when the stop began, and the timer that offers "Leave anyway". It
@@ -119,7 +120,10 @@ class RunLeave:
             return bool(self._instruments().request(change, hold))
         self._kept = (change, hold)
         self._publish(
-            leaveFacts=_worded(facts, change), leaving="asking", leaveCanForce=False, leaveReason={}
+            leaveFacts=_worded(facts, change),
+            leaving="asking",
+            leaveCanForce=False,
+            leaveReason={},
         )
         return True
 

@@ -80,6 +80,14 @@ ColumnLayout {
         text: qsTr("Opening the instruments…")
         Layout.fillWidth: true
     }
+    AppLabel {
+        objectName: "openingPreparing"
+        visible: Instruments.opening && Instruments.openingProgress.step !== undefined
+        text: ExperimentWords.preparing(Instruments.openingProgress, qsTr("Preparing…"), "")
+        role: "detail"
+        wrap: true
+        Layout.fillWidth: true
+    }
 
     AppEmptyState {
         id: noDriverState

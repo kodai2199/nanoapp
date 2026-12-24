@@ -176,3 +176,13 @@ def test_an_sdk_too_old_gives_its_lines_to_copy_by_key(
     QGuiApplication.clipboard().clear()
     screen.key(Qt.Key.Key_C)
     assert QGuiApplication.clipboard().text() == lines
+
+
+def test_the_opening_says_what_is_prepared(instruments_screen: Make) -> None:
+    screen = ready(instruments_screen)
+    screen.instruments.assign(opening=True, openingProgress={"step": "resolving"})
+    screen.shown.settle()
+    line = screen.find("openingPreparing")
+    assert line.property("visible") and line.property("text").startswith("Preparing…")
+    screen.instruments.assign(opening=False)
+    assert not line.property("visible")

@@ -438,7 +438,9 @@ def test_every_door_to_zero_works_under_a_limit_lowered_below_the_output(
     still(live)
     assert len(filemeter.voltages(folder)) == before
     why = live.channels._lost_why["m:a"]
-    assert why == Problem("beyond-bound", {"value": 5.0, "max": 2.0, "unit": "V"})
+    assert why == Problem(
+        "beyond-bound", {"value": 5.0, "max": 2.0, "way": "zero", "unit": "V"}
+    )
     if then == "set":
         live.walks.set("m:a", "0")
     elif then == "stop":

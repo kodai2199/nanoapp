@@ -637,6 +637,7 @@ class Channels(Part):
                 for role, target in self.bound().items():
                     own = item.channel_limits.get(target.channel, {})
                     if target.instrument == instrument and limit not in own:
+                        self._loans.check_lent_role(role)
                         self._walks.check_still(role)
                         self._refuse_below(role, limit, value, channel=target.channel)
             self._connections.set_limit(instrument, channel, limit, value)

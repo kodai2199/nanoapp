@@ -681,6 +681,8 @@ class Walks(Part):
                 except LimitError as error:  # nothing sent: level unknown
                     if isinstance(error, BeyondBound):
                         facts = {"value": float(value), "max": limits[kind.bound]}
+                        if kind.zeroable:  # else Zero is no way out: it has none
+                            facts["way"] = "zero"
                         error.problem = Problem(
                             "beyond-bound", {**facts, "unit": kind.setting[1]}
                         )

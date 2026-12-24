@@ -1145,9 +1145,6 @@ def zero_kind_view() -> InstrumentsView:
     )
 
 
-# Every state of the instruments screen, by name. The pictures, the focus and the language tests
-# all go through this list, so a state added here is drawn and tested everywhere, and
-# `tests/core/test_instruments_fake.py` holds each to what the core can say.
 def diode_view() -> InstrumentsView:
     """The source meter's diode channel, limited as the guide's first experiment says."""
     meter = instrument(
@@ -1169,6 +1166,9 @@ def diode_view() -> InstrumentsView:
     return view(instruments=(meter,), roles=(smu,))
 
 
+# Every state of the instruments screen, by name. The pictures, the focus and the language tests
+# all go through this list, so a state added here is drawn and tested everywhere, and
+# `tests/core/test_instruments_fake.py` holds each to what the core can say.
 STATES: dict[str, Callable[[], InstrumentsView]] = {
     "diode": diode_view,
     "ready": view,

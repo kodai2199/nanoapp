@@ -622,6 +622,8 @@ def _look(kind, link):
     link.state.clear()  # the current limit is sent again
     if held is not None:
         link.state[name] = held
+    if link.has("_finish_meter"):  # a driver undoes what it could not, then is read
+        link.send("_finish_meter", kind.walker(link))
     kind._first_touch(link)  # refused: nothing is sent and nothing changes
     for _ in range(2):  # one lost reply is no reason to believe the level held
         try:

@@ -76,6 +76,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._meter = {}  # channel -> (mode, whether the run switched the output on)
         self._restored = set()  # channels a meter was put back on: nothing left to undo
         self._volts = set()  # channels seen not sourcing current, since a meter's end
+        self._unfinished = set()  # channels whose putting back raised, or was stopped
         self._walkers = {}  # channel -> the walk the DC meter kind gave: the channel's steps
 
     def identify(self):
@@ -108,6 +109,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._limit.pop(channel, None)  # refused below, an older one no longer counts
         self._volts.discard(channel)
         self._model.check_limit(amps)
+        self._finish_meter(channel)
         if channel in self._meter:
             raise RuntimeError(
                 f"channel {channel} is a meter in this run: a channel is a source or a meter"
@@ -138,6 +140,12 @@ class Keithley(kinds.SourceMeter, DCMeter):
     # --8<-- [end:check_level]
 
     def set_voltage(self, channel, volts):
+        if self._finish_meter(channel) and volts != 0.0:
+            # the output has just moved: a level worked out before it could be a jump
+            raise RuntimeError(
+                f"channel {channel}'s meter has only now been put back: "
+                "nothing was set; set it again"
+            )
         if channel in self._meter:  # a LimitError: refused with nothing sent
             raise LimitError(
                 f"channel {channel} is a meter in this run: a channel is a source or a meter"
@@ -201,6 +209,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
         """Voltmeter (0 A, ``limit`` volts), ammeter (0 V, ``limit`` amperes) or as it is."""
         if mode not in MODES:
             raise ValueError(f'mode {mode!r} is not "voltmeter", "ammeter" or "as_is"')
+        self._finish_meter(channel)
         if channel in self._held or channel in self._meter:
             raise RuntimeError(
                 f"channel {channel} is already a source or a meter in this run: "
@@ -257,6 +266,25 @@ class Keithley(kinds.SourceMeter, DCMeter):
         """Put the channel back as found: switched on by the run, 0 and off; found on, 0 V."""
         self._on.pop(channel, None)  # it may be switched off here
         self._volts.discard(channel)
+        self._unfinished.add(channel)  # until it returns: Stop raises mid-walk too
+        try:
+            self._put_back(channel)
+        except LimitError:  # refused with nothing sent: nothing is half done
+            self._unfinished.discard(channel)
+            raise
+        self._unfinished.discard(channel)
+
+    def _finish_meter(self, channel, walk=None):
+        """Finish a putting back that raised, before anything else moves the channel
+        (the app's worker calls it before it reads a level). True: it did."""
+        if channel not in self._unfinished:
+            return False
+        if walk is not None:
+            self._walkers[channel] = walk
+        self.end_meter(channel)
+        return True
+
+    def _put_back(self, channel):
         if channel not in self._meter:
             if channel in self._restored:
                 return  # what the user has there now is theirs

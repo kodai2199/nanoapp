@@ -45,12 +45,13 @@ def break_once(meter, name):
     setattr(meter, name, broken)
 
 
-def press_zero(meter, channel):
-    """Zero as the app presses it, through the driver's worker: look, walk, safe. The
-    walk's error (or None) and what ``safe`` says of the channel."""
+def press(meter, channel, target=0.0, **limits):
+    """Zero, or a hand set, as the app presses it, through the driver's worker: look,
+    walk, and safe after a zero. The walk's error (or None) and what ``safe`` says of
+    the channel."""
     worker = _DriverWorker("x:y", lambda: meter, io.BytesIO(), io.BytesIO())
     worker._connected = True
-    binding = {"name": "m", "channel": channel, "kind": "DCMeter", "limits": {}}
+    binding = {"name": "m", "channel": channel, "kind": "DCMeter", "limits": limits}
     worker._begin(RunBegin.from_json({"run": 1, "bindings": [binding]}))
 
     def call(method, *args):
@@ -59,21 +60,27 @@ def press_zero(meter, channel):
 
     failed = None
     try:
-        if call("_look") != 0.0:
-            call("set_voltage", 0.0)
+        if call("_look") != target:
+            call("set_voltage", target)
     except Exception as error:
         failed = str(error)
-    said = worker._safe(Safe.from_json({"run": 1}))["results"]["m"]
+    said = None
+    if target == 0.0:
+        said = worker._safe(Safe.from_json({"run": 1}))["results"]["m"]
     worker._end(RunEnd.from_json({"run": 1}))
     return failed, said
 
 
 def known(meter, channel, knowledge):
     """Bring the worker to what it knows of the channel."""
-    if knowledge in ("metered", "put back"):
+    if knowledge in ("metered", "put back", "failed"):
         meter.start_meter(channel, "voltmeter", 5.0)
     if knowledge == "put back":
         meter.end_meter(channel)
+    if knowledge == "failed":
+        break_once(meter, "_output_off")
+        with pytest.raises(OSError):
+            meter.end_meter(channel)
     if knowledge == "source":
         meter.set_current_limit(channel, 1e-3)
         meter.set_voltage(channel, 1.0)
@@ -110,7 +117,9 @@ VOLTMETER = {
     "current": NOT_OFF,
     "voltage": NOT_OFF,
 }
-# (call, knowledge) -> per instrument state: the writes, or the words of the refusal
+AGAIN = "has only now been put back"
+# (call, knowledge) -> per instrument state: the writes, the words of a refusal with
+# nothing sent, or (writes, words) for one that sends and then refuses
 TABLE = {
     ("end_meter", "never"): {
         "off": [],
@@ -139,6 +148,12 @@ TABLE = {
     **{("start_meter", k): VOLTMETER for k in ("never", "put back")},
     ("start_meter", "metered"): dict.fromkeys(INSTRUMENT, ONCE),
     ("start_meter", "source"): dict.fromkeys(INSTRUMENT, ONCE),
+    # putting back failed: every call finishes it first
+    ("end_meter", "failed"): dict.fromkeys(INSTRUMENT, METERED),
+    ("set_voltage 0", "failed"): dict.fromkeys(INSTRUMENT, [*METERED, "v 0"]),
+    ("set_voltage 0.5", "failed"): dict.fromkeys(INSTRUMENT, (METERED, AGAIN)),
+    ("set_current_limit", "failed"): dict.fromkeys(INSTRUMENT, [*METERED, "volts"]),
+    ("start_meter", "failed"): dict.fromkeys(INSTRUMENT, [*METERED, "amps", "on"]),
 }
 CALLS = {
     "end_meter": lambda meter, channel: meter.end_meter(channel),
@@ -165,13 +180,17 @@ def test_what_is_sent_and_said(connect, model, call, knowledge, state, said):
     fake.preset(channel, on=on, func=func)
     fake.ilevel[channel] = amps
     before = len(fake.writes)
+    words = None
     if isinstance(said, str):
-        with pytest.raises(Exception, match=said):
+        said, words = [], said
+    elif isinstance(said, tuple):
+        said, words = said
+    if words:
+        with pytest.raises(Exception, match=words):
             CALLS[call](meter, channel)
-        assert fake.writes[before:] == []
     else:
         CALLS[call](meter, channel)
-        assert tokens(fake.writes[before:]) == said
+    assert tokens(fake.writes[before:]) == said
 
 
 @pytest.mark.parametrize("model", MODELS)
@@ -197,12 +216,12 @@ def test_zero_says_why_it_cannot_take_a_current_off(connect, model):
     channel = CHANNEL[model]
     fake.preset(channel, on=True, func="CURR", external=2.0)
     fake.ilevel[channel] = 1e-3
-    failed, said = press_zero(meter, channel)
+    failed, said = press(meter, channel)
     assert "switch it off at the instrument" in failed
     assert "switch it off at the instrument" in said
     assert fake.output[channel] is True and fake.writes == []
     fake.preset(channel, on=False)  # as the user does, at the instrument
-    assert press_zero(meter, channel) == (None, None)
+    assert press(meter, channel) == (None, None)
 
 
 @pytest.mark.parametrize("model", MODELS)
@@ -217,3 +236,56 @@ def test_an_instrument_that_does_not_answer_is_still_sent_zero(connect, model):
     with pytest.raises(OSError):
         meter.set_voltage(channel, 0.5)
     assert fake.level[channel] == 0.0
+
+
+@pytest.mark.parametrize("target", [0.0, 1.0])
+@pytest.mark.parametrize("model", MODELS)
+def test_one_press_finishes_a_put_back_that_failed_and_goes_on(connect, model, target):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False, external=0.35)
+    known(meter, channel, "failed")
+    real = meter._output_off
+
+    def broken(channel):
+        raise OSError("no reply")
+
+    meter._output_off = broken
+    failed, said = press(meter, channel, target)
+    assert "no reply" in failed  # the fault, not "is a meter"
+    assert target or "no reply" in said
+    assert fake.output[channel] is True
+    meter._output_off = real
+    failed, _ = press(meter, channel, target)
+    assert failed is None
+    assert (fake.output[channel], fake.func[channel]) == (target != 0.0, "VOLT")
+    assert not target or fake.level[channel] == target
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_stopped_walk_is_finished_under_the_steps_of_the_press(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=True, level=2.0)
+    meter.start_meter(channel, "ammeter", 1e-3)
+    fake.preset(channel, on=True, level=2.0)
+    break_once(meter, "_programmed")
+    with pytest.raises(OSError):
+        meter.end_meter(channel)
+    before = len(fake.writes)
+    assert press(meter, channel, max_step=0.5, max_voltage=20.0) == (None, None)
+    sent = [t for t in tokens(fake.writes[before:]) if t.startswith("v ")]
+    assert sent[:4] == ["v 1.5", "v 1", "v 0.5", "v 0"]
+    assert fake.level[channel] == 0.0 and fake.output[channel] is True
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_lost_voltmeters_switch_off_that_failed_is_finished_too(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=True, func="CURR")
+    break_once(meter, "_output_off")
+    with pytest.raises(OSError):
+        meter.end_meter(channel)
+    meter.set_voltage(channel, 0.0)
+    assert fake.output[channel] is False

@@ -25,7 +25,8 @@ AppDialog {
     property var checked: ({ ok: false, problems: ({}) })
     // What the last refusal (a said problem) or failure (`{kind: "failure", error}`) said (null: nothing): the words are made of it in the language of the day.
     property var said: null
-    readonly property string error: AnalyseWords.say(root.said)
+    // or why its plugin's newest save cannot be read
+    readonly property string error: AnalyseWords.say(root.said ?? root.checked.problems?.plugin ?? null)
 
     readonly property var columns: root.form.columns ?? []
     readonly property var samples: root.form.samples ?? []
@@ -138,9 +139,8 @@ AppDialog {
     // Defaults of the settings (not of the sample fields, those are what was remembered).
     function defaults(): void {
         const next = Object.assign({}, root.values)
-        const fresh = Analyses.formFor(root.ref, root.runIds)
         for (const field of root.settings)
-            next[field.name] = fresh.values[field.name]
+            next[field.name] = root.form.values[field.name]
         root.values = next
         root.recheck()
     }
@@ -152,7 +152,7 @@ AppDialog {
         if (!root.opened || root.ref === "")
             return
         const kept = root.said
-        const found = Analyses.formFor(root.ref, root.runIds)
+        const found = Analyses.formWords(root.ref, root.runIds)
         root.said = kept
         if (found.ref !== undefined)
             root.form = found
@@ -171,6 +171,10 @@ AppDialog {
 
     Connections {
         target: Analyses
+        function onPluginsChanged() {
+            if (root.opened)
+                root.recheck()
+        }
         function onRefusedProblem(action, problem) {
             if (action === "formFor" || action === "check" || action === "start")
                 root.said = problem

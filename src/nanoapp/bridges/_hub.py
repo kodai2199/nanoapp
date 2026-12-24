@@ -154,6 +154,7 @@ class RunHub:
         self.unavailable = ""  # why there is no control or queue, when the core said
         self._abandoned: Any = None
         self._ending: list[Any] = []  # let go of, but maybe still ending a run
+        self._enders: list[threading.Thread] = []  # closing the controls replaced
         self._live: Any = None
         self._folders: list[Path] = []  # the plugin folders the control was made for
         self._gate = (
@@ -274,6 +275,14 @@ class RunHub:
             before.begin_close()
         except Exception:
             log.exception("The abandoned run control did not close")
+        # its threads and its form's workers go too, off the GUI thread
+        ender = threading.Thread(
+            target=self._end,
+            args=(before, LEAVE_WAIT, before is self._abandoned),
+            name="nanoapp-control-swap",
+        )
+        self._enders = [t for t in self._enders if t.is_alive()] + [ender]
+        ender.start()
         self._build(self._live)
         if self._control is None and not self.unavailable:
             self._announce(None, before)
@@ -512,8 +521,11 @@ class RunHub:
         self._set(None)
         control.begin_close()
         gone = control is self._abandoned
+        enders = self._enders
 
         def finish() -> None:
+            for ender in enders:
+                ender.join()
             RunHub._end(control, LEAVE_WAIT, gone)
 
         return finish
@@ -540,6 +552,8 @@ class RunHub:
         abandoned by force (a few seconds more, bounded by the core). False when it had to be
         abandoned."""
         self._shut = True
+        for ender in self._enders:
+            ender.join()
         control = self._control
         if control is None:
             return True

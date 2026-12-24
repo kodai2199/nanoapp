@@ -11,7 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core import environments, wiring
+from nanoapp_core import copies, environments, wiring
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, sdk_kind_label
 from nanoapp_core.names import plain_text
@@ -31,6 +31,7 @@ from nanoapp.bridges.base import (
     said,
     state,
 )
+from nanoapp.bridges.authors import Authors
 from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import fold, fold_words
@@ -89,6 +90,12 @@ def blocker_said(
     return told
 
 
+def _home(folder: object) -> Path:
+    """The folder the user knows: an author's, never the copy of it."""
+    copy = copies.copy_of(Path(str(folder)))
+    return copy.home if copy is not None else Path(str(folder))
+
+
 def _offer_map(
     offer: Offer, preparing: Mapping[str, float], language: str
 ) -> dict[str, Any]:
@@ -120,7 +127,7 @@ def _offer_map(
         "blocker": blockers[0] if blockers else {},
         "blockers": blockers,
         "problem": said(offer.problem),
-        "file": str(Path(offer.folder) / "pyproject.toml") if offer.problem else "",
+        "file": str(_home(offer.folder) / "pyproject.toml") if offer.problem else "",
         "preparing": building,
         "since": preparing.get(offer.plugin, 0.0) if building else 0.0,
     }
@@ -204,8 +211,11 @@ class Experiments(Bridge):
         shell: Shell,
         instruments: Instruments,
         parent: QObject | None = None,
+        *,
+        authors: Authors | None = None,
     ) -> None:
         super().__init__(context, parent)
+        self._authors = authors
         self._shell = shell
         self._instruments = instruments
         self._hub = instruments.hub
@@ -563,6 +573,11 @@ class Experiments(Bridge):
     def prepare(self, ref: str) -> None:
         """Build the environment of the experiment's plugin, in a job."""
         offer = self._found.get(ref)
+        if offer is not None and self._authors is not None:
+            home = _home(offer.folder)
+            if copies.shown(home) is not None:  # an author's: read it again
+                self._authors.again(str(home))
+                return
         if offer is None or offer.problem:
             raise Refused(Problem("unknown-experiment", {"experiment": ref}))
         plugin, folder = offer.plugin, Path(offer.folder)

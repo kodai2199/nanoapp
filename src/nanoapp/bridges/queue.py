@@ -761,8 +761,15 @@ class Queue(Bridge):
             self._refuse("edit", "internal", detail="a hold point has nothing to edit")
             return
         ref = entry.request.experiment
-        if self._experiments.offer(ref) is None:
+        offer = self._experiments.offer(ref)
+        if offer is None:
             self._refuse("edit", "unknown-experiment", experiment=ref)
+            return
+        # a list behind the folder would fill a form the next read drops, with its values
+        now = self._hub.control.spec(ref)
+        if now != self._experiments.spec(ref):
+            self._experiments.reload()
+            self._refuse("edit", "plugin-reading", plugin=offer.plugin)
             return
         try:
             request = queue.take(entry_id)
@@ -788,7 +795,7 @@ class Queue(Bridge):
         added the window is told `entry-lost`."""
 
         def work() -> Any:
-            entry = queue.add(request)
+            entry = queue.add(request, back=True)
             by = place - (len(queue.view().entries) - 1)
             if by:
                 queue.move(entry.id, by)

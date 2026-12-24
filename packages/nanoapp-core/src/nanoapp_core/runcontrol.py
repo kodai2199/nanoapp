@@ -1765,7 +1765,8 @@ class RunControl:
 
     def _other_driver(self, plugin) -> bool:
         """Whether a plugin with a driver is not the one the instruments were opened with:
-        it would be described by one and run from the other."""
+        it would be described by one and run from the other. A folder that is not copied can
+        also change where it is."""
         opened = next(
             (
                 p
@@ -1782,7 +1783,10 @@ class RunControl:
         )
         if opened is None:  # one that is not copied can come after the opening
             return drives and bool(plugin.code)
-        return drives and resolved(opened.folder) != resolved(plugin.folder)
+        return drives and (
+            resolved(opened.folder) != resolved(plugin.folder)
+            or (not plugin.code and opened.entries != plugin.entries)
+        )
 
     def _check(self, request: Request, running: str | None):
         """`check`'s answer, then the `(plugin, entry)` it was made about."""

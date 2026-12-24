@@ -1854,7 +1854,7 @@ class FakeQueue:
             **{**self._kept(), **more, "entries": tuple(entries)}
         )
 
-    def add(self, request: Request) -> QueueEntry:
+    def add(self, request: Request, *, back: bool = False) -> QueueEntry:
         self._do("add", request)
         if self.gate is not None:
             assert self.gate.wait(30)
@@ -2058,7 +2058,7 @@ class StillQueue:
             return make_queue_view()
         return _stamped(self.scene.queue, self.scene.offers, self._control.spec)
 
-    def add(self, request: Request) -> QueueEntry:
+    def add(self, request: Request, *, back: bool = False) -> QueueEntry:
         self.calls.append(("add", request))
         return entries(float(request.values.get("vds", 0.1)))[0]  # type: ignore[arg-type]
 

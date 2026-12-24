@@ -174,7 +174,6 @@ class RunQueue:
     ) -> None:
         self._control = control
         self._on_change = on_change
-        # by experiment and copy
         self._series_ids: set[str] = set()  # the ids this queue gave, one per series
         self._settling: Problem | None = None  # a step waits for the temperature
         self._wake = threading.Event()  # a Stop, a clear or a close ends that wait now
@@ -208,12 +207,13 @@ class RunQueue:
 
     # adding
 
-    def add(self, request: Request) -> QueueEntry:
-        """Line a request up at the end. RunRefused (with `problems`, or the
-        blocker `unknown-experiment`) when it could not run on whatever instruments; what the
-        instruments lack does not refuse."""
+    def add(self, request: Request, *, back: bool = False) -> QueueEntry:
+        """Line a request up at the end. RunRefused (with `problems`, or a blocker of
+        `_accept`'s) when it could not run on whatever instruments; what the instruments lack
+        does not refuse. `back`: an entry taken back returns, and is held at its turn
+        instead."""
         request = self._stamped(request)
-        self._accept(request)
+        self._accept(request, back)
         request = replace(request, confirmation=self._confirm(request))
         last = self._control.view().request
         item = self._ask(QAdd(request.experiment, request))
@@ -484,9 +484,12 @@ class RunQueue:
         self._series_ids.add(found)
         return found
 
-    def _accept(self, request: Request) -> None:
+    def _accept(self, request: Request, back: bool = False) -> None:
         _, problems, blockers = self._control.check(request)
-        unknown = tuple(b for b in blockers if b.code == "unknown-experiment")
+        never = {"unknown-experiment"}  # no instruments cure these
+        if not back:
+            never |= {"form-outdated", "driver-replaced"}
+        unknown = tuple(b for b in blockers if b.code in never)
         if problems or unknown:
             raise RunRefused(
                 "The run cannot be added: "
@@ -827,7 +830,7 @@ class RunQueue:
             _, problems, blockers = self._control.check(request)
             if any(b.code == "run-active" for b in blockers) and not problems:
                 return "busy"
-            if self._moved_since_added(request):
+            if any(b.code == "form-outdated" for b in blockers):
                 return _refusal((), {"": Problem("entry-changed")})
             if problems or blockers:
                 return _refusal(blockers, problems)
@@ -936,14 +939,6 @@ class RunQueue:
         if request.described is not None:
             return request
         return replace(request, described=self._read(request))
-
-    def _moved_since_added(self, request: Request) -> bool:
-        """A number the run carries would be read under another name, type or unit now."""
-        then = request.described
-        now = self._read(request) if then else None
-        if then is None or now is None:  # gone: the check's blockers say it
-            return False
-        return then.moved(request, now.parameters, now.roles)
 
     def _read(self, request: Request) -> Described | None:
         """The experiment of `request` as its plugin declares it now."""

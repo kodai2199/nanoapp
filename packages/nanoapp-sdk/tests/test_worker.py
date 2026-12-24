@@ -1030,18 +1030,3 @@ def test_a_holder_that_lets_go_in_time_is_waited_for(worker, folder):
 
 def test_a_lock_that_cannot_be_taken_fails_the_connect(worker, folder):
     assert refusal(worker(), folder, folder / "none" / "lock") == "LockFailed"
-
-
-def test_a_worker_waiting_for_the_lock_leaves_when_its_input_ends(worker, folder):
-    lock = folder / "lock"
-    held = lock_file(lock)
-    core = worker()
-    waiting = threading.Thread(
-        target=lambda: pytest.raises(Exception, connect, core, folder, lock)
-    )
-    waiting.start()
-    core.proc.stdin.close()
-    assert core.exit_code() == 0
-    waiting.join(WAIT)
-    unlock(held)
-    assert not (folder / "v.jsonl").exists()  # nothing was ever written by a connect

@@ -9,6 +9,7 @@ import pytest
 from nanoapp_sdk.wire import Connect, Call, RunBegin, RunEnd, Safe
 from nanoapp_sdk import Role, Roles, driver, experiment, kinds, testing
 from nanoapp_sdk.transport import driver_dispatch
+from nanoapp_sdk.transport.supervision import Closing
 from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
 from sdk_support import refused_parameter as refused
 
@@ -464,3 +465,31 @@ def test_the_end_of_input_lets_a_slow_walk_finish_but_not_a_stuck_call(
     assert stuck or sim.voltages["a"] == 0.0
     # it still watches the process leave, by what was set when it began: here, the test's
     assert left.wait(5) and not later
+
+
+def test_a_closed_input_ends_the_wait_for_the_lock(monkeypatch):
+    waiting, seen, raised = threading.Event(), [], []
+
+    def held(path):
+        waiting.set()
+
+    monkeypatch.setattr(driver_dispatch, "lock_file", held)
+
+    class Never:
+        def connect(self, address):
+            seen.append(address)
+
+    made = _DriverWorker("m:Drv", Never, io.BytesIO(), io.BytesIO())
+
+    def connect():
+        try:
+            made._connect(Connect(address="x", lock="somewhere"))
+        except Closing as error:
+            raised.append(error)
+
+    thread = threading.Thread(target=connect, daemon=True)
+    thread.start()
+    assert waiting.wait(5)
+    made._input_closed()
+    thread.join(5)
+    assert raised and seen == []

@@ -76,10 +76,10 @@ def test_closing_and_opening_again_never_finds_itself_in_use(make, tmp_path):
     one = make(m=spec(tmp_path / "m"))
     for _ in range(20):
         connected(one)
-        one.reconnect("m")
-        connected(one)
+        again = one.reconnect("m")
+        assert again.state is State.CONNECTED, again
         one.disconnect("m")
-    for _ in range(3):  # a Refresh of the instruments: closed, then made anew
+    for _ in range(20):  # a Refresh of the instruments: closed, then made anew
         fresh = make(m=spec(tmp_path / "m"))
         connected(fresh)
         fresh.close()
@@ -112,7 +112,7 @@ def test_no_lock_folder_no_connect(make, tmp_path, monkeypatch):
 
 # The app dies while its worker holds an output at 2 V: the worker walks it down.
 
-STEP, DELAY, LEVEL = 0.1, 0.3, 2.0  # down in 6 s, well over the wait for the lock
+STEP, DELAY, LEVEL = 0.1, 0.7, 2.0  # down in 14 s: a slow start is still refused
 
 HOST = """
 import json, sys, time
@@ -128,7 +128,7 @@ one = Instruments(
 one.connect("m")
 bound = {"name": "out", "channel": "a", "kind": "SourceMeter", "limits": limits}
 one.request("m", "run.begin", run="r", bindings=[bound])
-one.request("m", "call", run="r", name="out", method="set_voltage", args=[level], timeout=30)
+one.request("m", "call", run="r", name="out", method="set_voltage", args=[level], timeout=60)
 print(json.dumps(one.pids()), flush=True)
 time.sleep(300)
 """

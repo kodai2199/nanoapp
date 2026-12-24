@@ -90,7 +90,7 @@ usa gli strumenti non si può cambiare nulla.
     **Nome**{.ui} e si preme **Aggiungi**{.ui}. Il nome accetta lettere, cifre, - e _, al massimo 40 caratteri, ed è unico
     sul PC senza distinguere maiuscole e minuscole. Lo stesso indirizzo può essere usato da strumenti di modelli diversi, ma
     non due volte dallo stesso modello.
-    Ne si connette uno solo alla volta: uno strumento elencato con due nomi, o aperto in un altro NanoApp, la seconda volta
+    Se ne connette uno solo alla volta: uno strumento elencato con due nomi, o aperto in un altro NanoApp, la seconda volta
     viene rifiutato. NanoApp non può trattenere altri programmi (LabVIEW, console VISA), un altro PC, un altro account utente
     né una seconda scrittura dello stesso indirizzo (`GPIB0::24` e `GPIB0::24::INSTR`).
 

@@ -16,6 +16,7 @@ from nanoapp_core.problems import Problem
 from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges._hub import RunHub
+from nanoapp.bridges.authors import Authors
 from nanoapp.bridges.base import refuse, said
 from nanoapp.bridges.instruments.jobs import (
     _end_workers,
@@ -90,7 +91,9 @@ class Life:
         problems: Problems,
         ports: Ports,
         parent: QObject,
+        authors: Authors | None = None,
     ) -> None:
+        self._authors = authors
         self._context = context
         self._shell = shell
         self._hub = hub
@@ -162,6 +165,8 @@ class Life:
     def begin_shutdown(self) -> None:
         """The app is quitting: nothing is started from here on."""
         self._shut = True
+        if self._task is not None:
+            self._task.stop.set()
 
     def _desired(self) -> tuple | None:
         """The instruments wanted now: ``(user, project, simulated)``, or None for none."""
@@ -238,8 +243,14 @@ class Life:
         self._gen += 1
         gen = self._gen
         task = _Task("open", key, gen)
-        changing = set(self._hub.changing_names())  # read here, on the GUI thread
-        work = open_work(self._context, key, gen, self._ports.notify, changing)
+        work = open_work(
+            self._context,
+            key,
+            gen,
+            self._ports.notify,
+            self._hub.changing_names,
+            self._authors,
+        )
         self._ports.show(opening=True)
         self._start(task, work)
 

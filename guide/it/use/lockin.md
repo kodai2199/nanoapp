@@ -56,6 +56,8 @@ La seconda scheda ha tre titoli:
 - **Riferimento**: **Uso della frequenza** (**Fisso**, **Asse interno** o **Asse esterno**), poi **Frequenza**
   se è fissa, oppure **Inizio**, **Fine**, **Punti**{.ui} e **Tempo di assestamento** se fa da asse; e **Armonica**. La
   frequenza conta come una sorgente: può essere l’asse di uno sweep. Armonica × frequenza non può superare 102 kHz.
+  Se dal pannello dell’SR830 si passa al riferimento esterno dopo aver impostato una frequenza, il valore
+  lasciato acceso e la colonna della frequenza mostrano ancora quello impostato.
 
 I campi del riferimento ci sono sempre. Senza un lock-in scelto non vengono usati, e **Cosa farà**{.ui} lo dice.
 

@@ -38,8 +38,12 @@ AppRow {
     readonly property alias fileLabel: fileText
     readonly property alias statusLine: statusDot
     readonly property alias actionButton: action
+    // Of a plugin that did not load: the button that reads it again, beside the other ("" none).
+    property string againText
+    readonly property alias againButton: again
 
     signal actionClicked
+    signal againClicked
 
     implicitHeight: Theme.instrumentCardHeight + Theme.space5
     implicitWidth: Theme.cardMinWidth
@@ -145,7 +149,7 @@ AppRow {
         // The way out sits beside the state line when both fit on one line, under it when not: neither is cut.
         GridLayout {
             id: foot
-            readonly property bool sideBySide: !action.visible || statusDot.naturalWidth + action.implicitWidth + columnSpacing <= width
+            readonly property bool sideBySide: !ways.visible || statusDot.naturalWidth + ways.implicitWidth + columnSpacing <= width
             columns: sideBySide ? 2 : 1
             columnSpacing: Theme.space2
             rowSpacing: Theme.space1
@@ -161,17 +165,33 @@ AppRow {
                 Layout.leftMargin: -Theme.stateDotHalo
                 Layout.alignment: Qt.AlignVCenter
             }
-            AppButton {
-                id: action
-                objectName: "experimentAction"
-                visible: root.actionText !== ""
-                text: root.actionText
-                keys: root.actionKeys
-                variant: "quiet"
-                small: true
-                focusPolicy: Qt.NoFocus
+            RowLayout {
+                id: ways
+                visible: root.actionText !== "" || root.againText !== ""
+                spacing: Theme.space1
                 Layout.alignment: foot.sideBySide ? Qt.AlignVCenter : Qt.AlignRight
-                onClicked: root.actionClicked()
+
+                AppButton {
+                    id: again
+                    objectName: "experimentAgain"
+                    visible: root.againText !== ""
+                    text: root.againText
+                    keys: root.selected ? [KeyLabels.enter] : []
+                    small: true
+                    focusPolicy: Qt.NoFocus
+                    onClicked: root.againClicked()
+                }
+                AppButton {
+                    id: action
+                    objectName: "experimentAction"
+                    visible: root.actionText !== ""
+                    text: root.actionText
+                    keys: root.actionKeys
+                    variant: "quiet"
+                    small: true
+                    focusPolicy: Qt.NoFocus
+                    onClicked: root.actionClicked()
+                }
             }
         }
     }

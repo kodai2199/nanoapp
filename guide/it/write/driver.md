@@ -158,7 +158,7 @@ sapere dove si trova il canale, e da lì procede a passi.
 
 L’app connette gli strumenti appena si apre il progetto, quando ancora nessuno ha scelto una tensione. Per questo
 `connect` deve limitarsi ad aprire il collegamento e a chiedere chi c’è: non deve mai accendere un’uscita, resettare
-lo strumento o impostare un livello, operazioni che spettano a `set_voltage`.
+lo strumento o impostare un livello, operazioni che spettano a `set_voltage`. Lì `kinds.LimitError` va sollevato solo prima di inviare qualcosa; ogni altro errore va lasciato passare.
 
 Una classe con metodi `write` e `query` richiamabili è di tipo `kinds.Raw` anche senza derivare da esso:
 

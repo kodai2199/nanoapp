@@ -16,10 +16,13 @@ from nanoapp_core import doctor as core_doctor
 from nanoapp_core import plugins as core_plugins
 from nanoapp_core import sources
 from nanoapp_core import updates as core_updates
-from PySide6.QtCore import QObject, QUrl, Slot
+from nanoapp_sdk.problem import Problem
+from PySide6.QtCore import QObject, Qt, QUrl, Slot
 from PySide6.QtGui import QDesktopServices
 
 from nanoapp.bridges import run as run_module
+from nanoapp.bridges.authors import Authors
+from nanoapp.bridges.base import said
 from tests.bridges_support import until
 from tests.conftest import ShownApp
 from tests.harness.items import walk
@@ -490,3 +493,53 @@ def test_the_git_dialog_keeps_what_was_typed_when_the_add_is_refused(
     assert text_of(app, "gitRef") == "v2"
     assert app.find("gitAddress").property("errorText") != ""
     del plugins.launching
+
+
+@pytest.mark.parametrize("size", [(1600, 1000), (1024, 768)])
+@pytest.mark.parametrize("language", ["en", "it"])
+def test_a_row_of_a_failed_plugin_offers_prepare_again_and_its_folder(
+    pages: Pages, size: tuple[int, int], language: str
+) -> None:
+    pages.folder_plugin("alpha")
+    app = pages.open()
+    app.window.resize(*size)
+    section(app, "plugins")
+    app.bridges.language.setLanguage(language)
+    app.settle()
+    model = app.bridges.plugins
+    why = said(Problem("mistake-place", {"detail": "a.py:3: invalid syntax"}))
+    problem = said(Problem("plugin-mistake", {"detail": "a.py:3: invalid syntax"}))
+    model.items = [dict(model.items[0], again=True, why=why, problem=problem)]
+    asked: list[str] = []
+    pages.monkeypatch.setattr(Authors, "read", lambda _, home: asked.append(home))
+    app.grab()  # the layout is polished for a frame: only then is a cut width seen
+    (again,) = named(app, "settingsPlugins", "pluginAgain")
+    (folder,) = named(app, "settingsPlugins", "pluginFolder")
+    expected = {
+        "en": "Prepare again Show folder",
+        "it": "Prepara di nuovo Mostra cartella",
+    }
+    assert f"{again.property('text')} {folder.property('text')}" == expected[language]
+    for button in (again, folder):  # drawn whole, not "Prep…"
+        assert button.width() >= button.implicitWidth() > 0
+    app.click(again)
+    app.wait_until(lambda: asked == [model.items[0]["path"]], "the reading")
+
+
+@pytest.mark.parametrize("author", [False, True])
+def test_the_menu_of_an_authors_plugin_has_no_prepare_again(
+    pages: Pages, author: bool
+) -> None:
+    pages.folder_plugin("alpha")
+    app = pages.open()
+    section(app, "plugins")
+    model = app.bridges.plugins
+    model.items = [dict(model.items[0], author=author)]
+    app.settle()
+    ids = []
+    row(app, "Alpha").forceActiveFocus()
+    app.key(Qt.Key.Key_Menu)
+    app.wait_until(lambda: open_state(app, "pluginMenu"), "the menu")
+    for entry in app.find("pluginMenu").property("items").toVariant():
+        ids.append(entry.get("id"))
+    assert ("prepare" in ids) is not author

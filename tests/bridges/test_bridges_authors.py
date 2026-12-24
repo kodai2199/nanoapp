@@ -46,7 +46,8 @@ class App:
         self.made = bridges.register(self.context, self.tmp / "no-i18n")
         return self.made
 
-    def open_project(self) -> None:
+    def enter(self) -> None:
+        """Into the project, not waiting for the instruments."""
         made = self.made
         enter_project(
             SimpleNamespace(
@@ -57,14 +58,17 @@ class App:
             ),
             "g",
         )
+
+    def open_project(self) -> None:
+        self.enter()
         until(lambda: self.made.instruments.active, what="the instruments")
 
     def create(self, example: str, name: str) -> Path:
-        """Installed: the open app is told, as by the list's Refresh."""
+        """Installed: the open app is told, by the list's Refresh."""
         self.plugins.mkdir(parents=True, exist_ok=True)
         made = created(example, name, self.plugins)
         if self.made is not None:
-            self.made.authors.look()
+            self.made.experiments.reload()
         return made
 
     def offers(self) -> dict[str, dict]:
@@ -226,7 +230,7 @@ def test_a_failed_one_is_read_once_each_time_asked(
 
 def test_not_read_yet_offers_nothing(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     app.create("iv-curve", "Mine")
-    monkeypatch.setattr(reading.Reader, "start", lambda self: None)
+    monkeypatch.setattr(reading.Reader, "read", lambda self, home: None)
     app.start()
     app.open_project()
     offer = app.offer("mine", lambda o: True)
@@ -282,7 +286,9 @@ def test_offline_then_again(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     # the file named is the author's
     assert Path(offer["file"]).parent == plugin
     offline.clear()
-    app.made.authors.read(str(plugin))
+    rows = app.made.plugins
+    until(lambda: any(i["name"] == "mine" and i["again"] for i in rows.items))
+    app.made.plugins.prepare(str(plugin))
     app.offer("mine", ready)
 
 
@@ -508,7 +514,9 @@ def test_the_plugins_page_names_the_authors_folder(app: App, tmp_path: Path) -> 
     page.addFolder(str(far))
     for plugin, kind in ((mine, "user"), (far, "folder")):
         app.state(plugin, "ready")
-        page.refresh()
+        until(
+            lambda: any(i["name"] == plugin.name and i["why"] == {} for i in page.items)
+        )
         (item,) = [i for i in page.items if i["name"] == plugin.name]
         assert (item["path"], item["sourceKind"]) == (str(plugin), kind)
     page.forget(str(far))

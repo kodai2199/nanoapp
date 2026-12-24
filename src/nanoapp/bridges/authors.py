@@ -119,6 +119,9 @@ class Authors(QObject):
         found = copies.shown(Path(home))
         return "mistake" if found and found.problem else "ready"
 
+    def homes(self) -> list[Path]:
+        return [] if self._root is None else self._homes()
+
     def progress(self, home: str) -> dict:
         return self._progress.get(str(resolved(Path(home))), {})
 

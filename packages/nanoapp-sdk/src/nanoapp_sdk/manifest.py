@@ -20,9 +20,7 @@ SYSTEMS = ("windows", "linux", "macos")
 _KEYS = ("entries", "systems", "requires", "declared")
 _REQUIRES_KEYS = ("name", "why", "url")
 _ENTRY = re.compile(r"[^\W\d]\w*(\.[^\W\d]\w*)*:[^\W\d]\w*")
-ADVICE = (
-    'Run "python -m nanoapp_sdk sync" to rewrite the generated part of pyproject.toml.'
-)
+ADVICE = 'Run "uv run python -m nanoapp_sdk sync" to rewrite the generated part of pyproject.toml.'
 
 
 @dataclass(frozen=True)

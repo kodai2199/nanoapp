@@ -20,6 +20,7 @@ import pytest
 from nanoapp_core import environments
 from nanoapp_core.runcontrol import Request
 
+from nanoapp.bridges.authors import Authors
 from nanoapp.bridges import _hub, experiments
 from nanoapp.bridges.instruments import jobs as instruments
 from nanoapp.bridges import plugins as plugins_module
@@ -152,8 +153,12 @@ def plugins_set(
     for module in (plugins_module, _hub, experiments, instruments):
         monkeypatch.setattr(module, "shipped_plugins", lambda: shipped)
     run_set.base.context.queue_factory = FakeQueues(run_set.controls.order)
+    context = run_set.base.context
     bridge = Plugins(
-        run_set.base.context, run_set.base.instruments, run_set.experiments
+        context,
+        run_set.base.instruments,
+        run_set.experiments,
+        authors=Authors(context),
     )
     made = PluginsSet(run_set, bridge, shipped, collect(bridge), [])
     bridge.done.connect(lambda action, detail: made.done.append((action, detail)))

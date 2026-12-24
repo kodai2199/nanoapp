@@ -600,6 +600,7 @@ class Channels(Part):
             and self.is_lost(role)
             and limit == kind.bound
             and value is not None
+            and not self.keep_only(role)  # no Zero: a new bound is its way out
         ):
             raise Refused(Problem("below-output", {"value": out, **named}))
 

@@ -158,7 +158,8 @@ there.
 
 The app connects an instrument as soon as the project opens, before anyone has chosen a voltage. So
 `connect` opens the link and asks who is there, nothing more: never switch an output on, reset the
-instrument or set a level there. That belongs to `set_voltage`.
+instrument or set a level there. That belongs to `set_voltage`. Raise
+`kinds.LimitError` there only before anything is sent, and let any other failure through.
 
 A class with callable `write` and `query` plays `kinds.Raw` without building on it:
 

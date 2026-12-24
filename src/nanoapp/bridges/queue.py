@@ -761,6 +761,10 @@ class Queue(Bridge):
             self._refuse("edit", "internal", detail="a hold point has nothing to edit")
             return
         ref = entry.request.experiment
+        # a plugin that cannot be read now gives no form: its values stay in the queue
+        if broken := self._hub.control.problem(ref):
+            self.refusedProblem.emit("edit", said(broken))
+            return
         offer = self._experiments.offer(ref)
         if offer is None:
             self._refuse("edit", "unknown-experiment", experiment=ref)

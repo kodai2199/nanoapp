@@ -239,6 +239,8 @@ def _attempt(
             return Shown(None, Problem("manifest", facts))
         try:
             if not environments.is_current(copy.folder):
+                if progress:  # from here it is "preparing": uv may take minutes
+                    progress(environments.Progress("resolving"))
                 environments.lock(plugin, home, stop=stop, **env)
                 copy = _take(copies, home)  # with its uv.lock
                 environments.prepare(plugin, copy, stop=stop, progress=progress, **env)
@@ -317,6 +319,7 @@ class Reader:
         self._readings: dict[Path, _Reading] = {}  # the ones going on, by home
         self._threads: list[threading.Thread] = []
         self._started = self._closed = False
+        self._begun = False  # `start` has listed and asked for every plugin
 
     def start(self) -> None:
         """Read every plugin. Until now `read` does nothing: old environments may still be
@@ -325,8 +328,13 @@ class Reader:
             if self._started or self._closed:
                 return
             self._started = True
-        for home in self._homes():
-            self.read(home)
+        try:
+            # `read` shows each as unread before the next: of two with one name the first
+            # listed wins, whichever reading ends first
+            for home in self._homes():
+                self.read(home)
+        finally:  # also when it fails: nothing is left "to be read" for the opening to wait on
+            self._begun = True
 
     def read(self, home: Path) -> None:
         """Read the plugin in `home`, unless it is loaded or being read."""
@@ -342,7 +350,9 @@ class Reader:
                 target=self._run, args=(home, reading), name=f"read-{home.name}"
             )
             thread.start()  # first: if it cannot, the plugin is not left "reading"
-            copying.forget(home)  # an earlier mistake is over
+            if found and found.problem and found.problem.code != "plugin-reading":
+                copying.forget(home)  # read again, it goes after the others
+            copying.show(home, copying.unread(home))
             self._readings[home] = reading
             self._threads.append(thread)
 
@@ -367,6 +377,15 @@ class Reader:
             return "ready"
         unread = found is None or found.problem.code == "plugin-reading"
         return "reading" if unread else "mistake"
+
+    def pending(self, home: Path) -> str:
+        """The state of a reading that goes or is still to begin, else "": a folder nobody
+        asked to read has none."""
+        if not self._begun:
+            return "reading"
+        with self._lock:
+            reading = self._readings.get(resolved(home))
+        return reading.state if reading else ""
 
     def wait(self, stop: threading.Event, until: Callable[[], bool]) -> None:
         """Block until `until()` is true, `stop` is set or the reader is closed."""

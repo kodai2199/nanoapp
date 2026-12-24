@@ -6,7 +6,8 @@ import os
 import signal
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from pathlib import Path
 from typing import Any
 
 from nanoapp_core import instrument_files as instrument_files_module
@@ -15,6 +16,7 @@ from nanoapp_core.live import LiveInstruments
 from nanoapp_core.settings import instruments_path, plugin_folders
 
 from nanoapp._shipped import shipped_plugins
+from nanoapp.bridges.authors import Authors
 from nanoapp.bridges.context import AppContext, log
 
 
@@ -36,6 +38,7 @@ class _Task:
         self.lock = threading.Lock()
         self.ended = False
         self.abandoned = False
+        self.stop = threading.Event()  # ends an open's wait for the plugins
 
     def end(self) -> bool:
         """The thread's work is over; True when it was abandoned meanwhile."""
@@ -49,6 +52,7 @@ class _Task:
             if self.ended:
                 return False
             self.abandoned = True
+            self.stop.set()
             return True
 
 
@@ -66,6 +70,34 @@ def _file_names(path: Any) -> set[str]:
         names.add(name.casefold())
         names.update(alias.casefold() for alias in item.aliases)
     return names
+
+
+def _await_readings(
+    context: AppContext, authors: Authors, stop: threading.Event
+) -> None:
+    """Wait for the plugins being read; for one whose environment is being made only when an
+    instrument of this PC uses it."""
+    try:
+        items = instrument_files_module.load_instruments(
+            instruments_path(context.folders.settings)
+        )
+    except OSError, instrument_files_module.InstrumentsError:
+        items = {}
+    used = {str(item.driver).partition(":")[0] for item in items.values()}
+    folders = plugin_folders(
+        context.folders.settings, context.app_root, shipped=shipped_plugins()
+    )
+    names = {p.home: p.name for p in plugins_module.find(folders) if p.home}
+
+    reader = authors.reader
+    if reader is None:
+        return
+
+    def read(home: Path) -> bool:
+        state = reader.pending(home)
+        return not state or (state == "preparing" and names.get(home) not in used)
+
+    reader.wait(stop, lambda: all(map(read, authors.homes())))
 
 
 def _end_workers(live: Any) -> None:
@@ -87,17 +119,23 @@ def open_work(
     key: tuple,
     gen: int,
     notify: Callable[[int], None],
-    changing: set[str],
+    changing: Callable[[], Iterable[str]],
+    authors: Authors | None = None,
 ) -> Callable[[_Task], Any]:
     """The body of an open: find the plugins, make the live instruments and open it.
 
     `notify` is what the core's threads call (the notifier's, never the bridge's); the instruments
-    of a plugin in `changing` are not connected."""
+    of a plugin that `changing` names (asked after the wait) are not connected."""
     factory = context.live_factory or LiveInstruments
     names_path = instruments_path(context.folders.settings)
 
     def work(task: _Task) -> Any:
         task.names = _file_names(names_path)
+        if authors is not None:
+            _await_readings(context, authors, task.stop)
+            if task.stop.is_set():  # the project was left: no instrument is touched
+                return None
+        held = set(changing())
         found = plugins_module.find(
             plugin_folders(
                 context.folders.settings,
@@ -110,7 +148,7 @@ def open_work(
             plugins=found,
             simulated=key[2],
             on_change=lambda parts: notify(gen),
-            changing=changing,
+            changing=held,
         )
         task.live = live
         try:

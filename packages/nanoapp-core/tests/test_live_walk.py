@@ -20,7 +20,7 @@ from core_support.live import (
     volts,
     step_limits,
 )
-from core_support.lend import refused
+from core_support.lend import connected, refused
 from core_support.live import WAIT
 from nanoapp_core.live.walk import Walks
 from nanoapp_sdk.problem import Problem
@@ -363,6 +363,10 @@ def test_limits_channels_and_the_rule_are_refused_while_a_role_walks(
     assert refused(rig.live.channels.cancel_warning, "gate") == Problem(
         "busy", {"name": "m1:a"}
     )
+    whole = rig.live.channels.set_channel_limit  # no channel has its own max_edge
+    assert refused(whole, "m1", None, "max_edge", "1") == Problem(
+        "busy", {"name": "m1:a"}
+    )
     rig.live.channels.set_limit("drain", "max_voltage", "4")  # another role: allowed
     rig.waits.release()
     finished(rig)
@@ -374,9 +378,13 @@ def test_the_instruments_maximum_under_a_live_output_is_refused(make_rig, tmp_pa
     limits = {k: v for k, v in FULL.items() if k != "max_voltage"}
     roles = project(gate=("m1:a", limits), drain=("m1:b", limits))
     rig = instruments_on_m1(make_rig, tmp_path, roles=roles)
+    lower = rig.live.channels.set_channel_limit
+    connected(rig, "m1")  # a loan waits for the connect to end
+    loan = rig.live.loans.lend(["gate"])
+    assert refused(lower, "m1", None, "max_voltage", "9").code == "in-run"
+    loan.give_back(None)
     rig.live.walks.set("gate", "6")
     finished(rig)
-    lower = rig.live.channels.set_channel_limit
     assert refused(lower, "m1", None, "max_voltage", "5") == Problem(
         "below-output", {"value": 6.0, "channel": "a"}
     )

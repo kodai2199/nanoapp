@@ -63,7 +63,10 @@ def main(entry: str) -> int:
     try:
         worker = _make(entry, out, sys.stdin.buffer)
     except SyntaxError as error:  # the author's mistake, one line as ``sync`` says it
-        path = Path(error.filename or "?")
+        path = Path(error.filename or "")
+        if not (error.lineno and path.is_file()):  # nothing to name: show where
+            traceback.print_exc()
+            _exit(1)
         if path.is_relative_to(os.getcwd()):
             path = path.relative_to(os.getcwd())
         print(f"{path.as_posix()}:{error.lineno}: {type(error).__name__}: {error.msg}")

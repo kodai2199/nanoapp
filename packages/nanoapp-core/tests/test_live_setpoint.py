@@ -252,3 +252,8 @@ def test_a_set_point_read_beyond_its_limit_does_not_send_to_zero(cryo):
     until(lambda: cryo.live.channels.is_lost(ROLE), "the refusal")
     why = cryo.live.channels._lost_why[ROLE]
     assert why.code == "beyond-bound" and "way" not in why.facts and not cryo.sent
+    # what the words offer: a controller has no Zero, so raising the limit is the way out
+    cryo.new_run(
+        lambda: cryo.live.channels.set_limit("controller", "max_temperature", "390")
+    )
+    assert cryo.set(360)[-1] == 360.0

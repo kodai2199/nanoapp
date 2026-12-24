@@ -190,7 +190,7 @@ def test_entering_a_project_writes_no_instruments_file(
     settle()
     fresh = {p for p in tmp_path.rglob("*") if p.is_file()} - before
     names = {p.name for p in fresh if not p.name.endswith(".log")}
-    assert names <= {"settings.json"}, names  # the user's, not the instruments'
+    assert names <= {"settings.json", "settings.json.lock"}, names  # the user's only
 
 
 def test_a_zero_that_keeps_failing_then_leave_anyway_lets_the_instrument_go(

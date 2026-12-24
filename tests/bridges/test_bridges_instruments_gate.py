@@ -543,7 +543,7 @@ def test_a_simulated_switch_that_cannot_be_saved_changes_nothing(
     def broken(*args: Any) -> None:
         raise PermissionError(13, "read-only")
 
-    monkeypatch.setattr(settings_module, "write_settings", broken)
+    monkeypatch.setattr(settings_module, "save_change", broken)
     instruments_set.settings.setShowSimulated(True)
     until(lambda: refused, what="the refusal")
     assert refused == [("setShowSimulated", "os-error", {"reason": "read-only"})]

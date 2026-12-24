@@ -8,6 +8,7 @@ Nothing of a plugin is imported here.
 """
 
 import contextlib
+import functools
 import hashlib
 import importlib.metadata
 import platform
@@ -1841,8 +1842,8 @@ class Runner:
         )
         folder = run.folder
         assert folder is not None
+        writer.unended = functools.partial(self._unended, run)
         record = writer.close(
-            unended=lambda record, failure: self._unended(run, record, failure),
             state=state,
             ended=now_iso(),
             **closing,

@@ -142,7 +142,7 @@ def test_lost_instrument_connects_after_a_cancel(
     instruments_.cancelLeave()
     assert instruments_.canLeaveAnyway and not instruments_.stuck
     instruments_.connectInstrument("smu1")
-    until(lambda: live.called("connections.connect"), what="the connect")
+    until(lambda: live.called("connect"), what="the connect")
     untouched(instruments_set, fake_live, live)  # the opened copy, nothing read again
 
 

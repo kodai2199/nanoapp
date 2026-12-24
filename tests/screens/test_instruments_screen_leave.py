@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 from typing import Any
 
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import Qt
 
 from tools.fakes import instruments as instruments_fake
 from tests.harness.instruments import InstrumentsScreen, Make
@@ -255,6 +255,8 @@ def test_a_slow_zero_of_a_reload_offers_no_leave_anyway(
     screen, gate = gated(instruments_screen)
     sheet(screen).setProperty("lateAfter", 0)
     screen.instruments.reload()
+    until(lambda: count(screen, "zero"), what="the zero")
+    screen.live.fire()  # the view now says the zero runs
     until(lambda: sheet(screen).property("late"), what="late")
     assert screen.handle("popups.zeroing.stayButton").shown()
     assert not screen.handle("popups.zeroing.leaveButton").shown()
@@ -273,12 +275,12 @@ def test_a_reconnect_that_could_not_close_cleanly_says_so_in_the_project_until_r
     screen.instruments.reload()
     until(lambda: screen.live is not old and screen.instruments.active, what="reopened")
     screen.shown.settle()
-    banner = screen.shown.window.findChild(QObject, "leftBanner")
-    assert banner.property("visible") is True
-    assert "gate" in banner.property("text")
+    banner = screen.handle("shell.leftBanner")
+    assert banner.shown() and "gate" in banner.property("text")
     screen.shown.bridges.shell.setSection("overview")
     screen.shown.settle()
-    assert banner.property("visible") is True
-    banner.action.emit()
+    assert banner.shown()
+    until(lambda: not sheet(screen).property("visible"), what="the sheet gone")
+    screen.shown.click(screen.handle("shell.leftBanner.actionButton"))
     screen.shown.settle()
-    assert banner.property("visible") is False
+    assert not banner.shown()

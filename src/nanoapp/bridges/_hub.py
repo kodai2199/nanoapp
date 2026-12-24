@@ -33,11 +33,6 @@ log = logging.getLogger("nanoapp.run")
 
 LEAVE_WAIT = 75.0  # longest a closing instruments wait for a run to end (the core's own bound is 70)
 ABANDON_REASON = "The run did not end in time and was abandoned."
-INSTRUMENTS_RUNNING = (
-    "connected",
-    "connecting",
-    "preparing",
-)  # an instrument's worker is there
 
 
 def _sentence(error: BaseException) -> str:
@@ -327,12 +322,14 @@ class RunHub:
         return False
 
     def instruments_uses_plugin(self, name: str) -> bool:
-        """True while an instrument of the open project's live instruments, whose driver comes from the
-        plugin `name`, is connected (or connecting): its worker runs in the plugin's environment."""
-        return any(
-            str(i.driver).partition(":")[0] == name and i.state in INSTRUMENTS_RUNNING
-            for i in self._instruments()
-        )
+        """The open project's instruments need the plugin `name` (see `LiveInstruments.uses`).
+        Asked off the GUI thread too."""
+        live = self._live
+        try:
+            return live is not None and bool(live.uses(name))
+        except Exception:
+            log.exception("The instruments were not asked about a plugin")
+            return True  # not knowing, it says yes
 
     def _queue_starting(self) -> bool:
         """The queue is checking or starting an entry it popped (`RunQueue.starting`)."""

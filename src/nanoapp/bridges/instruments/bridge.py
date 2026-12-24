@@ -54,6 +54,8 @@ class Instruments(Bridge):
     open instruments; `leaveAnyway()` closes it (each driver makes its own last attempt at zero) and
     makes the change. A close that then reports channels, or raises, is said once, after the
     change, as `refusedProblem("leave", problem)`.
+    A reload and the simulated switch open the same project again (`shell.Reopen`): no
+    `leaveAnyway()` then (`canLeaveAnyway` false), and waiting runs refuse them.
     """
 
     # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
@@ -96,6 +98,9 @@ class Instruments(Bridge):
     # About how many seconds a zero in progress still takes, at most; -1 when none runs.
     zeroRemaining = state(int, -1)
     notSafe = state("QVariantList", [])
+    # False while the same project is to open again (a reload, the simulated switch): no
+    # "Leave anyway" then.
+    canLeaveAnyway = state(bool, True)
 
     def __init__(
         self,

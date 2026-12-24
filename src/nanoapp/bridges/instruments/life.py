@@ -28,12 +28,13 @@ from nanoapp.bridges.instruments.problems import Problems
 from nanoapp.bridges.instruments.relay import _nothing
 from nanoapp.bridges.instruments.readiness import (
     _back,
+    _connected_entries,
     _leave_said,
     _failed_entry,
     _not_safe,
 )
 from nanoapp.bridges.context import AppContext, log
-from nanoapp.bridges.shell import Shell
+from nanoapp.bridges.shell import Reopen, Shell
 
 CLOSE_WAIT = 90.0  # how long a close, or quitting, waits for a job of this bridge (the core's own bound is 60)
 
@@ -107,6 +108,9 @@ class Life:
         )
         self._hold = (
             False  # no instruments open (the window is closing) until the project moves
+        )
+        self._can_force = (
+            True  # "Leave anyway": False while the same project is to open again
         )
         self._phase = ""  # "zero" or "close" while the instruments are being left
         self._stuck: list[
@@ -184,6 +188,9 @@ class Life:
         want = self._desired()
         if self._live is not None:
             if want != self._live_key:  # a way out that did not ask the gate
+                # only the simulated switch differs: the same project opens again
+                same = want is not None and want[:2] == self._live_key[:2]
+                self._set_can_force(not same)
                 self._start_zero(self._live)
             return
         if self._parked is not None:
@@ -330,6 +337,10 @@ class Life:
     def _close_ended(self, live: Any, entries: list[dict[str, Any]]) -> None:
         """The close is over: the instruments are gone, the pending change is made, and a close that
         left channels unsafe (or failed) is said once, afterwards."""
+        reopens = isinstance(self._pending, Reopen)
+        if reopens and entries and not any(e["channel"] for e in entries):
+            # nothing is known and the fresh instruments will know less: name every channel
+            entries = _connected_entries(self._ports.view()) or entries
         self._live = None
         self._live_key = None
         self._phase = ""
@@ -343,7 +354,10 @@ class Life:
         """The zero is over: clean, the instruments are closed; otherwise it stays open and connected
         and the way out is stuck."""
         if not entries:
-            self._start_close(live)
+            if self._refused_for_runs(self._pending):  # queued during the zero
+                self._stay()
+            else:
+                self._start_close(live)
             return
         self._phase = ""
         self._ports.show(closing=False)
@@ -357,8 +371,9 @@ class Life:
 
     def _run_pending(self) -> None:
         """Nothing open any more: make the pending change (if any), then look again."""
-        change, self._pending = self._pending, None
-        self._hold, self._pending_hold = self._pending_hold, False
+        change, hold = self._pending, self._pending_hold
+        self._keep(None)
+        self._hold = hold
         if self._stuck:
             self._set_stuck([])
         if change is not None:
@@ -378,7 +393,9 @@ class Life:
         task = self._task
         if self._live is None and task is None:
             return False
-        self._pending, self._pending_hold = change, hold
+        if self._refused_for_runs(change):
+            return True  # said: the caller must not make the change either
+        self._keep(change, hold)
         if task is not None:
             if task.kind == "open" and task.abandon():  # nothing set yet: go now
                 self._forget(task)
@@ -388,6 +405,30 @@ class Life:
         self._set_stuck([])
         self._start_zero(self._live)
         return True
+
+    def _keep(self, change: Callable[[], None] | None, hold: bool = False) -> None:
+        """Keep `change` as the way out that waits (None: none)."""
+        self._pending, self._pending_hold = change, hold
+        self._set_can_force(not isinstance(change, Reopen))
+
+    def _set_can_force(self, on: bool) -> None:
+        self._can_force = on
+        self._ports.show(canLeaveAnyway=on)
+
+    def _refused_for_runs(self, change: Callable[[], None] | None) -> bool:
+        """`change` opens the instruments again while runs wait: said, and it is not made."""
+        if not isinstance(change, Reopen) or not self.runs_waiting():
+            return False
+        self._ports.refused(change.action, said(Problem("runs-waiting")))
+        return True
+
+    def _stay(self) -> None:
+        """Drop the way out and go back to the open instruments, as they were."""
+        self._keep(None)
+        self._phase = ""
+        self._ports.show(closing=False)
+        self._ports.refresh()
+        self._hub.renew()  # an abandoned run control is closed for good
 
     def retry(self) -> bool:
         """Asked to leave while stuck (after `leaveStuck`): try the zero once more.
@@ -402,7 +443,9 @@ class Life:
         """While stuck, or while the outputs are on their way to zero: stop waiting, close the
         instruments (the core lets the instruments go; each driver makes its own last attempt at zero)
         and make the pending change. Without a way out on its way it does nothing, so a late
-        second call cannot leave the project."""
+        second call cannot leave the project; nor when the same project is to open again."""
+        if not self._can_force:
+            return
         if self._stuck and self._live is not None and self._task is None:
             self._set_stuck([])
             self._start_close(self._live)
@@ -428,18 +471,12 @@ class Life:
         and go back to the open instruments, as it was (a zero in progress goes on there). Once the
         instruments are closing it is too late: nothing happens."""
         if self._stuck:
-            self._pending, self._pending_hold = None, False
             self._set_stuck([])
-            self._ports.refresh()
-            self._hub.renew()  # an abandoned run control is closed for good
+            self._stay()
         elif (zero := self._zero_task()) is not None:
-            self._pending, self._pending_hold = None, False
             self._forget(zero)
             self._close_timer.stop()
-            self._phase = ""
-            self._ports.show(closing=False)
-            self._ports.refresh()
-            self._hub.renew()  # an abandoned run control is closed for good
+            self._stay()
 
     @property
     def pending(self) -> Callable[[], None] | None:
@@ -465,7 +502,7 @@ class Life:
 
     def reload(self) -> None:
         """Read the plugin folders again: the instruments are reopened through the usual gate
-        (outputs zeroed first). Nothing happens while a way out is waiting, the instruments close or a job
+        (the question about kept outputs, then every output to zero). Nothing happens while a way out is waiting, the instruments close or a job
         (an open, say) is running: pressed twice, it reloads once.
         A run going or the queue on: refused `in-run`; runs waiting in a queue that is held
         or off: refused `runs-waiting`."""
@@ -483,7 +520,7 @@ class Life:
             refuse("runs-waiting")
         self._parked = None
         self._problems.clear_open()
-        if not self.request(lambda: None):
+        if not self._shell.gated(Reopen("reload")):
             self.sync()
 
     def shutdown(self) -> None:

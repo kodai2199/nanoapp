@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from nanoapp_core.datafolder import User
@@ -18,6 +19,19 @@ from nanoapp.bridges.context import AppContext
 log = logging.getLogger("nanoapp.app")
 
 DEFAULT_SIZE = (1120, 720)
+
+
+@dataclass(frozen=True)
+class Reopen:
+    """A change after which the same project's instruments open again (a reload, the simulated
+    switch): they would know nothing of an output left up, so it cannot be forced past the zero,
+    and waiting runs refuse it (`action` says which was refused)."""
+
+    action: str
+    change: Callable[[], None] = lambda: None
+
+    def __call__(self) -> None:
+        self.change()
 
 
 def fit(size: tuple[int, int], room: tuple[int, int] | None) -> tuple[int, int]:

@@ -74,8 +74,11 @@ Item {
         function onRefusedProblem(action, problem) {
             if (action === "setShowSimulated" && root.win.overlays.settings.opened)
                 root.win.overlays.settings.message = Messages.said(problem)
-            else if (action === "leave" || action === "setShowSimulated")  // the instruments are left already: the message is for the screen that follows
+            else if (action === "leave" || action === "setShowSimulated") {  // the instruments are left already: the message is for the screen that follows
                 root.win.message = Messages.said(problem)
+                if (root.win.inProject)
+                    root.win.instrumentsMessage = root.win.message
+            }
         }
     }
     Connections {

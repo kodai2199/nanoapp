@@ -45,6 +45,8 @@ ApplicationWindow {
     readonly property bool blocked: win.live && Navigator.blocked
     // A failure outside a dialog, as a sentence.
     property string message
+    // What the instruments left unconfirmed or refused while the project stayed: shown in it until read.
+    property string instrumentsMessage
     // The window's parts, for the files that make them up.
     readonly property WindowContent parts: content.item as WindowContent
     readonly property var shell: win.parts?.shell ?? null

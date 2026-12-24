@@ -669,13 +669,16 @@ def test_zero_written_unasked_does_not_record_the_output_as_off(connect, model):
     meter, fake, link_ = live_never_looked(connect, model)
     asked, real = [], fake.query
 
+    def silent(command):
+        raise OSError("no reply")
+
     def query(command):
         asked.append(command)
         return real(command)
 
-    fake.query = query
+    fake.query = silent  # 0 V goes to an instrument that does not answer
     meter.set_voltage(CHANNEL[model], 0.0)
-    assert not asked
+    fake.query = query
     meter.set_voltage(CHANNEL[model], 4.0)
     assert asked  # still unknown: asked before writing
 

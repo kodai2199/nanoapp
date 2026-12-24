@@ -34,8 +34,15 @@ OUTPUT_CHECK = {
 # --8<-- [end:switch]
 
 
-class LiveOutputError(RuntimeError):
+class LiveOutputError(LimitError):
     """The channel's output is on and sourcing current: nothing was switched."""
+
+
+def _live(channel):
+    return LiveOutputError(
+        f"channel {channel}'s output is on and sourcing current: "
+        "nothing was changed; switch it off at the instrument or use another channel"
+    )
 
 
 class InstrumentError(RuntimeError):
@@ -68,6 +75,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
         )  # channels a source holds: set away from 0 V, not yet walked back
         self._meter = {}  # channel -> (mode, whether the run switched the output on)
         self._restored = set()  # channels a meter was put back on: nothing left to undo
+        self._volts = set()  # channels seen not sourcing current, since a meter's end
         self._walkers = {}  # channel -> the walk the DC meter kind gave: the channel's steps
 
     def identify(self):
@@ -98,6 +106,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
     def set_current_limit(self, channel, amps):
         """First use of the channel in a run: look, refuse a live current source, configure."""
         self._limit.pop(channel, None)  # refused below, an older one no longer counts
+        self._volts.discard(channel)
         self._model.check_limit(amps)
         if channel in self._meter:
             raise RuntimeError(
@@ -105,10 +114,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
             )
         on, sourcing_current = self._state(channel)
         if on and sourcing_current:
-            raise LiveOutputError(
-                f"channel {channel}'s output is on and sourcing current: "
-                "nothing was changed; switch it off at the instrument or use another channel"
-            )
+            raise _live(channel)
         if on:
             self._model.check_level(self._programmed(channel), amps)
         self._errors(channel)  # whatever stood in the queue before is not this setup's
@@ -121,6 +127,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
             )
         self._limit[channel] = amps
         self._on[channel] = on
+        self._volts.add(channel)
 
     # --8<-- [start:check_level]
     def check_level(self, channel, volts):
@@ -138,6 +145,17 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self.check_level(channel, volts)
         # not known until everything returned: a set that raised leaves it to be asked
         on = self._on.pop(channel, None)
+        if channel not in self._volts:  # a level means nothing to a current source
+            try:
+                on, sourcing_current = self._state(channel)
+            except Exception:
+                if volts != 0.0:  # one that does not answer is still sent its 0 V
+                    raise
+            else:
+                if on and sourcing_current:
+                    raise _live(channel)
+                if not sourcing_current:
+                    self._volts.add(channel)
         if on is None and volts != 0.0:  # 0 V switches nothing on: it needs no answer
             on = self._output_is_on(channel)
         if volts != 0.0:
@@ -199,10 +217,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
                 "output is on): nothing was changed"
             )
         if mode == "ammeter" and on and sourcing_current:
-            raise LiveOutputError(
-                f"channel {channel}'s output is on and sourcing current: "
-                "nothing was changed; switch it off at the instrument or use another channel"
-            )
+            raise _live(channel)
         if mode == "as_is":
             if not on:
                 raise RuntimeError(
@@ -241,12 +256,15 @@ class Keithley(kinds.SourceMeter, DCMeter):
     def end_meter(self, channel):
         """Put the channel back as found: switched on by the run, 0 and off; found on, 0 V."""
         self._on.pop(channel, None)  # it may be switched off here
+        self._volts.discard(channel)
         if channel not in self._meter:
             if channel in self._restored:
                 return  # what the user has there now is theirs
             # a voltmeter's 0 A, left by a worker that was lost: electrically nothing
             on, sourcing_current = self._state(channel)
-            if on and sourcing_current and self._programmed_current(channel) == 0.0:
+            if on and sourcing_current:
+                if self._programmed_current(channel) != 0.0:
+                    raise _live(channel)
                 self._output_off(channel)
             return
         mode, switched_on = self._meter[channel]

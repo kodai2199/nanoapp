@@ -142,7 +142,7 @@ def test_live_source_function_never_switched(connect, model):
     channel = CHANNEL[model]
     fake.preset(channel, on=True, level=1.0)
     with pytest.raises(
-        RuntimeError, match="Switch the output off before using it as a voltmeter"
+        LiveOutputError, match="Switch the output off before using it as a voltmeter"
     ):
         meter.start_meter(channel, "voltmeter", 10.0)
     assert fake.writes == [] and fake.func[channel] == "VOLT"
@@ -415,12 +415,16 @@ def test_a_new_connection_switches_off_a_voltmeters_zero_amps_only(connect, mode
     meter.connect("GPIB0::24::INSTR")  # as a worker started again: no record
     meter.end_meter(channel)
     assert fake.output[channel] is False
-    for func, amps, level in (("CURR", 1e-6, 0.0), ("VOLT", 0.0, 3.4)):
-        fake.preset(channel, on=True, func=func, level=level)
-        fake.ilevel[channel] = amps
-        before = len(fake.writes)
+    meter.connect("GPIB0::24::INSTR")
+    fake.preset(channel, on=True, level=3.4)
+    before = len(fake.writes)
+    meter.end_meter(channel)
+    assert fake.output[channel] is True and len(fake.writes) == before
+    fake.preset(channel, on=True, func="CURR")
+    fake.ilevel[channel] = 1e-6  # a current somebody set: refused, said, left
+    with pytest.raises(LiveOutputError, match="switch it off at the instrument"):
         meter.end_meter(channel)
-        assert fake.output[channel] is True and len(fake.writes) == before
+    assert fake.output[channel] is True and len(fake.writes) == before
 
 
 @pytest.mark.parametrize("model", ["2420", "2612"])

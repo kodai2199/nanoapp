@@ -230,7 +230,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     notifier = Notifier(lambda: context.settings)
     plugins = Plugins(context, instruments, experiments)
     health = Health(context, plugins, instruments)
-    analyses = Analyses(context, shell)
+    analyses = Analyses(context, shell, hub=instruments.hub)
     plugins.analysing = analyses.uses_plugin
     compare = Compare(context, shell)
     navigator = Navigator(
@@ -243,6 +243,12 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     )  # the result is a record in the list
     authors.changed.connect(experiments.refresh)
     authors.changed.connect(analyses.pluginsChanged)
+
+    def listed(action: str, _: str) -> None:  # a change of the list of folders
+        if action in ("addFolder", "forget", "remove"):
+            authors.look()
+
+    plugins.done.connect(listed)
     language.engine = engine
     # the author texts they show, the compare view's axes and legend
     for shown in (instruments, runs, experiments, run, queue, compare, connections):

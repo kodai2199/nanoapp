@@ -250,10 +250,10 @@ A card marked **Cannot be opened**{.ui} and **Not listed as an experiment**{.ui}
 **Details**{.ui} (or <kbd>D</kbd>) shows the reason and the plugin's file. The usual reasons, for whoever looks after the plugin:
 
 - its `pyproject.toml` is invalid: the reason names the line;
-- an experiment or a driver is in the code and not in the manifest: run `python -m nanoapp_sdk sync` in the plugin's folder;
+- an experiment or a driver is in the code and not in the manifest (a plugin from Git): run `python -m nanoapp_sdk sync` in the plugin's folder;
 - two folders hold a plugin of the same name: NanoApp ignores the second; remove or hide one.
 
-Then press **Refresh**{.ui}. See [Writing a plugin](../write/index.md).
+Then press **Prepare again**{.ui} on its row in [Settings](plugins.md#list). See [Writing a plugin](../write/index.md).
 
 ### A plugin cannot be prepared {#not-prepared}
 

@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core import analyses, copies, samples
+from nanoapp_core import analyses, samples
 from nanoapp_core import plugins as plugins_module
 from nanoapp_core.instrument_files import InstrumentSet as CoreInstrumentSet
 from nanoapp_core.datafolder import is_run
@@ -30,6 +30,7 @@ from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
 from nanoapp_core.plotmodel import say
+from nanoapp.bridges._hub import RunHub
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, said, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.run.fields import _headings, _parameter, _text, _typed
@@ -195,7 +196,7 @@ class Analyses(Bridge):
     analysis in a job and `finished(folder, state, error)` says how it ended (`error` is a said problem, `{}` for none;
     `stop()` ends it early).
     The form keeps the plugins it was made from: `formWords`, `check` and `start` use them until
-    the next `formFor`, and `check` says under `plugin` why a newer save cannot be read. `pluginsChanged`
+    the next `formFor`. `pluginsChanged`
     says a plugin was read again or is being read. `uses_plugin(name)`: an analysis of it is going.
     `analysesOf(folder)` and `inputsOf(folder)` are the links of a record. A slot that does not do what
     was asked says `refusedProblem(action, said)`: the core's own problem when it refused (an
@@ -210,10 +211,16 @@ class Analyses(Bridge):
     pluginsChanged = Signal()
 
     def __init__(
-        self, context: AppContext, shell: Shell, parent: QObject | None = None
+        self,
+        context: AppContext,
+        shell: Shell,
+        parent: QObject | None = None,
+        *,
+        hub: RunHub,
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
+        self._hub = hub  # says which plugins a job is changing
         self._runner_now: Runner | None = None
         # ref, runs, offer, their samples, the plugins the offer was made from
         self._form: (
@@ -408,18 +415,7 @@ class Analyses(Bridge):
         """`{ok, problems}` of the form as filled; Start is allowed while `ok`."""
         offer = self._offer_of(ref, runIds)
         _, problems = self._problems(offer, values, mapping, self._samples_of())
-        newer = self._newer_problem(offer.plugin)
-        if newer:
-            problems["plugin"] = said(newer)
         return {"ok": not problems, "problems": problems}
-
-    def _newer_problem(self, name: str) -> Problem | None:
-        """Why the newest save of the form's plugin cannot be read (R23: Start is off)."""
-        for plugin in self._form[4] if self._form is not None else ():
-            if plugin.name == name and plugin.home is not None:
-                found = copies.shown(plugin.home)
-                return found.problem if found is not None else None
-        return None
 
     # running
 
@@ -429,12 +425,11 @@ class Analyses(Bridge):
         if self.running or self._shut:
             refuse("analysis-running")
         offer = self._offer_of(ref, runIds)
+        if self._hub.changing(offer.plugin):
+            raise Refused(Problem("plugin-changing", {"plugin": offer.plugin}))
         converted, problems = self._problems(offer, values, mapping, self._samples_of())
         if problems:
             refuse("form-wrong")
-        newer = self._newer_problem(offer.plugin)
-        if newer:
-            raise Refused(newer)
         specs = list(offer.decl.parameters)
         fields = analyses.sample_fields(specs)
         owner = self._user_folder()

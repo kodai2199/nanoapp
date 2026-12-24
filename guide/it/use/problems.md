@@ -262,11 +262,11 @@ riuscito a leggere. **Dettagli**{.ui} (o il tasto <kbd>D</kbd>) mostra il motivo
 chi gestisce il plugin:
 
 - il `pyproject.toml` non è valido: il motivo indica la riga;
-- un esperimento o un driver è nel codice ma non nel manifesto: eseguire `python -m nanoapp_sdk sync` nella cartella del
+- un esperimento o un driver è nel codice ma non nel manifesto (un plugin da Git): eseguire `python -m nanoapp_sdk sync` nella cartella del
   plugin;
 - due cartelle contengono un plugin con lo stesso nome: NanoApp ignora la seconda; rimuoverne o nasconderne una.
 
-Poi si preme **Aggiorna**{.ui}. Si veda [Scrivere un plugin](../write/index.md).
+Poi si preme **Prepara di nuovo**{.ui} sulla sua riga nelle [Impostazioni](plugins.md#list). Si veda [Scrivere un plugin](../write/index.md).
 
 ### Un plugin non si può preparare {#not-prepared}
 

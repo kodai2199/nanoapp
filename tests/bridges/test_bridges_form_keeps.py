@@ -1,5 +1,5 @@
-"""The open form's rule for a plugin edited meanwhile (M10 R13, R15, R23): what was typed stays
-only where name, type and unit match. Real core and real copies; saves are shown by hand."""
+"""The open form and a plugin replaced meanwhile (Settings): the form is made anew, and a past
+value goes in only under the same name, type and unit (M10 R13). Real core and real copies."""
 
 from pathlib import Path
 from typing import Any
@@ -74,10 +74,10 @@ class Page:
 
         def read() -> bool:
             offer = self.rs.experiments.offer(REF)
-            return (offer.copy, offer.newer) == (shown.copy.folder, shown.problem)
+            return offer is not None and offer.folder == shown.copy.folder
 
         self.rs.experiments.reload()
-        until(read, timeout=60, what=f"the save read ({shown.problem})")
+        until(read, timeout=60, what="the new plugin listed")
 
     def startable(self) -> None:
         try:
@@ -132,17 +132,16 @@ class TestSaves:
         run.setValue("gain", "7")
         # the form on show, and the one kept for another experiment
         page.save(source('start: float = Param(2.0, unit="mV")'))
-        assert run.values == {"gain": "7"}
+        assert run.values == {"gain": "1"}
         page.open()
         assert run.values == {"start": "2"}
 
-    def test_request_has_the_copy_on_show(self, page: Page) -> None:
-        first = page.rs.experiments.offer(REF).copy
-        assert page.run.present_request().copy == first is not None
+    def test_same_fields_in_another_folder_make_the_form_anew(self, page: Page) -> None:
         page.run.setValue("start", "5")
-        page.save(source(START + ', stop: float = Param(3.0, unit="V")'))
-        assert page.run.values == {"start": "5", "stop": "3"}
-        assert page.run.present_request().copy != first
+        page.run.setName("mine")
+        page.save(source().replace("run.emit(x=1.0)", "run.emit(x=2.0)"))
+        assert page.run.values == {"start": "1"}
+        assert page.run.present_request().name == "mine"  # words are not numbers
 
     def test_past_run_follows_the_rule(self, page: Page) -> None:
         emit = page.rs.runs.parametersWanted.emit
@@ -173,25 +172,11 @@ class TestSaves:
     def test_gone_experiment_closes_the_form(self, page: Page) -> None:
         page.open(OTHER)
         seen = collect_refusals(page.run.refusedProblem)
-        page.save(source().split('@experiment(name="Other"')[0].replace("Demo", "D"))
         page.author.entries = ["exp:demo"]
         page.save(source().split('@experiment(name="Other"')[0])
         until(lambda: not page.run.experiment, what="the form closed")
-        assert [code for _, code, _ in seen] == ["experiment-gone"]
+        assert [code for _, code, _ in seen] == ["unknown-experiment"]
         assert not page.run.canStart and page.run.present_request() is None
-
-    def test_broken_save_turns_start_off(self, page: Page) -> None:
-        page.save(source() + "(\n")
-        until(lambda: not page.run.canStart, what="start off")
-        until(
-            lambda: page.run.blocker.get("code") == "plugin-mistake", what="the reason"
-        )
-        assert page.run.ownBlocker["code"] == "plugin-mistake"
-        seen = collect_refusals(page.run.refusedProblem)
-        page.run.start()
-        assert [code for _, code, _ in seen] == ["plugin-mistake"]
-        page.save(source())
-        page.startable()
 
     def test_a_field_the_run_did_not_have_takes_its_default(self, page: Page) -> None:
         asked = page.run.present_request()

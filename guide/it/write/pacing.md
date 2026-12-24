@@ -45,7 +45,7 @@ preme Ferma, e il tempo passato in pausa non viene conteggiato. Per questo si us
 Se un ciclo non contiene né chiamate a `run` né chiamate a uno strumento, al suo interno serve un `run.check()`;
 altrimenti Ferma deve aspettare che il ciclo finisca.
 
-Senza l’app, Ctrl+C equivale a Ferma. Per provarlo, nella cartella `plugins/fet-sweeps`, basta `settle=1`, che
+Senza l’app, Ctrl+C equivale a Ferma. Per provarlo, nella cartella `plugins/fet-sweeps` di una copia del repository di NanoApp, basta `settle=1`, che
 lascia un secondo tra un punto e l’altro; il plugin ha tre esperimenti, quindi il comando indica quale lanciare:
 
 ```sh

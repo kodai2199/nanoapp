@@ -454,7 +454,6 @@ class _Held:
     worker: WorkerProcess
     stamp: tuple[Path, str | None]
     lock: threading.Lock = field(default_factory=threading.Lock)
-    replaced: bool = False  # under `lock`: ask the slot for the new one
 
 
 @dataclass
@@ -509,7 +508,7 @@ class FormCheck:
     def _enter(self, request) -> tuple:
         """`(plugin, entry, chosen, problems)` for a request; the core's own problems, or an
         unknown experiment's (plugin and entry None), come first and the worker is not asked."""
-        found = plugins.find_experiment(self._folders, request.experiment, request.copy)
+        found = plugins.find_experiment(self._folders, request.experiment)
         if found is None:
             name = request.experiment
             problem = _flaw(
@@ -699,33 +698,29 @@ class FormCheck:
         decls = entry.spec.roles
         params = dict(converted)
         roles = roles_payload(decls, chosen, facts=self._facts)
-        while True:
+        try:
+            held = self._worker(key, plugin, entry)
+        except (
+            WorkerDied,
+            WorkerTimeout,
+            WorkerRefused,
+            environments.EnvironmentProblem,
+        ) as exc:
+            return {}, {"type": type(exc).__name__, "message": str(exc)}
+        with held.lock:
             try:
-                held = self._worker(key, plugin, entry)
-            except (
-                WorkerDied,
-                WorkerTimeout,
-                WorkerRefused,
-                environments.EnvironmentProblem,
-            ) as exc:
+                answer = held.worker.ask(
+                    message(params=params, roles=roles, **more), timeout=self._timeout
+                )
+            except RemoteError as exc:
+                return {}, {"type": exc.type, "message": exc.message}
+            except (WorkerTimeout, WorkerDied) as exc:
+                self._drop(key, held)  # restarted by the next call
                 return {}, {"type": type(exc).__name__, "message": str(exc)}
-            with held.lock:
-                if held.replaced:  # for another copy, before this call got its turn
-                    continue
-                try:
-                    answer = held.worker.ask(
-                        message(params=params, roles=roles, **more),
-                        timeout=self._timeout,
-                    )
-                except RemoteError as exc:
-                    return {}, {"type": exc.type, "message": exc.message}
-                except (WorkerTimeout, WorkerDied) as exc:
-                    self._drop(key, held)  # restarted by the next call
-                    return {}, {"type": type(exc).__name__, "message": str(exc)}
-                error = answer.get("error") if isinstance(answer, dict) else None
-                if isinstance(error, dict) and error.get("type") in ("Timeout", "Busy"):
-                    self._drop(key, held)  # the SDK gave up on a check still running
-            return (answer if isinstance(answer, dict) else {}), None
+            error = answer.get("error") if isinstance(answer, dict) else None
+            if isinstance(error, dict) and error.get("type") in ("Timeout", "Busy"):
+                self._drop(key, held)  # the SDK gave up on a check still running
+        return (answer if isinstance(answer, dict) else {}), None
 
     def _worker(self, key: str, plugin, entry) -> _Held:
         with self._small:
@@ -739,19 +734,12 @@ class FormCheck:
             held = slot.held
             if held is not None and held.worker.alive and held.stamp == stamp:
                 return held
-            if held is not None:  # dead, or its environment changed: a call in flight
-                if (
-                    held.stamp[0] == plugin.folder
-                ):  # gets an error, the next starts anew
-                    with self._small:
-                        slot.held = None
-                    _stop(held.worker)
-                else:  # another copy: the queue's call on the old one is not cut off,
-                    with held.lock:  # and `close` still finds its worker meanwhile
-                        held.replaced = True
-                        _stop(held.worker)
-                    with self._small:
-                        slot.held = None
+            if (
+                held is not None
+            ):  # dead, or the plugin changed: a call in flight gets an
+                with self._small:  # error, the next starts anew
+                    slot.held = None
+                _stop(held.worker)
             with self._build_lock(plugin.folder):  # one uv sync per folder at a time
                 if self._closed:  # closed while this call waited its turn
                     raise WorkerDied(_CLOSED)
@@ -810,7 +798,7 @@ class FormCheck:
         with self._small:
             slot = self._slots.get(key)
             folder, kept = (slot and slot.layout) or (None, None)
-        if folder != plugin.folder:  # another copy's layout is not this one's
+        if folder != plugin.folder:  # another folder's layout is not this one's
             kept = None
         return kept if kept is not None else _fixed_layout(entry)
 

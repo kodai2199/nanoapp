@@ -14,15 +14,15 @@
 <main class="max-w-6xl mx-auto p-6 space-y-10">
 
 <header class="space-y-3">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M10 plan</span><span class="badge badge-success">Version 0.1</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">23 Dec 2026</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M10 plan</span><span class="badge badge-success">Version 0.2</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">23 Dec 2026</span></div>
   <h1 class="text-4xl font-bold">M10 · Plan</h1>
-  <p class="max-w-4xl">How the spec (<a class="link" href="m10_authoring.html">m10_authoring</a>, version 0.2) is built: seventeen parts in nine steps, each for one builder of about 50 turns, at most two builders at once, failing tests first. Branch <code class="p">m10-authoring</code>, one pull request at the end. Core files are in <code class="p">packages/nanoapp-core/src/nanoapp_core</code>, bridges in <code class="p">src/nanoapp/bridges</code>, SDK files in <code class="p">packages/nanoapp-sdk/src/nanoapp_sdk</code>.</p>
+  <p class="max-w-4xl">How the spec (<a class="link" href="m10_authoring.html">m10_authoring</a>, version 0.3) is built: parts in ten steps, each for one builder of about 50 turns, at most three builders at once, failing tests first. Branch <code class="p">m10-authoring</code>, one pull request at the end. Core files are in <code class="p">packages/nanoapp-core/src/nanoapp_core</code>, bridges in <code class="p">src/nanoapp/bridges</code>, SDK files in <code class="p">packages/nanoapp-sdk/src/nanoapp_sdk</code>.</p>
 </header>
 
 <section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions this plan takes</h2>
   <ul class="list-disc pl-6 space-y-2 max-w-4xl">
     <li><b>P1. One place swaps the folder.</b> Every worker starts in <code class="p">Plugin.folder</code> and builds through <code class="p">environments</code> with it. So <code class="p">plugins.find</code> gives, for an author's plugin, a <code class="p">Plugin</code> whose <code class="p">folder</code> is the copy and whose <code class="p">home</code> is the author's folder. Runner, form worker, search and connections change little or nothing. What is copied is known process-wide, as <code class="p">keep_outside</code> is today.</li>
-    <li><b>P2. The pin is a path.</b> <code class="p">Request.copy</code> is the folder of the copy, set when the form builds the request from its offer, not when it is queued or started: a reading that ends in between cannot put old numbers into new code. The queue lives in memory and copies live as long as the app, so nothing else is needed.</li>
+    <li><b>P2. There is no pin.</b> A plugin has one copy for as long as the app is open, so a request, an offer and a form need not say which. What a replacement in Settings could change is caught by <code class="p">Request.described</code> and by refusing the replacement while the plugin is in use.</li>
     <li><b>P3. Environments through <code class="p">keep_outside</code>.</b> The root of the copies is registered with the author environments' folder, so <code class="p">env_path</code> already gives one folder for each set of dependencies. Three changes: the hash leaves out <code class="p">[tool.nanoapp]</code>; older environments under this root are not removed after a build, only at start; <code class="p">ensure</code> on a copy never runs <code class="p">uv</code>. The spec's D6 says why it is not the author's <code class="p">.venv</code>.</li>
     <li><b>P4. The project itself is not installed</b> (<code class="p">uv sync --no-install-project</code>) into an author environment: an editable install would import from the author's folder. When the copy has a <code class="p">src</code> folder, the worker gets it in <code class="p">PYTHONPATH</code>.</li>
     <li><b>P5. Roles come with the binding.</b> <code class="p">bind_scope</code> takes the experiment's role specs. The instruments' own list of every experiment's roles goes, with its three conflict warnings: since channels are bound per experiment, two experiments may use one role name differently.</li>
@@ -33,7 +33,7 @@
 </section>
 
 <section class="space-y-4" id="order"><h2 class="text-2xl font-bold">Order</h2>
-  <p class="max-w-4xl">Two parts of one step share no source file. A step starts when both parts of the one before are merged. <b>Safety</b> parts get a reviewer and an adversary; the others a reviewer. The letter N is taken by the platform fixes already going on.</p>
+  <p class="max-w-4xl">Parts of one step share no source file. A step starts when the parts of the one before are merged. <b>Safety</b> parts get a reviewer and an adversary; the others a reviewer. The letter N is taken by the platform fixes already going on.</p>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Step</th><th>Part</th><th>Owns</th><th>Safety</th></tr></thead>
     <tbody>
@@ -47,19 +47,18 @@
       <tr><th>G · Command line</th><td><code class="p">cli.py</code>; <code class="p">src/nanoapp/app.py</code> <code class="p">_commands</code></td><td></td></tr>
       <tr><td rowspan="2">5</td><th>H · The app reads</th><td>bridges <code class="p">authors.py</code> (new), <code class="p">__init__.py</code>, <code class="p">context.py</code>, <code class="p">experiments.py</code>, <code class="p">analyses.py</code>; <code class="p">app.py</code>, <code class="p">_shipped.py</code></td><td></td></tr>
       <tr><th>I · The form's rule, the queue's row</th><td>bridges <code class="p">run/form.py</code>, <code class="p">run/__init__.py</code>, <code class="p">runs/bridge.py</code>, <code class="p">queue.py</code></td><td></td></tr>
-      <tr><td rowspan="2">6</td><th>J · Drivers and Reconnect</th><td>bridges <code class="p">instruments/life.py</code>, <code class="p">instruments/jobs.py</code>, <code class="p">instruments/bridge.py</code>, <code class="p">_hub.py</code>, <code class="p">shell.py</code>, <code class="p">settings.py</code>; <code class="p">live/live_instruments.py</code></td><td>yes</td></tr>
-      <tr><th>K · Plugins page, behind</th><td>bridge <code class="p">plugins.py</code></td><td></td></tr>
-      <tr><td rowspan="2">7</td><th>L · Plugins page, screens</th><td><code class="p">NewPluginDialog.qml</code> (new), <code class="p">SettingsPlugins.qml</code>, <code class="p">SettingsWords.qml</code>, <code class="p">ExperimentsScreen.qml</code>, the finder</td><td></td></tr>
-      <tr><th>M · Instruments, queue, form, screens</th><td><code class="p">InstrumentsBanners.qml</code>, <code class="p">InstrumentsWords.qml</code>, <code class="p">ZeroingSheet.qml</code>, <code class="p">QueueList.qml</code>, <code class="p">QueueWords.qml</code>, <code class="p">ExperimentWords.qml</code>, the two forms</td><td></td></tr>
-      <tr><td rowspan="2">8</td><th>O · Guide, en and it</th><td><code class="p">guide/</code>, <code class="p">specs/tech_stack.html</code>, <code class="p">tools/shots.py</code></td><td></td></tr>
-      <tr><th>P · The stand-in's checker</th><td><code class="p">scripts/stand_in.py</code> (new)</td><td></td></tr>
-      <tr><td>9</td><th>R · The stand-in physicist</th><td>nothing; corrections go to <code class="p">guide/</code></td><td></td></tr>
+      <tr><td>6</td><th>X · A plugin is read once<br>Y · Runs without copies<br>Z · Refresh, and the doors of Settings</th><td>core reading, copies, environments; bridge authors<br>core plugins, runs and queue; bridges run/, queue, analyses<br>bridges instruments/, plugins, shell, settings</td><td>Y, Z</td></tr>
+      <tr><td>7</td><th>J2 · One worker for one instrument<br>K · Plugins page, behind</th><td>SDK transport/, core instruments, Keithley<br>bridge plugins</td><td>J2</td></tr>
+      <tr><td>8</td><th>L · Plugins page, screens<br>M · Instruments, queue and form, screens<br>P · The stand-in's checker</th><td>their QML; scripts/stand_in.py</td><td></td></tr>
+      <tr><td>9</td><th>O · Guide, en and it</th><td>guide/, specs/tech_stack.html, tools/shots.py</td><td></td></tr>
+      <tr><td>10</td><th>R · The stand-in physicist</th><td>nothing; corrections go to guide/</td><td></td></tr>
     </tbody>
   </table></div>
   <p class="max-w-4xl"><b>Files more than one part must touch.</b> <code class="p">problems.toml</code>: each part adds its own codes at the end, in one block; the second to merge takes both. <code class="p">src/nanoapp/i18n/*.ts</code>: made again with <code class="p">scripts/translations.py</code> after the merge, never merged by hand. <code class="p">tests/rules/test_size.py</code>: no builder edits it; the lead sets it at each merge from the numstat. <code class="p">tools/fakes/</code>: each part changes only the fake of what it changed. <code class="p">Bridge/bridge.qmltypes</code>: made again with <code class="p">scripts/bridge_types.py</code>, never merged by hand.</p>
 </section>
 
 <section class="space-y-6" id="parts"><h2 class="text-2xl font-bold">The parts</h2>
+  <div class="alert alert-warning max-w-4xl"><span><b>Since 24 December</b> a plugin is read once (spec 0.3). Parts Q to I are built and merged; what D, F, H and I built to follow an edit is taken out again by X and Y. Where their text differs, X, Y and Z win.</span></div>
   <p class="max-w-4xl">Budgets are the most a part may add, net. "Accept" lists what the builder runs besides the common checks at the end of this page.</p>
 
   <div><h3 class="text-xl font-bold">Q · Two queue bugs of today <span class="badge badge-outline">R14, W18 of R17</span> <span class="badge badge-warning">safety</span></h3>
@@ -232,53 +231,49 @@ Analyses.uses_plugin(name: str) -&gt; bool</pre>
     <li><b>Accept:</b> <code class="p">uv run pytest tests/bridges -k "form or queue or run"</code>.</li>
   </ul></div>
 
-  <div><h3 class="text-xl font-bold">J · Drivers and Reconnect <span class="badge badge-outline">R16, R17, R19</span> <span class="badge badge-warning">safety</span></h3>
+  <div><h3 class="text-xl font-bold">X · A plugin is read once <span class="badge badge-outline">R9, R11, R21</span></h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li><b>Contract:</b>
-<pre class="code">LiveInstruments.uses(plugin: str) -&gt; bool    # connected, connecting, preparing, not responding, or any
-                                             # channel lost, away from zero or left on
-InstrumentsLife.reload()                     # Reconnect and Refresh: refuse, read, then the way out that exists
-Instruments.changedDrivers                   # [{name, label, new, problem}] for the banner
-Instruments.reading: bool
-Instruments.canLeaveAnyway: bool             # false when the same project opens again after:
-                                             # a reload, or the simulated instruments' switch</pre>
-      <code class="p">reload</code>: <code class="p">in-run</code> or <code class="p">runs-waiting</code>; a job calls <code class="p">reader.read_drivers</code>; a problem ends it there, with nothing else done; else <code class="p">request(lambda: reader.show(results))</code>. If a run started or was queued while it was reading, it is refused then. <code class="p">leave_anyway</code> does nothing when <code class="p">canLeaveAnyway</code> is false; the switch goes through <code class="p">Shell.gated</code>, so the way out carries this as an argument. <code class="p">open_work</code>: reads the driver plugins first, waiting for an environment only for drivers in <code class="p">instruments.toml</code>; leaving the project ends that wait. <code class="p">_hub.instruments_uses_plugin</code> becomes <code class="p">live.uses</code>.</li>
-    <li><b>Failing tests first:</b> core <code class="p">test_live_uses.py</code> (one row per state and channel condition); <code class="p">test_zero_after_an_edit.py</code> <code class="p">test_lost_instrument_is_zeroed_after_a_new_channel</code>, <code class="p">…after_a_new_dependency</code>, <code class="p">…after_the_file_is_broken</code>, each in a run and outside one, counting no call of <code class="p">uv</code>; <code class="p">tests/bridges/test_bridges_reconnect.py</code> <code class="p">test_save_touches_nothing</code>, <code class="p">test_reconnect_order</code> (0 V, close, new code), <code class="p">test_mistake_closes_nothing</code>, <code class="p">test_zero_failed_keeps_instruments_and_record</code>, <code class="p">test_no_leave_anyway_on_reconnect</code>, <code class="p">test_no_leave_anyway_on_the_simulated_switch</code>, <code class="p">test_driver_of_a_lost_instrument_is_in_use</code>,<code class="p">test_leave_anyway_still_there_for_the_project</code>, <code class="p">test_lost_instrument_connects_after_a_cancel</code>, <code class="p">test_run_started_while_reading</code>, <code class="p">test_open_with_a_mistake_opens_the_others</code>, <code class="p">test_unused_driver_does_not_delay_opening</code>.</li>
-    <li><b>Adversary looks for:</b> any order of save, loss, queue and Reconnect after which an output is up and no button leads to zero.</li>
-    <li><b>Deletes:</b> <code class="p">INSTRUMENTS_RUNNING</code>, the plugin search in <code class="p">open_work</code>'s caller. <b>Budget:</b> app +130, core +35; tests +380.</li>
-    <li><b>Accept:</b> all core and bridge tests, fakes only. After the merge the lead starts <code class="p">full.yml</code> by hand once more.</li>
+    <li><b>Contract:</b> <code class="p">Reader.start()</code> reads every author's plugin, <code class="p">read(home)</code> one that is not loaded, <code class="p">state(home)</code> is reading, preparing, mistake or ready, <code class="p">wait(stop, until)</code>, <code class="p">close()</code>. <code class="p">Shown</code> has either a copy or a problem. <code class="p">Authors.look()</code> reads the listed folders not loaded yet, <code class="p">forget(home)</code> lets one go; nothing else does. A loaded plugin stays when its folder is away.</li>
+    <li><b>Deletes:</b> the watcher, the search for <code class="p">@driver</code>, reading drivers apart, a second copy of one plugin. <b>Budget:</b> core −430, app −25; tests −1 100.</li>
   </ul></div>
 
-  <div><h3 class="text-xl font-bold">K · Plugins page, behind <span class="badge badge-outline">R5, R8, R12, R19</span></h3>
+  <div><h3 class="text-xl font-bold">Y · Runs without copies <span class="badge badge-outline">R13, R15, R16, R23</span> <span class="badge badge-warning">safety</span></h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li><b>Contract:</b> <code class="p">Plugins.examples</code> (id, kind, name, sentence in both languages); <code class="p">Plugins.nameProblem(name) -&gt; QVariantMap</code>, <code class="p">folderFor(name) -&gt; str</code>, <code class="p">create(example, name)</code>, <code class="p">readAgain(path)</code>; <code class="p">remove(path)</code> also for the user's folder. An item gains <code class="p">author: bool</code> and <code class="p">reading</code> (the states of <code class="p">Reader.state</code>); its <code class="p">path</code> is always the author's folder. Creating is not a job that waits behind an install. Whether the plugin is in use is asked again right before the folder moves, through the hub's two questions, whose meaning part J widens. <code class="p">prepare(path)</code> of an author's plugin is <code class="p">Authors.again</code>.</li>
-    <li><b>Failing tests first:</b> <code class="p">tests/bridges/test_bridges_plugins_author.py</code> <code class="p">test_create_lists_at_once_during_an_install</code>, <code class="p">test_name_problems</code>, <code class="p">test_remove_goes_to_the_trash</code>, <code class="p">test_remove_refused</code> (run, analysis, waiting run, connected instrument), <code class="p">test_never_generated_folder_is_added_and_read</code>, <code class="p">test_paths_shown_are_the_authors</code>, <code class="p">test_git_plugin_has_no_read_again</code>.</li>
-    <li><b>Deletes:</b> nothing. <b>Budget:</b> app +130; tests +220.</li>
-    <li><b>Accept:</b> <code class="p">uv run pytest tests/bridges -k plugins</code>; <code class="p">scripts/bridge_types.py</code> run and committed (J's too: the second to merge runs it again).</li>
+    <li><b>Contract:</b> <code class="p">Request.copy</code>, <code class="p">Offer.copy</code>, <code class="p">Offer.newer</code> and <code class="p">Plugin.newer</code> go. <code class="p">Request.described</code> says for every plugin what the numbers were typed under. New codes <code class="p">form-outdated</code> (W12) and <code class="p">driver-replaced</code> (W14). A form whose plugin was replaced is made anew.</li>
+    <li><b>Deletes:</b> the form and the queue that follow an edit, “edited since”. <b>Budget:</b> core −170, app −330; tests −1 000.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">Z · Refresh, and the doors of Settings <span class="badge badge-outline">R16, R17, R19</span> <span class="badge badge-warning">safety</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b> <code class="p">LiveInstruments.uses(plugin)</code>; <code class="p">Instruments.canLeaveAnyway</code> false when the same project opens again; both reloads refused while runs wait. Remove, Forget and a Git update refused while the plugin is used by a run, a waiting run, an analysis or an instrument, asked again right before the folder moves.</li>
+    <li><b>Adversary looks for:</b> an output up with no button that leads to zero; new code reaching a waiting run or a connected driver. After X, the opening of the instruments waits for the plugins being read. <b>Budget:</b> tests +450.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">J2 · One worker for one instrument <span class="badge badge-warning">safety</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b> the worker holds a system lock for the instrument's address from before <code class="p">connect</code> to its end (<code class="p">Connect(address, lock)</code>, one protocol number up); another worker is refused with <code class="p">in-use</code> and never calls the driver. A Keithley channel only read is not a source. <b>Budget:</b> sdk +35, core +35, app +10; tests +160.</li>
+    <li><b>Why:</b> after a crash the old worker may still be walking an output to zero while the app that was started again connects a second one.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">K · Plugins page, behind <span class="badge badge-outline">R5, R8, R12</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b> <code class="p">Plugins.examples</code>, <code class="p">nameProblem(name)</code>, <code class="p">folderFor(name)</code>, <code class="p">create(example, name)</code>; <code class="p">remove(path)</code> also for the user's folder, to the trash. An item gains <code class="p">author</code> and <code class="p">reading</code> (the states of <code class="p">Reader.state</code>), and whether its driver waits for a Refresh (W8). Creating does not wait behind an install. <code class="p">prepare(path)</code> of an author's plugin is <code class="p">Authors.read</code>. Progress of an opening that waits for an environment.</li>
+    <li><b>Budget:</b> app +120; tests +200.</li>
   </ul></div>
 
   <div><h3 class="text-xl font-bold">L · Plugins page, screens <span class="badge badge-outline">R28, States: dialog, row, no experiments</span></h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li><b>Goal:</b> the dialog, the rows and the empty state of the spec, with its words.</li>
-    <li><b>Failing tests first</b> (drawing on): <code class="p">tests/screens/test_new_plugin.py</code> <code class="p">test_walk_with_keys_only</code> (en, it), <code class="p">test_name_problem_under_the_field</code>, <code class="p">test_write_error_keeps_name_and_choice</code>, <code class="p">test_new_row_has_the_focus</code>, <code class="p">test_from_finder_and_empty_state</code>; <code class="p">tests/screens/test_author_rows.py</code> one per row state, each with its next action.</li>
-    <li><b>Deletes:</b> the row words for "never generated" of an author's plugin. <b>Budget:</b> qml +330; tests +230.</li>
-    <li><b>Accept:</b> <code class="p">pyside6-qmllint --max-warnings 0</code>, <code class="p">scripts/translations.py --check</code>, the screen tests with <code class="p">NANOAPP_REQUIRE_DRAW=1</code>; screenshots against the mockups, looked at by the reviewer.</li>
+    <li><b>Goal:</b> the dialog, the rows and the empty state of the spec, with its words; by keyboard, in both languages, drawn and compared with the mockups. <b>Budget:</b> qml +300; tests +200.</li>
   </ul></div>
 
   <div><h3 class="text-xl font-bold">M · Instruments, queue and form, screens <span class="badge badge-outline">R28, States: the rest</span></h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li><b>Goal:</b> the banner in its five states, the zeroing sheet without "Leave anyway" for a reload (W20), the queue's "edited since" line, the mistake box in the experiment's and the analysis's form.</li>
-    <li><b>Failing tests first</b> (drawing on): <code class="p">tests/screens/test_reconnect_banner.py</code> one per state, <code class="p">test_open_the_queue_button</code>; <code class="p">tests/screens/test_zeroing_reload.py</code> <code class="p">test_only_try_again_and_cancel</code>; <code class="p">tests/screens/test_author_form.py</code> <code class="p">test_mistake_box_and_start_off</code>, <code class="p">test_field_appears_and_typed_value_stays</code>, <code class="p">test_analysis_form_mistake</code>, <code class="p">test_queue_row_edited_since</code>.</li>
-    <li><b>Deletes:</b> nothing. <b>Budget:</b> qml +190; tests +200.</li>
-    <li><b>Accept:</b> as L.</li>
+    <li><b>Goal:</b> the zeroing sheet of a Refresh with only Try again and Cancel (W20), Refresh with runs waiting (W18, Open the queue), the leaving sheet's words on a Refresh, the mistake box with Prepare again in both forms. <b>Budget:</b> qml +90; tests +110.</li>
   </ul></div>
 
   <div><h3 class="text-xl font-bold">O · Guide, en and it <span class="badge badge-outline">R27</span></h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li><b>Goal:</b> the pages of the spec's table; one pass in English, then Italian, by the same builder. Three lines on copies and environments in <code class="p">specs/tech_stack.html</code>. New views in <code class="p">tools/shots.py</code>: the dialog, an author's rows, the banner.</li>
-    <li><b>Failing tests first:</b> <code class="p">tests/rules/test_guide.py</code> <code class="p">test_author_pages_start_from_new_plugin</code>, <code class="p">test_every_command_runs</code> (extended to <code class="p">nanoapp new</code>); the guide walk follows the new steps.</li>
-    <li><b>Deletes:</b> the hand-written <code class="p">pyproject.toml</code> steps, the driver skeleton that does not run. <b>Budget:</b> tests +60.</li>
-    <li><b>Accept:</b> <code class="p">scripts/guide.py check</code>; the walk with <code class="p">NANOAPP_REQUIRE_DRAW=1</code>. The pictures (<code class="p">guide.py pictures</code>) are taken once, after R.</li>
+    <li><b>Goal:</b> the pages of the spec's table, English then Italian, by the same builder; a changed plugin needs the app reopened, and <code class="p">nanoapp run</code> tries it without. Three lines in <code class="p">specs/tech_stack.html</code>. New views in <code class="p">tools/shots.py</code>. <b>Deletes:</b> the hand-written <code class="p">pyproject.toml</code> steps, the driver skeleton that does not run. <b>Accept:</b> <code class="p">scripts/guide.py check</code> and the walk, drawn. The pictures are taken once, after R. <b>Budget:</b> tests +60.</li>
   </ul></div>
 
   <div><h3 class="text-xl font-bold">P · The stand-in's checker <span class="badge badge-outline">Done when, 2</span></h3>
@@ -308,28 +303,17 @@ Instruments.canLeaveAnyway: bool             # false when the same project opens
 </section>
 
 <section class="space-y-4" id="size"><h2 class="text-2xl font-bold">Size</h2>
-  <div class="overflow-x-auto rounded-box border border-base-content/10 max-w-4xl"><table class="table table-sm">
-    <thead><tr><th>Area</th><th>Budget today</th><th>Most added</th><th>From</th></tr></thead>
-    <tbody>
-      <tr><td>core</td><td>30 358</td><td>+1 475</td><td>Q 45, A 290, B 230, C 340, D 340, E −20, F 140, G 75, J 35</td></tr>
-      <tr><td>app</td><td>24 482</td><td>+630</td><td>Q 25, G 45, H 230, I 70, J 130, K 130</td></tr>
-      <tr><td>qml</td><td>32 047</td><td>+520</td><td>L 330, M 190</td></tr>
-      <tr><td>sdk</td><td>14 188</td><td>+60</td><td>D 60</td></tr>
-      <tr><td>tests</td><td>143 501</td><td>+3 610</td><td>Q 180, A 90, B 260, C 380, D 400, E 200, F 320, G 130, H 260, I 180, J 380, K 220, L 230, M 200, O 60, P 120</td></tr>
-    </tbody>
-  </table></div>
-  <p class="max-w-4xl">The numbers are estimates from reading, not measured. A part that passes its own by more than a tenth stops and says why.</p>
+  <p class="max-w-4xl">Up to part I the milestone added 14 586 lines of Python and QML to 244 053, against about 6 300 planned. X, Y and Z take out about 4 000 net. J2, K, L, M and O may add 1 320 in all, tests included. A part that passes its budget by more than a tenth stops and says why. After the release a pass of its own takes at least a quarter off the whole codebase (Giulio, 24 December).</p>
 </section>
 
 <section class="space-y-4" id="risks"><h2 class="text-2xl font-bold">Risks</h2>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li><b>E touches the most delicate code.</b> The run's own scope changes what the page and the loan share. It comes early, alone with the reader, and its adversary runs before F starts.</li>
-    <li><b>Windows.</b> Locks, path length and slow first imports are seen only in <code class="p">full.yml</code>. It is started by hand after C, after J and before the merge.</li>
+    <li><b>Windows.</b> Locks, path length and slow first imports are seen only in <code class="p">full.yml</code>. It is started by hand after C, after Z and before the merge.</li>
     <li><b><code class="p">uv</code> details not tried.</b> <code class="p">--no-install-project</code> with relative sources, a build into another folder, and a <code class="p">file:</code> address as a source are from its documentation. C and B prove them in their first test; if one fails, the part stops and reports.</li>
     <li><b>Reading at start.</b> About a second for each author's plugin, estimated. If it is felt, the described manifest can be kept by hash between starts; not built now.</li>
-    <li><b>Disk.</b> Copies grow during a long day of edits: at most 20 MB each. Environments are links where the disk allows it.</li>
     <li><b>An environment deleted by hand while an output is lost.</b> The connection fails with today's "not safe" message. Not defended.</li>
-    <li><b>Code outside a function runs at every reading,</b> also a colleague's in a shared folder. The guide warns; a plugin with a driver is never read by a save. An experiment that opens an instrument by itself is not recognised.</li>
+    <li><b>Code outside a function runs at every reading,</b> also a colleague's in a shared folder. The guide warns; a driver's file is read before any instrument is connected through it. An experiment that opens an instrument by itself is not recognised.</li>
   </ul>
 </section>
 
@@ -345,7 +329,8 @@ Instruments.canLeaveAnyway: bool             # false when the same project opens
 <section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
-    <tbody><tr><td>0.1</td><td>2026-12-23</td><td>First draft, from spec 0.2.</td></tr></tbody>
+    <tbody><tr><td>0.2</td><td>2026-12-24</td><td>Spec 0.3: a plugin is read once. J is replaced by X, Y and Z; J2 is new; K, L, M and O are smaller.</td></tr>
+    <tr><td>0.1</td><td>2026-12-23</td><td>First draft, from spec 0.2.</td></tr></tbody>
   </table></div>
 </section>
 

@@ -8,8 +8,9 @@
 
 ## Run an experiment in a test {#pytest}
 
-`pytest` is in the `dev` group of the `pyproject.toml` from [your first experiment](first-experiment.md#folder).
-Put `test_iv_curve.py` in the plugin folder; `pytest` runs every `test_` function in every `test_` file.
+Every plugin made from an example has a test to start from: `test_iv_curve.py`, `test_pretend_meter.py` or
+`test_peak_current.py`. `uv run pytest`, typed in the plugin folder, runs every `test_` function in every
+`test_` file. This is the IV curve's:
 
 ```python
 --8<-- "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve/test_iv_curve.py"
@@ -94,8 +95,8 @@ When one of your functions returns something unusable, `testing.FormError` names
 
 ## Check the manifest in CI {#check}
 
-The app reads the manifest, which `sync` generates from your code. When they differ, the form shows what the
-code no longer does. Two checks catch it:
+`sync` generates the manifest in `pyproject.toml` from your code. The app makes its own for your plugins, but
+a plugin shared with Git, `nanoapp run` and the tests read the one in the folder. Two checks say it is current:
 
 - The test `testing.check_plugin()`, which every plugin carries. It fails when the generated part is missing
   or stale and says to run `python -m nanoapp_sdk sync`.
@@ -111,7 +112,7 @@ uv run python -m nanoapp_sdk check
 uv run pytest
 ```
 
-`--locked` fails when `uv.lock` is out of date, as the app would when it prepares the plugin.
+`--locked` fails when `uv.lock` is out of date: commit it up to date.
 
 ## The SDK command {#command}
 
@@ -133,25 +134,31 @@ environment). A problem it cannot get past prints one line starting `error:`, no
 - `--runs FOLDER ...` runs an analysis on stored runs (a folder holds `run.json` and `points.csv`).
   `--field FOLDER NAME=VALUE` gives the sample field (`remember="sample"`) of one of those folders; repeat it.
 
-Ctrl+C is Stop. Exit code 0 when done, 1 on failure, 130 when stopped. `run` never uses your own driver: to
-try one, call `testing.start` from a test or script. Analyses: [Writing an analysis](analysis.md#test).
+Ctrl+C is Stop. Exit code 0 when done, 1 on failure, 130 when stopped. This command never uses your own
+driver: to run on it, use `nanoapp run` with an instruments file ([A driver](driver.md#start)), or call
+`testing.start` from a test. Analyses: [Writing an analysis](analysis.md#test).
 
-## The SDK from a checkout {#sdk-checkout}
+## Where the SDK comes from {#sdk-checkout}
 
-To try the plugin against the SDK of a repository copy (a newer one, say), leave `pyproject.toml`
-alone and add the folder to one command. Nothing is written to `uv.lock`; the same works for `pytest`
-and `run`.
+A new plugin says where `uv` gets the SDK, in `pyproject.toml`. The app writes the line; you do not. From an
+installed NanoApp it is the SDK file of the same release:
 
-```sh
-uv run --with-editable /home/ada/nanoapp/packages/nanoapp-sdk python -m nanoapp_sdk check
+```toml
+[tool.uv.sources]
+nanoapp-sdk = { url = "https://github.com/kodai2199/nanoapp/releases/download/<release tag>/nanoapp_sdk-<version>-py3-none-any.whl" }
 ```
 
-That command still reads the `[tool.uv.sources]` line, so on a computer without `git` `uv` fails before it uses the
-copy. There, write the copy's path in the line instead, and put the original back before sharing the plugin:
+It needs no `git`, does not change under you and works on a colleague's computer.
+
+A newer NanoApp may need a newer SDK. The plugin's row then says so and shows the two lines to put in: the
+range in `dependencies` and the line under `[tool.uv.sources]`. Paste them, save and press **Prepare again**{.ui}.
+
+A NanoApp that runs from a copy of its repository writes that copy's SDK instead, as a path. Such a line
+works on this computer only:
 
 ```toml
 nanoapp-sdk = { path = "/home/ada/nanoapp/packages/nanoapp-sdk", editable = true }
 ```
 
-The first-party plugins in the repository take the SDK from a path in their `pyproject.toml`, because
-they live beside it. Do not copy that line.
+The first-party plugins in the repository take the SDK from a relative path, because they live beside it. Do
+not copy that line.

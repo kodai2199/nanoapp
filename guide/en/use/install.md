@@ -95,6 +95,23 @@ A package manager installs the same release as the zip.
 | macOS | `brew install kodai2199/nanoapp/nanoapp`, then `nanoapp --shortcuts` for the icon |
 | Arch Linux | the AUR package `nanoapp-bin`, with the AUR helper |
 
+## The nanoapp command {#command}
+
+NanoApp has a command for the terminal: `nanoapp new`, `nanoapp run`, `nanoapp plugins` and others;
+`nanoapp --help` lists them. No window opens. How you type it depends on the install:
+
+| Installed with | Type |
+|---|---|
+| install line, installer, Homebrew, AUR | `nanoapp`, in a new terminal |
+| winget | in PowerShell, `& "$(Split-Path (Get-Command NanoApp).Source)\python\Scripts\nanoapp.exe"` |
+| zip on Windows | `.\python\Scripts\nanoapp.exe`, in the unzipped folder, or its full path |
+| zip on macOS | `./NanoApp.command`, in the unzipped folder, or its full path |
+| zip on Linux | `./nanoapp`, in the unzipped folder, or its full path |
+| AppImage | `./NanoApp-<version>-x86_64.AppImage` |
+
+On Windows `NanoApp.exe` is the program with the window: in a terminal it prints nothing, so do not use it
+for commands.
+
 ## The first start {#warnings}
 
 The installers and zips are not signed, so the system asks once.

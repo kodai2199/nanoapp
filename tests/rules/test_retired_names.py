@@ -92,11 +92,6 @@ ALLOWED: list[Allowed] = [
         "the name of a test file the milestone drops: a file name, not a word people read",
     ),
     Allowed(
-        r"^guide/(en|it)/write/",
-        r"dependency-groups|`dev` group|gruppo `dev`",
-        "uv's dependency groups (`[dependency-groups]`, the `dev` group): a tool's word",
-    ),
-    Allowed(
         r"^guide/en/use/runs\.md$",
         r"the form with their values and units",
         "each parameter's number and unit: values in the one-number sense",

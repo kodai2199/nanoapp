@@ -37,9 +37,8 @@ def edit(plugin, old, new):
 
 
 @pytest.fixture
-def opened(tmp_path, make_rig, monkeypatch):
+def opened(tmp_path, make_rig):
     """A pretend meter opened from a copy."""
-    monkeypatch.setattr(reading, "_outcomes", {})
     (tmp_path / "plugins").mkdir()
     plugin = create.create("pretend-meter", "Mine", tmp_path / "plugins")
     made = copies.Copies(tmp_path / "authors")

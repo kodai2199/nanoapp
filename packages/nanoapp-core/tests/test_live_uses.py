@@ -65,10 +65,13 @@ def test_uses(tmp_path, monkeypatch, state, condition, used) -> None:
     assert live.uses("other") is False
 
 
-def test_an_open_leaves_a_changing_plugins_instrument_and_says_why(tmp_path) -> None:
+def test_an_open_leaves_a_changing_plugins_instrument_and_says_why(
+    tmp_path, monkeypatch
+) -> None:
     path = tmp_path / "instruments.toml"
     item = instrument_files.Instrument("m", "meter:Meter", "x", {}, {})
-    instrument_files.save_instruments(path, {"m": item})
+    other = instrument_files.Instrument("o", "other:Meter", "y", {}, {})
+    instrument_files.save_instruments(path, {"m": item, "o": other})
     live = LiveInstruments(
         instruments_path=path,
         plugins=[],
@@ -76,9 +79,14 @@ def test_an_open_leaves_a_changing_plugins_instrument_and_says_why(tmp_path) -> 
         on_change=lambda parts: None,
         changing={"meter"},
     )
+    asked = []
+    monkeypatch.setattr(
+        live.connections, "want_connected", lambda agent: asked.append(agent.name)
+    )
     try:
         live.open()
-        (shown,) = live.view().instruments
+        assert asked == ["o"]
+        shown = live.view().instruments[0]
         assert shown.state == "not connected"
         assert shown.reason == Problem("plugin-changing", {"plugin": "meter"})
     finally:

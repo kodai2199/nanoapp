@@ -6,7 +6,7 @@ TIMEOUT_MS = 3000
 
 
 class VisaLink:
-    """``write``, ``query`` and ``close`` over one PyVISA resource."""
+    """``write``, ``query``, ``read`` and ``close`` over one PyVISA resource."""
 
     def __init__(self, resource):
         self._resource = resource
@@ -16,6 +16,9 @@ class VisaLink:
 
     def query(self, command):
         return str(self._resource.query(command)).strip()
+
+    def read(self):
+        return str(self._resource.read()).strip()
 
     def close(self):
         self._resource.close()

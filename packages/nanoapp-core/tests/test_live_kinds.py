@@ -250,6 +250,17 @@ def test_closing_leaves_a_keep_only_kind_where_it_is_and_reports_nothing(
     assert sent(tmp_path)[-1] == ("aux", "set_level", 0.0)
 
 
+def test_a_gone_keep_only_channel_is_not_named(make_rig, tmp_path):
+    rig = probe_rig(make_rig, tmp_path, KEEP_ONLY)
+    support.kill(rig.live.pids()[0])
+    rig.wait_until(
+        lambda v: any(i.state == "not responding" for i in v.instruments), what="gone"
+    )
+    named = [entry.role for entry in rig.live.close()]
+    assert named and rig.live.channels.target("osc").text not in named
+    assert "osc" not in named
+
+
 # M2: the blocker uses the kind's own zero
 
 

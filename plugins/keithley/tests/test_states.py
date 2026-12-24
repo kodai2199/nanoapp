@@ -1097,3 +1097,33 @@ def test_an_unread_off_current_source_is_not_taken_for_configured(connect, model
     break_once(meter, "_state")
     with pytest.raises(OSError):  # sent, never taken for zero
         meter.set_voltage(channel, 0.0)
+
+
+@pytest.mark.parametrize("why", ["beyond the envelope", "refused"])
+@pytest.mark.parametrize("model", MODELS)
+def test_an_output_switched_on_at_the_panel_goes_to_zero_though_its_setup_fails(
+    connect, model, why
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False, func="CURR")
+    meter.set_current_limit(channel, 1.0 if why == "beyond the envelope" else 1e-3)
+    fake.preset(channel, on=True, func="VOLT", level=50.0)
+    if why == "refused":
+        fake.refuse["PROT" if model == "2400" else "limiti"] = '-221,"Conflict"'
+    meter.set_voltage(channel, 0.0)
+    assert fake.level[channel] == 0.0
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_no_level_is_written_while_the_current_limit_is_refused(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False, func="CURR")
+    meter.set_current_limit(channel, 1e-3)
+    fake.preset(channel, on=True, func="VOLT", level=8.0)
+    fake.refuse["PROT" if model == "2400" else "limiti"] = '-221,"Conflict"'
+    for volts in (7.0, 6.0):
+        with pytest.raises(Exception, match="refused the setup"):
+            meter.set_voltage(channel, volts)
+    assert fake.level[channel] == 8.0

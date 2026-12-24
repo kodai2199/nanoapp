@@ -210,7 +210,7 @@ class Zeroing(Part):
         report = []
         # one that answered and is gone may have any level on what is not known
         silent = (State.NOT_RESPONDING, State.NOT_REACHABLE)
-        gone = a.link and (
+        gone = a.answered and (
             a.vanished
             or a.broken is not None
             or self._walks.status_state(a) in silent  # its callback may come later

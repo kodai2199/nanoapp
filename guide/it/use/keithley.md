@@ -95,6 +95,9 @@ Il driver rispetta le regole della vecchia app del laboratorio, e le porta un pa
   significa solo leggere. Il primo uso di un canale in una misura imposta la sorgente su tensione, la lettura di corrente
   sulla portata automatica e il limite di corrente, tutto in modo esplicito, così il reset non serve per arrivare a uno
   stato noto.
+- **Una sorgente di corrente spenta resta come è stata lasciata.** L’azzeramento, **Ferma**{.ui} e un valore di 0 V non vi
+  cambiano nulla: non esce niente. Viene impostata su tensione, con il suo limite di corrente, solo quando le si chiede
+  una tensione diversa da 0.
 - **Dopo una misura l’uscita resta accesa a 0 V.** La misura riporta la tensione a 0 V a passi, entro i limiti degli strumenti,
   e lascia l’uscita accesa; una misura non spegne mai un’uscita che era accesa. Un canale [lasciato acceso](instruments.md#kept) resta alla tensione
   scelta.

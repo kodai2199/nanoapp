@@ -9,6 +9,7 @@ Items are found through the `InstrumentsScreen` handles; nothing here keeps a wr
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -172,7 +173,11 @@ def test_the_banner_for_an_instrument_that_is_back_says_what_to_do_and_offers_it
         screen.handle("banners.notSafeMessage.actionButton").property("text")
         == "Try again"
     )
-    screen.show(instruments_fake.back_view())
+    back = instruments_fake.back_view()
+    unknown = replace(back.zero.not_safe[0], value=None)
+    screen.show(replace(back, zero=replace(back.zero, not_safe=(unknown,))))
+    assert "is back" in screen.handle("banners.notSafeMessage").property("text")
+    screen.show(back)
     assert (
         screen.handle("banners.notSafeMessage").property("text")
         == "smu1 is back. Bring outputs to zero to clear this."

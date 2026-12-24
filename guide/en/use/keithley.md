@@ -91,6 +91,8 @@ The driver keeps the rules of the lab's old app, and keeps them one step further
   purpose; a jump through a gate can damage the device. Connecting and identifying only read. The first use of a
   channel in a run sets the source to voltage, the current reading to automatic range and the current limit, all
   explicitly, so a reset is not needed to reach a known state.
+- **A current source that is off stays as you left it.** Zero, **Stop**{.ui} and a set to 0 V change nothing on it: nothing is
+  out. It is set to voltage, with its current limit, only when a voltage other than 0 is asked of it.
 - **The output stays on at 0 V after a run.** The run walks the voltage back to 0 V in steps, under the instruments' limits,
   and leaves the output switched on; a run never switches off an output that was on. A channel [kept on](instruments.md#kept) is kept
   at the voltage you chose.

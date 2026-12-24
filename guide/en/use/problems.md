@@ -97,6 +97,7 @@ once more, **Leave anyway**{.ui} lets the instruments go after each driver's las
     | Message | What happened | What to do |
     |---|---|---|
     | "%1 was lost with %2 at %3 %4: check the instrument" | Instrument %1 stopped answering while the role %2 was set to %3 %4, the last value sent (not measured). The output may still be there. | Reconnect with **Connect again**{.ui}, check the output, then **All outputs to 0 V**{.ui}. |
+    | "The level of %1 on %2 is not known: check it at the instrument" | Instrument %2 stopped answering, or a run ended badly on it, before the app knew what the channel of %1 was at. An output may be on. | Look at the instrument, reconnect with **Connect again**{.ui}, then press **All outputs to 0 V**{.ui}. |
     | "%1 could not be brought to zero: …" | A step of the zero failed for the role %1; the reason is the driver's. | Check the instrument, switch its output off if needed, and zero again. |
     | "%1 did not reach zero in time" | The project was being left and the zero of %1 was still going after 60 s. NanoApp let the instrument go; its driver made one last attempt. | Check the output on the instrument. |
     | "The outputs could not be brought to zero: …" | The zero itself failed or took more than 90 s; NanoApp does not know which channels reached zero. | Check every instrument, then zero again. |

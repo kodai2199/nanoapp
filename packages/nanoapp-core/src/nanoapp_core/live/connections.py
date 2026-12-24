@@ -170,6 +170,7 @@ class Connections(Part):
                 self._channels.roles_on(name)
             )  # another address, another instrument
             agent = self._walks.agents[name]
+            agent.answered = agent.vanished = False
             self._walks.count_op(agent)
             self._walks.count_parting(agent)
         self._walks.spawn_op(agent, self._replace_op, agent, item, True, counted=True)
@@ -395,7 +396,7 @@ class Connections(Part):
             ):
                 for agent in agents:
                     agent.link += 1
-                    agent.vanished = False
+                    agent.answered, agent.vanished = True, False
                     self._channels.reconnected(agent.name)
             if status.state in (State.NOT_RESPONDING, State.NOT_REACHABLE):
                 for agent in agents:

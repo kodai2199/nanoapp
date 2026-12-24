@@ -2208,7 +2208,8 @@ class Runner:
     def _make_safe(self, run: _Run, notes: list[str] | None = None) -> tuple[str, ...]:
         """`safe` on each instrument that began, each on its own; the texts of failures.
 
-        Those that answer go first: one known not to would hold them on. Nothing an instrument (or the bookkeeping around it) raises keeps `safe` from the
+        Those that answer go first: they would wait for the time-outs of one that does not.
+        Nothing an instrument (or the bookkeeping around it) raises keeps `safe` from the
         ones after it.
         """
         not_safe: list[Problem | str] = []

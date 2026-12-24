@@ -102,6 +102,7 @@ possono restare accese. Si veda [Tutte le uscite a 0 V](instruments.md#zero).
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
     | "Contatto con %1 perso: %2 era a %3 %4. Controllare lo strumento" | Lo strumento %1 ha smesso di rispondere mentre il ruolo %2 era impostato a %3 %4, l’ultimo valore inviato (non misurato). L’uscita potrebbe essere ancora lì. | Riconnetterlo con **Connetti di nuovo**{.ui}, controllare l’uscita, poi premere **Tutte le uscite a 0 V**{.ui}. |
+    | "Il livello di %1 su %2 non è noto: controllarlo sullo strumento" | Lo strumento %2 ha smesso di rispondere, o una misura vi è finita male, prima che l’app sapesse a che livello era il canale di %1. Un’uscita potrebbe essere accesa. | Guardare lo strumento, riconnetterlo con **Connetti di nuovo**{.ui}, poi premere **Tutte le uscite a 0 V**{.ui}. |
     | "Non è stato possibile portare %1 a zero: …" | Un passo dell’azzeramento non è riuscito per il ruolo %1; il motivo è quello del driver. | Controllare lo strumento, spegnerne l’uscita se serve e azzerare di nuovo. |
     | "%1 non ha raggiunto lo zero in tempo" | Si stava uscendo dal progetto e dopo 60 s l’azzeramento di %1 non era finito. NanoApp ha rilasciato lo strumento, dopo un ultimo tentativo del driver. | Controllare l’uscita sullo strumento. |
     | "Non è stato possibile portare le uscite a zero: …" | L’azzeramento stesso non è riuscito, oppure ha superato i 90 s: NanoApp non sa quali canali siano arrivati a zero. | Controllare tutti gli strumenti, poi azzerare di nuovo. |

@@ -23,6 +23,8 @@ from core_support.live import (
 )
 from core_support.lend import connected, refused
 from core_support.live import WAIT
+from nanoapp_core.instruments import State
+from nanoapp_core.live.connections import Connections
 from nanoapp_core.live.walk import Walks
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.wire import RemoteError
@@ -291,6 +293,58 @@ def test_a_gone_instrument_does_not_name_a_channel_known_at_zero(make_rig, tmp_p
     support.kill(rig.live.pids()[0])
     rig.wait_until(lambda v: rig.instrument_view("m1").state == "not responding")
     assert rig.close() == (unknown("m1:b"),)
+
+
+def gone(rig):
+    support.kill(rig.live.pids()[0])
+    rig.wait_until(lambda v: rig.instrument_view("m1").state == "not responding")
+
+
+def zeroed(rig):
+    """The channels a Zero names."""
+    rig.live.zeroing.zero()
+    view = rig.wait_until(lambda v: v.zero.state != "running", what="the zero")
+    return sorted(entry.role for entry in view.zero.not_safe)
+
+
+def test_a_gone_instrument_is_named_until_it_answers(make_rig, tmp_path):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    gone(rig)
+    rig.live.connections.disconnect("m1")
+    rig.wait_until(lambda v: rig.instrument_view("m1").state == "not connected")
+    assert zeroed(rig) == ["m1:a", "m1:b"]
+    rig.live.connections.connect("m1")
+    rig.connected("m1")
+    rig.live.connections.disconnect("m1")
+    rig.wait_until(lambda v: rig.instrument_view("m1").state == "not connected")
+    assert zeroed(rig) == []
+
+
+def test_an_instrument_is_gone_before_its_status_is_told(
+    make_rig, tmp_path, monkeypatch
+):
+    real, held = Connections.on_status, []
+
+    def late(self, status):
+        silent = status.state in (State.NOT_RESPONDING, State.NOT_REACHABLE)
+        held.append(status) if silent else real(self, status)
+
+    monkeypatch.setattr(Connections, "on_status", late)
+    rig = instruments_on_m1(make_rig, tmp_path)
+    support.kill(rig.live.pids()[0])
+    rig.wait_until(lambda v: held, what="the status")
+    assert zeroed(rig) == ["m1:a", "m1:b"]
+
+
+def test_a_new_address_that_never_answered_is_not_named(make_rig, tmp_path):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    (tmp_path / "m2").mkdir()
+    support.filemeter.set_flags(tmp_path / "m2", fail_connect_from=1)
+    rig.live.connections.set_address("m1", str(tmp_path / "m2"))
+    rig.wait_until(
+        lambda v: rig.instrument_view("m1").state in ("not reachable", "not responding")
+    )
+    assert zeroed(rig) == []
 
 
 def test_an_instrument_that_never_answered_is_not_named(make_rig, tmp_path):
@@ -632,7 +686,8 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
     (agent,) = rig.live.walks.agents.values()
     assert agent.thread.alive
     rig.live.zeroing.zero()  # does not hang on the broken instrument
-    rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")
+    view = rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")
+    assert [n.reason.code for n in view.zero.not_safe] == ["lost-unknown"]
     rig.live.connections.connect("m1")
     rig.connected("m1")
     rig.live.zeroing.zero()  # it was gone with its level not known: named until a zero
@@ -974,4 +1029,6 @@ def test_a_stop_dropped_by_a_refused_re_bind_is_said(
         ),
         what="the dropped Stop to be said",
     )
+    (said,) = [p for p in rig.view().problems if p.facts.get("role") == "m1:a"]
+    assert said.facts["detail"].code == "no-run-begun"
     assert rig.role("gate").output > 0.0

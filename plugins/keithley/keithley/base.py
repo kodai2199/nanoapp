@@ -109,7 +109,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
             probe.close()
 
     def set_current_limit(self, channel, amps):
-        """First use of the channel in a run: look, refuse a live current source, configure."""
+        """First use of the channel in a run: look, refuse a live current source, configure;
+        an off one is configured when a level is asked of it."""
         self._limit.pop(channel, None)  # refused below, an older one no longer counts
         self._pending.pop(channel, None)
         self._model.check_limit(amps)
@@ -184,7 +185,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
                 if sourcing_current and volts == 0.0:  # off: nothing is out
                     self._level[channel] = 0.0
                     return
-                if channel in self._pending:
+                # 0 V goes out whatever the setup would say
+                if channel in self._pending and volts != 0.0:
                     self._setup(channel, on, self._pending[channel])
                 elif sourcing_current:  # else switched on as a current source
                     self._voltage_function(channel)
@@ -241,7 +243,6 @@ class Keithley(kinds.SourceMeter, DCMeter):
         if mode not in MODES:
             raise ValueError(f'mode {mode!r} is not "voltmeter", "ammeter" or "as_is"')
         self._finish_meter(channel)
-        self._pending.pop(channel, None)  # a meter's setup is its own
         if self._level.get(channel) or channel in self._meter:
             raise RuntimeError(
                 f"channel {channel} is already a source or a meter in this run: "

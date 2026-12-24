@@ -68,9 +68,15 @@ some = "Below what the channel is at now ({value:short})."
 none = "Sotto il valore attuale del canale."
 some = "Sotto il valore attuale del canale ({value:short})."
 
+[address-in-use]
+en = "“{name}” has the same address and is using this instrument. Only one of the two connects at a time: disconnect “{name}”, then press Connect again."
+it = "“{name}” ha lo stesso indirizzo e sta usando questo strumento. Se ne connette uno solo alla volta: disconnettere “{name}”, poi premere Connetti di nuovo."
+short_en = "Address used by {name}"
+short_it = "Indirizzo usato da {name}"
+
 [instrument-in-use]
-en = "Another NanoApp process is still using this instrument, or is bringing its outputs to zero. Wait, then press Connect."
-it = "Un altro processo di NanoApp sta ancora usando questo strumento, o ne sta portando le uscite a zero. Attendere, poi premere Connetti."
+en = "Another NanoApp process is still using this instrument, or is bringing its outputs to zero. Wait, then press Connect again."
+it = "Un altro processo di NanoApp sta ancora usando questo strumento, o ne sta portando le uscite a zero. Attendere, poi premere Connetti di nuovo."
 short_en = "In use by NanoApp"
 short_it = "Usato da NanoApp"
 

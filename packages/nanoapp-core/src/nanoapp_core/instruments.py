@@ -127,8 +127,12 @@ def _lock_of(address: str) -> str:
         folder.mkdir(parents=True, exist_ok=True)
     except OSError as error:  # never connect without
         raise _Failed(Problem("instrument-lock", {"detail": str(error)})) from None
-    key = address.strip().casefold().encode("utf-8", "surrogatepass")
+    key = _same_address(address).encode("utf-8", "surrogatepass")
     return str(folder / hashlib.sha256(key).hexdigest())
+
+
+def _same_address(address: str) -> str:
+    return address.strip().casefold()
 
 
 def _refusal(error: RemoteError) -> Problem:
@@ -602,7 +606,10 @@ class Instruments:
         ) as exc:
             return self._failed(slot, conn, said(exc))
         except RemoteError as exc:
-            return self._failed(slot, conn, _refusal(exc))
+            reason = _refusal(exc)
+            if reason.code == "instrument-in-use" and (other := self._held_by(slot)):
+                reason = Problem("address-in-use", {"name": other})
+            return self._failed(slot, conn, reason)
         except Exception as exc:
             return self._failed(
                 slot,
@@ -617,6 +624,18 @@ class Instruments:
             self._exited(slot, conn, conn.worker.exit_code)
         self._start_checker()
         return self._peek(slot)
+
+    def _held_by(self, slot: _Slot) -> str | None:
+        """Our own instrument on the address of `slot`, under another name: waiting does not
+        free it."""
+        with self._lock:
+            open_now = [s.instrument for s in self._slots.values() if s.conn]
+        mine = _same_address(slot.instrument.address)
+        for other in open_now:
+            if other is not slot.instrument and _same_address(other.address) == mine:
+                if not self._driver_of(other)[0].simulated:  # that one takes no lock
+                    return other.name
+        return None
 
     def _driver_of(self, instrument: Instrument) -> tuple[PluginEntry, Plugin]:
         entry = plugins.resolve(self._plugins, instrument.driver, "driver")

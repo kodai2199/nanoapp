@@ -5,6 +5,7 @@ from __future__ import annotations
 import collections
 import contextlib
 import math
+import os
 import sys
 import threading
 import time
@@ -281,6 +282,8 @@ class _DriverWorker(_Worker):
         self._connected = False
         self._closing = False
         self._locks: dict[str, int] = {}  # never let go: the process's end frees them
+        if hasattr(os, "register_at_fork"):  # a driver's forked child may outlive us
+            os.register_at_fork(after_in_child=self._leave_locks)
         self._active: _DriverRun | None = None
         self._last: _DriverRun | None = None
         self._handlers.update(
@@ -335,6 +338,10 @@ class _DriverWorker(_Worker):
             if time.monotonic() >= deadline:
                 raise InstrumentHeld("another process holds this instrument")
             time.sleep(0.05)
+
+    def _leave_locks(self):
+        while self._locks:
+            os.close(self._locks.popitem()[1])
 
     def _connect(self, message):
         address = message.address

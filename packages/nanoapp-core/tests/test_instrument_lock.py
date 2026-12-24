@@ -69,7 +69,11 @@ def test_one_address_under_two_names_is_refused_the_second_time(make, tmp_path):
     address = tmp_path / "Meter"
     one = make(a=spec(address), b=spec(f"  {str(address).upper()} "))
     connected(one, "a")
-    refused(one.connect("b"))
+    status = one.connect("b")
+    refused(status, "address-in-use")
+    assert status.reason.facts == {"name": "a"}
+    one.disconnect("a")
+    connected(one, "b")
 
 
 def test_closing_and_opening_again_never_finds_itself_in_use(make, tmp_path):

@@ -7,6 +7,7 @@ only sleeps are the ones where the assertion is that nothing happens.
 
 import importlib.util
 import json
+import os
 import signal
 import sys
 import threading
@@ -1000,6 +1001,36 @@ def test_a_held_instrument_is_refused_and_a_killed_worker_frees_it(worker, folde
     first.proc.kill()
     first.proc.wait(WAIT)
     assert connect(second, folder, lock) == {"identity": "fake,file-meter"}
+
+
+FORKS = """
+import os, time
+from file_meter import FileMeter
+
+class Forking(FileMeter):
+    def identify(self):
+        pid = os.fork()
+        if not pid:
+            os.closerange(0, 3)  # else the core would wait for the end of its output
+            time.sleep(300)
+            os._exit(0)
+        return str(pid)
+"""
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="no fork on Windows")
+def test_a_child_the_driver_forked_does_not_keep_the_lock(start, worker, folder):
+    (folder / "forks.py").write_text(FORKS, encoding="utf-8")
+    first, lock = start("forks:Forking"), folder / "lock"
+    first.hello()
+    child = int(connect(first, folder, lock)["identity"])
+    try:
+        first.proc.kill()
+        first.proc.wait(WAIT)
+        assert connect(worker(), folder, lock)
+        os.kill(child, 0)  # it is still there
+    finally:
+        os.kill(child, signal.SIGKILL)
 
 
 def test_the_lock_is_kept_through_disconnect_and_taken_once(worker, folder):

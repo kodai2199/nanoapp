@@ -337,8 +337,7 @@ class Kind:
 
     @classmethod
     def _ask_level(cls, link):
-        """Hold the level the instrument says it is programmed to: hands may have been on
-        the panel. No answer, or a driver that cannot say: the level held stays."""
+        """Hold the level the instrument says it is programmed to; with none, keep ours."""
         with contextlib.suppress(Exception):
             if link.has("_programmed_level"):
                 level = usable_level(link.send("_programmed_level"))

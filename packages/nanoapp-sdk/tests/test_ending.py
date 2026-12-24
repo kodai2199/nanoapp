@@ -327,14 +327,18 @@ def test_a_channel_the_run_never_set_has_no_entry_in_left(mode):
 
 
 @pytest.mark.parametrize("raised", [False, True])
-def test_a_meter_the_author_set_is_left_where_it_was_set_or_not_known(raised):
+def test_a_meter_the_author_set_ends_at_zero_or_not_safe(raised):
     made, sim, _asked = meter("DCMeter")
     call(made, "a", "set_voltage", 0.1)
     if raised:
         sim.set_voltage = fails
         with pytest.raises(OSError):
             call(made, "a", "set_voltage", 0.2)
-    assert safe_of(made)["left"] == {"a": None if raised else 0.1}
+    reply = safe_of(made)
+    if raised:  # the walk to zero cannot be sent either: said, nothing believed
+        assert reply["results"]["a"] == "VISA timeout" and "left" not in reply
+    else:
+        assert reply["left"] == {"a": 0.0}
 
 
 def test_a_make_safe_that_raises_says_nothing_about_left():

@@ -160,6 +160,11 @@ class DCMeter(kinds.Kind):
 
     @classmethod
     def make_safe(cls, link):
-        """``end_meter`` only: it walks what it must, and a voltmeter's channel is not sourcing."""
-        link.send("_meter_walker", cls.walker(link))
-        link.send(cls.safe)
+        """``end_meter``, which walks what it must; then to zero a level still held off it: set
+        with no meter started, or left by a walk that failed."""
+        try:
+            link.send("_meter_walker", cls.walker(link))
+            link.send(cls.safe)
+        finally:  # a voltmeter holds no level, so its channel is not walked
+            if link.state.get(cls.setting[0], cls.zero) != cls.zero:
+                super().make_safe(link)

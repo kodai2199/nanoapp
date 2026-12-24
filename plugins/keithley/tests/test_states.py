@@ -655,16 +655,15 @@ def test_a_reading_between_a_failed_zero_and_safe_switches_nothing_on(
     channel = CHANNEL[model]
     press(meter, channel, 8.0, "SourceMeter", **STEPS)
     fake.preset(channel, on=on, func="CURR" if on else "VOLT", level=8.0)
-    # a 0 A source is switched off and left so; off already, it is configured
-    break_once(meter, "_output_off" if on else "_configure")
+    if not on:  # a 0 A source is only switched off: there is no setup to fail
+        break_once(meter, "_configure")
     worker = meter.live[0]
     message = {"run": 1, "name": "m", "args": []}
     look = {**message, "method": "_look", "args": [True]}
     before = len(fake.writes)
-    with pytest.raises(OSError):
+    with contextlib.nullcontext() if on else pytest.raises(OSError):
         worker._call(Call.from_json(look))
-    with contextlib.suppress(LimitError):  # a source still live refuses
-        worker._call(Call.from_json({**message, "method": "measure_voltage"}))
+    worker._call(Call.from_json({**message, "method": "measure_voltage"}))
     worker._safe(Safe.from_json({"run": 1}))
     assert "on" not in tokens(fake.writes[before:])
 
@@ -1091,3 +1090,10 @@ def test_an_unread_off_current_source_is_not_taken_for_configured(connect, model
     assert fake.writes == []
     meter.set_voltage(channel, 0.5)
     assert setup_of(fake.writes) and fake.output[channel] is True
+    meter.set_current_limit(channel, 1e-3)  # a new run: off again, a current source
+    fake.preset(channel, on=False, func="CURR")
+    meter.set_current_limit(channel, 1e-3)
+    fake.preset(channel, on=True, func="CURR", external=2.0)  # at the panel
+    break_once(meter, "_state")
+    with pytest.raises(OSError):  # sent, never taken for zero
+        meter.set_voltage(channel, 0.0)

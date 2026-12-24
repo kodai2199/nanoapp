@@ -174,6 +174,10 @@ class Keithley(kinds.SourceMeter, DCMeter):
             except Exception:
                 if volts != 0.0 and not down:  # no answer: still walked down
                     raise
+                if volts == 0.0 and channel in self._pending:
+                    # sent, but not said at zero: it may have been switched on
+                    self._set_level(channel, 0.0)
+                    raise
             else:
                 if on and sourcing_current:
                     raise _live(channel)

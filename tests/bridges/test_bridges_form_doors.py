@@ -20,7 +20,7 @@ from tests.bridges.test_bridges_form_keeps import (  # noqa: F401
     page,
     source,
 )
-from tests.bridges_support import until
+from tests.bridges_support import collect, until
 from tests.queue_support import QueueSet
 from tests.run_support import collect_refusals
 
@@ -335,24 +335,6 @@ def test_queue_row_keeps_the_runs_words(page: Page, real_queue_set: QueueSet) ->
     ]
 
 
-def test_a_waiting_run_of_a_replaced_plugin_is_held(
-    page: Page, real_queue_set: QueueSet
-) -> None:
-    queue = real_queue_set.queue
-    page.save(MV)
-    page.run.setValue("start", "500")
-    page.startable()
-    queue.add()
-    until(lambda: queue.waiting == 1, what="waiting")
-    page.save(V)
-    ran = []
-    page.rs.base.instruments.hub.control.on_ended(ran.append)
-    queue.run()
-    until(lambda: queue.held, timeout=60, what="held")
-    assert queue.held["refusal"]["code"] == "entry-changed", queue.held
-    assert (queue.waiting, ran) == (1, [])
-
-
 def test_the_copy_goes_back_whole_and_the_notes_of_the_run_stay(page: Page) -> None:
     slow = BARE.replace("run.emit(x=1.0)", "run.emit(x=1.0)\n    run.sleep(30)")
     page.save(slow)
@@ -476,11 +458,12 @@ def test_a_plugin_changed_behind_an_open_form_is_cured_by_opening_it_again(
     page.startable()
 
 
-def test_edit_after_a_hold_reads_a_folder_changed_on_disk(
-    page: Page, real_queue_set: QueueSet
+@pytest.mark.parametrize("held_first", [False, True])
+def test_edit_reads_a_folder_changed_on_disk_first(
+    page: Page, real_queue_set: QueueSet, held_first: bool
 ) -> None:
-    """Nothing else reads the list again: Edit would fill the old form, and opening the
-    experiment again would then lose what the entry held."""
+    """Nothing else reads the list again: Edit would fill the old form, which is dropped
+    with what the entry held when the list is read."""
 
     def text(unit: str, default: float) -> str:
         start = f"start: float = Param({default}, unit={unit!r}), "
@@ -495,8 +478,15 @@ def test_edit_after_a_hold_reads_a_folder_changed_on_disk(
     queue.add()
     until(lambda: queue.waiting == 1, what="waiting")
     plain(page, text("V", 0.1), reload=False)
-    queue.run()
-    until(lambda: queue.held, timeout=60, what="held")
+    if held_first:
+        queue.run()
+        until(lambda: queue.held, timeout=60, what="held")
+    else:
+        entry = queue.entries[0]["id"]
+        refused = collect(queue)
+        queue.edit(entry)
+        assert [code for code, _ in refused] == ["plugin-reading"]
+        assert [e["id"] for e in queue.entries] == [entry]
     until(
         lambda: page.rs.experiments.offer(REF).parameters[0].unit == "V",
         timeout=60,

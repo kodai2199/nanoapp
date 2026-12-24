@@ -208,6 +208,32 @@ def test_a_waiting_run_of_a_replaced_plugin(app, station, queued, tmp_path, unit
         assert b.ended == []
 
 
+@pytest.mark.parametrize("broken", [False, True])
+def test_waiting_runs_keep_the_code_and_packages_that_were_read(
+    app, station, queued, tmp_path, broken
+):
+    """An edit on disk while runs wait, also one that cannot be read: nothing looks at it."""
+    author = Author(tmp_path, app)
+    b = station(tmp_path / "mine")
+    queue = queued(b)
+    old = copies.copy_of(b.offer().folder).code
+    for start in (1, 2):
+        queue.add(request(b.offer(), start=start))
+    other = make_thing(tmp_path / "other", "thing", "2.0")
+    new = code(20, "second", extra=", more: int = Param(1)")
+    write(
+        author.home,
+        {
+            "pyproject.toml": project(other),
+            "exp.py": "def (" if broken else new,
+        },
+    )
+    queue.run()
+    done = b.results(2)
+    assert [row(r) for r in done] == [(11.0, 1.0), (12.0, 1.0)]
+    assert [record(r)["made_by"]["code"] for r in done] == [old, old]
+
+
 @pytest.mark.parametrize("plain_folder", [False, True])
 def test_numbers_typed_under_another_unit_do_not_start(
     app, station, tmp_path, plain_folder
@@ -423,3 +449,41 @@ def test_problems_name_the_authors_folder(app, tmp_path):
     (found,) = plugins.find([tmp_path / "mine"])
     assert found.problem.code == "not-generated"
     assert found.problem.facts["folder"] == str(author.home)
+
+
+def test_a_changed_driver_folder_that_is_not_copied_is_refused(app, station, tmp_path):
+    """The open instruments hold the driver as it was declared then."""
+    author = Author(tmp_path, app, driver=True)
+    home = plain(tmp_path, copies.shown(author.home).copy.folder)
+    copies.forget(author.home)
+    b = station(tmp_path / "plain", driver="plug")
+    assert codes(b, request(b.offer())) == []
+    edited(home, "pyproject.toml", '"V"', '"mV"')
+    edited(home, "exp.py", 'unit="V"', 'unit="mV"')
+    assert codes(b, request(b.offer())) == ["driver-replaced"]
+
+
+@pytest.mark.parametrize("what", ["form-outdated", "driver-replaced"])
+def test_nothing_new_is_queued_that_cannot_start(app, station, queued, tmp_path, what):
+    """An entry the form gave back is not new: it goes back, to be held at its turn."""
+    author = Author(tmp_path, app, driver=what == "driver-replaced")
+    b = station(
+        tmp_path / "mine",
+        driver="plug" if what == "driver-replaced" else "file-source-meter",
+    )
+    queue = queued(b)
+    asked = typed(b, b.offer(), start=1)
+    first = queue.add(asked).id
+    author.save({"exp.py": code(20, unit="mV" if what == "form-outdated" else "V")})
+    if what == "driver-replaced":
+        asked = typed(b, b.offer(), start=1)
+    for add in (
+        lambda: queue.add(asked),
+        lambda: queue.add_series(asked, "start", "2, 3"),
+    ):
+        with pytest.raises(RunRefused) as refused:
+            add()
+        assert [p.code for p in refused.value.blockers] == [what]
+    assert [e.id for e in queue.view().entries] == [first]
+    queue.add(queue.take(first), back=True)
+    assert len(queue.view().entries) == 1

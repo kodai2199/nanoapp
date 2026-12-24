@@ -6,6 +6,7 @@ from dataclasses import replace
 import pytest
 
 from core_support.queue_requests import Control, hold, lockin_sweep_spec, request
+from nanoapp_core.errors import RunRefused
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_sdk.problem import Problem
 
@@ -19,6 +20,14 @@ class Changing(Control):
 
     def spec(self, ref):
         return self.now
+
+    def check(self, request):
+        """As `RunControl.check` says it: the numbers would be read otherwise now."""
+        converted, problems, blockers = super().check(request)
+        now, then = self.now, request.described
+        if then and then.moved(request, now.parameters, now.roles):
+            blockers = (Problem("form-outdated"), *blockers)
+        return converted, problems, blockers
 
 
 @pytest.fixture
@@ -89,9 +98,10 @@ def test_the_description_stays_the_one_of_the_add(queued, again):
     edit(control, parameters=lambda p: moved(p, "tau", unit="ms"))
     if again == "repeated":
         assert [n for n in queue.shared_targets([entry.id]) if n == "tau"]
-        queue.repeat_series([entry.id], "tau", "1, 2")
+        with pytest.raises(RunRefused):  # a series is new: refused, the entry stays
+            queue.repeat_series([entry.id], "tau", "1, 2")
     else:
-        queue.add(queue.take(entry.id))
+        queue.add(queue.take(entry.id), back=True)
     held = queue.view().entries[0].request.described.parameters
     assert next(s.unit for s in held if s.name == "tau") == "s"
     queue.run()

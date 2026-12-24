@@ -143,7 +143,7 @@ def test_git_add_of_a_listed_name_is_refused(app: App, tmp_path: Path) -> None:
     refused = collect(page)
     page.addGit(repo.as_uri(), "")
     until(lambda: not page.busy, timeout=60, what="the clone")
-    assert "name-taken" in str((refused, page.message))
+    assert "plugin-name-taken" in str((refused, page.message))
     assert [i["name"] for i in page.items].count("theirs") == 1
     assert not (app.context.folders.settings / "plugins" / "theirs").exists()
 

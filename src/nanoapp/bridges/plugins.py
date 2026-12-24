@@ -187,9 +187,17 @@ class Plugins(Bridge):
             settings, self._context.app_root, shipped=shipped, include_hidden=True
         )
         records = [(resolved(record.path), record) for record in sources.read(settings)]
-        found = [self._item(p, records, shipped) for p in plugins.find(folders)]
+        hidden = {where for where, record in records if record.hidden}
+        found = [
+            self._item(p, records, shipped)
+            for p in plugins.find(folders, hidden=hidden)
+        ]
         found.sort(key=lambda item: (item["label"].casefold(), item["path"]))
         return found
+
+    def _names_held(self, but: str = "") -> set[str]:
+        """The names the plugins listed and not hidden answer to, but the one at `but`."""
+        return {i["name"] for i in self._read() if not i["hidden"] and i["path"] != but}
 
     def _item(
         self,
@@ -439,6 +447,8 @@ class Plugins(Bridge):
         if item is None:
             refuse("not-found", what="plugin")
         self._free(item["name"])
+        if not hidden and item["name"] in self._names_held(item["path"]):
+            refuse("plugin-name-taken", name=item["name"])
         sources.hide(self._context.folders.settings, Path(item["path"]), hidden)
         self._changed("hide", path)
 
@@ -476,7 +486,7 @@ class Plugins(Bridge):
         self._free()
         settings, git = self._context.folders.settings, self.git
 
-        taken = {item["name"] for item in self._read()}
+        taken = self._names_held()
 
         def work() -> Any:
             return sources.add_git(
@@ -538,6 +548,8 @@ class Plugins(Bridge):
         folder = Path(item["path"] if item is not None else path)
         stop, tell = self._stop, self.reporter(str(folder))
 
+        taken = self._names_held(path)
+
         def work() -> Any:
             sources.update(
                 settings,
@@ -546,6 +558,7 @@ class Plugins(Bridge):
                 timeout=GIT_TIMEOUT,
                 in_use=lambda plugin: bool(self._needed(plugin)),
                 shipped=shipped,
+                taken=taken,
             )
             try:
                 environments.ensure(name, folder, stop=stop, progress=tell)

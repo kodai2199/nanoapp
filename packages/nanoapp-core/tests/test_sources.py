@@ -725,5 +725,8 @@ def test_a_name_taken_after_the_check_is_refused_and_the_clone_removed(
 def test_git_refuses_a_name_a_listed_plugin_has(settings: Path, remote: Remote) -> None:
     with pytest.raises(SourceError) as refused:
         sources.add_git(settings, remote.url, taken={"pulse-check"})
-    assert (refused.value.code, refused.value.detail) == ("name-taken", "pulse-check")
+    assert (refused.value.code, refused.value.detail) == (
+        "plugin-name-taken",
+        "pulse-check",
+    )
     assert not (settings / "plugins").exists() and sources.read(settings) == []

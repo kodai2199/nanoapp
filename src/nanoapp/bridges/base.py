@@ -98,7 +98,7 @@ def said(problem: Problem | None, **shown: Any) -> dict[str, Any]:
 def source_problem(error: SourceError) -> Problem:
     """What a plugin source that could not be added, updated or removed says in the catalog:
     its code and, where the sentence is about the plugin, which; else the core's detail."""
-    if error.code == "name-taken":
+    if error.code == "plugin-name-taken":
         return Problem(error.code, {"name": error.detail})
     if error.code in ("exists", "not-found"):
         return Problem(error.code, {"what": "plugin"})

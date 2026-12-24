@@ -1601,6 +1601,10 @@ it = "“{name}” è un nome riservato. Sceglierne un altro."
 en = "There is already a plugin named “{name}”. Choose another name."
 it = "Esiste già un plugin di nome “{name}”. Scegliere un altro nome."
 
+[plugin-name-taken]
+en = "Another plugin here is already called “{name}”. In Settings, Plugins: remove, forget or hide that one first."
+it = "Un altro plugin qui si chiama già “{name}”. In Impostazioni, Plugin: prima rimuovere, dimenticare o nascondere quello."
+
 [folder-exists]
 en = "The folder {folder} already exists. Nothing was written. Choose another name."
 it = "La cartella {folder} esiste già. Non è stato scritto nulla. Scegliere un altro nome."

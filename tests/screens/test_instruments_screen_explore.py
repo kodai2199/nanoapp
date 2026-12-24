@@ -141,7 +141,7 @@ def test_stay_goes_back_to_the_instruments_where_the_zero_goes_on(
         assert screen.instruments.zeroing and screen.instruments.zeroRemaining == 12
         assert (
             screen.handle("header.zeroButton").property("text")
-            == "All outputs to 0 V · about 12 s"
+            == "To 0 V · about 12 s"
         )
         assert screen.handle("header.zeroButton").property("enabled") is False
         gate.set()

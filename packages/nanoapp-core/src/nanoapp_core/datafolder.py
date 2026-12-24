@@ -28,6 +28,7 @@ from nanoapp_core.settings import (
     SETTINGS_FILE,
     UserSettings,
     read_settings,
+    on_file,
     write_settings,
 )
 from nanoapp_core.store import Store, read_json, resolved
@@ -330,13 +331,14 @@ class DataFolder:
         return self._load(user.folder)
 
     def save_settings(self, user: User, settings: UserSettings) -> User:
-        """Write ``settings`` into the user's folder and return the user with them.
+        """Write ``settings`` into the user's folder and return the user with them; only what
+        differs from ``user.settings`` is changed in the file.
 
         OSError when the folder is gone: a user removed behind our back is not brought back.
         """
         if not user.folder.is_dir():
             raise FileNotFoundError(f"{user.folder}: the user's folder is gone")
-        write_settings(user.folder, settings)
+        write_settings(user.folder, on_file(user.folder, user.settings, settings))
         return User(user.folder, settings)
 
     def projects(self, user: User) -> list[str]:

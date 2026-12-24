@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar, Self
 
-from nanoapp_core.store import Store, StoreRefused, resolved
+from nanoapp_core.store import Store, StoreRefused, read_json, resolved
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
@@ -293,6 +293,28 @@ def write_settings(folder: Path, settings: _Scope) -> None:
     not at all. OSError when it cannot be done."""
     folder.mkdir(parents=True, exist_ok=True)
     Store(folder / SETTINGS_FILE, settings.format).write(settings.to_json())
+
+
+def on_file[S: _Scope](folder: Path, held: S, new: S) -> S:
+    """What to write for a change from ``held`` to ``new``: the file as it is now, with what
+    differs. Another app may have saved other settings since ``held`` was read."""
+    now = held
+    try:
+        data = read_json(folder / SETTINGS_FILE)
+    except OSError, ValueError:
+        data = None
+    if isinstance(data, dict) and data.get("format") == held.format:
+        for name in held.checks:
+            try:
+                now = now.with_value(name, data[name])
+            except KeyError, ValueError:
+                pass
+    changed = {
+        item.name: getattr(new, item.name)
+        for item in fields(new)
+        if getattr(new, item.name) != getattr(held, item.name)
+    }
+    return replace(now, **changed)
 
 
 def instruments_path(folder: Path) -> Path:

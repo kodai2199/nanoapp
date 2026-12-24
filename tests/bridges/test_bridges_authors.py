@@ -62,7 +62,7 @@ class App:
 
     def create(self, example: str, name: str) -> Path:
         self.plugins.mkdir(parents=True, exist_ok=True)
-        return create.create(example, name, self.plugins).resolve()
+        return created(example, name, self.plugins)
 
     def offers(self) -> dict[str, dict]:
         return {o["plugin"]: o for o in self.made.experiments.offers}
@@ -94,6 +94,16 @@ def app(qapp: Any, folders: SystemFolders, tmp_path: Path) -> Iterator[App]:
     made = App(folders, tmp_path)
     yield made
     made.close()
+
+
+def created(example: str, name: str, parent: Path) -> Path:
+    """A plugin that needs no package from the network: without the example's pytest, which uv
+    would look for in a cache that may not have it. It appears in `parent` whole."""
+    making = parent.parent / f"making-{parent.name}"
+    making.mkdir(exist_ok=True)
+    made = create.create(example, name, making)
+    edit(made / "pyproject.toml", '[dependency-groups]\ndev = ["pytest>=8"]\n', "")
+    return made.rename(parent / made.name).resolve()
 
 
 def ready(offer: dict) -> bool:
@@ -394,7 +404,7 @@ sys.stdin.read()
 
 def test_another_app_keeps_its_copy_until_it_dies(app: App, tmp_path: Path) -> None:
     (tmp_path / "other").mkdir()
-    theirs = create.create("iv-curve", "Theirs", tmp_path / "other").resolve()
+    theirs = created("iv-curve", "Theirs", tmp_path / "other")
     other = subprocess.Popen(
         [sys.executable, "-c", OTHER, str(app.root), str(theirs)],
         stdin=subprocess.PIPE,
@@ -422,7 +432,7 @@ def test_the_plugins_page_names_the_authors_folder(app: App, tmp_path: Path) -> 
     app.open_project()
     mine = app.create("iv-curve", "Mine")
     (tmp_path / "elsewhere").mkdir()
-    far = create.create("iv-curve", "Far", tmp_path / "elsewhere").resolve()
+    far = created("iv-curve", "Far", tmp_path / "elsewhere")
     page = app.made.plugins
     page.addFolder(str(far))
     for plugin, kind in ((mine, "user"), (far, "folder")):

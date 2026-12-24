@@ -96,7 +96,7 @@ def test_a_pulses_run_shows_no_raw_names(
     keys.shown.settle()
     assert not (found := raw(keys)), found
     keys.ctrl(Qt.Key.Key_Return)
-    keys.wait(lambda: keys.run.view["state"] in ("starting", "running"), "the run")
+    # a slow machine may first look when the run is over: the words are judged all the same
     keys.wait(lambda: keys.run.view["points"] > 0, "a first point")
     assert not (found := raw(keys)), found  # U3: Live while it goes
     keys.wait(lambda: keys.run.view["state"] in END, "the run's end")

@@ -46,7 +46,8 @@ class App:
         self.made = bridges.register(self.context, self.tmp / "no-i18n")
         return self.made
 
-    def open_project(self) -> None:
+    def enter(self) -> None:
+        """Into the project, not waiting for the instruments."""
         made = self.made
         enter_project(
             SimpleNamespace(
@@ -57,6 +58,9 @@ class App:
             ),
             "g",
         )
+
+    def open_project(self) -> None:
+        self.enter()
         until(lambda: self.made.instruments.active, what="the instruments")
 
     def create(self, example: str, name: str) -> Path:
@@ -282,6 +286,8 @@ def test_offline_then_again(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     # the file named is the author's
     assert Path(offer["file"]).parent == plugin
     offline.clear()
+    rows = app.made.plugins
+    until(lambda: any(i["name"] == "mine" and i["again"] for i in rows.items))
     app.made.plugins.prepare(str(plugin))
     app.offer("mine", ready)
 

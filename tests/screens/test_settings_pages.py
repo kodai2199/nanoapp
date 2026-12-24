@@ -17,7 +17,7 @@ from nanoapp_core import plugins as core_plugins
 from nanoapp_core import sources
 from nanoapp_core import updates as core_updates
 from nanoapp_sdk.problem import Problem
-from PySide6.QtCore import QObject, QUrl, Slot
+from PySide6.QtCore import QObject, Qt, QUrl, Slot
 from PySide6.QtGui import QDesktopServices
 
 from nanoapp.bridges import run as run_module
@@ -523,3 +523,22 @@ def test_a_row_of_a_failed_plugin_offers_prepare_again_and_its_folder(
         assert button.width() >= button.implicitWidth() > 0
     app.click(again)
     app.wait_until(lambda: asked == [model.items[0]["path"]], "the reading")
+
+
+@pytest.mark.parametrize("author", [False, True])
+def test_the_menu_of_an_authors_plugin_has_no_prepare_again(
+    pages: Pages, author: bool
+) -> None:
+    pages.folder_plugin("alpha")
+    app = pages.open()
+    section(app, "plugins")
+    model = app.bridges.plugins
+    model.items = [dict(model.items[0], author=author)]
+    app.settle()
+    ids = []
+    row(app, "Alpha").forceActiveFocus()
+    app.key(Qt.Key.Key_Menu)
+    app.wait_until(lambda: open_state(app, "pluginMenu"), "the menu")
+    for entry in app.find("pluginMenu").property("items").toVariant():
+        ids.append(entry.get("id"))
+    assert ("prepare" in ids) is not author

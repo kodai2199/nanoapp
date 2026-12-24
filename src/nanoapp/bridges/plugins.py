@@ -135,9 +135,8 @@ class Plugins(Bridge):
     prepareProgress = state("QVariantMap", {})
     index = state("QVariantMap", {})
     done = Signal(str, str)  # action, detail
-    replaced = Signal(
-        str
-    )  # the folder of a plugin that was updated, removed or forgotten
+    # a plugin's folder: it was updated, removed or forgotten
+    replaced = Signal(str)
 
     def __init__(
         self,
@@ -469,8 +468,6 @@ class Plugins(Bridge):
         """Removed or forgotten: added again, it is read anew, and its forms are made anew."""
         if self._authors is not None:
             self._authors.forget(path)
-        else:
-            copies.forget(Path(path))
         self.replaced.emit(path)
 
     # --- jobs ---------------------------------------------------------------------------

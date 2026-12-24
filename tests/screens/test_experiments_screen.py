@@ -520,3 +520,5 @@ def test_a_plugin_that_did_not_load_is_read_again_from_its_card(
     assert button.property("text") == "Prepare again"
     screen.shown.click(button)
     screen.wait(lambda: asked == ["prepare"], "the press")
+    screen.press(Qt.Key.Key_Return)  # the keyboard's way, on the current card
+    screen.wait(lambda: asked == ["prepare", "prepare"], "Enter")

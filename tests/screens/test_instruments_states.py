@@ -88,8 +88,9 @@ def test_the_count_gives_way_when_the_buttons_leave_no_room(
 ) -> None:
     screen = ready(instruments_screen)
     window = screen.shown.window
-    window.resize(1100, 768)
-    screen.shown.wait_until(lambda: window.width() == 1100, "the width")
+    window.resize(1024, 768)
+    screen.shown.wait_until(lambda: window.width() == 1024, "the width")
+    screen.instruments.assign(zeroing=True, zeroRemaining=75)  # the longest button
     screen.shown.settle()
     assert not screen.handle("header.countsLabel").property("visible")
 

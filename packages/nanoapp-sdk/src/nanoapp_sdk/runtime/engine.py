@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import math
 import os
+import threading
 import traceback
 from types import MappingProxyType
 from dataclasses import dataclass, field
@@ -97,16 +98,27 @@ class Link:
         self.name = binding.argument
         self.state = {}
         self.at_end = getattr(binding, "at_end", "zero")
+        self.owner = (
+            None  # the one thread left to use the link, once a call was given up
+        )
+
+    def _mine(self):
+        """Refuse a thread the end of input took over from, should its call return."""
+        if self.owner not in (None, threading.get_ident()):
+            raise RuntimeError(f"{self.name}: this call was given up; nothing is sent")
 
     def send(self, method, *args):
+        self._mine()
         driver = getattr(self._binding.driver, method)
         setting = self._binding.kind.setting
         sets = setting and method == setting[2] and len(args) == 1
         with self.setting(args[0]) if sets else contextlib.nullcontext():
             try:
-                if self._binding.kind.whole_instrument:
-                    return driver(*args)
-                return driver(self._binding.channel, *args)
+                if not self._binding.kind.whole_instrument:
+                    args = (self._binding.channel, *args)
+                value = driver(*args)
+                self._mine()  # before anything is noted of a call that came back late
+                return value
             except OutputOff:
                 raise OutputOff(
                     f"The {self.name}'s output was switched off during the run"
@@ -116,6 +128,7 @@ class Link:
     def setting(self, value):
         """Around whatever moves the setting to ``value``: it may apply it and then raise,
         so until it returns ``state`` holds ``(low, high)``, the level somewhere between."""
+        self._mine()
         name, number = self._binding.kind.setting[0], _number(value)
         held = self.state.get(name)
         if held is None or number is None:
@@ -125,6 +138,7 @@ class Link:
             low, high = min(low, number), max(high, number)
         self.state[name] = low, high
         yield
+        self._mine()
         if number is not None:
             self.state[name] = number
 
@@ -132,9 +146,11 @@ class Link:
         return callable(getattr(self._binding.driver, method, None))
 
     def sleep(self, seconds):
+        self._mine()
         self._control.sleep(seconds)
 
     def checkpoint(self):
+        self._mine()
         self._control.checkpoint()
 
     def log(self, message):

@@ -964,6 +964,84 @@ def test_the_end_of_input_with_a_notice_waiting_makes_safe_and_leaves_quietly(me
     assert core.stderr == ""
 
 
+# --- the app dies while the worker makes a run safe (M10, J2) --------------------------------
+
+SLOW = """
+import threading
+
+from nanoapp_sdk import driver, kinds
+from nanoapp_sdk.transport import driver_dispatch
+
+driver_dispatch._QUIET_WAIT = 0.5  # the walks here take 2 s
+
+
+@driver(name="Slow", channels=("a",))
+class Slow(kinds.SourceMeter):
+    stick = False  # the first command downwards returns in the middle of another's walk
+
+    def connect(self, address):
+        self.path, self.level, self.top, self.stuck = address, 0.0, 0.0, None
+        self.others, self.back = 0, threading.Event()
+
+    def set_voltage(self, channel, volts):
+        me, down = threading.get_ident(), volts < self.top
+        self.level, self.top = volts, max(self.top, volts)
+        with open(self.path, "a") as file:
+            file.write(f"{me} {volts}\\n")
+        if self.stick and down and self.stuck is None:
+            self.stuck = me
+            self.back.wait(20)  # silent: given up
+        elif self.stuck not in (None, me):
+            self.others += 1
+            if self.others == 3:
+                self.back.set()
+
+    def measure_voltage(self, channel):
+        return self.level
+
+    def measure_current(self, channel):
+        return 0.0
+
+    def set_current_limit(self, channel, amps):
+        pass
+
+
+class Sticking(Slow):
+    stick = True
+"""
+
+
+@pytest.mark.parametrize("entry", ["slow:Slow", "slow:Sticking"])
+def test_the_app_killed_while_a_run_is_made_safe_leaves_one_writer(
+    start, folder, entry
+):
+    (folder / "slow.py").write_text(SLOW, encoding="utf-8")
+    core, path = start(entry), folder / "sent"
+    core.hello()
+    core.request("connect", address=str(path), lock=None)
+    begin(core, binding("out", max_step=0.1, step_delay=0.2))
+    core.request("call", run=1, name="out", method="set_voltage", args=[1.0])
+
+    def sent():
+        return [line.split() for line in path.read_text("utf-8").splitlines()]
+
+    up = len(sent())
+    core.later("safe", run=1)
+    deadline = time.monotonic() + WAIT
+    while len(sent()) == up:  # a file: no event to wait on
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+    core.close_input()
+    assert core.exit_code(30) == 0
+    down = sent()[up:]
+    writers = [who for who, _ in down]
+    runs = [who for n, who in enumerate(writers) if n == 0 or writers[n - 1] != who]
+    assert len(runs) == len(set(runs)), down  # no thread comes back after another
+    levels = [1.0] + [float(volts) for _, volts in down]
+    assert all(0 <= a - b <= 0.1 + 1e-9 for a, b in zip(levels, levels[1:])), levels
+    assert levels[-1] == 0.0
+
+
 # --- one worker at a time on an instrument (M10, J2) -----------------------------------------
 
 

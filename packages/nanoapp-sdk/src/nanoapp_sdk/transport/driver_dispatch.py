@@ -58,7 +58,9 @@ from nanoapp_sdk.transport.supervision import (
 )
 
 READINGS_EVERY = 0.25  # fewest seconds between two ``run.readings`` notices
-_QUIET_WAIT = 10  # most seconds the end of input waits for a call that was stopped
+_QUIET_WAIT = (
+    10  # seconds of silence after which the end of input takes a stuck call over
+)
 _LAST_RESORT = 60  # seconds in one driver call after which the end of input gives up
 
 
@@ -245,6 +247,7 @@ class _NotingLink(Link):
         self._alive = alive
 
     def send(self, method, *args):
+        self._mine()  # a refusal is no sign of life
         try:
             value = super().send(method, *args)
         finally:
@@ -568,8 +571,12 @@ class _DriverWorker(_Worker):
                 time.sleep(left)
 
         threading.Thread(target=last_resort, daemon=True).start()
-        got = self._busy.acquire(timeout=_QUIET_WAIT)  # else a driver method is stuck
+        # a walk that goes on is waited for; else a driver method is stuck
+        got = _silent(run, _QUIET_WAIT, lambda t: self._busy.acquire(timeout=t))
         try:
+            if run is not None and not got:  # all at once, before any is walked
+                for _kind, link in run.links.values():
+                    link.owner = threading.get_ident()
             if run is not None and self._connected:
                 run.control.disarm()
                 for name, (kind, link) in run.links.items():
@@ -595,6 +602,22 @@ class _DriverWorker(_Worker):
         finally:
             if got:
                 self._busy.release()
+
+
+def _silent(run, seconds, wait) -> bool:
+    """``wait(piece)`` until it answers true (True) or ``run`` gave no sign of life for
+    ``seconds`` (False). Counted in pieces of at most 1 s: a process that was frozen, or
+    a computer that slept, loses one piece and does not take that time for silence.
+    """
+    quiet = 0.0
+    while quiet < seconds:
+        piece = min(1.0, seconds - quiet)
+        last = run.alive.last if run is not None else None
+        if wait(piece):
+            return True
+        moved = run is not None and run.alive.last != last
+        quiet = 0.0 if moved else quiet + piece
+    return False
 
 
 def _look(kind, link):

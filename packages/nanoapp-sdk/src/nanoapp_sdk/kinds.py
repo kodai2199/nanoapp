@@ -459,6 +459,8 @@ class Kind:
         """
 
         def walk(start, target, send):
+            link._mine()  # not even the start is noted for a call that was given up
+
             def noting(level):
                 with link.setting(level):
                     send(level)

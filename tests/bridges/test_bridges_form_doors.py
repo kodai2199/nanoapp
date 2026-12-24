@@ -1,0 +1,288 @@
+"""Every door into a kept form: a value goes in only with the description it was written
+under (R13, R23)."""
+
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+from core_support.copies import fresh  # noqa: F401
+from core_support.envs import needs_uv
+from nanoapp_core import copies, environments
+from nanoapp_core.formcheck import Pick
+from test_run_keeps_its_copy import app  # noqa: F401
+
+from tests.bridges.test_bridges_form_keeps import (  # noqa: F401
+    OTHER,
+    REF,
+    Page,
+    page,
+    source,
+)
+from tests.bridges_support import until
+from tests.run_support import collect_refusals
+
+pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
+
+pytestmark = [needs_uv, pytest.mark.usefixtures("fresh")]
+
+
+HOOKED = """import pathlib, time
+import thing
+from nanoapp_sdk import File, FromFile, Heading, Param, experiment, kinds
+
+GATE = pathlib.Path({gate!r})
+
+
+def hook(form, new):
+    (GATE.parent / "asked").touch()
+    while not GATE.exists():
+        time.sleep(0.02)
+    return {{"level": FromFile(value={value!r} if new else None)}}
+
+
+@experiment(name="Demo", columns={{"x": "V"}})
+def demo(
+    run,
+    source: kinds.SourceMeter,
+    table: File = Param(
+        suffixes=(".csv",), heading=Heading("Table", from_file=("table", hook))
+    ),
+    level: float = Param(0.0, unit={unit!r}, heading="Table"),
+):
+    run.emit(x=level)
+
+
+@experiment(name="Other", columns={{"x": "V"}})
+def other(run, source: kinds.SourceMeter, gain: float = Param(1.0, unit="V")):
+    run.emit(x=gain)
+"""
+
+
+def test_old_hook_value_never_lands_in_a_field_of_another_unit(
+    page: Page, tmp_path: Path
+) -> None:
+    gate = tmp_path / "gate"
+    text = HOOKED.format(gate=str(gate), value=500.0, unit="mV")
+    page.save(text)
+    until(lambda: any(p["name"] == "level" for p in page.run.experiment["parameters"]), what="form")
+    table = tmp_path / "t.csv"
+    table.write_text("1\n")
+    page.run.chooseFile("table", str(table))
+    until((tmp_path / "asked").exists, timeout=60, what="the old hook asked")
+
+    # the author changes the unit (and the hook's number with it): 500 mV is 0.5 V
+    page.save(HOOKED.format(gate=str(gate), value=0.5, unit="V"))
+    assert page.run.values["level"] == "0"
+    gate.touch()
+
+    until(lambda: page.run.values["level"] != "0", timeout=60, what="a hook answer")
+    page.startable()
+    request = page.run.present_request()
+    assert page.run.values["level"] != "500", "500 (typed by the old hook as mV) now reads V"
+
+
+def test_dropped_channel_of_a_renamed_role_does_not_stick(page: Page) -> None:
+    asked = page.run.present_request()
+    gone = replace(asked, roles={"source": Pick("smu9:a", {}, None)})
+    assert page.run.fill_form(gone) is None
+    until(lambda: page.run.problems.get("source"), what="not on the instruments")
+    page.save(source().replace("source: kinds.SourceMeter, start", "meter: kinds.SourceMeter, start"))
+    page.rs.base.instruments.setChannelLabel("smu1", "a", "meter")
+    try:
+        until(lambda: page.run.canStart, timeout=30, what="startable")
+    except AssertionError:
+        raise AssertionError(
+            f"Start stuck off: {page.run.blocker} {page.run.problems} "
+            f"roles={[r['name'] for r in page.run.experiment['roles']]}"
+        ) from None
+
+
+BARE = """import thing
+from nanoapp_sdk import Param, experiment
+
+
+@experiment(name="Demo", columns={"x": "V"})
+def demo(run, start: float = Param(1.0, unit="V")):
+    run.emit(x=1.0)
+
+
+@experiment(name="Other", columns={"x": "V"})
+def other(run, gain: float = Param(1.0, unit="V")):
+    run.emit(x=gain)
+"""
+
+
+def test_gone_experiment_without_roles_across_a_reopen(page: Page) -> None:
+    page.save(BARE)
+    page.open(OTHER)
+    page.startable()
+    seen = collect_refusals(page.run.refusedProblem)
+    instruments = page.rs.base.instruments
+    control = instruments.hub.control
+    instruments.reload()
+    until(lambda: instruments.hub.control is None, what="the instruments closing")
+    page.author.entries = ["exp:demo"]
+    page.author.save({"exp.py": BARE.split('@experiment(name="Other"')[0]})
+    until(
+        lambda: instruments.hub.control not in (None, control),
+        timeout=60,
+        what="a new control",
+    )
+    until(
+        lambda: page.rs.experiments.offers and not page.rs.experiments.loading,
+        timeout=60,
+        what="offers",
+    )
+    assert page.rs.experiments.offer(OTHER) is None
+    try:
+        until(lambda: not page.run.experiment, timeout=15, what="the form closed")
+    except AssertionError:
+        try:
+            until(lambda: page.run.canStart, timeout=15, what="x")
+        except AssertionError:
+            pass
+        request = page.run.present_request()
+        raise AssertionError(
+            f"form of a gone experiment stays: canStart={page.run.canStart} "
+            f"blocker={page.run.blocker} request={request and request.experiment} "
+            f"refusals={seen}"
+        ) from None
+
+
+# A plugin that is not copied (git, shipped): a past run of its older version.
+
+GATE = """import thing
+from nanoapp_sdk import Param, Role, Settings, experiment, kinds
+
+
+class Gate(Settings):
+    level: float = Param({default}, unit={unit!r})
+
+
+@experiment(name="Demo", columns={{"x": "V"}})
+def demo(
+    run,
+    source: kinds.SourceMeter = Role(each=Gate),
+    start: float = Param({default}, unit={unit!r}),
+):
+    run.emit(x=1.0)
+
+
+@experiment(name="Other", columns={{"x": "V"}})
+def other(run, source: kinds.SourceMeter, gain: float = Param(1.0, unit="V")):
+    run.emit(x=gain)
+"""
+
+
+def plain(page: Page, text: str) -> None:
+    """The plugin folder as a Git clone has it: generated, locked, not copied."""
+    author = page.author
+    shown = author.save({"exp.py": text})
+    assert shown.problem is None, shown.problem
+    copies.forget(author.home)
+    for name in ("pyproject.toml", "uv.lock"):
+        found = shown.copy.folder / name
+        if found.is_file():
+            (author.home / name).write_bytes(found.read_bytes())
+    environments.ensure("plug", author.home)
+    page.rs.experiments.reload()
+
+    def read() -> bool:
+        offer = page.rs.experiments.offer(REF)
+        return (
+            offer is not None
+            and offer.copy is None
+            and offer.problem is None
+            and offer.parameters
+            and offer.parameters[0].unit == ("mV" if "unit='mV'" in text else "V")
+        )
+
+    until(read, timeout=60, what="the plain plugin read")
+
+
+def test_past_run_setting_of_an_older_version_is_not_read_in_another_unit(
+    page: Page,
+) -> None:
+    plain(page, GATE.format(default=100.0, unit="mV"))
+    until(
+        lambda: page.run.experiment["roles"][0]["settings"], what="the role's settings"
+    )
+    page.run.setValue("start", "500")
+    page.run.setPickSetting("source", 0, "level", "500")
+    page.run.setSample("of the old run")
+    page.startable()
+    ran = []
+    page.rs.base.instruments.hub.control.on_ended(ran.append)
+    page.run.start()
+    until(lambda: ran, timeout=60, what="the run")
+    folder = ran[0].folder
+    until(lambda: page.run.canStart, timeout=60, what="free again")
+
+    # the plugin is updated: the same names, now in volts
+    plain(page, GATE.format(default=0.1, unit="V"))
+    until(
+        lambda: page.run.experiment["roles"][0]["settings"][0]["unit"] == "V",
+        what="the form in V",
+    )
+    assert page.run.values == {"start": "0.1"}
+    page.run.setSample("now")
+    page.rs.runs.useParameters(str(folder))
+    until(lambda: page.run.sample == "of the old run", timeout=10, what="filled")
+    page.startable()
+    request = page.run.present_request()
+    assert request.values["start"] != "500", "the parameter"
+    assert str(request.roles["source"].settings["level"]) not in ("500", "500.0"), (
+        "a setting recorded as 500 mV now runs as 500 V"
+    )
+
+
+def test_use_these_parameters_on_a_real_record(page: Page) -> None:
+    page.run.setValue("start", "5")
+    page.run.setSample("kept")
+    page.startable()
+    ran = []
+    page.rs.base.instruments.hub.control.on_ended(ran.append)
+    page.run.start()
+    until(lambda: ran, timeout=60, what="the run")
+    page.run.setValue("start", "2")
+    page.run.setSample("now")
+    seen = collect_refusals(page.run.refusedProblem)
+    page.rs.runs.useParameters(str(ran[0].folder))
+    try:
+        until(lambda: page.run.values["start"] == "5", timeout=10, what="filled")
+    except AssertionError:
+        raise AssertionError(f"not filled: {seen} {page.run.values}") from None
+
+
+def test_form_fields_belong_to_the_copy_the_request_carries(page: Page) -> None:
+    gate_mv = GATE.format(default=100.0, unit="mV")
+    gate_v = GATE.format(default=100.0, unit="V")
+    page.save(gate_mv)
+    until(lambda: page.run.experiment["roles"][0]["settings"], what="settings")
+    control = page.rs.base.instruments.hub.control
+    real, done = control.spec, []
+
+    def spec(ref: str):
+        if not done:  # the next save is shown between the offers and their specs
+            done.append(page.author.save({"exp.py": gate_v}))
+        return real(ref)
+
+    control.spec = spec
+    # an earlier save, only its body differs: the read that the race runs in
+    page.author.save({"exp.py": gate_mv.replace("run.emit(x=1.0)", "run.emit(x=2.0)")})
+    seen = []
+
+    def look() -> None:
+        from nanoapp.bridges.run.fields import copy_spec
+
+        request = page.run.present_request()
+        if request is None or not page.run.experiment["roles"][0]["settings"]:
+            return
+        shown = page.run.experiment["roles"][0]["settings"][0]["unit"]
+        ran = copy_spec(request.copy, REF).roles[0].settings[0].unit
+        seen.append((shown, ran))
+
+    page.rs.experiments.offersChanged.connect(look)
+    page.rs.experiments.reload()
+    until(lambda: len(seen) >= 1, timeout=60, what="the offers")
+    assert all(shown == ran for shown, ran in seen), seen

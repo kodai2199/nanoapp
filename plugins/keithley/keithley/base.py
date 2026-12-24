@@ -253,8 +253,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._meter[channel] = (mode, not on)  # before: a raise leaves it to be undone
         if mode != "as_is" and not on:
             self._output_on(channel)
-        # last: a start given up that returns late is then put back once more
-        self._restored.discard(channel)
+            # again: after a start given up that returned late, it is put back once more
+            self._meter[channel] = (mode, True)
 
     def meter_voltage(self, channel):
         return self._metered(channel)[0]

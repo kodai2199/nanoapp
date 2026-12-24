@@ -2,10 +2,12 @@
 instrument is."""
 
 import io
+import threading
 
 import pytest
 
 from nanoapp_sdk import experiment, testing
+from nanoapp_sdk.transport import driver_dispatch
 from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
 from nanoapp_sdk.wire import Call, RunBegin, RunEnd, Safe
 
@@ -287,3 +289,43 @@ def test_a_lost_voltmeters_switch_off_that_failed_is_finished_too(connect, model
         meter.end_meter(channel)
     meter.set_voltage(channel, 0.0)
     assert fake.output[channel] is False
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_meter_start_that_returns_after_the_takeover_is_undone(
+    connect, monkeypatch, model
+):
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
+    monkeypatch.setattr(driver_dispatch, "_QUIET_WAIT", 0.2)
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    stuck, taken, real = threading.Event(), threading.Event(), meter._output_on
+    end = meter.end_meter
+
+    def slow(channel):
+        stuck.set()
+        taken.wait(5)
+        real(channel)
+
+    def noting(channel):
+        end(channel)
+        taken.set()  # the takeover has put it back: now the start returns
+
+    meter._output_on, meter.end_meter = slow, noting
+    worker = _DriverWorker("x:y", lambda: meter, io.BytesIO(), io.BytesIO())
+    worker._connected = True
+    binding = {"name": "m", "channel": channel, "kind": "DCMeter", "limits": {}}
+    worker._begin(RunBegin.from_json({"run": 1, "bindings": [binding]}))
+    start = {"run": 1, "name": "m", "method": "start_meter"}
+    message = Call.from_json(start | {"args": ["voltmeter", 5.0]})
+
+    def late():
+        with pytest.raises(RuntimeError, match="given up"):
+            worker._call(message)
+
+    thread = threading.Thread(target=late, daemon=True)
+    thread.start()
+    assert stuck.wait(5)
+    worker._end_of_input()
+    thread.join(5)
+    assert (fake.output[channel], fake.func[channel]) == (False, "VOLT")

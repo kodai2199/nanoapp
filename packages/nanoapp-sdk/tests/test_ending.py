@@ -472,6 +472,34 @@ def test_the_end_of_input_lets_a_slow_walk_finish_but_not_a_stuck_call(
     assert left.wait(5) and not later
 
 
+@pytest.mark.parametrize("kind", ["SourceMeter", "DCMeter"])
+def test_a_call_given_up_that_returns_late_is_made_safe_again(monkeypatch, kind):
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
+    monkeypatch.setattr(driver_dispatch, "_QUIET_WAIT", 0.2)
+    made, sim, _asked = meter(kind, limits={"max_step": 0.25})
+    stuck, walked, real = threading.Event(), threading.Event(), sim.set_voltage
+
+    def slow(channel, volts):
+        if volts:  # the level of the run: applied only after the takeover's walk
+            stuck.set()
+            walked.wait(5)
+        real(channel, volts)
+        walked.set()
+
+    sim.set_voltage = slow
+
+    def late():
+        with pytest.raises(RuntimeError, match="given up"):
+            call(made, "a", "set_voltage", 0.25)
+
+    thread = threading.Thread(target=late, daemon=True)
+    thread.start()
+    assert stuck.wait(5)
+    made._end_of_input()
+    thread.join(5)
+    assert [volts for _, volts in sim.history] == [0.0, 0.25, 0.0]
+
+
 def test_the_simulated_meter_keeps_what_it_must_undo_until_it_is_undone():
     sim = testing.SimSourceMeter()
     sim.start_meter("a", "ammeter", 1e-3)

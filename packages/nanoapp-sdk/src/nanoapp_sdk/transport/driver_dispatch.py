@@ -586,16 +586,30 @@ class _DriverWorker(_Worker):
                                 else "its safe method is asked, nothing is zeroed"
                             )
                         )
-                    try:
-                        kind.make_safe(link)
-                    except BaseException:
-                        _complain(f"safe state failed: {name}", trace=True)
+                _make_safe(run)
+                # a call given up that returns may still have moved an output
+                if not got and self._busy.acquire(timeout=_LAST_RESORT):
+                    got = True
+                    for kind, link in run.links.values():
+                        held = kind.setting and kind.setting[0] in link.state
+                        link.state.clear()
+                        if held:  # somewhere: the walk starts from a reading
+                            link.state[kind.setting[0]] = (-math.inf, math.inf)
+                    _make_safe(run)
             if run is not None:
                 run.readings.close()  # the pipe may be dead: nothing is left running
             self._release()
         finally:
             if got:
                 self._busy.release()
+
+
+def _make_safe(run) -> None:
+    for name, (kind, link) in run.links.items():
+        try:
+            kind.make_safe(link)
+        except BaseException:
+            _complain(f"safe state failed: {name}", trace=True)
 
 
 def _silent(run, seconds, wait) -> bool:

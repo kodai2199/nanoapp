@@ -374,6 +374,7 @@ def compare(
     labels = legend(runs, parameter_labels, shown, run_names)
     steps = _steps(runs, parameter_labels)
     tables = [run.table() for run in runs]
+    shown_names = list(run_names) if run_names else [_name(run) for run in runs]
     plots = []
     notes = []
     clashes = []
@@ -407,7 +408,7 @@ def compare(
             for n, (run, table) in enumerate(zip(runs, tables)):
                 lacks = [c for c in (spec.x, column) if c not in table.schema.names]
                 if lacks:
-                    facts = {"run": _name(run), "column": lacks[0]}
+                    facts = {"run": shown_names[n], "column": lacks[0]}
                     gap = Problem("no-run-column", facts)
                     if gap not in gaps:
                         gaps.append(gap)
@@ -454,7 +455,6 @@ def compare(
     if left_out:
         notes.append(_left_out_note(left_out, runs))  # last: after clashes and gaps
         log.warning(notes[-1])
-    shown_names = list(run_names) if run_names else [_name(run) for run in runs]
     return Comparison(shown_names, labels, plots, notes, clashes, gaps, left_out)
 
 

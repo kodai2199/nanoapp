@@ -447,8 +447,9 @@ def test_a_column_one_run_lacks_is_said_and_the_others_are_drawn(
         make(tmp_path / "a", name="a"),
         make(tmp_path / "b", name="b", columns=COLUMNS[:2], points=points),
     ]
-    result = compare([runs[n] for n in order])
+    named = [f"run {n}" for n in order]  # as the legend and the window name them
+    result = compare([runs[n] for n in order], run_names=named)
     assert not result.clashes
-    assert result.notes == ["“b” has no column “ids”.", "“b” has no column “ig”."]
+    assert result.notes == [f"“run 1” has no column “{c}”." for c in ("ids", "ig")]
     assert [p.y_unit for p in result.plots] == ["A", "A"]
     assert [sorted(len(s.x) for s in p.series) for p in result.plots] == [[0, 3]] * 2

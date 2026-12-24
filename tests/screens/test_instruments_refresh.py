@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from nanoapp_sdk.problem import Problem
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QGuiApplication
 from tools.fakes import instruments as instruments_fake
 from tools.fakes import run as run_fake
@@ -285,3 +285,32 @@ def test_refresh_tries_an_open_that_failed_again(instruments_screen: Make) -> No
     assert not screen.instruments.active and button(screen).property("enabled")
     screen.shown.click(button(screen))
     until(lambda: screen.instruments.active, what="opened")
+
+
+@pytest.mark.parametrize("language", ["en", "it"])
+@pytest.mark.parametrize("waiting", [0, 3])  # with runs waiting the queue chip is there too
+@pytest.mark.parametrize("width", [1024, 1120])
+def test_nothing_beside_the_title_is_under_a_button(
+    instruments_screen: Make, width: int, language: str, waiting: int
+) -> None:
+    screen = ready(instruments_screen)
+    screen.shown.bridges.language.setLanguage(language)
+    screen.shown.window.resize(width, 768)
+    screen.shown.settle()
+    screen.shown.bridges.queue.assign(waiting=waiting)
+    screen.shown.settle()
+    screen.shown.window.grabWindow()
+    screen.shown.settle()
+    said_beside = [screen.find("instrumentCounts")] + [
+        chip.item() for chip in screen.items("queueChip")
+    ]
+    assert len(said_beside) == 1 + bool(waiting)
+    actions = screen.find("experimentsButton").parentItem().childItems()
+    assert len(actions) == 3
+    for item in [one for one in said_beside if one.isVisible()]:
+        for action in actions:
+            assert not _scene(item).intersects(_scene(action)), (item, action)
+
+
+def _scene(item: Any) -> QRectF:
+    return item.mapRectToScene(QRectF(0, 0, item.width(), item.height()))

@@ -301,6 +301,7 @@ class Kind:
             cls._first_touch(link)
         except Exception as error:  # nearer zero is safer with or without it
             failed = error
+        cls._ask_level(link)
         while True:
             start = None
             try:
@@ -333,6 +334,14 @@ class Kind:
             cls._zero_at_once(link)
         if failed:
             raise failed
+
+    @classmethod
+    def _ask_level(cls, link):
+        """Hold the level the instrument says it is programmed to; with none, keep ours."""
+        with contextlib.suppress(Exception):
+            if link.has("_programmed_level"):
+                level = usable_level(link.send("_programmed_level"))
+                link.state[cls.setting[0]] = level
 
     @classmethod
     def _zero_at_once(cls, link):

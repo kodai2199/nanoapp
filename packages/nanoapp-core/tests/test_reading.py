@@ -428,18 +428,17 @@ def test_a_broken_pyproject_names_its_line(app, home):
 
 @pytest.fixture
 def held(monkeypatch):
-    """`uv lock` waits until the test lets it go; `started` is set when it begins."""
-    started, release = threading.Event(), threading.Event()
+    """`uv lock` runs until its reading is stopped; `started` is set when it begins."""
+    started = threading.Event()
     real = environments.lock
 
     def lock(*args, **options):
         started.set()
-        assert release.wait(WAIT)
+        assert options["stop"].wait(WAIT)
         return real(*args, **options)
 
     monkeypatch.setattr(environments, "lock", lock)
-    yield started
-    release.set()
+    return started
 
 
 @linux

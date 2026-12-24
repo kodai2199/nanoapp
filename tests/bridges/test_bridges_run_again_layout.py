@@ -188,7 +188,7 @@ def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
     open_lockin(run_set)
     run_set.runs.parametersWanted.emit(
         run_fake.LOCKIN,
-        {"frequency": 200},
+        {"frequency": 200.0},
         "S1",
         {
             "lockin": [{"channel": "sr830:ref", "settings": {}, "atEnd": "keep"}],
@@ -205,6 +205,7 @@ def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
                 }
             ],
         },
+        {"units": {"frequency": "Hz"}},
     )
     until(lambda: run_set.run.sample == "S1", what="the values")
     assert run_set.run.values["frequency"] == "200"
@@ -232,6 +233,7 @@ def test_a_channel_the_instruments_no_longer_has_is_dropped_and_shown(
                 {"channel": "gone:ch", "settings": {}, "atEnd": "zero"},
             ]
         },
+        {"units": {"frequency": "Hz"}},
     )
     until(lambda: run_set.run.sample == "S2", what="the values")
     assert [p["channel"] for p in run_set.run.picks["sources"]] == ["smu1:a"]

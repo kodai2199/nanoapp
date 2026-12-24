@@ -170,6 +170,7 @@ def record_run(
     started: str,
     values: dict[str, Any] | None = None,
     sample: str = "",
+    units: dict[str, str] | None = None,
 ) -> Path:
     """A run folder with the record the core reads (`last_parameters`, `Runs`)."""
     from nanoapp_core.store import Store
@@ -184,7 +185,10 @@ def record_run(
             "state": "done",
             "made_by": {"kind": "experiment", "name": experiment},
             "sample": sample,
-            "parameters": [{"name": k, "value": v} for k, v in (values or {}).items()],
+            "parameters": [
+                {"name": k, "value": v, "unit": (units or {}).get(k, "")}
+                for k, v in (values or {}).items()
+            ],
         }
     )
     return folder

@@ -69,15 +69,15 @@ class Page:
         self.rs.experiments.open(ref)
         until(lambda: self.run.experiment.get("ref") == ref, what="the form")
 
-    def save(self, text: str, **names: Any) -> None:
+    def save(self, text: str) -> None:
         shown = self.author.save({"exp.py": text})
-        before = self.rs.experiments.offer(REF)
+
+        def read() -> bool:
+            offer = self.rs.experiments.offer(REF)
+            return (offer.copy, offer.newer) == (shown.copy.folder, shown.problem)
+
         self.rs.experiments.reload()
-        until(
-            lambda: self.rs.experiments.offer(REF) != before,
-            timeout=60,
-            what=f"the save read ({shown.problem})",
-        )
+        until(read, timeout=60, what=f"the save read ({shown.problem})")
 
     def startable(self) -> None:
         try:

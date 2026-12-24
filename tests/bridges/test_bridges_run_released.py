@@ -51,7 +51,7 @@ def _emit_connected(rs: RunSet) -> None:
     feed.queue.emit()
     rs.experiments.offersChanged.emit()
     rs.experiments.loadingChanged.emit()
-    rs.runs.parametersWanted.emit("a:b:c", {}, "", {})
+    rs.runs.parametersWanted.emit("a:b:c", {}, "", {}, {})
     for name in (
         "closingChanged",
         "instrumentsChanged",

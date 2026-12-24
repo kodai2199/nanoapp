@@ -12,11 +12,10 @@ from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer
 from nanoapp_core import copies
-from nanoapp_core.plugins import ExperimentSpec
+from nanoapp_core.plugins import ExperimentSpec, ParamSpec
 from nanoapp_core.plotmodel import say
 from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runcontrol import Request
-from nanoapp_sdk.spec import ParamSpec
 from PySide6.QtCore import QObject
 
 from nanoapp.bridges.base import said

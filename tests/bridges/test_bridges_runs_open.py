@@ -455,7 +455,7 @@ def test_use_values_asks_for_the_form_with_the_values_and_the_sample(rig) -> Non
     project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     project.runs.useParameters(str(folder))
     until(lambda: wanted, what="the values")
-    (ref, values, sample, picks) = wanted[0]
+    (ref, values, sample, picks, made) = wanted[0]
     assert len(wanted) == 1
     assert (ref, values, sample) == (
         "scenarios:scenarios:tagged",

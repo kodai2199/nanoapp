@@ -232,6 +232,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
             (
                 NotSafe("gate", "smu1:a", Problem("connect-timeout", {"seconds": 3.0})),
                 NotSafe("drain", "smu1:b", Problem("lost"), 2.0, "V"),
+                NotSafe("top", "smu1:c", Problem("lost")),  # no level to name
             ),
         ),
     )
@@ -267,6 +268,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
     ] == [
         ("gate", "smu1:a", "not-brought-to-zero", "", "", True),
         ("drain", "smu1:b", "lost-at", "2.000", "V", False),
+        ("top", "smu1:c", "lost-unknown", "", "", False),
     ]
     running = convert(blank_view(zero=ZeroView("running")), {})
     assert running["zeroing"] is True and running["notSafe"] == []

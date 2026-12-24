@@ -2236,11 +2236,12 @@ class Runner:
     def _make_safe(self, run: _Run, notes: list[str] | None = None) -> tuple[str, ...]:
         """`safe` on each instrument that began, each on its own; the texts of failures.
 
+        Those that answer go first: they would wait for the time-outs of one that does not.
         Nothing an instrument (or the bookkeeping around it) raises keeps `safe` from the
         ones after it.
         """
         not_safe: list[Problem | str] = []
-        for name in run.safe_targets():
+        for name in sorted(run.safe_targets(), key=lambda n: self._silent(run, n)):
             try:
                 not_safe += self._safe_one(run, name)
             except Exception as exc:
@@ -2248,6 +2249,15 @@ class Runner:
                 not_safe.append(text)
                 self._note(run, notes if notes is not None else [], text)
         return tuple(not_safe)
+
+    def _silent(self, run: _Run, name: str) -> bool:
+        """`name` is known not to answer."""
+        if name in run.lost_names:
+            return True
+        try:
+            return self._instruments.status(name).state is not State.CONNECTED
+        except Exception:  # not known: asked in its turn
+            return False
 
     def _kind_decls(
         self,

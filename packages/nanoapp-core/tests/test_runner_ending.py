@@ -9,11 +9,12 @@ experiment that starts after it; `close()` ends a start that is still checking.
 import sys
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
 from nanoapp_core import runner as runner_module, table
-from nanoapp_core.instruments import InstrumentLost
+from nanoapp_core.instruments import InstrumentLost, State
 from nanoapp_core.actor import Actor
 from nanoapp_core.runstate import MadeSafe, RunState, WorkerUp
 from nanoapp_core.runner import SaveTo
@@ -427,3 +428,19 @@ def test_close_during_a_start_ends_it_before_anything_begins(
     assert not closer.is_alive()
     assert calls == []
     assert rig.experiment_pids() == []
+
+
+def test_instruments_that_answer_are_made_safe_before_a_silent_one():
+    """`safe` on a silent one takes its time-outs: the others' outputs must not wait."""
+    states = {"gone": State.NOT_RESPONDING, "lost": State.CONNECTED}
+    asked = []
+    runner = object.__new__(runner_module.Runner)
+    runner._instruments = SimpleNamespace(
+        status=lambda name: SimpleNamespace(state=states.get(name, State.CONNECTED))
+    )
+    runner._safe_one = lambda run, name: asked.append(name) or []
+    run = SimpleNamespace(
+        safe_targets=lambda: ["lost", "one", "gone", "two"], lost_names={"lost": None}
+    )
+    assert runner._make_safe(run) == ()
+    assert asked == ["one", "two", "lost", "gone"]

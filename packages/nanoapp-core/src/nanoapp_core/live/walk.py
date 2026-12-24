@@ -31,7 +31,7 @@ from nanoapp_sdk.problem import Problem
 def _why(error: BaseException) -> Problem:
     """Why a step or a zero failed: the driver's words, the worker's, or the cause an
     instrument was lost for."""
-    if isinstance(error, BeyondBound) and hasattr(error, "problem"):
+    if isinstance(error, BeyondBound | Refused) and getattr(error, "problem", None):
         return error.problem  # the core's own words
     told = getattr(error, "message", None)
     if told:  # the driver's own words: the app labels them as the plugin's
@@ -105,6 +105,8 @@ class _Agent:
         self.broken: Problem | None = None  # the thread met an unexpected error
         self.sending: str | None = None  # the role a set is on the way to (plock)
         self.beginning = False  # a set of instruments run is being begun (guarded by the instruments' lock)
+        self.answered = False  # it has connected at the address it has now
+        self.vanished = False  # it stopped answering and has not connected since
         self.ready = threading.Event()  # `Instruments` has the instrument
         self.ready.set()
 
@@ -652,10 +654,10 @@ class Walks(Part):
     def _advance(self, a: _Agent, role: str, walk: _Walk) -> bool:
         """Send the walk's next step; True while more steps are left."""
         binding = a.bindings.get(role)
-        if binding is None:
-            return False
-        kind = self._channels.kind_for(role, binding["kind"])
         try:
+            if binding is None:  # the new run of a re-bind was refused: say so
+                raise Refused(Problem("no-run-begun"))
+            kind = self._channels.kind_for(role, binding["kind"])
             return self._step(a, role, walk, kind)
         except Exception as error:
             reason = _why(error)

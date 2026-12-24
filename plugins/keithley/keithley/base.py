@@ -79,6 +79,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
         self._meter = {}
         self._restored = set()  # channels a meter was put back on: nothing left to undo
         self._volts = set()  # channels seen not sourcing current, since a run's end
+        # channel -> current limit still to write: an off current source stays one
+        self._pending = {}
         self._walkers = {}  # channel -> the walk the DC meter kind gave: the channel's steps
 
     def identify(self):
@@ -107,8 +109,10 @@ class Keithley(kinds.SourceMeter, DCMeter):
             probe.close()
 
     def set_current_limit(self, channel, amps):
-        """First use of the channel in a run: look, refuse a live current source, configure."""
+        """First use of the channel in a run: look, refuse a live current source, configure;
+        an off one is configured when a level is asked of it."""
         self._limit.pop(channel, None)  # refused below, an older one no longer counts
+        self._pending.pop(channel, None)
         self._model.check_limit(amps)
         self._finish_meter(channel)
         if channel in self._meter:
@@ -118,6 +122,15 @@ class Keithley(kinds.SourceMeter, DCMeter):
         on, sourcing_current = self._see(channel)
         if on and sourcing_current:
             raise _live(channel)
+        if sourcing_current and not on:
+            self._pending[channel] = amps  # nothing is out: written with a level
+        else:
+            self._setup(channel, on, amps)
+        self._limit[channel] = amps
+        self._on[channel] = on
+
+    def _setup(self, channel, on, amps):
+        """The channel made a voltage source under its current limit."""
         if on:
             self._model.check_level(self._programmed(channel), amps)
         self._errors(channel)  # whatever stood in the queue before is not this setup's
@@ -128,8 +141,7 @@ class Keithley(kinds.SourceMeter, DCMeter):
                 f"the {self._model.name} refused the setup of channel {channel}: "
                 + "; ".join(problems)
             )
-        self._limit[channel] = amps
-        self._on[channel] = on
+        self._pending.pop(channel, None)
         self._volts.add(channel)
 
     # --8<-- [start:check_level]
@@ -156,18 +168,27 @@ class Keithley(kinds.SourceMeter, DCMeter):
         # on the way down an output found off stays off
         down = abs(volts) < abs(last) and volts * last >= 0.0
         # a level means nothing to a current source
-        if channel not in self._volts or (volts != 0.0 and not self._on.get(channel)):
+        unsure = channel not in self._volts or channel in self._pending
+        if unsure or (volts != 0.0 and not self._on.get(channel)):
             try:
                 on, sourcing_current = self._see(channel)
             except Exception:
                 if volts != 0.0 and not down:  # no answer: still walked down
                     raise
+                if volts == 0.0 and channel in self._pending:
+                    # sent, but not said at zero: it may have been switched on
+                    self._set_level(channel, 0.0)
+                    raise
             else:
                 if on and sourcing_current:
                     raise _live(channel)
-                if (
-                    sourcing_current and volts != 0.0
-                ):  # else switched on as a current source
+                if sourcing_current and volts == 0.0:  # off: nothing is out
+                    self._level[channel] = 0.0
+                    return
+                # 0 V goes out whatever the setup would say
+                if channel in self._pending and volts != 0.0:
+                    self._setup(channel, on, self._pending[channel])
+                elif sourcing_current:  # else switched on as a current source
                     self._voltage_function(channel)
                     self._volts.add(channel)
         # not known until everything returned: a set that raised leaves it to be asked

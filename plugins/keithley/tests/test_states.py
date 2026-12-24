@@ -135,8 +135,8 @@ UNSEEN = {
     },
     "set_voltage 0": {
         "off": ["v 0"],
-        "off, current function": ["v 0"],
-        "off, 0 A": ["v 0"],
+        "off, current function": [],  # nothing is out: it stays a current source
+        "off, 0 A": [],
         "0 A": LIVE,
         "current": LIVE,
         "voltage": ["v 0"],
@@ -144,8 +144,8 @@ UNSEEN = {
 }
 CONFIGURE = {
     "off": ["volts"],
-    "off, current function": ["volts"],
-    "off, 0 A": ["volts"],
+    "off, current function": [],  # configured when a level is asked of it
+    "off, 0 A": [],
     "0 A": LIVE,
     "current": LIVE,
     "voltage": ["volts"],
@@ -655,12 +655,13 @@ def test_a_reading_between_a_failed_zero_and_safe_switches_nothing_on(
     channel = CHANNEL[model]
     press(meter, channel, 8.0, "SourceMeter", **STEPS)
     fake.preset(channel, on=on, func="CURR" if on else "VOLT", level=8.0)
-    break_once(meter, "_configure")
+    if not on:  # a 0 A source is only switched off: there is no setup to fail
+        break_once(meter, "_configure")
     worker = meter.live[0]
     message = {"run": 1, "name": "m", "args": []}
     look = {**message, "method": "_look", "args": [True]}
     before = len(fake.writes)
-    with pytest.raises(OSError):
+    with contextlib.nullcontext() if on else pytest.raises(OSError):
         worker._call(Call.from_json(look))
     worker._call(Call.from_json({**message, "method": "measure_voltage"}))
     worker._safe(Safe.from_json({"run": 1}))
@@ -1025,3 +1026,104 @@ def test_nothing_jumps_and_nothing_is_said_that_is_not_so(
         assert "sourcing current" in failed
     else:
         assert failed is None and link.at() == 0.0
+
+
+@pytest.mark.parametrize("stop", [False, True])
+@pytest.mark.parametrize("kind", ["SourceMeter", "DCMeter"])
+@pytest.mark.parametrize("model", MODELS)
+def test_zero_stop_and_set_0_leave_an_off_current_source_as_it_is(
+    connect, model, kind, stop
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False, func="CURR")
+    fake.ilevel[channel] = 1e-3
+    assert press(meter, channel, kind=kind, stop=stop) == (None, None)
+    assert fake.writes == [] and fake.func[channel] == "CURR"
+
+
+def setup_of(writes):
+    """Where the current limit is written."""
+    return [i for i, line in enumerate(writes) if "PROT" in line or "limiti" in line]
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_level_after_zero_configures_the_off_current_source_first(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False, func="CURR")
+    assert press(meter, channel, kind="SourceMeter") == (None, None)
+    assert press(meter, channel, 2.0, kind="SourceMeter") == (None, None)
+    assert (fake.output[channel], fake.func[channel]) == (True, "VOLT")
+    sent = tokens(fake.writes)
+    assert sent[0] == "volts" and sent[-1] == "on"
+    assert setup_of(fake.writes)
+
+
+@pytest.mark.parametrize("func", ["CURR", "VOLT"])
+@pytest.mark.parametrize("model", MODELS)
+def test_an_output_switched_on_between_the_limit_and_the_level(connect, model, func):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False, func="CURR")
+    meter.set_current_limit(channel, 1e-3)
+    fake.preset(channel, on=True, func=func, external=2.0)  # at the panel
+    if func == "CURR":
+        with pytest.raises(Exception, match=LIVE):
+            meter.set_voltage(channel, 0.0)
+        assert fake.writes == []
+    else:  # a live voltage output gets its limit before its level
+        meter.set_voltage(channel, 0.5)
+        assert setup_of(fake.writes)[0] < len(fake.writes) - 1
+        assert "on" not in tokens(fake.writes) and fake.level[channel] == 0.5
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_an_unread_off_current_source_is_not_taken_for_configured(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False, func="CURR")
+    meter.set_current_limit(channel, 1e-3)
+    break_once(meter, "_state")
+    with pytest.raises(OSError):
+        meter.set_voltage(channel, 0.5)
+    assert fake.writes == []
+    meter.set_voltage(channel, 0.5)
+    assert setup_of(fake.writes) and fake.output[channel] is True
+    meter.set_current_limit(channel, 1e-3)  # a new run: off again, a current source
+    fake.preset(channel, on=False, func="CURR")
+    meter.set_current_limit(channel, 1e-3)
+    fake.preset(channel, on=True, func="CURR", external=2.0)  # at the panel
+    break_once(meter, "_state")
+    with pytest.raises(OSError):  # sent, never taken for zero
+        meter.set_voltage(channel, 0.0)
+
+
+@pytest.mark.parametrize("why", ["beyond the envelope", "refused"])
+@pytest.mark.parametrize("model", MODELS)
+def test_an_output_switched_on_at_the_panel_goes_to_zero_though_its_setup_fails(
+    connect, model, why
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False, func="CURR")
+    meter.set_current_limit(channel, 1.0 if why == "beyond the envelope" else 1e-3)
+    fake.preset(channel, on=True, func="VOLT", level=50.0)
+    if why == "refused":
+        fake.refuse["PROT" if model == "2400" else "limiti"] = '-221,"Conflict"'
+    meter.set_voltage(channel, 0.0)
+    assert fake.level[channel] == 0.0
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_no_level_is_written_while_the_current_limit_is_refused(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False, func="CURR")
+    meter.set_current_limit(channel, 1e-3)
+    fake.preset(channel, on=True, func="VOLT", level=8.0)
+    fake.refuse["PROT" if model == "2400" else "limiti"] = '-221,"Conflict"'
+    for volts in (7.0, 6.0):
+        with pytest.raises(Exception, match="refused the setup"):
+            meter.set_voltage(channel, volts)
+    assert fake.level[channel] == 8.0

@@ -5,6 +5,7 @@ import threading
 from nanoapp_sdk.kinds import pace, usable_level
 
 from nanoapp_core.errors import Refused
+from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
 from nanoapp_core.live.views import (
     NotSafe,
@@ -207,14 +208,31 @@ class Zeroing(Part):
             return
         self._walks.zero_inactive(a)
         report = []
+        # one that answered and is gone may have any level on what is not known
+        silent = (State.NOT_RESPONDING, State.NOT_REACHABLE)
+        gone = a.answered and (
+            a.vanished
+            or a.broken is not None
+            or self._walks.status_state(a) in silent  # its callback may come later
+        )
         try:
             with self._lock:  # one look: a role cannot be let go halfway
+                bindings = self._channels.bindings(a.name) if gone else {}
                 for role in self._channels.roles_on(a.name):
                     value = self._channels.out_of(role)
                     if role in failed:
                         reason = failed[role]
                     elif self._channels.off(role, value):
                         reason = Problem("lost")
+                    elif (
+                        value is None
+                        and role in bindings
+                        and self._channels.kind_for(
+                            role, bindings[role]["kind"]
+                        ).zeroable
+                    ):
+                        facts = {"instrument": a.name, "role": role}
+                        reason = Problem("lost-unknown", facts)
                     else:
                         continue
                     text = self._channel_text(role, a)

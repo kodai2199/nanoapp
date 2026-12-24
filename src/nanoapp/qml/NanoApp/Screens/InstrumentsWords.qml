@@ -361,7 +361,7 @@ QtObject {
     }
 
     function isBack(item) {
-        return item.problem.code === "lost-at" && item.back
+        return ["lost-at", "lost-unknown"].includes(item.problem.code) && item.back // lint-ok: problem codes, not shown
     }
 
     // The not-safe banner: what is wrong, and for the instruments that came back, what to do.

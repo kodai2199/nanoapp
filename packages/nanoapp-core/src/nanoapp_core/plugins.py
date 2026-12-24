@@ -186,8 +186,7 @@ def find(
         try:
             inside = alone or sorted(root.iterdir(), key=lambda path: path.name)
         except OSError as error:  # said as a plugin of its own; the other folders go on
-            facts = {"plugin": root.name, "cause": "not-written", "detail": str(error)}
-            why = Problem("environment", facts)
+            why = Problem("plugins-folder", {"folder": str(root), "detail": str(error)})
             listed[root] = Plugin(root.name, "", root, (), (), (), why, ())
             continue
         for folder in inside:

@@ -1620,6 +1620,10 @@ it = "Esiste già un plugin di nome “{name}”. Scegliere un altro nome."
 en = "Another plugin here is already called “{name}”. In Settings, Plugins: remove, forget or hide that one first."
 it = "Un altro plugin qui si chiama già “{name}”. In Impostazioni, Plugin: prima rimuovere, dimenticare o nascondere quello."
 
+[plugins-folder]
+en = "The folder {folder} could not be read, so its plugins are missing here. Check its permissions, then open NanoApp again. The system says: “{detail:tool}”"
+it = "Non si è potuta leggere la cartella {folder}: i suoi plugin mancano da qui. Controllarne i permessi, poi riaprire NanoApp. Il sistema riporta: “{detail:tool}”"
+
 [folder-exists]
 en = "The folder {folder} already exists. Nothing was written. Choose another name."
 it = "La cartella {folder} esiste già. Non è stato scritto nulla. Scegliere un altro nome."

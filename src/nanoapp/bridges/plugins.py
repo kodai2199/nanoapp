@@ -330,8 +330,10 @@ class Plugins(Bridge):
             or self.analysing(name)
         ):
             return "in-use"
-        # instruments opening, or an entry on its way into the queue: who they use is unknown
-        if self._instruments.opening or hub.lining_up:
+        # instruments opening or closing, or an entry on its way into the queue: who they use
+        # is unknown
+        instruments = self._instruments
+        if instruments.opening or instruments.closing or hub.lining_up:
             return "plugins-busy"
         return ""
 

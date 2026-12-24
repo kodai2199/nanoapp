@@ -118,7 +118,7 @@ def test_a_plugin_in_use_is_neither_dropped_nor_updated(
     untouched(ps, trashed)
 
 
-@pytest.mark.parametrize("state", ["opening", "lining up"])
+@pytest.mark.parametrize("state", ["opening", "closing", "lining up"])
 @pytest.mark.parametrize("door", DOORS)
 def test_no_plugin_is_dropped_while_it_is_not_known_who_uses_it(
     plugins_set: PluginsSet,
@@ -129,8 +129,8 @@ def test_no_plugin_is_dropped_while_it_is_not_known_who_uses_it(
 ) -> None:
     ps = plugins_set
     slot, folder = listed(ps, tmp_path)[door]
-    if state == "opening":
-        ps.rs.base.instruments.opening = True
+    if state in ("opening", "closing"):
+        setattr(ps.rs.base.instruments, state, True)
     else:
         ps.rs.base.instruments.hub.lining_up = True
     slot(str(folder))
@@ -229,12 +229,15 @@ def test_an_update_asks_again_after_the_fetch_before_the_checkout(
     remote.release("v2.0", "2.0.0")
     ps.plugins.refresh()
     before = git(clone, "rev-parse", "HEAD")
+    edited = clone / "pyproject.toml"
+    edited.write_bytes(edited.read_bytes() + b"# in use\n")
     asked = iter([False, False, True])  # the press, before the fetch, after it
     ps.plugins.analysing = lambda name: next(asked)
     ps.plugins.update(str(clone))
     ps.settle()
     assert ps.seen == [("in-use", {})]
     assert git(clone, "rev-parse", "HEAD") == before
+    assert edited.read_bytes().endswith(b"# in use\n")  # nothing was checked out
     assert git(clone, "rev-parse", "v2.0") != before  # it was fetched
 
 

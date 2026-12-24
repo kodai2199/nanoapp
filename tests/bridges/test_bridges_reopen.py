@@ -46,41 +46,32 @@ def untouched(bridges: Set, factory: FakeFactory, live: Any) -> None:
     assert bridges.context.settings.simulated is False
 
 
-def no_way_past(way: str, b: Set, factory: FakeFactory, slow: bool) -> None:
-    live = opened(b, factory)
+@pytest.mark.parametrize("slow", [False, True], ids=["stuck", "slow"])
+@pytest.mark.parametrize("way", AGAIN)
+def test_no_leave_anyway(
+    instruments_set: Set, fake_live: FakeFactory, way: str, slow: bool
+) -> None:
+    live = opened(instruments_set, fake_live)
+    instruments_ = instruments_set.instruments
     gate = threading.Event()
     if slow:
         live.zero_gate = gate
     else:
         live.zero_not_safe = LOST
-    assert b.instruments.canLeaveAnyway
-    AGAIN[way][1](b)
+    assert instruments_.canLeaveAnyway
+    AGAIN[way][1](instruments_set)
     until(zeroed(live), what="the zero")
     if not slow:
-        until(lambda: b.instruments.stuck, what="stuck")
-    assert not b.instruments.canLeaveAnyway
-    b.instruments.leaveAnyway()
+        until(lambda: instruments_.stuck, what="stuck")
+    assert not instruments_.canLeaveAnyway
+    instruments_.leaveAnyway()
     settle()
-    assert live.called("close") == [] and len(factory.made) == 1
-    assert b.context.settings.simulated is False
-    assert b.instruments.stuck is not slow
+    assert live.called("close") == [] and len(fake_live.made) == 1
+    assert instruments_set.context.settings.simulated is False
+    assert instruments_.stuck is not slow
     # still on the zero: a close would only be seen once its thread had run
-    assert b.instruments._life.phase == ("zero" if slow else "")
+    assert instruments_._life.phase == ("zero" if slow else "")
     gate.set()
-
-
-@pytest.mark.parametrize("slow", [False, True], ids=["stuck", "slow"])
-def test_no_leave_anyway_on_reconnect(
-    instruments_set: Set, fake_live: FakeFactory, slow: bool
-) -> None:
-    no_way_past("reload", instruments_set, fake_live, slow)
-
-
-@pytest.mark.parametrize("slow", [False, True], ids=["stuck", "slow"])
-def test_no_leave_anyway_on_the_simulated_switch(
-    instruments_set: Set, fake_live: FakeFactory, slow: bool
-) -> None:
-    no_way_past("simulated", instruments_set, fake_live, slow)
 
 
 def test_no_leave_anyway_on_a_switch_that_did_not_ask_the_gate(
@@ -132,18 +123,7 @@ def test_zero_failed_keeps_instruments_and_record(
     until(lambda: instruments_.stuck, what="stuck again")
     assert not instruments_.canLeaveAnyway
     untouched(instruments_set, fake_live, live)
-
-
-@pytest.mark.parametrize("way", AGAIN)
-def test_lost_instrument_connects_after_a_cancel(
-    instruments_set: Set, fake_live: FakeFactory, way: str
-) -> None:
-    live = opened(instruments_set, fake_live)
-    instruments_ = instruments_set.instruments
-    live.zero_not_safe = LOST
-    AGAIN[way][1](instruments_set)
-    until(lambda: instruments_.stuck, what="stuck")
-    instruments_.cancelLeave()
+    instruments_.cancelLeave()  # the lost instrument can be connected again
     assert instruments_.canLeaveAnyway and not instruments_.stuck
     instruments_.connectInstrument("smu1")
     until(lambda: live.called("connect"), what="the connect")

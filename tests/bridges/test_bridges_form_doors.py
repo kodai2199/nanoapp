@@ -544,3 +544,19 @@ def test_a_plain_plugin_edited_behind_an_open_form_is_read_before_a_run(
         page.run.setValue("start", "501")  # any check of the form finds out
     until(lambda: page.run.values["start"] == "0.1", timeout=60, what="the form in V")
     page.startable()
+
+
+def test_a_list_read_while_the_plugin_was_half_written_does_not_stick(
+    page: Page,
+) -> None:
+    plain(page, GATE.format(default=100.0, unit="mV"))
+    until(lambda: page.run.experiment["parameters"][0]["unit"] == "mV", what="mV")
+    page.startable()
+    file = page.author.home / "pyproject.toml"
+    file.write_text(file.read_text().partition("# >>> nanoapp")[0])  # half an edit
+    page.rs.experiments.reload()
+    until(lambda: page.run.blocker.get("code") == "not-generated", timeout=60)
+    plain(page, GATE.format(default=0.1, unit="V"), reload=False)  # the other half
+    page.run.setValue("start", "501")  # any check of the form finds out
+    until(lambda: page.run.values["start"] == "0.1", timeout=60, what="the form in V")
+    page.startable()

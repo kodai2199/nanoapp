@@ -69,7 +69,6 @@ class RunCheck:
         self._is_shut = face.is_shut
         self._use_layout = use_layout
         self.form_ok = False  # the form's last check said yes
-        self._stale = False  # the last answer said the plugin moved under the form
         self._last_key: object = (
             None  # what the last instruments change left that matters
         )
@@ -255,6 +254,11 @@ class RunCheck:
             return
         result, blockers, folder_name = outcome
         offer = self._offer()
+        # the plugin is not the one the form was read from (an edit of a folder nobody
+        # watches): read the list again, and the form follows it; also when the list was
+        # read with the files half written and says they are damaged
+        if any(b.code == "plugin-reading" for b in blockers):
+            self._experiments.reload()
         # only the offer says that the newest save has a mistake: waiting runs still go on
         newer = offer.newer if offer is not None else None
         if newer is not None:
@@ -311,12 +315,6 @@ class RunCheck:
             result.notes is not None
         ):  # a check that did not run or failed leaves the last ones
             form.check_notes = dict(result.notes)
-        # the plugin is not the one the form was read from (an edit of a folder nobody
-        # watches): read the list once, and the form follows it
-        stale = newer is None and any(b.code == "plugin-reading" for b in blockers)
-        if stale and not self._stale:
-            self._experiments.reload()
-        self._stale = stale
         self.form_ok = not blocker and form.error is None and not form.file_problems
         self._set(
             problems=mine,

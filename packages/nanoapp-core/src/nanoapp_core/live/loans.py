@@ -187,6 +187,7 @@ class Loans(Part):
             for role in asked:
                 if role not in bound:
                     raise Refused(Problem("not-bound", {"role": role}))
+            self._connections.reread(*(bound[role].instrument for role in asked))
             for role in asked:
                 name = bound[role].instrument
                 if self._connections.state_of(name) is not State.CONNECTED:

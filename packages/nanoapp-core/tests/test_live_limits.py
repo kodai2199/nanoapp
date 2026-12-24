@@ -12,6 +12,7 @@ from core_support.live import instruments_on_m1, finished, volts, step_limits
 import tomllib
 from core_support.live import FULL
 from nanoapp_core import instrument_files
+from nanoapp_core.errors import Refused
 from nanoapp_sdk.problem import Problem
 
 
@@ -311,3 +312,36 @@ def test_a_file_that_cannot_be_read_is_not_written_over(make_rig, tmp_path):
     before = files(rig)
     found = refused(rig.live.connections.set_wired_to, "m1", "b", "drain pad")
     assert found.code == "not-saved" and files(rig) == before
+
+
+@pytest.mark.parametrize("theirs", ["removed", "renamed"])
+def test_an_instrument_another_app_took_away_is_neither_brought_back_nor_used(
+    make_rig, tmp_path, theirs
+):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    path = rig.instruments_path
+    item = instrument_files.load_instruments(path)["m1"]
+    now = {} if theirs == "removed" else {"other": replace(item, name="other")}
+    instrument_files.save_instruments(path, now)
+    before = files(rig)
+    for call, args in (
+        (rig.live.connections.set_wired_to, ("m1", "b", "drain pad")),
+        (rig.live.walks.set, ("gate", "1")),
+        (rig.live.loans.lend, (["gate"],)),
+    ):
+        assert refused(call, *args).code == "not-found"
+    assert files(rig) == before
+
+
+def test_a_rename_refused_here_leaves_the_file_with_one_instrument(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = instruments_on_m1(make_rig, tmp_path)
+
+    def refuse(*args):
+        raise Refused(Problem("not-saved", {"detail": "the roles"}))
+
+    monkeypatch.setattr(rig.live.channels, "rename_instrument", refuse)
+    refused(rig.live.connections.rename_instrument, "m1", "smu")
+    rig.live.connections.set_wired_to("m1", "b", "drain pad")
+    assert list(instrument_files.load_instruments(rig.instruments_path)) == ["m1"]

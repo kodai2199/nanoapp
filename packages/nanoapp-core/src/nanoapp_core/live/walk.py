@@ -755,6 +755,7 @@ class Walks(Part):
             self._connections.reread()  # the limits in the file now
             self._loans.check_lent(self._channels.channel_key(role).partition(":")[0])
             info = self._channels.hold(role)
+            self._connections.reread(self._channels.target(role).instrument)
             self._loans.check_lent_role(role)
             why = self.why_not_set(info)
             if why is not None:

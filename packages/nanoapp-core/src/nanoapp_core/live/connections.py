@@ -1,5 +1,6 @@
 """The instruments of this PC: adding, renaming, readdressing, removing, connecting, and the search."""
 
+import contextlib
 import dataclasses
 import threading
 from collections.abc import Mapping
@@ -137,7 +138,7 @@ class Connections(Part):
         """Rename an instrument; the roles bound to it follow, and the old name stays an alias."""
         with self._lock:
             self._life.check_open()
-            self.reread()
+            self.reread(name)
             old = self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
@@ -155,6 +156,8 @@ class Connections(Part):
                 self._channels.rename_instrument(known, text)
             except Refused:
                 self.restore(before_file)
+                with contextlib.suppress(Refused):  # the file too, when it can be
+                    self.put(old, replacing=text)
                 raise
             self._channels.rename_kept(name, text)  # what runs left on follows it
             agent = self._walks.rename_agent(name, text)
@@ -169,7 +172,7 @@ class Connections(Part):
         """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
         with self._lock:
             self._life.check_open()
-            self.reread()
+            self.reread(name)
             old = self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
@@ -460,10 +463,11 @@ class Connections(Part):
             self.set_aside("damaged-instruments", self._instruments_path)
         self._disk = dict(self._file)
 
-    def reread(self) -> dict[str, Instrument]:
+    def reread(self, *names: str) -> dict[str, Instrument]:
         """The file as it is now, which another app may have changed: the instruments held
         here take its values, and a change is made on what this returns. Refused "not-saved"
-        when it cannot be read, so that an older copy is never written over it."""
+        when it cannot be read, so that an older copy is never written over it, and
+        "not-found" when it no longer has one of `names`."""
         with self._lock:
             if not self._instruments_path.exists():
                 return dict(self._file)
@@ -475,6 +479,11 @@ class Connections(Part):
                 name: disk.get(name, item) for name, item in self._file.items()
             }
             self._disk = disk
+            for (
+                name
+            ) in names:  # removed or renamed there: not to be used or brought back
+                if name in self._file and name not in disk:
+                    raise Refused(Problem("not-found", {"name": name}))
             return dict(disk)
 
     def put(
@@ -497,7 +506,7 @@ class Connections(Part):
         None clears it. A max_edge above the max_voltage is refused, whichever was
         written last, at either scope. Saved at once; refused "not-saved" (and nothing changes) when the
         file cannot be written."""
-        self.reread()
+        self.reread(name)
         item = self._file[name]
         limits = dict(item.limits)
         table = {k: dict(v) for k, v in item.channel_limits.items()}
@@ -523,7 +532,7 @@ class Connections(Part):
         Saved at once; refused "not-saved" as `put`."""
         with self._lock:
             self._life.check_open()
-            self.reread()
+            self.reread(name)
             item = self.instrument(name)
             if not isinstance(channel, str) or not isinstance(label, str):
                 raise Refused(Problem("invalid", {"reason": "not-text"}))
@@ -537,7 +546,7 @@ class Connections(Part):
         """Set one declared switch of a channel; saved at once, refused as ``put`` does."""
         with self._lock:
             self._life.check_open()
-            self.reread()
+            self.reread(name)
             item = self.instrument(name)
             spec = self.declares(self.lookup(item.driver)[0])
             if not spec or switch not in spec.switches:

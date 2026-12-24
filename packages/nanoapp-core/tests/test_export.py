@@ -68,6 +68,7 @@ def make(folder: Path, *, points=POINTS, plots=(("vg", "ids"),), end=True) -> St
     else:
         for out in writer._outs:  # the process "died": run.json still says running
             out.close()
+        writer._release()
     return open_run(folder)
 
 

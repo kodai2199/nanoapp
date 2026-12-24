@@ -58,6 +58,10 @@ Popup {
     function hasRing(item: var): bool {
         return item?.visualFocus === true
     }
+    // a text field has no visualFocus: the reason of its focus says it
+    function reachedByKeys(item: var): bool {
+        return hasRing(item) || item?.focusReason === Qt.TabFocusReason || item?.focusReason === Qt.BacktabFocusReason
+    }
 
     onAboutToShow: {
         focusReturn.save()
@@ -87,9 +91,9 @@ Popup {
     property Item lastInside
     property bool up: false // from the start of its fade in to the start of its fade out
 
-    function holds(item: var): bool {
+    function holds(item: var, ancestor: var): bool {
         for (let p = item; p; p = p.parent) {
-            if (p === root.contentItem)
+            if (p === ancestor)
                 return true
         }
         return false
@@ -103,7 +107,7 @@ Popup {
     }
     function keepFocus(): void {
         const item = root.parent ? root.parent.Window.activeFocusItem : null
-        if (root.up && !holds(item) && !inAPopup(item))
+        if (root.up && !holds(item, root.contentItem) && !inAPopup(item))
             (root.lastInside ?? root.contentItem).forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
     }
     Connections {
@@ -112,9 +116,12 @@ Popup {
             const item = root.parent.Window.activeFocusItem
             if (!root.up)
                 return
-            if (root.holds(item))
+            if (root.holds(item, root.contentItem)) {
                 root.lastInside = item
-            else if (!root.inAPopup(item))
+                // reached by keyboard below the fold (or above it): brought into sight
+                if (root.reachedByKeys(item) && root.holds(item, contentColumn))
+                    Qt.callLater(root.reveal, item)
+            } else if (!root.inAPopup(item))
                 Qt.callLater(root.keepFocus)
         }
     }

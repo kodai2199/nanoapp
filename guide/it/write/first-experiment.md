@@ -5,7 +5,7 @@ si modifica. Servono NanoApp, un editor di testo e, la prima volta, la rete. Nes
 
 ## Creare il plugin {#folder}
 
-1. Si apre **Impostazioni**{.ui} (<kbd>Ctrl ,</kbd>), poi **Plugin**{.ui}, e si preme **Nuovo plugin…**. Lo stesso
+1. Si apre **Impostazioni**{.ui} (<kbd>Ctrl ,</kbd>), poi **Plugin**{.ui}, e si preme **Nuovo plugin…**{.ui}. Lo stesso
    pulsante è nella schermata **Esperimenti**{.ui} finché non ce n’è nessuno.
 2. Si sceglie **IV curve**, si scrive il nome `Diode test` e si preme **Crea**{.ui}.
 3. Compare la riga **Diode test** con **Preparazione…**{.ui}: scarica, una volta sola, quello che serve al plugin.
@@ -148,7 +148,7 @@ PowerShell, altrove nel terminale. Con lo zip portatile e con winget il percorso
 [Il comando nanoapp](../use/install.md#command). I comandi che cominciano con `uv` richiedono anche `uv`
 ([Installare uv](index.md#uv)).
 
-`nanoapp new` crea un plugin, come **Nuovo plugin…**. Stampa la cartella creata. Ci si sposta con `cd` seguito da
+`nanoapp new` crea un plugin, come **Nuovo plugin…**{.ui}. Stampa la cartella creata. Ci si sposta con `cd` seguito da
 quella cartella, tra virgolette se contiene spazi; il resto di questa sezione si scrive lì. Se **Diode test** è
 già stato creato nell’app, si salta il primo comando e si va nella cartella aperta da **Mostra cartella**{.ui}.
 

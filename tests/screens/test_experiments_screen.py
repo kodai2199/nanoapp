@@ -246,6 +246,25 @@ def test_no_experiment_found_names_the_folders_and_looks_again(
     assert screen.visible("emptyRefresh").property("text") == "Refresh"
     assert screen.cards() == 0
     assert screen.shown.focus_names()[0] == "emptyRefresh"
+    asked: list = []
+    screen.shown.bridges.navigator.opening.connect(lambda *sheet: asked.append(sheet))
+    screen.press(Qt.Key.Key_Backtab)
+    screen.press(Qt.Key.Key_Backtab)  # past "Open folder" to "New plugin…"
+    assert screen.shown.focus_names()[0] == "emptyNewPlugin"
+    screen.press(Qt.Key.Key_Space)
+    screen.wait(
+        lambda: asked == [("settings", {"newPlugin": True})], "the dialog asked for"
+    )
+    screen.wait(
+        lambda: screen.shown.focus_names()[0] == "newPluginNameInput", "the dialog"
+    )
+    screen.press(Qt.Key.Key_Escape)
+    screen.wait(lambda: screen.shown.focus_names()[0] == "newPlugin", "the page")
+    screen.press(Qt.Key.Key_Escape)
+    screen.wait(lambda: screen.shown.focus_names()[0] == "emptyNewPlugin", "back")
+    screen.press(Qt.Key.Key_Tab)
+    screen.press(Qt.Key.Key_Tab)
+    assert screen.shown.focus_names()[0] == "emptyRefresh"
     before = screen.reads()
     screen.offer_now(LISTED)
     screen.press(Qt.Key.Key_Return)  # "Refresh" -> Experiments.reload()

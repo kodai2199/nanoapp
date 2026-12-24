@@ -129,6 +129,40 @@ VIEWS: dict[str, AppView] = {
         height=800,
         settings="plugins",
     ),
+    "new-plugin": AppView(
+        "full",
+        (
+            "ctrl+,",
+            "section:plugins",
+            "press:newPlugin",
+            "wait:newPluginDialog",
+            "type:Diode test",
+        ),
+        "newPluginDialog",
+        settings="plugins",
+    ),
+    "new-plugin-failed": AppView(
+        "full",
+        (
+            "ctrl+,",
+            "section:plugins",
+            "press:newPlugin",
+            "wait:newPluginDialog",
+            "type:Diode test",
+            "disk-full",
+        ),
+        "newPluginDialog",
+        settings="plugins",
+    ),
+    "plugin-rows": AppView(
+        "full", ("ctrl+,", "section:plugins"), "settingsSheet", settings="rows"
+    ),
+    "plugin-remove": AppView(
+        "full",
+        ("ctrl+,", "section:plugins", "focus:pluginRow", "menu", "down", "enter"),
+        "removePluginDialog",
+        settings="rows",
+    ),
     "settings-health": AppView(
         "full",
         ("ctrl+,", "section:health"),
@@ -673,6 +707,14 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
             raise ShotTimeout(f"step {step!r}: no settings sheet")
         _wait(lambda: sheet.property("opened"), "the settings sheet did not open")
         sheet.setProperty("section", step[8:])
+    elif step == "disk-full":  # what `create` says when nothing could be written
+        from nanoapp_core.problems import Problem
+
+        from nanoapp.bridges.base import said
+
+        dialog = window.findChild(QObject, "newPluginDialog")
+        _wait(lambda: dialog.property("opened"), "the dialog did not open")
+        dialog.setProperty("failure", said(Problem("disk-full", {})))
     elif step == "refuse-folder":
         from nanoapp_core.store import Store
         from PySide6.QtCore import QUrl
@@ -1055,6 +1097,8 @@ def _draw_steps(
         _show_update(running.bridges.health, view.update, work)
     if view.settings:
         _fake_settings(running.bridges, work)
+    if view.settings == "rows":
+        _fake_rows(running.bridges.plugins)
     undo_runs = runs_fake.install(view.runs) if view.runs else None
     try:
         window = running.window
@@ -1319,6 +1363,57 @@ def _fake_settings(bridges: Any, work: Path) -> None:
     health.fetch_text = offline  # Update says why it cannot, and starts nothing
     health.work_folder = lambda: (work / "update").resolve()
     (work / "update").mkdir(exist_ok=True)
+
+
+def _fake_rows(plugins: Any) -> None:
+    """One row of an author's plugin in each state of the spec, whatever the folders say."""
+    from nanoapp_core.problems import Problem
+
+    from nanoapp.bridges.base import said
+
+    base = plugins._read()[0]
+    lines = 'dependencies = ["nanoapp-sdk>=0.8"]  # [project]'
+    mistake = said(Problem("mistake-place", {"detail": "hall_bar.py:14: SyntaxError"}))
+    old = said(Problem("sdk-old", {"lines": lines}))
+    broken = said(Problem("plugin-mistake", {"text": "hall_bar.py:14: SyntaxError"}))
+    unread = said(Problem("plugin-reading", {"plugin": "Sweep log"}))
+    states: list[tuple[str, dict[str, Any]]] = [
+        ("Diode test", {"reading": "ready", "needsRefresh": True}),
+        (
+            "Hall bar",
+            {"reading": "mistake", "again": True, "problem": broken, "why": mistake},
+        ),
+        ("Old rig", {"reading": "mistake", "again": True, "problem": old, "why": old}),
+        ("Pretend meter", {"reading": "preparing", "env": "preparing"}),
+        ("Sweep log", {"reading": "reading", "problem": unread, "why": unread}),
+        ("Big maths", {"reading": "preparing", "env": "preparing"}),
+    ]
+    rows = [
+        {
+            **base,
+            "label": label,
+            "path": f"/home/anna/plugins/{label}",
+            "names": {},
+            "author": True,
+            "sourceKind": "user",
+            "updateTo": "",
+            "hidden": False,
+            "notes": [],
+            "problem": {},
+            "why": {},
+            "envProblem": {},
+            "env": "ready",
+            "again": False,
+            "needsRefresh": False,
+            **state,
+        }
+        for label, state in states
+    ]
+    plugins._read = lambda: rows
+    fetched = {"step": "downloading", "name": "pyside6", "size": "60.1 MiB"}
+    going = {**fetched, "done": 3, "total": 7, "fraction": 0.4}
+    plugins._authors.progress = lambda path: going if path.endswith("Big maths") else {}
+    plugins._reload()
 
 
 def _recorded(live_sets: list[Any], seams: Any) -> int:

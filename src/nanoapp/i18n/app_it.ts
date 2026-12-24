@@ -1419,6 +1419,10 @@
         <translation>Nessun esperimento installato</translation>
     </message>
     <message>
+        <source>New plugin…</source>
+        <translation>Nuovo plugin…</translation>
+    </message>
+    <message>
         <source>Open folder</source>
         <translation>Apri la cartella</translation>
     </message>
@@ -1524,6 +1528,10 @@
     <message>
         <source>New user</source>
         <translation>Nuovo utente</translation>
+    </message>
+    <message>
+        <source>New plugin…</source>
+        <translation>Nuovo plugin…</translation>
     </message>
     <message>
         <source>Help</source>
@@ -4221,6 +4229,53 @@
     </message>
 </context>
 <context>
+    <name>SettingsNewPluginDialog</name>
+    <message>
+        <source>New plugin</source>
+        <translation>Nuovo plugin</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation>Creazione…</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Crea</translation>
+    </message>
+    <message>
+        <source>Start from an example. It works as it is; then change it.</source>
+        <translation>Si parte da un esempio. Funziona così com’è; poi lo si modifica.</translation>
+    </message>
+    <message>
+        <source>Example</source>
+        <translation>Esempio</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Folder: %1</source>
+        <translation>Cartella: %1</translation>
+    </message>
+    <message>
+        <source>instrument driver</source>
+        <translation>driver di strumento</translation>
+    </message>
+    <message>
+        <source>analysis</source>
+        <translation>analisi</translation>
+    </message>
+    <message>
+        <source>experiment</source>
+        <translation>esperimento</translation>
+    </message>
+</context>
+<context>
     <name>SettingsPlugins</name>
     <message numerus="yes">
         <source>%n plugin</source>
@@ -4232,6 +4287,10 @@
     <message>
         <source>Working</source>
         <translation>In corso</translation>
+    </message>
+    <message>
+        <source>New plugin…</source>
+        <translation>Nuovo plugin…</translation>
     </message>
     <message>
         <source>Add from a folder…</source>
@@ -4252,6 +4311,22 @@
     <message>
         <source>Close</source>
         <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Created “%1”. Open its folder to edit it, then reopen NanoApp to use the changes.</source>
+        <translation>Creato “%1”. Aprire la cartella per modificarlo, poi riaprire NanoApp per usare le modifiche.</translation>
+    </message>
+    <message>
+        <source>It is listed with the simulated instruments.</source>
+        <translation>È elencato tra gli strumenti simulati.</translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>Show simulated instruments</source>
+        <translation>Mostra gli strumenti simulati</translation>
     </message>
     <message>
         <source>No plugins yet. Add one from a folder or from Git.</source>
@@ -4280,6 +4355,38 @@
     <message>
         <source>Show folder</source>
         <translation>Mostra cartella</translation>
+    </message>
+    <message>
+        <source>Removed. The folder it leads to was not touched.</source>
+        <translation>Rimosso. La cartella a cui porta non è stata toccata.</translation>
+    </message>
+    <message>
+        <source>New; refresh the instruments to list it</source>
+        <translation>Nuovo; aggiornare gli strumenti per elencarlo</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Remove plugin</source>
+        <translation>Rimuovi plugin</translation>
+    </message>
+    <message>
+        <source>Remove “%1”? Its link in your plugins folder goes. The folder it leads to, with your code, stays.</source>
+        <translation>Rimuovere “%1”? Il collegamento nella cartella dei plugin viene tolto. La cartella a cui porta, con il codice, resta.</translation>
+    </message>
+    <message>
+        <source>Remove “%1”? Its folder, with your code, goes to the trash.</source>
+        <translation>Rimuovere “%1”? La cartella, con il codice, va nel cestino.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
     </message>
     <message>
         <source>Choose the plugin’s folder</source>

@@ -71,6 +71,10 @@ NOT_CLICKED: dict[str, str] = {
 
 # (view or "*", object name) -> why a click on it shows nothing the test can see.
 EXEMPT: dict[tuple[str, str], str] = {
+    (
+        "plugin-rows",
+        "pluginAgain",
+    ): "the rows are made up: there is no folder to prepare again",
     ("run-open", "useButton"): _NO_PLUGINS,
     ("run-open-interrupted", "useButton"): _NO_PLUGINS,
     ("run-open-notsafe", "useButton"): _NO_PLUGINS,

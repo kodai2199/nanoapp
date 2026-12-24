@@ -21,7 +21,8 @@ Item {
             id: column
 
             anchors.centerIn: parent
-            width: Math.min(root.width, Theme.space7 * Theme.space2)
+            // As wide as its text, or as its buttons where they need more.
+            width: Math.min(root.width, Math.max(Theme.space7 * Theme.space2, actionSlot.implicitWidth))
             spacing: Theme.space3
 
             Icon {

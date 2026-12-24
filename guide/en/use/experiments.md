@@ -80,7 +80,7 @@ The same place shows live progress, in words: **Resolving packages…**{.ui}, **
 ### Nothing, or something broken {#empty}
 
 - **No experiments installed yet**{.ui}: NanoApp found no plugin. The screen names the folder to put them in; **Open folder**{.ui}
-  shows it in the file manager and **Refresh**{.ui} looks again.
+  shows it in the file manager and **Refresh**{.ui} looks again. **New plugin…**{.ui} starts one of your own from an example.
 - **Cannot be opened**{.ui} on a card: the plugin is damaged (the card says **Not listed as an experiment**). **Details**{.ui}
   (or <kbd>D</kbd>) shows what is wrong, to pass on to the plugin's author.
 - **Plugins are looked for in**{.ui}, under the cards, lists the folders NanoApp searches, the ones that exist: the `plugins` folder

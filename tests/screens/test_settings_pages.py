@@ -87,6 +87,10 @@ class Checks:
 class Pages:
     """The app with Settings to open, and what the pages need to run on fakes."""
 
+    authors: Path | None = (
+        None  # where the authors' plugins are copied; None: none is read
+    )
+
     def __init__(
         self, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -106,6 +110,7 @@ class Pages:
         populate(self.tmp / "data")
         ctx = context(self.tmp, self.tmp / "data", "Alice")
         ctx.app_root = None  # no checkout: only the plugins this test makes
+        ctx.author_root = self.authors
         app = self.start(context=ctx, **more)
         app.bridges.health.checker = self.checks
         app.bridges.health.find_uv = lambda: "/fake/uv"

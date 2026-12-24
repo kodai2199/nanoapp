@@ -140,8 +140,7 @@ def test_stay_goes_back_to_the_instruments_where_the_zero_goes_on(
         assert not at_the_projects(screen) and count_close(screen) == 0
         assert screen.instruments.zeroing and screen.instruments.zeroRemaining == 12
         assert (
-            screen.handle("header.zeroButton").property("text")
-            == "To 0 V · about 12 s"
+            screen.handle("header.zeroButton").property("text") == "To 0 V · about 12 s"
         )
         assert screen.handle("header.zeroButton").property("enabled") is False
         gate.set()

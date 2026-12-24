@@ -45,7 +45,7 @@ FocusScope {
     readonly property bool showList: root.shown.length > 0
     readonly property var current: root.shown[grid.currentIndex]
     readonly property bool overlayOpen: false
-    readonly property Item firstItem: header.firstLink ?? (root.showList ? mainButton : root.hasOffers ? find.field : root.none ? emptyRefreshButton : null)
+    readonly property Item firstItem: header.firstLink ?? (root.showList ? mainButton : root.hasOffers ? find.field : root.none ? emptyNewPlugin : null)
     readonly property Item lastItem: root.hasOffers ? refreshButton : root.none ? emptyRefreshButton : null
     // The last stop before the folder links (and Refresh).
     readonly property Item listStop: root.showList ? grid : root.nothingFound ? clearButton : orderSwitch
@@ -275,7 +275,7 @@ FocusScope {
             id: header
             objectName: "experimentsHeader"
             prevItem: root.prevItem
-            nextItem: root.showList ? mainButton : root.hasOffers ? find.field : root.none ? emptyRefreshButton : null
+            nextItem: root.showList ? mainButton : root.hasOffers ? find.field : root.none ? emptyNewPlugin : null
             initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
             crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
             linkedCrumbs: [0, 1]
@@ -379,11 +379,19 @@ FocusScope {
             Layout.fillHeight: true
 
             AppButton {
+                id: emptyNewPlugin
+                objectName: "emptyNewPlugin"
+                text: qsTr("New plugin…")
+                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.tab: emptyFolder.visible ? emptyFolder : emptyRefreshButton
+                onClicked: Navigator.open("settings", { newPlugin: true }) // lint-ok: a name or a code, not shown
+            }
+            AppButton {
                 id: emptyFolder
                 objectName: "emptyOpenFolder"
                 visible: Experiments.pluginFolders.length > 0
                 text: qsTr("Open folder")
-                KeyNavigation.backtab: root.prevItem
+                KeyNavigation.backtab: emptyNewPlugin
                 KeyNavigation.tab: emptyRefreshButton
                 onClicked: Experiments.showPluginFolder(Experiments.pluginFolders[0])
             }
@@ -393,7 +401,7 @@ FocusScope {
                 text: qsTr("Refresh")
                 variant: "accent"
                 keys: [KeyLabels.enter]
-                KeyNavigation.backtab: emptyFolder.visible ? emptyFolder : root.prevItem
+                KeyNavigation.backtab: emptyFolder.visible ? emptyFolder : emptyNewPlugin
                 KeyNavigation.tab: root.nextItem
                 onClicked: Experiments.reload()
             }

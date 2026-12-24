@@ -5,7 +5,7 @@ change it. You need NanoApp, a text editor, and the network the first time. No i
 
 ## Make the plugin {#folder}
 
-1. Open **Settings**{.ui} (<kbd>Ctrl ,</kbd>), then **Plugins**{.ui}, and press **New plugin…**. The same button is on
+1. Open **Settings**{.ui} (<kbd>Ctrl ,</kbd>), then **Plugins**{.ui}, and press **New plugin…**{.ui}. The same button is on
    the **Experiments**{.ui} screen while it has no experiment.
 2. Choose **IV curve**, type the name `Diode test` and press **Create**{.ui}.
 3. A row **Diode test** appears and says **Preparing…**{.ui}. This fetches what the plugin needs, once. Wait
@@ -151,7 +151,7 @@ in PowerShell, elsewhere in the terminal. A portable zip and winget need another
 [The nanoapp command](../use/install.md#command). The commands that start with `uv` also need `uv`
 ([Install uv](index.md#uv)).
 
-`nanoapp new` makes a plugin, like **New plugin…**. It prints the folder it made. Go there with `cd`
+`nanoapp new` makes a plugin, like **New plugin…**{.ui}. It prints the folder it made. Go there with `cd`
 followed by that folder, in quotes if it has spaces; the rest of this section is typed there. If you made
 **Diode test** in the app, skip the first command and go to the folder that **Show folder**{.ui} opens.
 

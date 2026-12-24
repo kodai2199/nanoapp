@@ -2,7 +2,8 @@
 
 Every instrument model, experiment and analysis in NanoApp comes from a plugin. **Plugins**{.ui} in [Settings](settings.md#settings)
 (<kbd>Ctrl ,</kbd>) lists each plugin NanoApp knows, where it comes from and whether it is ready, and adds, updates, hides and
-removes them. **New plugin…** starts one of your own from an\nexample: see [A plugin is a folder](../write/index.md#new).
+removes them. **New plugin…**{.ui} starts one of your own from an
+example: see [A plugin is a folder](../write/index.md#new).
 
 ![The Plugins page of Settings](../assets/pictures/settings-plugins.png)
 
@@ -45,16 +46,16 @@ for its state. The line gives the source, then the version, and the systems when
 | **With NanoApp**{.ui} | Ships with the app: the transfer curve, the output curve, the gate–drain map, the FET analyses, the simulated source meter, the simulated lock-in and the simulated cryostat. Read-only, updated with the app. Can be hidden, not removed. |
 | **Git**{.ui} | Added from a Git address. NanoApp keeps a copy in the plugins folder and shows the tag or branch. |
 | **Folder**{.ui} | Added from a folder. It stays where it is, so its author can edit it there; an edit counts when NanoApp is opened again. The row shows the path. |
-| **Your plugins folder**{.ui} | In the `plugins` folder of NanoApp's settings folder: made with **New plugin…**, or put there by hand. |
+| **Your plugins folder**{.ui} | In the `plugins` folder of NanoApp's settings folder: made with **New plugin…**{.ui}, or put there by hand. |
 | **In the checkout**{.ui} | Only when NanoApp runs from a copy of its repository: the plugins of that copy. |
 
 | State | Meaning | What to do |
 |---|---|---|
 | **Ready**{.ui} | Experiments and instruments can be used. | |
-| **Reading…** or **Preparing…**{.ui} | NanoApp is reading the plugin, or fetching what it needs. | Wait. |
-| **To prepare**{.ui} | A plugin from Git, or one that ships with the app, not built yet. | Open one of its experiments, or **Prepare again**{.ui}. |
+| **Reading…**{.ui} or **Preparing…**{.ui} | NanoApp is reading the plugin, or fetching what it needs. | Wait. |
+| **To prepare**{.ui} | Not built yet: a plugin from Git or one that ships with the app, or a folder you put in your plugins folder by hand. | Open one of its experiments, or **Prepare again**{.ui}. |
 | **Could not be prepared**{.ui} | The build failed, or there was no network; the line under the row says why. See [A plugin cannot be prepared](problems.md#not-prepared). | **Prepare again**{.ui}. |
-| **Its code has a mistake** | The line under the row gives the file and the line. A file that does not finish loading in 60 seconds counts too. | Correct the file, then **Prepare again**{.ui}. |
+| **Its code has a mistake**{.ui} | The line under the row gives the file and the line. A file that does not finish loading in 60 seconds counts too. | Correct the file, then **Prepare again**{.ui}. |
 | **Its manifest cannot be read**{.ui} | The plugin's `pyproject.toml` has a mistake; the line under the row says where. | Correct it, then **Prepare again**{.ui}. |
 | SDK too old | The row shows the two lines to put in `pyproject.toml`. | Paste them in, then **Prepare again**{.ui}. |
 | Too big | More than 2,000 files and folders, or 20 MB. | Move the data out of the folder, or give it to the experiment as a file, then **Prepare again**{.ui}. |
@@ -70,7 +71,7 @@ A plugin with an update out shows **update: v0.3.0** (its newest tag) and an **U
 
 ## Make a new plugin {#new}
 
-Press **New plugin…**. Choose one of the three examples (an experiment, an instrument driver, an analysis), type a name and press
+Press **New plugin…**{.ui}. Choose one of the three examples (an experiment, an instrument driver, an analysis), type a name and press
 **Create**{.ui}. NanoApp makes a folder in your plugins folder and prepares it; its row says **Preparing…**{.ui}, then
 **Ready**{.ui}. **Show folder**{.ui} opens it. A driver made while the instruments are open is listed after **Refresh**{.ui} on
 its row. See [Writing a plugin](../write/index.md).
@@ -123,7 +124,8 @@ The three dots on a row (or right click, or the menu key) open its menu, which o
 - **Hide**{.ui} and **Show**{.ui}: for a plugin that ships with the app. A hidden plugin stays out of the experiments and instruments
   that can be added; the row says **Hidden**{.ui}.
 - **Remove**{.ui}: for a plugin from Git, and for one in your plugins folder. It asks first, then the plugin leaves the list and its
-  folder, with your code, goes to the trash. Add the folder again to have it read anew.
+  folder, with your code, goes to the trash. Add the folder again to have it read anew. Where your
+  plugins folder only holds a link, the link goes and the folder it leads to stays.
 - **Forget**{.ui}: for a plugin from a folder. It leaves the list; the folder is not touched.
 
 ## Look for updates {#updates}

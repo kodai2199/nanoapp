@@ -1419,6 +1419,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>New plugin…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Open folder</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1523,6 +1527,10 @@
     </message>
     <message>
         <source>New user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New plugin…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4221,6 +4229,53 @@
     </message>
 </context>
 <context>
+    <name>SettingsNewPluginDialog</name>
+    <message>
+        <source>New plugin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start from an example. It works as it is; then change it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Example</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Folder: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>instrument driver</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>analysis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SettingsPlugins</name>
     <message numerus="yes">
         <source>%n plugin</source>
@@ -4231,6 +4286,10 @@
     </message>
     <message>
         <source>Working</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New plugin…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4251,6 +4310,22 @@
     </message>
     <message>
         <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Created “%1”. Open its folder to edit it, then reopen NanoApp to use the changes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It is listed with the simulated instruments.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show simulated instruments</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4279,6 +4354,38 @@
     </message>
     <message>
         <source>Show folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removed. The folder it leads to was not touched.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New; refresh the instruments to list it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove plugin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove “%1”? Its link in your plugins folder goes. The folder it leads to, with your code, stays.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove “%1”? Its folder, with your code, goes to the trash.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <source>Remove</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

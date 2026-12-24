@@ -12,7 +12,7 @@ esperimenti scritti per quel tipo funzionano anche con il nuovo strumento, senza
 
 ## Partire da uno che funziona {#start}
 
-In **Impostazioni**{.ui}, **Plugin**{.ui}, si preme **Nuovo plugin…**, si sceglie **Pretend meter**, si scrive
+In **Impostazioni**{.ui}, **Plugin**{.ui}, si preme **Nuovo plugin…**{.ui}, si sceglie **Pretend meter**, si scrive
 `My meter` e si preme **Crea**{.ui}. In un terminale lo stesso è:
 
 ```sh

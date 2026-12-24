@@ -5,14 +5,14 @@ guide shows how to write one. A little Python is enough: functions, arguments, a
 the small library the plugin imports, handles threads, protocols and the app.
 
 !!! abstract "At a glance"
-    - Start from **New plugin…** in **Settings**{.ui}, **Plugins**{.ui}. NanoApp writes the folder; you edit it.
+    - Start from **New plugin…**{.ui} in **Settings**{.ui}, **Plugins**{.ui}. NanoApp writes the folder; you edit it.
     - A plugin is a folder. It declares **experiments**, **drivers** and **analyses**.
     - The app reads each plugin when it opens and when you add it. After an edit, close NanoApp and open it again.
     - The app runs the plugin's code in a separate program of its own, so a crash stays there.
 
 ## Start from an example {#new}
 
-Press **New plugin…**, choose one of three examples, type a name and press **Create**{.ui}:
+Press **New plugin…**{.ui}, choose one of three examples, type a name and press **Create**{.ui}:
 
 | Example | What it is | Read |
 |---|---|---|
@@ -130,7 +130,7 @@ same project name is ignored, and the app says why.
 
 - `plugins` in the settings folder: `~/.config/nanoapp` on Linux (or `nanoapp` under an absolute
   `XDG_CONFIG_HOME`), `~/Library/Application Support/NanoApp` on macOS, `%APPDATA%\NanoApp` on
-  Windows. **New plugin…** puts plugins here; the app makes the folder.
+  Windows. **New plugin…**{.ui} puts plugins here; the app makes the folder.
 - `plugins` next to the app's own `src` folder, when the app runs from a copy of its repository.
   Only first-party plugins use it.
 

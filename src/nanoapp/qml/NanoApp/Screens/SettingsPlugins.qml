@@ -18,10 +18,53 @@ ColumnLayout {
     property string notice
     // The plugin whose menu is open.
     property var menuItem: ({})
+    // The plugin just made by "New plugin…": `{name, path, driver}`, null when none.
+    property var made: null
+    // The plugin asked about removing, and whether the removed one was a link.
+    property var removing: ({})
+    // The row that keeps the focus while the list is made anew: its plugin, and its place.
+    property string heldPath
+    property int heldIndex: 0
+    // The button that opens "New plugin…", the sheet's first stop on this page.
+    readonly property alias newButton: newButton
+
+    // The instruments are asked to open again, and the queue's refusal is to be said anew.
+    signal refreshAsked
+    // "Experiments" was pressed on the message of a new plugin.
+    signal experimentsAsked
+    // `item` is to be brought into sight.
+    signal revealAsked(var item)
+
+    function newPlugin(): void {
+        root.made = null
+        root.notice = ""
+        newDialog.open()
+    }
+
+    function holdsFocus(item: var): bool {
+        return Tree.holds(item, root.Window.activeFocusItem)
+    }
+
+    // The row asked about is held from the question on: the list may be made anew under it.
+    function askRemove(path: string): void {
+        root.heldIndex = Plugins.items.findIndex(p => p.path === path)
+        root.heldPath = path
+        removeDialog.open()
+    }
+
+    // The focus on the held plugin's row; gone, on the row in its place; none left, on "New plugin…".
+    function restorePlace(): void {
+        if (!root.visible)
+            return
+        const found = Plugins.items.findIndex(p => p.path === root.heldPath)
+        const item = repeater.itemAt(found >= 0 ? found : Math.min(root.heldIndex, repeater.count - 1)) ?? newButton
+        item.forceActiveFocus(Qt.TabFocusReason)
+    }
 
     // Do `action` after clearing the last answer.
     function run(action: var): void {
         root.notice = ""
+        root.made = null
         action()
     }
 
@@ -51,7 +94,8 @@ ColumnLayout {
                 Plugins.hide(item.path, false)
                 break
             case "remove":
-                Plugins.remove(item.path)
+                root.removing = item
+                root.askRemove(item.path)
                 break
             case "forget":
                 Plugins.forget(item.path)
@@ -62,6 +106,7 @@ ColumnLayout {
 
     onActiveChanged: {
         root.notice = ""
+        root.made = null
         if (active)
             Plugins.refresh()
     }
@@ -74,7 +119,11 @@ ColumnLayout {
         target: Plugins
 
         function onDone(action: string, detail: string): void {
-            root.notice = SettingsWords.pluginDone(action, detail)
+            // "Show folder" changes nothing: what was said stays
+            if (action === "showFolder" || action === "create")
+                return
+            root.notice = action === "remove" && root.removing.link ? qsTr("Removed. The folder it leads to was not touched.")
+                : SettingsWords.pluginDone(action, detail)
         }
     }
 
@@ -100,6 +149,14 @@ ColumnLayout {
     Flow {
         spacing: Theme.space2
         Layout.fillWidth: true
+
+        AppButton {
+            id: newButton
+            objectName: "newPlugin"
+            text: qsTr("New plugin…")
+            variant: "accent"
+            onClicked: root.newPlugin()
+        }
 
         AppButton {
             objectName: "addFolder"
@@ -133,8 +190,12 @@ ColumnLayout {
     }
 
     AppMessage {
+        id: pluginsMessage
         objectName: "pluginsMessage"
-        visible: root.notice === "" && Messages.has(Plugins.message)
+        onVisibleChanged: if (visible)
+            Qt.callLater(root.revealAsked, this)
+        // a failure of "New plugin…" is said in its dialog
+        visible: root.notice === "" && Messages.has(Plugins.message) && Plugins.message.action !== "create"
         tone: "error"
         text: SettingsWords.pluginBanner(Plugins.message, Plugins.items)
         Layout.fillWidth: true
@@ -148,6 +209,55 @@ ColumnLayout {
         closeLabel: qsTr("Close")
         onClosed: root.notice = ""
         Layout.fillWidth: true
+    }
+
+    AppMessage {
+        objectName: "pluginMade"
+        visible: root.made !== null
+        tone: "success"
+        text: root.made === null ? ""
+            : qsTr("Created “%1”. Open its folder to edit it, then reopen NanoApp to use the changes.").arg(root.made.name)
+                + (root.made.driver && !Settings.showSimulated ? " " + qsTr("It is listed with the simulated instruments.") : "")
+        closeLabel: qsTr("Close")
+        onClosed: {
+            root.made = null
+            newButton.forceActiveFocus(Qt.TabFocusReason)
+        }
+        Layout.fillWidth: true
+    }
+
+    Flow {
+        visible: root.made !== null
+        spacing: Theme.space2
+        Layout.fillWidth: true
+
+        AppButton {
+            id: madeFolder
+            objectName: "madeFolder"
+            text: qsTr("Show folder")
+            small: true
+            onClicked: Plugins.showFolder(root.made.path)
+        }
+
+        AppButton {
+            objectName: "madeExperiments"
+            visible: Navigator.inProject
+            text: qsTr("Experiments")
+            small: true
+            onClicked: root.experimentsAsked()
+        }
+
+        AppButton {
+            objectName: "madeShowSimulated"
+            visible: root.made !== null && root.made.driver && !Settings.showSimulated
+            text: qsTr("Show simulated instruments")
+            small: true
+            onClicked: {
+                Settings.setShowSimulated(true)
+                if (Settings.showSimulated) // this one goes; refused, it stays and keeps the focus
+                    madeFolder.forceActiveFocus(Qt.TabFocusReason)
+            }
+        }
     }
 
     AppLabel {
@@ -164,12 +274,22 @@ ColumnLayout {
         Layout.fillWidth: true
 
         Repeater {
+            id: repeater
             model: Plugins.items
+
+            onItemRemoved: (index, item) => {
+                if (!root.holdsFocus(item))
+                    return
+                root.heldPath = (item as AppPluginRow).path
+                root.heldIndex = index
+                Qt.callLater(root.restorePlace)
+            }
 
             AppPluginRow {
                 id: row
 
                 required property var modelData
+                path: modelData.path
                 readonly property var stateOf: SettingsWords.state(modelData, Plugins.prepareProgress[modelData.path])
 
                 objectName: "pluginRow"
@@ -184,7 +304,15 @@ ColumnLayout {
                 updateText: modelData.updateTo !== "" && !modelData.hidden ? qsTr("Update") : ""
                 menuLabel: qsTr("More about %1").arg(SettingsWords.pluginLabel(modelData))
                 againText: modelData.again ? qsTr("Prepare again") : ""
-                folderText: qsTr("Show folder")
+                folderText: modelData.author || modelData.again ? qsTr("Show folder") : ""
+                waitText: modelData.needsRefresh ? qsTr("New; refresh the instruments to list it") : ""
+                refreshText: qsTr("Refresh")
+                refreshEnabled: !Instruments.opening && !Instruments.closing && !Instruments.zeroing && !Instruments.stuck
+                copyValue: modelData.problem.code === "sdk-old" ? modelData.problem.facts.lines : ""
+                onRefreshRequested: {
+                    root.refreshAsked()
+                    Instruments.reload()
+                }
                 onUpdateRequested: root.choose("update", modelData) // lint-ok: a menu entry code, not shown
                 onAgainRequested: root.choose("prepare", modelData) // lint-ok: a menu entry code, not shown
                 onFolderRequested: root.choose("folder", modelData) // lint-ok: a menu entry code, not shown
@@ -202,6 +330,44 @@ ColumnLayout {
         objectName: "pluginMenu"
         items: SettingsWords.menuFor(root.menuItem)
         onTriggered: itemId => root.choose(itemId, root.menuItem)
+    }
+
+    SettingsNewPluginDialog {
+        id: newDialog
+        onCreated: (path, name, driver) => {
+            root.made = { name: name, path: path, driver: driver }
+            root.heldPath = path
+        }
+        // after the dialog gave the focus back to what opened it
+        onClosed: if (root.made !== null)
+            root.restorePlace()
+    }
+
+    AppConfirmDialog {
+        id: removeDialog
+        objectName: "removePluginDialog"
+        title: qsTr("Remove plugin")
+        message: {
+            if (root.removing.path === undefined)
+                return ""
+            const name = SettingsWords.pluginLabel(root.removing)
+            return root.removing.link
+                ? qsTr("Remove “%1”? Its link in your plugins folder goes. The folder it leads to, with your code, stays.").arg(name)
+                : qsTr("Remove “%1”? Its folder, with your code, goes to the trash.").arg(name)
+        }
+        cancelText: qsTr("Cancel")
+        confirmText: qsTr("Remove")
+        danger: true
+        onConfirmed: root.run(() => Plugins.remove(root.removing.path))
+        // after the dialog gave the focus back to what opened it, if that is still there
+        onClosed: {
+            const row = repeater.itemAt(root.heldIndex)
+            if (row === null || !root.holdsFocus(row))
+                root.restorePlace()
+            // a refusal said at the top of the page is brought into sight
+            if (pluginsMessage.visible)
+                Qt.callLater(root.revealAsked, pluginsMessage)
+        }
     }
 
     SettingsIndexDialog {

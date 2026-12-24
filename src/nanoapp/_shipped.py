@@ -61,16 +61,30 @@ def envs_folder(
     root = zip_root()
     if root is not None:
         return root / "envs"
+    return _local_data(environ, platform, home) / "envs"
+
+
+def author_root() -> Path:
+    """Where the app keeps its copies of the authors' plugins and their environments: the
+    user's local app data, never inside a zip or an AppImage. Not beside the shipped plugins'
+    environments, which tidying these must never reach."""
+    return _local_data() / "authors"
+
+
+def _local_data(
+    environ: Mapping[str, str] | None = None,
+    platform: str | None = None,
+    home: Path | None = None,
+) -> Path:
+    """The app's folder in the user's local app data."""
     env = os.environ if environ is None else environ
     plat = sys.platform if platform is None else platform
     home = Path.home() if home is None else home
     if plat == "win32":
         local = env.get("LOCALAPPDATA")
-        return (
-            (Path(local) if local else home / "AppData" / "Local") / "NanoApp" / "envs"
-        )
+        return (Path(local) if local else home / "AppData" / "Local") / "NanoApp"
     if plat == "darwin":
-        return home / "Library" / "Application Support" / "NanoApp" / "envs"
+        return home / "Library" / "Application Support" / "NanoApp"
     data = env.get("XDG_DATA_HOME", "")
     # an XDG path is a POSIX one: "/x" is absolute here even where a drive letter is needed
     base = (
@@ -78,16 +92,23 @@ def envs_folder(
         if data and PurePosixPath(data).is_absolute()
         else home / ".local" / "share"
     )
-    return base / "nanoapp" / "envs"
+    return base / "nanoapp"
 
 
-def app_plugin_folders(settings: Path) -> list[Path]:
-    """The folders the app finds plugins in, registered as at its start (an installed app's plugins
-    are read-only, their environments go outside): for what runs them without a window."""
+def register_shipped() -> Path | None:
+    """The shipped plugins' folder, ready for use: an installed app's plugins are read-only
+    files, so their environments go outside. Call before anything looks for a plugin."""
     shipped = shipped_plugins()
     if shipped is not None:
         keep_outside(shipped, envs_folder())
         repair_zip_envs(shipped)
+    return shipped
+
+
+def app_plugin_folders(settings: Path) -> list[Path]:
+    """The folders the app finds plugins in, registered as at its start: for what runs them
+    without a window."""
+    shipped = register_shipped()
     return plugin_folders(settings, checkout_folder(), shipped=shipped)
 
 

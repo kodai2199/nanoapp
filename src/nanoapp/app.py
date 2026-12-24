@@ -16,16 +16,10 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from nanoapp_core.environments import keep_outside
 from nanoapp_core.names import system_folders
 from nanoapp_core.settings import setup_app_log
 
-from nanoapp._shipped import (
-    app_plugin_folders,
-    envs_folder,
-    repair_zip_envs,
-    shipped_plugins,
-)
+from nanoapp._shipped import app_plugin_folders, author_root, register_shipped
 
 if TYPE_CHECKING:
     from nanoapp.bridges import AppContext
@@ -498,6 +492,7 @@ def _create(
         app = QApplication([sys.argv[0] if sys.argv else "nanoapp"])
     if context is None:
         context = AppContext.load(folders)
+        context.author_root = author_root()
     app.setWindowIcon(QIcon(str(logo.BRAND_DIR / "mark.svg")))
     engine = QQmlApplicationEngine()
     warnings: list[str] = []
@@ -563,12 +558,7 @@ def create(
     With `context` given nothing outside it is read or written. An application that exists already is
     reused. The automatic garbage collector is off until `Running.close()` (see `GC_INTERVAL_MS`).
     """
-    # An installed app's plugins are read-only files in its install: their environments go to the
-    # user's app data, registered before any bridge looks for a plugin.
-    shipped = shipped_plugins()
-    if shipped is not None:
-        keep_outside(shipped, envs_folder())
-        repair_zip_envs(shipped)
+    register_shipped()  # before any bridge looks for a plugin
     collector = _Collector()  # before anything makes a thread
     try:
         running = _create(

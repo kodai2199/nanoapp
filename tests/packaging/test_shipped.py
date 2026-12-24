@@ -184,3 +184,17 @@ def test_a_zip_or_an_appimage_keeps_its_prepared_environments_inside(
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     assert _shipped.zip_root() == root
     assert _shipped.envs_folder() == root / "envs"
+
+
+def test_author_root_is_outside_the_install(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    install = tmp_path / "zip"
+    monkeypatch.setattr(_shipped, "zip_root", lambda: install)
+    root = _shipped.author_root()
+    assert not root.is_relative_to(install)
+    assert not root.is_relative_to(Path(_shipped.__file__).parent)
+    # tidying the authors' environments never reaches the shipped plugins' ones
+    monkeypatch.setattr(_shipped, "zip_root", lambda: None)
+    assert _shipped.envs_folder() != root / "envs"
+    assert root.parent == _shipped.envs_folder().parent

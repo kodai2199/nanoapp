@@ -182,8 +182,9 @@ class Plugins(Bridge):
         records: list[tuple[Path, Source]],
         shipped: Path | None,
     ) -> dict[str, Any]:
-        folder = resolved(plugin.folder)
-        path = str(plugin.folder)
+        home = plugin.home or plugin.folder  # an author's own folder, never the copy
+        folder = resolved(home)
+        path = str(home)
         record = next((r for where, r in records if where == folder), None)
         if record is not None and record.kind in ("folder", "git"):
             kind = record.kind

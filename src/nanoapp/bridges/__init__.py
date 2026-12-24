@@ -16,6 +16,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtQml import QJSValue, QQmlEngine, qmlRegisterSingletonType
 
 from nanoapp.bridges.analyses import Analyses
+from nanoapp.bridges.authors import Authors
 from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.context import AppContext, log
@@ -41,6 +42,7 @@ from nanoapp.plot import PlotFeed, register_type
 __all__ = [
     "Analyses",
     "AppContext",
+    "Authors",
     "Instruments",
     "Bridges",
     "Experiments",
@@ -90,10 +92,18 @@ class Bridges:
     compare: Compare | None = None
     navigator: Navigator | None = None
     experimentconnections: ExperimentConnections | None = None
+    authors: Authors | None = None
 
     def close(self, run_wait: float | None = None) -> None:
         """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
         live instruments and wait for it: no worker process outlives the app."""
+        try:
+            self._end_work(run_wait)
+        finally:  # last, when no worker holds a copy; also after a bridge that failed
+            if self.authors is not None:
+                self.authors.shutdown()
+
+    def _end_work(self, run_wait: float | None) -> None:
         if self.health is not None:
             self.health.shutdown()
         if self.plugins is not None:
@@ -202,6 +212,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         raise RuntimeError(
             "this engine already has bridges: one engine, one set of bridges"
         )
+    authors = Authors(context)  # first: no bridge may look at an author's folder itself
     shell = Shell(context)
     users = Users(context, shell)
     projects = Projects(context, shell)
@@ -210,7 +221,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     finder = Finder(context, shell, users, projects)
     instruments = Instruments(context, shell, settings)
     runs = Runs(context, shell)
-    experiments = Experiments(context, shell, instruments)
+    experiments = Experiments(context, shell, instruments, authors=authors)
     runs.declared_from(experiments)
     run = Run(context, shell, instruments, experiments, runs)
     connections = ExperimentConnections(context, shell, instruments, experiments)
@@ -229,6 +240,8 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     analyses.finished.connect(
         lambda *_: runs.reload()
     )  # the result is a record in the list
+    authors.changed.connect(experiments.refresh)
+    authors.changed.connect(analyses.pluginsChanged)
     language.engine = engine
     # the author texts they show, the compare view's axes and legend
     for shown in (instruments, runs, experiments, run, queue, compare, connections):
@@ -255,6 +268,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         compare,
         navigator,
         connections,
+        authors,
     )
     if engine is not None:
         _register_types()
@@ -292,4 +306,5 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         engine.setProperty(TOKEN, key)
         _by_engine[key] = bridges
         engine.destroyed.connect(lambda *_: _by_engine.pop(key, None))
+    authors.start()  # once every bridge listens
     return made

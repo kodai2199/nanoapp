@@ -83,10 +83,15 @@ def read(settings: Path) -> list[Source]:
 
 
 def authors(
-    settings: Path, *, shipped: Path | None, checkout: Path | None
+    settings: Path,
+    *,
+    shipped: Path | None,
+    checkout: Path | None,
+    only: Path | None = None,
 ) -> list[Path]:
     """The folders of the authors' plugins: those in the user's plugins folder and those added
-    from a folder. Never a Git clone, nor what came with the app or a checkout."""
+    from a folder. Never a Git clone, nor what came with the app or a checkout. With `only`,
+    no other folder is looked into: [`only`] or []."""
     settings = Path(settings)
     kept = read(settings)
     others = {_resolved(s.path) for s in kept if s.kind != "folder"}
@@ -100,6 +105,7 @@ def authors(
         folder = _resolved(path)
         if (
             path.name.startswith(".")
+            or (only is not None and folder != only)
             or folder in others
             or any(folder.is_relative_to(root) for root in theirs)
             or not plugins._is_plugin(folder)

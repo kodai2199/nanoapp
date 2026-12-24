@@ -261,13 +261,55 @@ def test_a_lost_instrument_with_an_output_away_from_zero_is_reported_until_zeroe
     assert volts(rig)[-1] == 0.0
 
 
-def test_a_lost_instrument_that_set_nothing_is_not_reported(make_rig, tmp_path):
-    rig = instruments_on_m1(make_rig, tmp_path)
+def unknown(role):
+    reason = Problem("lost-unknown", {"instrument": "m1", "role": role})
+    return NotSafe(role, role, reason, None)
+
+
+@pytest.mark.parametrize("how", ["zero", "close"])
+def test_a_gone_instrument_that_answered_is_named_with_its_level_unknown(
+    make_rig, tmp_path, how
+):
+    rig = instruments_on_m1(make_rig, tmp_path)  # nothing set: what is on is not known
     support.kill(rig.live.pids()[0])
     rig.wait_until(lambda v: rig.instrument_view("m1").state == "not responding")
+    if how == "close":
+        found = rig.close()
+    else:
+        rig.live.zeroing.zero()
+        view = rig.wait_until(lambda v: v.zero.state != "running", what="the zero")
+        assert view.zero.state == "failed"
+        found = view.zero.not_safe
+    assert sorted(found, key=lambda n: n.role) == [unknown("m1:a"), unknown("m1:b")]
+
+
+def test_a_gone_instrument_does_not_name_a_channel_known_at_zero(make_rig, tmp_path):
+    rig = instruments_on_m1(make_rig, tmp_path)
+    for level in ("1", "0"):
+        rig.live.walks.set("gate", level)
+        finished(rig)
+    support.kill(rig.live.pids()[0])
+    rig.wait_until(lambda v: rig.instrument_view("m1").state == "not responding")
+    assert rig.close() == (unknown("m1:b"),)
+
+
+def test_an_instrument_that_never_answered_is_not_named(make_rig, tmp_path):
+    (tmp_path / "m1").mkdir()
+    support.filemeter.set_flags(tmp_path / "m1", fail_connect_from=1)
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1")],
+        roles=project(gate=("m1:a", FULL)),
+    ).open()
+    rig.wait_until(
+        lambda v: (
+            rig.instrument_view("m1").state not in ("connecting", "preparing")
+            and rig.instrument_view("m1").state != "not connected"
+        )
+    )
     rig.live.zeroing.zero()
-    view = rig.wait_until(lambda v: v.zero.state == "idle", what="the zero")
+    view = rig.wait_until(lambda v: v.zero.state != "running", what="the zero")
     assert view.zero.not_safe == ()
+    assert rig.close() == ()
 
 
 SLOW = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 1.0}
@@ -592,6 +634,8 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
     rig.live.zeroing.zero()  # does not hang on the broken instrument
     rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")
     rig.live.connections.connect("m1")
+    rig.connected("m1")
+    rig.live.zeroing.zero()  # it was gone with its level not known: named until a zero
     view = rig.wait_until(lambda v: v.ready, what="the second try")
     assert view.problems == () and rig.instrument_view("m1").state == "connected"
 

@@ -102,6 +102,7 @@ class _Agent:
         self.broken: Problem | None = None  # the thread met an unexpected error
         self.sending: str | None = None  # the role a set is on the way to (plock)
         self.beginning = False  # a set of instruments run is being begun (guarded by the instruments' lock)
+        self.vanished = False  # it stopped answering and has not connected since
         self.ready = threading.Event()  # `Instruments` has the instrument
         self.ready.set()
 

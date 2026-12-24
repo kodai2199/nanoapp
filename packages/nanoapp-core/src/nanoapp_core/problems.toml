@@ -548,6 +548,10 @@ it = "{role} richiede almeno {min} canali; gli strumenti ne danno {have}"
 en = "Its level is not known: a command to it failed."
 it = "Il suo livello non è noto: un comando è fallito."
 
+[lost-unknown]
+en = "{instrument} stopped answering and the level of {role} is not known: check it at the instrument."
+it = "{instrument} non risponde più e il livello di {role} non è noto: controllare sullo strumento."
+
 [lost]
 en = "Its instrument was lost while it was not at zero."
 it = "Lo strumento è andato perso mentre il canale non era a zero."

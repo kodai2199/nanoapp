@@ -207,14 +207,26 @@ class Zeroing(Part):
             return
         self._walks.zero_inactive(a)
         report = []
+        # one that answered and is gone may have any level on what is not known
+        gone = a.link and (a.vanished or a.broken is not None)
         try:
             with self._lock:  # one look: a role cannot be let go halfway
+                bindings = self._channels.bindings(a.name) if gone else {}
                 for role in self._channels.roles_on(a.name):
                     value = self._channels.out_of(role)
                     if role in failed:
                         reason = failed[role]
                     elif self._channels.off(role, value):
                         reason = Problem("lost")
+                    elif (
+                        value is None
+                        and role in bindings
+                        and self._channels.kind_for(
+                            role, bindings[role]["kind"]
+                        ).zeroable
+                    ):
+                        facts = {"instrument": a.name, "role": role}
+                        reason = Problem("lost-unknown", facts)
                     else:
                         continue
                     text = self._channel_text(role, a)

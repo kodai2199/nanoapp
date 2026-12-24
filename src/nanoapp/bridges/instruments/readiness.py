@@ -145,6 +145,11 @@ def _unsafe(item: Any, view: InstrumentsView | None) -> Problem:
     )
     if not item.role:
         return reason
+    if reason.code == "lost" and item.value is None:  # no level to name
+        facts = {"instrument": item.channel.split(":")[0], "role": item.role}
+        reason = Problem("lost-unknown", facts)
+    if reason.code == "lost-unknown":
+        return reason
     if reason.code == "lost":
         value, unit = (
             ("", "") if item.value is None else reading_parts(item.value, item.unit)

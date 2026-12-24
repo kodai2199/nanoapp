@@ -1,10 +1,8 @@
-"""Reading an author's plugin (M10 R11, R12, R16, R22, R24): a save becomes a described copy, or a
-mistake with file and line. Real uv, offline, and real `sync` processes; every wait is for an
+"""Reading an author's plugin (M10 R12, R16, R22, R24): one described copy of it, or a mistake
+with file and line, kept until the app is reopened. Real uv, offline, and real `sync` processes; every wait is for an
 event."""
 
 import os
-import queue
-import shutil
 import subprocess
 import sys
 import threading
@@ -13,12 +11,12 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from nanoapp_core import copies, create, environments, reading, sources
+from nanoapp_core import copies, create, environments, plugins, reading, sources
 from nanoapp_core.copies import Copies
 from nanoapp_core.problems import sentence
-from nanoapp_core.reading import Reader, has_driver, read
+from nanoapp_core.reading import Reader, read
+from nanoapp_core.settings import plugin_folders
 from nanoapp_sdk.manifest import Manifest
-from nanoapp_sdk.problem import Problem
 
 from core_support.copies import files_of, fresh, write  # noqa: F401
 from core_support.envs import make_thing, needs_uv
@@ -76,11 +74,6 @@ def plugin(folder: Path, code: str = EXPERIMENT, **more) -> Path:
     return write(folder, {"pyproject.toml": project(**more), "exp.py": code})
 
 
-@pytest.fixture(autouse=True)
-def outcomes(monkeypatch):
-    monkeypatch.setattr(reading, "_outcomes", {})
-
-
 @pytest.fixture
 def app(tmp_path):
     made = Copies(tmp_path / "data")
@@ -93,49 +86,26 @@ def home(tmp_path):
     return plugin(tmp_path / "mine" / "plug").resolve()
 
 
-class Watched:
-    """A reader on tiny ticks, and what it says."""
-
-    def __init__(self, app, homes, **more):
-        self.homes = list(homes)
-        self.changes: queue.Queue = queue.Queue()
-        self.ticks = threading.Condition()
-        self.count = 0
-        more = {"every": 0.01, **HOW, **more}
-        self.reader = Reader(app, self._homes, self.changes.put, **more)
-
-    def _homes(self):
-        with self.ticks:
-            self.count += 1
-            self.ticks.notify_all()
-        return list(self.homes)
-
-    def until(self, home: Path, *states: str) -> copies.Shown:
-        while True:
-            shown = copies.shown(home)  # first: a reading may begin after the state
-            if self.reader.state(home) in states:
-                return shown
-            self.changes.get(timeout=WAIT)
-
-    def looked(self, times: int = 4) -> None:
-        with self.ticks:
-            wanted = self.count + times
-            assert self.ticks.wait_for(lambda: self.count >= wanted, WAIT)
-
-
 @pytest.fixture
-def watched(app):
+def opened(app):
+    """A reader as the app has it: started, and every home read."""
     made = []
 
-    def make(*homes, **more) -> Watched:
-        one = Watched(app, homes, **more)
-        made.append(one)
-        one.reader.start()
-        return one
+    def make(homes, **more) -> Reader:
+        reader = Reader(app, homes, lambda _: None, **HOW, **more)
+        made.append(reader)
+        reader.start()
+        for folder in homes():
+            done(reader, folder)
+        return reader
 
     yield make
-    for one in made:
-        one.reader.close()
+    for reader in made:
+        reader.close()
+
+
+def done(reader: Reader, home: Path) -> None:
+    reader.wait(threading.Event(), lambda: reader.state(home) in ("ready", "mistake"))
 
 
 def parameters(shown: copies.Shown) -> list[str]:
@@ -160,72 +130,30 @@ def test_only_uv_lock_is_written_at_home(app, home):
     assert after.pop("uv.lock") and after == before
 
 
-def test_a_save_being_read_says_so(watched, home, monkeypatch):
-    seen = watched(home)
-    good = seen.until(home, "ready")
-    begun, go, real = threading.Event(), threading.Event(), reading._describe
-
-    def held(*args):
-        begun.set()
-        assert go.wait(WAIT)
-        return real(*args)
-
-    monkeypatch.setattr(reading, "_describe", held)
-    write(home, {"exp.py": ADDED})
-    assert begun.wait(WAIT)
-    now = copies.shown(home)
-    assert (now.copy, now.problem.code) == (good.copy, "plugin-reading")
-    assert seen.reader.state(home) == "reading"
-    go.set()
-    while copies.shown(home).copy == good.copy:
-        seen.changes.get(timeout=WAIT)
-    assert parameters(copies.shown(home)) == ["start", "stop"]
-
-
-def test_new_parameter_without_uv(watched, home, monkeypatch):
-    seen = watched(home)
-    assert parameters(seen.until(home, "ready")) == ["start"]
-    calls = []
+def test_a_new_parameter_needs_no_build(app, home, monkeypatch):
+    assert parameters(read(app, home, **HOW)) == ["start"]
     for name in ("lock", "prepare"):
-        monkeypatch.setattr(environments, name, lambda *a, **k: calls.append(1))
+        monkeypatch.setattr(environments, name, None)
     write(home, {"exp.py": ADDED})
-    while parameters(seen.until(home, "ready")) != ["start", "stop"]:
-        seen.changes.get(timeout=WAIT)
-    assert not calls
+    assert parameters(read(app, home, **HOW)) == ["start", "stop"]
 
 
-def test_a_copy_read_well_is_not_read_twice(app, home, monkeypatch):
-    first = read(app, home, **HOW)
-    monkeypatch.setattr(reading, "_describe", None)
-    assert read(app, home, **HOW) == first
+def test_a_folder_that_cannot_be_read_is_a_mistake(opened, app, home, monkeypatch):
+    real = app.take
 
+    def take(folder):
+        raise PermissionError(13, "Permission denied", str(folder / "exp.py"))
 
-def test_failed_reading_keeps_the_good_copy(watched, home):
-    seen = watched(home)
-    good = seen.until(home, "ready").copy
-    write(home, {"exp.py": "x = (\n"})
-    shown = seen.until(home, "mistake")
-    assert shown.copy == good
-    assert shown.problem.code == "plugin-mistake"
-    assert shown.problem.facts["text"] == "exp.py:1: SyntaxError: '(' was never closed"
-
-
-def test_again_after_offline_succeeds(watched, home, monkeypatch):
-    real = environments.lock
-
-    def offline(*args, **options):
-        raise environments.EnvironmentProblem(
-            "plug", "build-failed", "no", network="no-connection"
-        )
-
-    monkeypatch.setattr(environments, "lock", offline)
-    seen = watched(home)
-    assert seen.until(home, "mistake").problem.facts["cause"] == "no-connection"
-    monkeypatch.setattr(environments, "lock", real)
-    seen.looked()  # nothing changed: not tried again by itself
-    assert seen.reader.state(home) == "mistake"
-    seen.reader.again(home)
-    assert parameters(seen.until(home, "ready")) == ["start"]
+    monkeypatch.setattr(app, "take", take)
+    reader = opened(lambda: [home])
+    problem = copies.shown(home).problem
+    assert reader.state(home) == "mistake" and problem.code == "folder-unread"
+    assert problem.facts["detail"] == "exp.py: Permission denied"
+    assert "environment" not in sentence(problem)
+    monkeypatch.setattr(app, "take", real)
+    reader.read(home)
+    done(reader, home)
+    assert reader.state(home) == "ready"
 
 
 def test_src_plugin_is_read(app, tmp_path):
@@ -301,106 +229,30 @@ def test_a_plugin_that_prints_without_end(app, tmp_path):
     assert parameters(read(app, plugin(tmp_path / "plug", code), **HOW)) == ["start"]
 
 
-def test_save_during_a_reading_is_read_next(watched, home, tmp_path):
-    # the first reading waits for a file this test makes, so the save lands inside it
-    gate, loading = tmp_path / "gate", tmp_path / "loading"
-    slow = (
-        "import pathlib, time\n"
-        f"pathlib.Path({str(loading)!r}).touch()\n"
-        f"while not pathlib.Path({str(gate)!r}).exists():\n    time.sleep(0.005)\n"
-    )
-    write(home, {"exp.py": slow + EXPERIMENT})
-    seen = watched(home)
-    appeared(loading, seen)
-    write(home, {"exp.py": ADDED})
-    gate.touch()
-    while True:
-        seen.changes.get(timeout=WAIT)
-        shown = copies.shown(home)
-        good = shown and shown.copy and shown.problem is None
-        if good and parameters(shown) == ["start", "stop"]:
-            return
-
-
-def appeared(path: Path, seen: Watched) -> None:
-    """Wait, tick by tick, for a file a plugin writes."""
+def appeared(path: Path) -> None:
+    """Wait for a file a plugin writes."""
+    pause = threading.Event()
     for _ in range(int(WAIT / 0.01)):
         if path.exists():
             return
-        seen.looked(1)
+        pause.wait(0.01)
     raise AssertionError(f"{path} never appeared")
 
 
-def test_its_own_lock_file_is_no_save(watched, home, monkeypatch):
-    reads = []
-    real = reading._reading
+@pytest.fixture
+def started(app):
+    """A reader that is reading its homes; closed at the end."""
+    made = []
 
-    def counted(*args, **options):
-        reads.append(1)
-        return real(*args, **options)
+    def make(*homes) -> Reader:
+        reader = Reader(app, lambda: list(homes), lambda _: None, **HOW)
+        made.append(reader)
+        reader.start()
+        return reader
 
-    monkeypatch.setattr(reading, "_reading", counted)
-    seen = watched(home)
-    seen.until(home, "ready")
-    seen.looked()
-    assert reads == [1]
-
-
-def quiet(app, watched, home, monkeypatch) -> tuple[Watched, list]:
-    """A reader that has read `home`, and the looks its later readings begin from."""
-    seen = watched(home)
-    seen.until(home, "ready")
-    seen.looked()
-    reads = []
-    real = reading._reading
-
-    def counted(*args, **options):
-        reads.append((home / "exp.py").read_bytes())
-        return real(*args, **options)
-
-    monkeypatch.setattr(reading, "_reading", counted)
-    return seen, reads
-
-
-def test_two_halves_read_once(app, watched, home, monkeypatch):
-    seen, reads = quiet(app, watched, home, monkeypatch)
-    # one change per look, so no two looks in a row agree until the file is whole
-    real, pieces = (
-        app.look,
-        [ADDED[: n + 1] for n in range(0, len(ADDED), 20)] + [ADDED],
-    )
-    left = list(pieces)
-
-    def look(folder):
-        if left:
-            (folder / "exp.py").write_bytes(left.pop(0).encode())
-        return real(folder)
-
-    monkeypatch.setattr(app, "look", look)
-    seen.looked(len(pieces) + 4)
-    seen.until(home, "ready")
-    assert reads == [ADDED.encode()]
-
-
-@pytest.mark.parametrize("newline", ["\n", "\r\n"])
-def test_rename_save(app, watched, home, monkeypatch, newline):
-    seen, reads = quiet(app, watched, home, monkeypatch)
-    write(home, {".exp.py.swp": "junk"})
-    seen.looked()
-    assert not reads  # an editor's file beside it is no save
-    temporary = home / "exp.py.tmp"
-    temporary.write_bytes(ADDED.replace("\n", newline).encode())
-    os.replace(temporary, home / "exp.py")
-    while parameters(seen.until(home, "ready")) != ["start", "stop"]:
-        seen.changes.get(timeout=WAIT)
-
-
-def test_a_folder_that_goes_is_forgotten(watched, home):
-    seen = watched(home)
-    seen.until(home, "ready")
-    seen.homes.clear()
-    seen.looked()
-    assert copies.shown(home) is None
+    yield make
+    for reader in made:
+        reader.close()
 
 
 def alive(pid: int) -> bool:
@@ -446,11 +298,11 @@ def test_endless_file_is_stopped(app, tmp_path):
 
 
 @linux
-def test_close_ends_a_reading_and_its_children(watched, tmp_path):
+def test_close_ends_a_reading_and_its_children(started, tmp_path):
     mark = tmp_path / "pids"
-    seen = watched(plugin(tmp_path / "plug", endless(mark)))
-    appeared(mark, seen)
-    seen.reader.close()
+    reader = started(plugin(tmp_path / "plug", endless(mark)))
+    appeared(mark)
+    reader.close()
     gone(*map(int, mark.read_text().split()))
 
 
@@ -482,7 +334,7 @@ def test_a_killed_app_takes_its_reading_with_it(tmp_path):
     gone(*pids)
 
 
-def test_slow_build_does_not_stop_another_plugin(watched, tmp_path, monkeypatch):
+def test_slow_build_does_not_stop_another_plugin(started, tmp_path, monkeypatch):
     slow = plugin(tmp_path / "slow" / "plug").resolve()
     quick = plugin(tmp_path / "quick" / "plug").resolve()
     release = threading.Event()
@@ -494,79 +346,15 @@ def test_slow_build_does_not_stop_another_plugin(watched, tmp_path, monkeypatch)
         return real(name, home, **options)
 
     monkeypatch.setattr(environments, "lock", lock)
-    seen = watched(slow, quick)
-    seen.until(quick, "ready")
-    assert seen.reader.state(slow) == "reading"
+    reader = started(slow, quick)
+    done(reader, quick)
+    assert reader.state(slow) == "reading"
     release.set()
-    seen.until(slow, "ready")
+    done(reader, slow)
 
 
 def box(folder: Path, mark: Path, code: str = DRIVER) -> Path:
     return plugin(folder, code.replace("MARK", repr(str(mark))), entry="exp:Box")
-
-
-def test_driver_code_not_imported_by_the_watcher(watched, tmp_path):
-    mark = tmp_path / "imported"
-    home = box(tmp_path / "plug", mark).resolve()
-    seen = watched(home)
-    seen.until(home, "new")
-    assert not mark.exists() and copies.shown(home) is None
-    assert seen.reader.drivers() == [home]
-    results = seen.reader.read_drivers([home], threading.Event())
-    assert mark.exists() and results[home].problem is None
-    assert copies.shown(home) is None  # nothing shown until `show`
-    seen.reader.show(results)
-    assert seen.reader.state(home) == "ready" and seen.reader.drivers() == []
-    assert has_driver(home)
-
-    mark.unlink()
-    write(home, {"exp.py": "x = (\n"})  # broken: the last description says driver
-    seen.until(home, "changed")
-    assert not mark.exists() and copies.shown(home) == results[home]
-    failed = seen.reader.read_drivers([home], threading.Event())[home]
-    assert failed.copy == results[home].copy
-    assert failed.problem.code == "plugin-mistake"
-
-
-@pytest.mark.parametrize(
-    "files",
-    [
-        {
-            "exp.py": "from helper import demo\n",
-            "helper.py": "from nanoapp_sdk import driver\n",
-        },
-        {"exp.py": "import nanoapp_sdk as sdk\nmake = sdk.driver\n"},
-        {"exp.py": "from nanoapp_sdk import *\n\n\n@driver(name='B')\nclass B: pass\n"},
-        {"exp.py": "@driver(\n", "other.py": "from nanoapp_sdk import driver\n"},
-        {"sub/x.py": "from nanoapp_sdk.declare.driver import driver as d\n"},
-        {"exp.py": "from lab_common import driver as make\n"},
-        {"exp.py": "@driver(name='B'\nclass B: pass\n"},
-    ],
-)
-def test_a_driver_that_appears_with_this_save(watched, home, files, monkeypatch):
-    seen = watched(home)
-    good = seen.until(home, "ready")
-    monkeypatch.setattr(reading, "_describe", None)  # any run would fail loudly
-    write(home, files)
-    seen.until(home, "changed")
-    assert copies.shown(home) == good
-
-
-@pytest.mark.parametrize(
-    "code",
-    [
-        EXPERIMENT,
-        EXPERIMENT + "\ndrivers = [driver for driver in ()]\n",
-        "class A:\n    def f(self):\n        return self.driver\n",
-        "def f(ctx, args, dev):\n    return ctx.driver, args.driver, dev.driver\n",
-        "from neo4j import GraphDatabase\nGraphDatabase.driver('x')\n",
-        "import pyusb as sdk\n\n\n@sdk.driver\ndef f():\n    pass\n",
-        "# import the driver settings\nx = (\n",
-        "# @driver goes here\nx = (\n",
-    ],
-)
-def test_the_word_alone_is_no_driver(tmp_path, code):
-    assert not has_driver(plugin(tmp_path / "plug", code))
 
 
 def test_git_and_shipped_never_read(tmp_path):
@@ -638,86 +426,29 @@ def test_a_broken_pyproject_names_its_line(app, home):
     assert "line 1" in shown.problem.facts["detail"]
 
 
-def test_a_removed_plugin_is_not_shown_afterwards(watched, tmp_path):
-    home = box(tmp_path / "plug", tmp_path / "imported").resolve()
-    seen = watched(home)
-    seen.until(home, "new")
-    results = seen.reader.read_drivers([home], threading.Event())
-    seen.homes.clear()
-    seen.looked()
-    shutil.rmtree(home)
-    seen.reader.show(results)
-    assert copies.shown(home) is None
-
-
-def test_a_syntax_error_beside_the_word_is_a_mistake(watched, tmp_path):
-    code = "# import the driver of the lab\nx = (\n"
-    home = plugin(tmp_path / "plug", code).resolve()
-    seen = watched(home)
-    problem = seen.until(home, "mistake", "new").problem
-    assert problem.facts["text"].startswith("exp.py:2: SyntaxError")
-
-
-def test_again_during_a_reading_is_not_lost(watched, home, monkeypatch):
-    started, release = threading.Event(), threading.Event()
-    real, tried = reading._describe, []
-
-    def describe(*args):
-        tried.append(1)
-        if len(tried) == 1:
-            started.set()
-            assert release.wait(WAIT)
-            return Problem("plugin-mistake", {"text": "once"})
-        return real(*args)
-
-    monkeypatch.setattr(reading, "_describe", describe)
-    seen = watched(home)
-    assert started.wait(WAIT)
-    seen.reader.again(home)
-    release.set()
-    while seen.reader.state(home) != "ready":
-        seen.changes.get(timeout=WAIT)
-
-
 @pytest.fixture
 def held(monkeypatch):
-    """`uv lock` waits until the test lets it go; `started` is set when it begins."""
-    started, release = threading.Event(), threading.Event()
+    """`uv lock` runs until its reading is stopped; `started` is set when it begins."""
+    started = threading.Event()
     real = environments.lock
 
     def lock(*args, **options):
         started.set()
-        assert release.wait(WAIT)
+        assert options["stop"].wait(WAIT)
         return real(*args, **options)
 
     monkeypatch.setattr(environments, "lock", lock)
-    yield started
-    release.set()
-
-
-def test_the_wait_for_a_reading_obeys_stop(watched, home, held):
-    seen = watched(home)
-    assert held.wait(WAIT)
-    stop, results = threading.Event(), []
-    waiting = threading.Thread(
-        target=lambda: results.append(seen.reader.read_drivers([home], stop))
-    )
-    waiting.start()
-    stop.set()
-    waiting.join(WAIT)
-    assert not waiting.is_alive()
-    assert results[0][home.resolve()].problem.code == "plugin-reading"
+    return started
 
 
 @linux
-def test_a_removed_plugin_ends_its_reading(watched, tmp_path):
+def test_a_forgotten_plugin_ends_its_reading_and_its_children(started, tmp_path):
     mark = tmp_path / "pids"
-    seen = watched(plugin(tmp_path / "plug", endless(mark)))
-    appeared(mark, seen)
-    seen.homes.clear()
+    home = plugin(tmp_path / "plug", endless(mark))
+    reader = started(home)
+    appeared(mark)
+    reader.forget(home)
     gone(*map(int, mark.read_text().split()))
-    seen.reader.close()
-    assert not [t for t in threading.enumerate() if t.name.startswith("read")]
 
 
 @pytest.mark.parametrize(
@@ -747,90 +478,6 @@ def test_no_message_sends_the_author_to_a_terminal(app, home):
     assert "outside the nanoapp markers" in text and "python -m" not in text
 
 
-def beaten(seen: Watched, home: Path) -> None:
-    """Wait until the reading going on is over."""
-    seen.until(home, "ready", "new", "changed", "mistake")
-
-
-DYNAMIC = """import nanoapp_sdk
-import nanoapp_sdk.kinds as kinds
-
-make = getattr(nanoapp_sdk, "dri" + "ver")
-with open(MARK, "a") as mark:
-    mark.write("x")
-"""
-
-
-@pytest.mark.parametrize(
-    "start",
-    [
-        DYNAMIC,
-        DYNAMIC.replace('getattr(nanoapp_sdk, "dri" + "ver")', "s.driver").replace(
-            "make =", "s = nanoapp_sdk\nmake ="
-        ),
-    ],
-)
-def test_a_driver_found_only_by_describing_runs_once(watched, tmp_path, start):
-    mark = tmp_path / "imported"
-    body = DRIVER[DRIVER.index("@instrument") :].replace("@instrument", "@make")
-    home = box(tmp_path / "plug", mark, start + body).resolve()
-    seen = watched(home)
-    seen.until(home, "new")
-    assert mark.read_text() == "x"
-    for number in range(2):
-        write(home, {"note.txt": "x" * (number + 1)})
-        seen.changes.get(timeout=WAIT)  # "reading"
-        seen.changes.get(timeout=WAIT)  # over
-        assert seen.reader.state(home) == "new"
-    assert mark.read_text() == "x"
-    # a later description says otherwise: the watcher reads it again
-    write(home, {"exp.py": EXPERIMENT.replace("def demo", "def Box")})
-    seen.changes.get(timeout=WAIT)
-    seen.changes.get(timeout=WAIT)
-    seen.reader.show(seen.reader.read_drivers([home], threading.Event()))
-    write(home, {"exp.py": EXPERIMENT.replace("def demo", "def Box") + "\n"})
-    seen.looked()
-    beaten(seen, home)
-    assert seen.reader.state(home) == "ready" and seen.reader.drivers() == []
-
-
-def dynamic(tmp_path: Path, mark: Path) -> Path:
-    body = DRIVER[DRIVER.index("@instrument") :].replace("@instrument", "@make")
-    return box(tmp_path / "plug", mark, DYNAMIC + body).resolve()
-
-
-def test_a_failed_description_keeps_the_driver_remembered(watched, tmp_path):
-    mark = tmp_path / "imported"
-    home = dynamic(tmp_path, mark)
-    seen = watched(home)
-    seen.until(home, "new")
-    good = (home / "exp.py").read_text()
-    (home / "exp.py").write_text("x = (\n")
-    seen.changes.get(timeout=WAIT)  # "reading"
-    seen.changes.get(timeout=WAIT)  # over
-    failed = seen.reader.read_drivers([home], threading.Event())[home]
-    assert failed.problem.code == "plugin-mistake"
-    write(home, {"exp.py": good + "\n"})
-    seen.changes.get(timeout=WAIT)
-    seen.changes.get(timeout=WAIT)
-    assert mark.read_text() == "x"
-
-
-def test_read_drivers_alone_remembers_the_driver(app, tmp_path):
-    mark = tmp_path / "imported"
-    home = dynamic(tmp_path, mark)
-    reader = Reader(app, lambda: [home], lambda _: None, **HOW)
-    reader.read_drivers([home], threading.Event())  # the watcher never saw it
-    assert mark.read_text() == "x" and copies.shown(home) is None
-    write(home, {"note.txt": "y"})
-    for _ in range(3):
-        reader._look()
-    for thread in reader._threads:
-        thread.join(WAIT)
-    reader.close()
-    assert mark.read_text() == "x"
-
-
 def test_an_offline_failure_is_not_kept_for_a_copy(app, home, monkeypatch):
     """The copy is the same after an undo; whether its environment can be made is not."""
     real = environments.prepare
@@ -846,221 +493,72 @@ def test_an_offline_failure_is_not_kept_for_a_copy(app, home, monkeypatch):
     assert read(app, home, **HOW).problem is None
 
 
-def test_a_folder_that_cannot_be_read_is_tried_again_less_often(app, home, monkeypatch):
-    real, tried, look = app.take, [], [0]
-
-    def take(folder):
-        tried.append(look[0])
-        if len(tried) < 4:
-            raise PermissionError(13, "Permission denied", str(folder / "exp.py"))
-        return real(folder)
-
-    monkeypatch.setattr(app, "take", take)
-    reader = Reader(app, lambda: [home], lambda _: None, **HOW)
-
-    def tick() -> None:
-        look[0] += 1
-        reader._look()
-        for thread in reader._threads:
-            thread.join(WAIT)
-
-    while len(tried) < 3:
-        tick()
-        assert look[0] < 100
-    problem = copies.shown(home).problem
-    assert problem.code == "folder-unread"
-    assert problem.facts["detail"] == "exp.py: Permission denied"
-    assert "environment" not in sentence(problem)
-    while reader.state(home) != "ready":
-        tick()
-        assert look[0] < 100
-    first, second, third = (b - a for a, b in zip(tried[:3], tried[1:4], strict=True))
-    assert first < second < third
-    reader.close()
-
-
-def test_a_pyproject_that_is_not_utf8_stays_an_author(watched, tmp_path):
+def test_a_pyproject_that_is_not_utf8_stays_an_author(opened, tmp_path):
     settings = tmp_path / "settings"
     home = plugin(settings / "plugins" / "plug").resolve()
     good = (home / "pyproject.toml").read_bytes()
+    (home / "pyproject.toml").write_bytes(good + b"# caf\xe9\n")
 
     def authors() -> list[Path]:
         return sources.authors(settings, shipped=None, checkout=None)
 
-    seen = watched()
-    seen.reader._homes = authors
-    before = seen.until(home, "ready").copy
-    (home / "pyproject.toml").write_bytes(good + b"# caf\xe9\n")
     assert authors() == [home]
-    shown = seen.until(home, "mistake")
-    assert shown.copy == before and shown.problem.code == "manifest"
+    opened(authors)
+    shown = copies.shown(home)
+    assert shown.problem.code == "manifest"
     line = good.count(b"\n") + 1
     assert f"line {line}" in shown.problem.facts["detail"]
     found = sources.plugins._read(home, sources.plugins.current_system())
     assert found.problem.code == "manifest"
 
 
-def test_close_does_not_wait_for_an_endless_reading(watched, tmp_path):
+def test_close_does_not_wait_for_an_endless_reading(started, tmp_path):
     mark = tmp_path / "loading"
     code = (
         f"import pathlib\npathlib.Path({str(mark)!r}).touch()\nwhile True:\n    pass\n"
     )
-    seen = watched(plugin(tmp_path / "plug", code))
-    appeared(mark, seen)
-    closing = threading.Thread(target=seen.reader.close)
+    reader = started(plugin(tmp_path / "plug", code))
+    appeared(mark)
+    closing = threading.Thread(target=reader.close)
     closing.start()
     closing.join(10.0)  # the time limit of a reading is 60 s
     assert not closing.is_alive()
 
 
-def test_close_waits_for_read_drivers(watched, home, monkeypatch):
-    seen = watched(home)
-    seen.until(home, "ready")
-    started, closed, early = threading.Event(), threading.Event(), []
-    stop = threading.Event()
-
-    def slow(*args, **options):
-        started.set()
-        assert stop.wait(WAIT)
-        early.append(closed.wait(0.5))
-        return reading._Reading(problem=Problem("plugin-reading", {"plugin": "plug"}))
-
-    monkeypatch.setattr(reading, "_reading", slow)
-    other = threading.Thread(target=seen.reader.read_drivers, args=([home], stop))
-    other.start()
-    assert started.wait(WAIT)
-    seen.reader.close()
-    closed.set()
-    other.join(WAIT)
-    assert early == [False]
-
-
 def test_a_reading_that_ends_after_the_plugin_went_shows_nothing(
-    watched, home, monkeypatch
+    started, home, monkeypatch
 ):
-    real = reading._reading
+    real = reading.read
     ended, release = threading.Event(), threading.Event()
 
     def late(*args, **options):
-        result = real(*args, **options)
+        found = real(*args, **options)
         ended.set()
         assert release.wait(WAIT)
-        return result
+        return found
 
-    monkeypatch.setattr(reading, "_reading", late)
-    seen = watched(home)
+    monkeypatch.setattr(reading, "read", late)
+    reader = started(home)
     assert ended.wait(WAIT)
-    (thread,) = seen.reader._threads
-    seen.homes.clear()
-    seen.looked()
+    reader.forget(home)
     release.set()
-    thread.join(WAIT)
+    reader.close()
     assert copies.shown(home) is None
 
 
-@pytest.mark.parametrize("times", [1, reading._TRIES])
-def test_dependencies_that_change_meanwhile_are_tried_again(
-    watched, home, monkeypatch, times
-):
-    real, tried = environments.prepare, []
-
-    def prepare(*args, **options):
-        tried.append(1)
-        if len(tried) <= times:
-            raise environments.ChangedMeanwhile("plug", "build-failed", "moved")
-        return real(*args, **options)
-
-    monkeypatch.setattr(environments, "prepare", prepare)
-    seen = watched(home)
-    assert parameters(seen.until(home, "ready", "mistake")) == ["start"]
-    assert len(tried) == times + 1
-
-
-def test_a_manifest_away_for_one_look_forgets_nothing(watched, home, monkeypatch):
-    seen = watched(home)
-    seen.until(home, "ready")
-    forgotten = []
-    monkeypatch.setattr(copies, "forget", forgotten.append)
-    away = [True]
-    seen.reader._homes = lambda: [] if away and away.pop() else seen._homes()
-    seen.looked()
-    assert not away and not forgotten and seen.reader.state(home) == "ready"
-
-
-def test_a_failed_driver_is_tried_again(watched, tmp_path, monkeypatch):
-    home = box(tmp_path / "plug", tmp_path / "imported").resolve()
-    seen = watched(home)
-    seen.until(home, "new")
-    real = reading._describe
-    monkeypatch.setattr(
-        reading, "_describe", lambda *a: Problem("plugin-mistake", {"text": "once"})
-    )
-    failed = seen.reader.read_drivers([home], threading.Event())[home]
-    assert failed.problem.facts["text"] == "once"
-    monkeypatch.setattr(reading, "_describe", real)
-    assert seen.reader.read_drivers([home], threading.Event())[home].problem is None
-
-
-def test_read_drivers_told_to_stop_starts_nothing(watched, tmp_path, monkeypatch):
-    home = box(tmp_path / "plug", tmp_path / "imported").resolve()
-    seen = watched(home)
-    seen.until(home, "new")
-    monkeypatch.setattr(reading, "_reading", None)
-    stop = threading.Event()
-    stop.set()
-    results = seen.reader.read_drivers([home], stop)
-    assert results[home].problem.code == "plugin-reading"
-
-
-def test_read_drivers_leaves_out_a_removed_plugin(watched, tmp_path):
-    home = box(tmp_path / "plug", tmp_path / "imported").resolve()
-    seen = watched(home)
-    seen.until(home, "new")
-    seen.homes.clear()
-    seen.looked()
-    shutil.rmtree(home)
-    assert seen.reader.read_drivers([home], threading.Event()) == {}
+def test_a_driver_is_read_like_any_other(opened, tmp_path):
+    mark = tmp_path / "imported"
+    home = plugin(
+        tmp_path / "plug", DRIVER.replace("MARK", repr(str(mark))), entry="exp:Box"
+    ).resolve()
+    opened(lambda: [home])
+    assert mark.exists() and copies.shown(home).problem is None
 
 
 @pytest.mark.parametrize("ahead, code", [(1, "sdk-old"), (-1, "sdk-new")])
 def test_another_protocol(app, home, monkeypatch, ahead, code):
     monkeypatch.setattr(reading, "PROTOCOL", reading.PROTOCOL + ahead)
     assert read(app, home, **HOW).problem.code == code
-
-
-def test_a_folder_unread_at_reconnect_is_tried_again(
-    app, watched, tmp_path, monkeypatch
-):
-    mark = tmp_path / "imported"
-    home = box(tmp_path / "plug", mark).resolve()
-    seen = watched(home)
-    seen.until(home, "new")
-    seen.reader.show(seen.reader.read_drivers([home], threading.Event()))
-    mark.unlink()
-    real, fail = app.take, [True]
-
-    def take(folder):
-        if fail and fail.pop():
-            raise PermissionError(13, "Permission denied", str(folder / "exp.py"))
-        return real(folder)
-
-    monkeypatch.setattr(app, "take", take)
-    results = seen.reader.read_drivers([home], threading.Event())
-    seen.looked()
-    seen.reader.show(results)
-    assert seen.reader.state(home) in ("mistake", "reading")
-    seen.until(home, "ready")
-    assert not mark.exists()
-
-
-def test_a_manifest_away_at_reconnect_is_still_read(watched, tmp_path):
-    home = box(tmp_path / "plug", tmp_path / "imported").resolve()
-    seen = watched(home)
-    seen.until(home, "new")
-    stop = threading.Event()
-    with seen.reader._lock:  # the watcher cannot forget it meanwhile
-        seen.reader._homes = lambda: []
-        assert list(seen.reader.read_drivers([home], stop)) == [home]
 
 
 @linux
@@ -1082,3 +580,210 @@ def test_a_child_that_keeps_stderr_costs_little(app, tmp_path):
         assert time.monotonic() - began < 4.0
     finally:
         os.kill(int(mark.read_text()), 9)
+
+
+# --- a plugin is read once ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("kind", ["user", "folder", "hidden"])
+@pytest.mark.parametrize("away", ["folder", "pyproject.toml"])
+def test_a_loaded_plugin_outlives_its_folder(opened, tmp_path, kind, away):
+    settings = tmp_path / "settings"
+    (settings / "plugins").mkdir(parents=True)
+    parent = tmp_path / "mine" if kind == "folder" else settings / "plugins"
+    home = plugin(parent / "plug").resolve()
+    if kind == "folder":
+        sources.add_folder(settings, home)
+    if kind == "hidden":  # another one of the same folder is hidden
+        other = plugin(settings / "plugins" / "other")
+        sources.hide(settings, other, True)
+    reader = opened(lambda: [home])
+    copy = copies.shown(home).copy
+    gone = home if away == "folder" else home / away
+    gone.rename(tmp_path / "gone")
+
+    def listed() -> list[tuple[str, Path]]:
+        folders = plugin_folders(settings, None)
+        return [(p.name, p.folder) for p in plugins.find(folders)]
+
+    assert listed() == [("plug", copy.folder)]
+    reader.read(home)
+    (tmp_path / "gone").rename(gone)
+    write(home, {"exp.py": ADDED})
+    reader.read(home)
+    assert copies.shown(home).copy == copy and listed() == [("plug", copy.folder)]
+    if kind == "folder":
+        gone.rename(tmp_path / "gone")
+        sources.forget(settings, sources.read(settings)[0])
+        reader.forget(home)
+        assert listed() == []
+
+
+def entries(settings: Path) -> dict[Path, str]:
+    """What is listed, by home: "ready", or the problem's code."""
+    found = plugins.find(plugin_folders(settings, None))
+    assert len(found) == len({p.home or p.folder for p in found})  # one home, once
+    return {p.home or p.folder: p.problem.code if p.problem else "ready" for p in found}
+
+
+@pytest.mark.parametrize("how", ["copied", "renamed", "added elsewhere"])
+def test_the_first_loaded_keeps_the_name(opened, tmp_path, how):
+    settings = tmp_path / "settings"
+    first = plugin(settings / "plugins" / "plug").resolve()
+    reader = opened(lambda: [first])
+    copy = copies.shown(first).copy
+    if how == "added elsewhere":
+        second = plugin(tmp_path / "mine" / "plug", ADDED).resolve()
+        sources.add_folder(settings, second)
+    elif how == "renamed":
+        second = first.rename(first.with_name("plug2"))
+        write(second, {"exp.py": ADDED})
+    else:  # listed before the loaded one
+        second = plugin(first.with_name("a-backup"), ADDED).resolve()
+
+    def expected() -> None:
+        assert entries(settings) == {first: "ready", second: "duplicate"}
+        (held,) = [
+            p for p in plugins.find(plugin_folders(settings, None)) if p.problem is None
+        ]
+        assert held.folder == copy.folder
+
+    expected()  # with the other not read yet
+    reader.read(second)
+    done(reader, second)
+    expected()
+    if how == "added elsewhere":
+        first.rename(tmp_path / "gone")
+        expected()
+    reader.forget(first)
+    assert entries(settings)[second] == "ready"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="links need privilege")
+@pytest.mark.parametrize("change", ["moved", "removed", "pointed elsewhere"])
+def test_a_linked_plugin_stays_with_its_copy(opened, tmp_path, change):
+    settings = tmp_path / "settings"
+    (settings / "plugins").mkdir(parents=True)
+    real = plugin(tmp_path / "real" / "far").resolve()
+    link = settings / "plugins" / "far"
+    link.symlink_to(real, target_is_directory=True)
+    reader = opened(lambda: sources.authors(settings, shipped=None, checkout=None))
+    copy = copies.shown(real).copy
+    assert entries(settings) == {real: "ready"}
+    if change == "moved":
+        real.rename(tmp_path / "gone")
+    else:
+        link.unlink()
+    if change == "pointed elsewhere":
+        other = plugin(tmp_path / "other" / "far", ADDED).resolve()
+        link.symlink_to(other, target_is_directory=True)
+        reader.read(link)
+        done(reader, other)
+        assert entries(settings) == {real: "ready", other: "duplicate"}
+    else:
+        assert entries(settings) == {real: "ready"}
+    (held,) = [
+        p for p in plugins.find(plugin_folders(settings, None)) if p.problem is None
+    ]
+    assert held.folder == copy.folder
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="links need privilege")
+def test_a_link_and_its_target_are_one_plugin(opened, tmp_path):
+    settings = tmp_path / "settings"
+    (settings / "plugins").mkdir(parents=True)
+    real = plugin(tmp_path / "real" / "far").resolve()
+    (settings / "plugins" / "far").symlink_to(real, target_is_directory=True)
+    sources.add_folder(settings, real)
+    opened(lambda: [real])
+    assert entries(settings) == {real: "ready"}
+
+
+def test_a_project_file_gone_at_the_copy_is_the_folders_trouble(app, home, monkeypatch):
+    real = app.take
+
+    def take(folder):
+        (folder / "pyproject.toml").rename(folder / "saving")
+        return real(folder)
+
+    monkeypatch.setattr(app, "take", take)
+    problem = read(app, home, **HOW).problem
+    assert problem.code == "folder-unread"
+    assert problem.facts["detail"].startswith("pyproject.toml: ")
+
+
+def test_a_failed_one_is_read_again_by_hand(opened, home):
+    write(home, {"exp.py": "x = (\n"})
+    reader = opened(lambda: [home])
+    shown = copies.shown(home)
+    assert shown.copy is None and shown.problem.code == "plugin-mistake"
+    assert "exp.py:1: SyntaxError" in shown.problem.facts["text"]
+    write(home, {"exp.py": EXPERIMENT})
+    assert reader.state(home) == "mistake"
+    reader.read(home)
+    done(reader, home)
+    assert parameters(copies.shown(home)) == ["start"]
+
+
+def test_a_forgotten_one_is_read_anew(opened, home):
+    reader = opened(lambda: [home])
+    reader.forget(home)
+    assert copies.shown(home) is None
+    write(home, {"exp.py": ADDED})
+    reader.read(home)
+    done(reader, home)
+    assert parameters(copies.shown(home)) == ["start", "stop"]
+
+
+def test_nothing_is_read_before_the_start(app, home):
+    reader = Reader(app, lambda: [home], lambda _: None, **HOW)
+    reader.read(home)  # tidy may be moving old environments aside
+    assert copies.shown(home) is None and reader.state(home) == "reading"
+    reader.start()
+    done(reader, home)
+    assert reader.state(home) == "ready"
+    reader.close()
+
+
+def test_forgetting_ends_its_reading(app, home, held):
+    reader = Reader(app, lambda: [home], lambda _: None, **HOW)
+    reader.start()
+    assert held.wait(WAIT)
+    reader.forget(home)
+    assert reader.state(home) == "reading"
+    reader.close()
+    assert copies.shown(home) is None
+
+
+@pytest.mark.parametrize("who", ["stop", "close"])
+def test_wait_obeys_stop(app, home, held, who):
+    reader = Reader(app, lambda: [home], lambda _: None, **HOW)
+    reader.start()
+    assert held.wait(WAIT)
+    stop = threading.Event()
+    waiting = threading.Thread(target=reader.wait, args=(stop, lambda: False))
+    waiting.start()
+    closing = threading.Thread(target=stop.set if who == "stop" else reader.close)
+    closing.start()
+    waiting.join(WAIT)
+    assert not waiting.is_alive()
+    reader.close()
+    closing.join(WAIT)
+
+
+@pytest.mark.parametrize("times, state", [(1, "ready"), (reading._TRIES, "mistake")])
+def test_dependencies_that_keep_changing_end_as_a_mistake(
+    opened, home, monkeypatch, times, state
+):
+    real, tried = environments.prepare, []
+
+    def prepare(*args, **options):
+        tried.append(1)
+        if len(tried) <= times:
+            raise environments.ChangedMeanwhile("plug")
+        return real(*args, **options)
+
+    monkeypatch.setattr(environments, "prepare", prepare)
+    assert opened(lambda: [home]).state(home) == state
+    if state == "mistake":
+        assert copies.shown(home).problem.code == "kept-changing"

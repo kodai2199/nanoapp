@@ -169,33 +169,35 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
     mtime, size or a hash of its bytes), so calling this on every form parses nothing.
     """
     system = system or current_system()
-    found: list[Plugin] = []
-    seen: dict[str, Plugin] = {}
+    listed: dict[Path, Plugin] = {}  # by home: a link and its target are one
     for root in folders:
         root = Path(root).resolve()  # workers start in the plugin folder
-        if not root.is_dir():
-            continue
-        # a folder given as itself a plugin (added from a folder, in place) is that plugin alone
+        # a folder given as itself a plugin (added from a folder, in place) is that plugin
+        # alone, also when it is away and runs from its copy
         alone = [root] if _used(root, system) is not None else None
+        if alone is None and not root.is_dir():
+            continue
         for folder in alone or sorted(root.iterdir(), key=lambda path: path.name):
-            if folder.name.startswith(".") or not folder.is_dir():
+            if folder.name.startswith(".") or not (alone or folder.is_dir()):
                 continue
             plugin = _used(folder, system)
-            if plugin is None:
-                continue
-            other = seen.get(plugin.name)
-            if other is not None:
-                plugin = dataclasses.replace(
-                    plugin,
-                    entries=(),
-                    problem=Problem(
-                        "duplicate",
-                        {"name": plugin.name, "other": str(other.home or other.folder)},
-                    ),
-                )
-            else:
-                seen[plugin.name] = plugin
-            found.append(plugin)
+            if plugin is not None:
+                listed.setdefault(plugin.home or resolved(folder), plugin)
+    # who holds a name: the plugin loaded first under it, wherever it is listed and also
+    # when it is not; a name no loaded plugin has goes to the first one listed
+    holders: dict[str, Path] = {}
+    for home in copies.loaded():
+        if loaded := _used(home, system):
+            holders.setdefault(loaded.name, home)
+    found: list[Plugin] = []
+    for home, plugin in listed.items():
+        other = holders.setdefault(plugin.name, home)
+        if other != home:
+            facts = {"name": plugin.name, "other": str(other)}
+            plugin = dataclasses.replace(
+                plugin, entries=(), problem=Problem("duplicate", facts)
+            )
+        found.append(plugin)
     return sorted(_checked(found), key=lambda plugin: plugin.name)
 
 

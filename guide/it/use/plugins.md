@@ -59,12 +59,14 @@ indica meno di tre, i sistemi per cui è fatto.
 | **Non si è potuto preparare**{.ui} | La preparazione non è riuscita, o mancava la rete; la riga sotto il nome ne spiega il motivo. Si veda [Un plugin non si può preparare](problems.md#not-prepared). | **Prepara di nuovo**{.ui}. |
 | **Il suo codice ha un errore**{.ui} | La riga sotto il nome dà file e riga. Vale anche per un file che dopo 60 secondi non ha finito di caricarsi. | Correggere il file, poi **Prepara di nuovo**{.ui}. |
 | **Non si riesce a leggere il suo manifesto**{.ui} | Il `pyproject.toml` del plugin ha un errore; la riga sotto il nome dice dove. | Correggerlo, poi **Prepara di nuovo**{.ui}. |
-| SDK troppo vecchio | La riga mostra le due righe da mettere in `pyproject.toml`. | Incollarle, poi **Prepara di nuovo**{.ui}. |
+| SDK troppo vecchio | La riga mostra le due righe da mettere in `pyproject.toml`, con **Copia**{.ui}. | Incollarle, poi **Prepara di nuovo**{.ui}. |
 | Troppo grande | Più di 2.000 file e cartelle, o 20 MB. | Spostare i dati fuori dalla cartella, o darli all’esperimento come file, poi **Prepara di nuovo**{.ui}. |
 | **Non fatto per Linux** (o **Windows**, **macOS**) | Il plugin dichiara di essere fatto per altri sistemi. Resta nell’elenco, ma su questo computer potrebbe non funzionare. | |
 | **Non generato**{.ui} | Un plugin da Git il cui manifesto non ha qualcosa che il codice dichiara. | Il suo autore esegue `python -m nanoapp_sdk sync`. |
 | **Ignorato: stesso nome di un altro**{.ui} | Un’altra cartella fornisce già un plugin con questo nome; la riga sotto il nome la indica. | |
 | **Non utilizzabile**{.ui} | Un altro problema, che la riga sotto il nome spiega. | |
+
+![Righe di plugin in stati diversi, ciascuna con il passo successivo](../assets/pictures/plugin-rows.png)
 
 **Prepara di nuovo**{.ui} è offerto per un plugin che non si è potuto leggere. Uno già letto conserva il suo codice finché non
 si riapre NanoApp, anche se se ne spostano o eliminano i file.

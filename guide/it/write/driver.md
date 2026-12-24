@@ -153,6 +153,13 @@ va nei metodi che l’app chiama:
 
 Un metodo che imposta un valore ne invia uno solo e ritorna: i passi li fa l’SDK, quindi niente rampe al suo interno.
 
+Per scrivere un messaggio si usa `print`: non può fallire, neppure quando l’app non c’è più. Non si scrive mai
+direttamente sui descrittori di file (`os.write(1, ...)`, l’output proprio di una libreria C): quella scrittura può
+fallire e fermare la discesa a zero.
+
+Anche chiudere gli strumenti è un azzeramento. Con il driver Keithley spegne inoltre una sorgente che qualcuno ha
+impostato a mano a 0 A su un canale usato da un ruolo.
+
 `set_current_limit` è la prima chiamata di una misura, prima della prima tensione. `measure_voltage` deve restituire il valore vero: prima del primo `set_voltage` di una misura il tipo lo chiama per
 sapere dove si trova il canale, e da lì procede a passi.
 

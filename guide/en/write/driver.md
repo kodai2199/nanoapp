@@ -152,6 +152,12 @@ methods the app calls:
 
 A setter sends one level and returns: the SDK does the steps, so do not ramp inside it.
 
+To say something, use `print`: it cannot fail, also when the app is gone. Never write to the raw file descriptors
+(`os.write(1, ...)`, a C library's own output): such a write can fail and stop the walk to zero.
+
+Closing the instruments is a zero. With the Keithley driver it also switches off a source that someone set by hand to 0 A
+on a channel a role uses.
+
 `set_current_limit` is the first call of a run, before the first voltage. `measure_voltage` has to be
 honest: before the first `set_voltage` of a run the kind asks it where the channel stands and walks from
 there.

@@ -133,16 +133,19 @@ reason is one step away: rest the pointer on the line, or open the card's menu. 
 
 ## Refresh the instruments {#refresh}
 
-A driver installed while the instruments are open offers **Refresh**{.ui} on its plugin's row in **Settings**{.ui},
-**Plugins**{.ui}. It closes the instruments and opens them again, and lists the drivers installed since they were opened. It reads
-no plugin's code again: after you edit a driver, close NanoApp and open it again.
+**Refresh**{.ui}, beside the line that says whether the instruments are ready, closes the instruments and opens them again, and
+lists the drivers installed since they were opened. A driver installed meanwhile also offers **Refresh**{.ui} on its plugin's
+row in **Settings**{.ui}, **Plugins**{.ui}. Refresh reads no plugin's code again: after you edit a driver, close NanoApp and
+open it again.
 
-It first brings every output to 0 V, asking as usual if one is on. If an output cannot be brought to zero, the instruments stay
+It first brings every output to 0 V. If a run kept a channel on, it asks first (**Refresh the instruments now?**{.ui}, with
+**Cancel**{.ui} and **Refresh**{.ui}). If an output cannot be brought to zero, the instruments stay
 open and nothing is reconnected: choose **Try again**{.ui}; or **Cancel**{.ui}, connect the lost instrument again, bring its
 output to zero and refresh.
 
 Refresh is refused while a run goes, and while runs wait in the queue, since closing the instruments would lose them: run them
 or clear the queue first. Turning simulated instruments on or off reopens the instruments too, and is refused the same way.
+With runs waiting, the message offers **Open the queue**{.ui}.
 
 ## Give the channels a word and limits {#wired-to}
 
@@ -195,6 +198,7 @@ A channel that only reads (a meter, a lock-in input) needs none and never blocks
 
 Small numbers read with SI prefixes: a current limit shows as **1 µA**, never 0.000001 A. You can type them the same way:
 `1 µA`, `1u`, `5 mV` or `10 ms` (a number, an optional prefix and the field's own unit; a unit that is not the field's is refused).
+A number alone takes the unit shown in the box: in a box that shows µA, `10 mA` needs its unit.
 
 Type the values and press **Confirm limits**{.ui}, which sends all the fields of that channel at once; <kbd>↵</kbd> or leaving a field sends
 that field alone, and <kbd>Esc</kbd> restores the last accepted value. An empty field (an amber dash) is a missing limit: an experiment

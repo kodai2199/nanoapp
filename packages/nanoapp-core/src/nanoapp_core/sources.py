@@ -213,6 +213,8 @@ def update(
     """
     source = _need_git(settings, source, shipped)
     folder = source.path
+    if not (folder / ".git").exists():  # replaced by hand: not the app's clone
+        raise SourceError("not-git", f"{folder} is not a Git clone.")
     _refuse_in_use(folder, in_use)
     before = _git(git, ["rev-parse", "HEAD"], folder, timeout).strip()
     old = _name_of(folder)
@@ -466,13 +468,18 @@ def git_command(git: str, args: list[str], cwd: Path, timeout: float) -> str:
     return _git(git, args, cwd, timeout)
 
 
+# they would point git at another repository than the folder it runs in
+_ELSEWHERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+
+
 def _git(git: str, args: list[str], cwd: Path, timeout: float) -> str:
     """Run git and return its standard output; ``SourceError`` when it cannot run or fails.
 
     No prompt of any kind (terminal, ssh, credential manager). Git runs in its own process group;
     on a timeout the whole tree is killed, children that hold the pipes included.
     """
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    env = {k: v for k, v in os.environ.items() if k not in _ELSEWHERE}
+    env |= {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
     # a folder that is no clone any more must not reach a repository around it
     env["GIT_CEILING_DIRECTORIES"] = str(_resolved(cwd).parent)
     if "GIT_SSH_COMMAND" not in env and "GIT_SSH" not in env:

@@ -734,8 +734,9 @@ def test_git_refuses_a_name_a_listed_plugin_has(settings: Path, remote: Remote) 
 
 @needs_git
 @pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege there")
+@pytest.mark.parametrize("clone,said", [("gone", "not-git"), ("empty", "git-failed")])
 def test_git_never_looks_above_a_folder_that_is_no_clone_any_more(
-    tmp_path: Path, remote: Remote
+    tmp_path: Path, remote: Remote, clone: str, said: str
 ) -> None:
     home = tmp_path / "home"  # a Git work tree around the settings folder
     home.mkdir()
@@ -747,13 +748,29 @@ def test_git_never_looks_above_a_folder_that_is_no_clone_any_more(
     settings = tmp_path / "link" / "settings"
     source = sources.add_git(settings, remote.url)
     rmtree(source.path / ".git")
+    if clone == "empty":
+        (source.path / ".git").mkdir()
     (home / "notes.txt").write_text("not committed")
     with pytest.raises(SourceError) as error:
         sources.update(settings, source)
-    assert error.value.code == "git-failed"
+    assert error.value.code == said
     assert (home / "notes.txt").read_text() == "not committed"
     rmtree(source.path)  # added again: the old record goes
     assert sources.read(settings) == [sources.add_git(settings, remote.url)]
+
+
+@needs_git
+def test_the_environment_cannot_point_git_at_another_repository(
+    settings: Path, remote: Remote, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = sources.add_git(settings, remote.url)
+    other = tmp_path / "other"
+    other.mkdir()
+    git(other, "init", "-q")
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(other))
+    sources.update(settings, source)
+    assert not [path for path in other.iterdir() if path.name != ".git"]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="no such permission there")

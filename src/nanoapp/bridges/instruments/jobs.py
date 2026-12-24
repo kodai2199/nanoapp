@@ -6,7 +6,7 @@ import os
 import signal
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -95,11 +95,15 @@ def _await_readings(
     if waited is not None:  # for the window: the ones an instrument here uses
         waited({home for home, name in names.items() if name in used})
 
+    reader = authors.reader
+    if reader is None:
+        return
+
     def read(home: Path) -> bool:
-        state = authors.pending(home)
+        state = reader.pending(home)
         return not state or (state == "preparing" and names.get(home) not in used)
 
-    authors.wait(stop, lambda: all(map(read, authors.homes())))
+    reader.wait(stop, lambda: all(map(read, authors.homes())))
 
 
 def _end_workers(live: Any) -> None:
@@ -121,13 +125,13 @@ def open_work(
     key: tuple,
     gen: int,
     notify: Callable[[int], None],
-    changing: set[str],
+    changing: Callable[[], Iterable[str]],
     authors: Authors | None = None,
 ) -> Callable[[_Task], Any]:
     """The body of an open: find the plugins, make the live instruments and open it.
 
     `notify` is what the core's threads call (the notifier's, never the bridge's); the instruments
-    of a plugin in `changing` are not connected."""
+    of a plugin that `changing` names (asked after the wait) are not connected."""
     factory = context.live_factory or LiveInstruments
     names_path = instruments_path(context.folders.settings)
 
@@ -141,6 +145,7 @@ def open_work(
             _await_readings(context, authors, task.stop, waited)
             if task.stop.is_set():  # the project was left: no instrument is touched
                 return None
+        held = set(changing())
         found = plugins_module.find(
             plugin_folders(
                 context.folders.settings,
@@ -153,7 +158,7 @@ def open_work(
             plugins=found,
             simulated=key[2],
             on_change=lambda parts: notify(gen),
-            changing=changing,
+            changing=held,
         )
         task.live = live
         try:

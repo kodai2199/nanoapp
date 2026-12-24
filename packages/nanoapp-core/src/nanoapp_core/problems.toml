@@ -1616,6 +1616,14 @@ it = "“{name}” è un nome riservato. Sceglierne un altro."
 en = "There is already a plugin named “{name}”. Choose another name."
 it = "Esiste già un plugin di nome “{name}”. Scegliere un altro nome."
 
+[plugin-name-taken]
+en = "Another plugin here is already called “{name}”. In Settings, Plugins: remove, forget or hide that one first."
+it = "Un altro plugin qui si chiama già “{name}”. In Impostazioni, Plugin: prima rimuovere, dimenticare o nascondere quello."
+
+[plugins-folder]
+en = "The folder {folder} could not be read, so its plugins are missing here. Check its permissions, then open NanoApp again. The system says: “{detail:tool}”"
+it = "Non si è potuta leggere la cartella {folder}: i suoi plugin mancano da qui. Controllarne i permessi, poi riaprire NanoApp. Il sistema riporta: “{detail:tool}”"
+
 [folder-exists]
 en = "The folder {folder} already exists. Nothing was written. Choose another name."
 it = "La cartella {folder} esiste già. Non è stato scritto nulla. Scegliere un altro nome."
@@ -1681,11 +1689,11 @@ by = "detail"
 
 [program-ended.en]
 none = "{file}: the program ended while loading (exit {code}). Correct the file, then press Prepare again."
-some = "{file}: the program ended while loading (exit {code}). {detail:tool}"
+some = "{file}: the program ended while loading (exit {code}). {detail:tool}\nCorrect the file, then press Prepare again."
 
 [program-ended.it]
 none = "{file}: il programma è terminato durante il caricamento (uscita {code}). Correggere il file, poi premere Prepara di nuovo."
-some = "{file}: il programma è terminato durante il caricamento (uscita {code}). {detail:tool}"
+some = "{file}: il programma è terminato durante il caricamento (uscita {code}). {detail:tool}\nCorreggere il file, poi premere Prepara di nuovo."
 
 [sdk-new]
 en = "This plugin uses an SDK newer than this NanoApp. Update NanoApp."

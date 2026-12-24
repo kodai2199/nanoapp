@@ -482,6 +482,7 @@ def test_edit_reads_a_folder_changed_on_disk_first(
     if held_first:
         queue.run()
         until(lambda: queue.held, timeout=60, what="held")
+        page.rs.experiments.reload()  # the hold itself promises no new read of the list
     else:
         entry = queue.entries[0]["id"]
         refused = collect(queue)

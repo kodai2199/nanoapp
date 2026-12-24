@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 from nanoapp_core import environments, sources
 from nanoapp_core.problems import Problem
 from nanoapp_core.sources import Source
 
-from tests.bridges_support import until
-from tests.plugins_support import PluginsSet, make_plugin, use
+from tests.bridges_support import collect, until
+from tests.plugins_support import PluginsSet, Remote, git, make_plugin, needs_git, use
 from tools.fakes.run import make_queue_view
 from tests.run_support import open_project
 
@@ -338,3 +339,44 @@ def test_a_slot_that_blows_up_says_internal_and_leaves_the_bridge_alive(
     ps.plugins.refresh()
     ps.plugins.hide(ps.item("alpha")["path"], True)
     assert ps.seen == [("internal", {"detail": "it broke badly"})]
+
+
+@needs_git
+def test_an_update_that_takes_a_listed_name_is_refused(
+    plugins_set: Any, tmp_path: Path
+) -> None:
+    """M1: new code must not answer to the name a waiting run or an instrument holds."""
+    ps = plugins_set
+    ps.plugins.addFolder(str(make_plugin(tmp_path / "mine", "mine")))
+    remote = Remote(tmp_path, "theirs")
+    ps.plugins.addGit(remote.url, "")
+    until(lambda: not ps.plugins.busy, what="the clone")
+    path = ps.item("theirs")["path"]
+    project = remote.work / "pyproject.toml"
+    text = project.read_text(encoding="utf-8")
+    project.write_text(text.replace('"theirs"', '"mine"'), encoding="utf-8")
+    remote.release("v2.0", "2.0.0")
+    refused = collect(ps.plugins)
+    ps.plugins.update(path)
+    until(lambda: not ps.plugins.busy, what="the update")
+    assert [code for code, _ in refused] == ["plugin-name-taken"]
+    assert git(Path(path), "describe", "--tags").strip() == "v1.0"
+    assert ps.item("mine")["problem"] == {} and ps.item("theirs")["problem"] == {}
+
+
+def test_show_of_a_hidden_plugin_whose_name_is_held_is_refused(
+    plugins_set: Any, tmp_path: Path
+) -> None:
+    """M2: the shipped one would answer to the name the other one holds."""
+    ps = plugins_set
+    make_plugin(ps.shipped / "mine", "mine")
+    ps.plugins.refresh()
+    shipped = ps.item("mine")["path"]
+    ps.plugins.hide(shipped, True)
+    ps.plugins.addFolder(str(make_plugin(tmp_path / "own" / "mine", "mine")))
+    (own,) = [i for i in ps.plugins.items if i["path"] != shipped]
+    assert own["problem"] == {}  # S1: a hidden plugin holds no name
+    refused = collect(ps.plugins)
+    ps.plugins.hide(shipped, False)
+    assert [code for code, _ in refused] == ["plugin-name-taken"]
+    assert [i["hidden"] for i in ps.plugins.items if i["path"] == shipped] == [True]

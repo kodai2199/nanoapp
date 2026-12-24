@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core import copies, plugins, reading
 from nanoapp_core.copies import Copies, Shown
+from nanoapp_core.errors import RunRefused
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.reading import read
 from nanoapp_core.runcontrol import Request, RunControl
@@ -27,22 +28,24 @@ from core_support.saving import USER
 pytestmark = [needs_uv, pytest.mark.usefixtures("fresh")]
 
 SDK = Path(__file__).resolve().parents[2] / "nanoapp-sdk"
-DRIVER = support.PLUGINS / "file-source-meter" / "file_source_meter.py"
+METER = support.PLUGINS / "file-source-meter"
+DRIVER = METER / "file_source_meter.py"
 REF = "plug:exp:demo"
 WAIT = 60.0
 
 
-def code(offset=10, line="first", role="source", extra="", columns="") -> str:
+def code(offset=10, line="first", role="source", extra="", unit="V", hooks="") -> str:
+    shown = "" if "layout=" in hooks else ', columns={"x": "V", "dep": "V"}'
     return f"""import thing
-from nanoapp_sdk import Param, experiment, kinds
+from nanoapp_sdk import Layout, Param, experiment, kinds
 
 
 def lines(form):
     return ["{line}"]
 
 
-@experiment(name="Demo {line}", columns={{"x": "V", "dep": "V"}}, confirm=lines)
-def demo(run, {role}: kinds.SourceMeter, start: float = Param(1.0, unit="V"){extra}):
+@experiment(name="Demo {line}"{shown}, confirm=lines{hooks})
+def demo(run, {role}: kinds.SourceMeter, start: float = Param(1.0, unit="{unit}"){extra}):
     run.emit(x=start + {offset}, dep=float(thing.VERSION))
 """
 
@@ -92,13 +95,15 @@ def app(tmp_path, monkeypatch):
 class Station:
     """Live instruments opened on what is shown now, and a run control over them."""
 
-    def __init__(self, make_rig, tmp_path, *folders, driver="file-source-meter"):
+    def __init__(
+        self, make_rig, tmp_path, *folders, driver="file-source-meter", meter_at=METER
+    ):
         meter = support.instrument(tmp_path, "m")
         self.rig = make_rig(
             instruments=[dataclasses.replace(meter, driver=driver)],
             roles=support.project(gate=("m:a", support.FULL)),
             waits=support.Waits("real"),
-            plugins_=plugins.find([support.PLUGINS / "file-source-meter", *folders]),
+            plugins_=plugins.find([meter_at, *folders]),
         ).open()
         self.rig.connected("m")
         self.ended, self.cond = [], threading.Condition()
@@ -229,6 +234,8 @@ def test_no_look_in_the_folders_once_requested(
 
     monkeypatch.setattr(plugins, "find", forbidden)
     assert b.rc.check(asked)[1:] == ({}, ())
+    kept = {"source": Pick("m:a", at_end="keep")}  # its driver is asked too
+    assert b.rc.check(dataclasses.replace(asked, roles=kept))[1:] == ({}, ())
     assert b.rc.form(asked).ok
     assert b.rc.confirm(asked).lines == ("first",)
     assert b.rc.plan(asked).error is None
@@ -244,14 +251,17 @@ def test_no_look_in_the_folders_once_requested(
 
 def test_confirm_and_plan_ask_the_pinned_copy(app, station, tmp_path):
     author = Author(tmp_path, app)
+    planned = ', plan=lambda form: {{"source": [{}]}}'
+    author.save({"exp.py": code(hooks=planned.format(1.0))})
     b = station(tmp_path / "mine")
     old = b.offer()
     assert b.rc.confirm(request(old)).lines == ("first",)
-    author.save({"exp.py": code(20, "second")})
+    author.save({"exp.py": code(20, "second", hooks=planned.format(2.0))})
     new = b.offer()
     for offer, line in ((new, "second"), (old, "first"), (new, "second")):
         assert b.rc.confirm(request(offer)).lines == (line,)
-        assert b.rc.plan(request(offer)).error is None
+        level = 1.0 if offer is old else 2.0
+        assert b.rc.plan(request(offer)).levels == {"source": (level,)}
         assert b.rc.form(request(offer)).ok
     # the queue asks about the old copy while a form asks about the new one
     with ThreadPoolExecutor(4) as pool:
@@ -371,13 +381,24 @@ def test_record_names_code_and_drivers(app, station, tmp_path):
     assert codes[0] != codes[1]
 
 
+def plain(tmp_path, copy) -> Path:
+    """The plugin of `copy` as one that is not copied: installed, or from Git."""
+    other = tmp_path / "plain" / "plug"
+    shutil.copytree(copy, other)
+    reading.environments.ensure("plug", other, offline=True)
+    return other
+
+
+def edited(folder, file, old, new):
+    text = (folder / file).read_text(encoding="utf-8")
+    assert old in text
+    (folder / file).write_text(text.replace(old, new), encoding="utf-8")
+
+
 def test_plugins_without_copies_unchanged(app, station, tmp_path):
     author = Author(tmp_path, app)
-    plain = plugins.at(copies.shown(author.home).copy.folder).folder
+    plain(tmp_path, copies.shown(author.home).copy.folder)
     copies.forget(author.home)
-    other = tmp_path / "plain" / "plug"
-    shutil.copytree(plain, other)
-    reading.environments.ensure("plug", other, offline=True)
     b = station(tmp_path / "plain")
     offer = b.offer()
     assert offer.copy is None
@@ -385,3 +406,112 @@ def test_plugins_without_copies_unchanged(app, station, tmp_path):
     assert "code" not in result["made_by"]
     (meter,) = result["source"]["bench"]["instruments"]
     assert "code" not in meter
+
+
+def test_record_names_an_updated_driver_that_is_not_copied(app, station, tmp_path):
+    Author(tmp_path, app)
+    skip = shutil.ignore_patterns(".venv", "__pycache__")
+    meter = Path(shutil.copytree(METER, tmp_path / "git" / "meter", ignore=skip))
+    for file in ("pyproject.toml", "uv.lock"):
+        edited(meter, file, "../../../../nanoapp-sdk", SDK.as_posix())
+    reading.environments.ensure("file-source-meter", meter, offline=True)
+    b = station(tmp_path / "mine", meter_at=meter)
+    # not connected, it is not in use: its plugin can be updated
+    b.rig.live.connections.disconnect("m")
+    b.rig.wait_until(lambda v: v.instruments[0].state == "not connected")
+    for file in ("pyproject.toml", "uv.lock"):
+        edited(meter, file, 'version = "0.1.0"', 'version = "0.2.0"')
+    edited(meter, DRIVER.name, 'f"File source meter', 'f"New source meter')
+    b.rig.live.connections.connect("m")
+    b.rig.connected("m")
+    (row,) = record(b.run(request(b.offer())))["source"]["bench"]["instruments"]
+    assert row["identity"].startswith("New source meter")
+    assert row["version"] == "0.2.0"
+
+
+def test_another_plugin_of_the_drivers_name_refused(app, station, tmp_path):
+    author = Author(tmp_path, app, driver=True)
+    b = station(tmp_path / "mine", tmp_path / "plain", driver="plug")
+    plain(tmp_path, b.offer().copy)
+    shutil.rmtree(author.home)
+    copies.forget(author.home)
+    offer = b.offer()
+    assert offer.copy is None
+    assert "plugin-reading" in [p.code for p in b.rc.check(request(offer))[2]]
+
+
+def test_driver_row_of_another_plugin_has_no_code(app, station, tmp_path):
+    Author(tmp_path, app)
+    b = station(tmp_path / "mine")
+    found = record(b.run(request(b.offer())))
+    (meter,) = found["source"]["bench"]["instruments"]
+    assert "code" in found["made_by"] and "code" not in meter
+
+
+def test_no_series_over_a_field_of_two_units(app, station, queued, tmp_path):
+    author = Author(tmp_path, app)
+    b = station(tmp_path / "mine")
+    queue = queued(b)
+    volts = queue.add(request(b.offer(), start=1)).id
+    author.save({"exp.py": code(20, "second", unit="mV")})
+    ids = [volts, queue.add(request(b.offer(), start=1)).id]
+    assert queue.shared_targets(ids[:1]) == ("start",)
+    assert queue.shared_targets(ids) == ()
+    with pytest.raises(RunRefused) as refused:
+        queue.repeat_series(ids, "start", "5")
+    assert refused.value.problems["start"].code == "series-invalid"
+    assert [e.id for e in queue.view().entries] == ids
+
+
+def test_a_call_whose_worker_another_copy_took(app, station, tmp_path, monkeypatch):
+    author = Author(tmp_path, app)
+    b = station(tmp_path / "mine")
+    old = b.offer()
+    author.save({"exp.py": code(20, "second")})
+    new, forms, taken = b.offer(), b.rc._forms, []
+    real = forms._worker
+
+    def worker(key, plugin, entry):
+        held = real(key, plugin, entry)
+        if plugin.folder == old.copy and not taken:  # before this call's turn
+            taken.append(b.rc.confirm(request(new)).lines)
+        return held
+
+    monkeypatch.setattr(forms, "_worker", worker)
+    result = b.rc.confirm(request(old))
+    assert (result.lines, result.error) == (("first",), None)
+    assert taken == [("second",)]
+
+
+def test_the_layout_kept_for_a_problem_is_of_its_copy(app, station, tmp_path):
+    author = Author(tmp_path, app)
+    drawn = ', layout=lambda form: Layout({{"{}": "V"}})'
+    author.save({"exp.py": code(hooks=drawn.format("old"))})
+    b = station(tmp_path / "mine")
+    old = b.offer()
+    assert "old" in str(b.rc.form(request(old)).layout)
+    author.save({"exp.py": code(20, "second", hooks=drawn.format("new"))})
+    wrong = b.rc.form(request(b.offer(), start="x"))
+    assert not wrong.ok and "old" not in str(wrong.layout)
+
+
+def test_a_newer_save_does_not_block_a_driver_plugin(app, station, tmp_path):
+    author = Author(tmp_path, app, driver=True)
+    b = station(tmp_path / "mine", driver="plug")
+    author.save({"exp.py": "def ("})
+    (found,) = plugins.find([tmp_path / "mine"])
+    assert found.newer is not None and found.newer not in b.offer().blockers
+
+
+def test_problems_name_the_authors_folder(app, tmp_path):
+    author = Author(tmp_path, app)
+    copy = copies.shown(author.home).copy.folder
+    plain(tmp_path, copy)
+    twin = plugins.find([tmp_path / "mine", tmp_path / "plain"])[1]
+    assert twin.problem.code == "duplicate"
+    assert twin.problem.facts["other"] == str(author.home)
+    text = (copy / "pyproject.toml").read_text(encoding="utf-8")
+    write(copy, {"pyproject.toml": text.partition("# >>> nanoapp")[0]})
+    (found,) = plugins.find([tmp_path / "mine"])
+    assert found.problem.code == "not-generated"
+    assert found.problem.facts["folder"] == str(author.home)

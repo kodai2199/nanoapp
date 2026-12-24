@@ -46,6 +46,7 @@ from nanoapp_core.numbers import span_words
 from nanoapp_core.record import now_iso
 from nanoapp_core.runsnapshot import RunSnapshot, snapshot
 from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
+from nanoapp_core.store import resolved
 from nanoapp_core.runstate import (
     RELEASE_STEPS,
     AbandonRequested,
@@ -724,7 +725,7 @@ class RunControl:
             steps=RELEASE_STEPS,
             # the drivers as the instruments run them, the experiment as it was asked
             found=[
-                *(p for p in self._live.connections.plugins if p.name != plugin.name),
+                *(p for p in self._opened() if p.name != plugin.name),
                 plugin,
             ],
         )
@@ -1683,7 +1684,7 @@ class RunControl:
         instrument = channel.partition(":")[0]
         try:
             driver = next(i.driver for i in view.instruments if i.name == instrument)
-            entry = plugins.resolve(self._live.connections.plugins, driver, "driver")
+            entry = plugins.resolve(self._opened(), driver, "driver")
             decl = entry.spec.kind_named(role.kind)
         except StopIteration, plugins.PluginNotFound:
             return ("zero", "keep")  # the start's own check says what is wrong
@@ -1729,11 +1730,17 @@ class RunControl:
     def _find(self, ref: str, copy: Path | None = None):
         return plugins.find_experiment(self._folders, ref, copy)
 
+    def _opened(self) -> list[plugins.Plugin]:
+        """The plugins the instruments connect from: a copy as it was opened; one that is
+        not copied is its folder, which an update may have changed since."""
+        return [
+            p if p.code or p.problem is not None else plugins.at(p.folder)
+            for p in self._live.connections.plugins
+        ]
+
     def _other_driver(self, plugin) -> bool:
-        """Whether a copy of a plugin with a driver is not the one the instruments were
-        opened with: it would be described by one copy and run from another."""
-        if not plugin.code:
-            return False
+        """Whether a plugin with a driver is not the one the instruments were opened with:
+        it would be described by one and run from the other."""
         opened = next(
             (
                 p
@@ -1748,7 +1755,9 @@ class RunControl:
             if each is not None
             for entry in each.entries
         )
-        return drives and (opened is None or opened.folder != plugin.folder)
+        if opened is None:  # one that is not copied can come after the opening
+            return drives and bool(plugin.code)
+        return drives and resolved(opened.folder) != resolved(plugin.folder)
 
     def _check(self, request: Request, running: str | None):
         """`check`'s answer, then the `(plugin, entry)` it was made about."""

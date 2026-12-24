@@ -123,6 +123,7 @@ class FakeLive:
         self.channels.channel_key = lambda text: text
         self.channels.scope_of = lambda scope: {}
         self.channels.release_scope = lambda scope: None
+        self.connections.plugins = []  # as they were opened: none
 
     def open(self) -> None:
         self.threads["open"] = threading.current_thread().name

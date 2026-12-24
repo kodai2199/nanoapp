@@ -657,7 +657,7 @@ def _look(kind, link, zero=False):
         with contextlib.suppress(kinds.LimitError):
             link.state[name] = level = kinds.usable_level(value)
             return level
-    if down and held == kind.zero:
+    if down and (held == kind.zero or isinstance(held, tuple)):
         _bring_down(kind, link)  # it was there once: no proof that it is there now
     elif held is not None and not isinstance(held, tuple):
         return held
@@ -670,11 +670,6 @@ def _bring_down(kind, link):
     """To zero from the level held, on an instrument that does not answer but may obey. The
     caller says that it did not answer."""
     with contextlib.suppress(Exception):
-        name = kind.setting[0]
-        if link.state.get(name) is None and link.has("_last_level"):
-            level = link.send("_last_level")  # asked in a run before this one
-            if level is not None:
-                link.state[name] = level
         kind._to_zero(link)
 
 

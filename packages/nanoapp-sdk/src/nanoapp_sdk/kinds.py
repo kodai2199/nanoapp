@@ -248,10 +248,16 @@ class Kind:
         cls._first_touch(link)
         value = link.send(method, *args)
         if cls._walks() and method == cls.level and value == cls.zero:
-            name = cls.setting[0]  # switched off meanwhile: the next walk starts here
-            if link.state.get(name) is not None:
+            name = cls.setting[0]
+            # a reading of 0 may be a shorted device: only the driver knows it is the level
+            if link.state.get(name) is not None and cls._remembered(link) == cls.zero:
                 link.state[name] = float(cls.zero)
         return value
+
+    @staticmethod
+    def _remembered(link):
+        """The level the driver remembers across runs, or None: most remember none."""
+        return link.send("_last_level") if link.has("_last_level") else None
 
     @classmethod
     def make_safe(cls, link):
@@ -313,8 +319,13 @@ class Kind:
             except Exception as error:
                 failed = failed or error
                 if start is None:  # not read, and no level to go by
-                    at_once = True
-                    break
+                    name, last = cls.setting[0], None
+                    if link.state.get(name) is None:
+                        last = cls._remembered(link)  # asked in a run before this one
+                    if last is None or last == cls.zero:
+                        at_once = True
+                        break
+                    link.state[name] = last
             if delay > 0:
                 link.sleep(delay)
         if at_once:

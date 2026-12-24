@@ -7,6 +7,8 @@ voltmeter or an ammeter, and switched off only by ``end_meter``, and only if the
 it on. A subclass supplies the command language (its ``_`` methods).
 """
 
+import contextlib
+
 from nanoapp_sdk import LimitError, OutputOff, Switch, kinds
 
 from keithley import link
@@ -204,8 +206,10 @@ class Keithley(kinds.SourceMeter, DCMeter):
             self._level[channel] = 0.0  # a walk starts from here
             return 0.0  # at the terminals, whatever level is programmed
         volts = self._read(channel)[0]
-        if volts == 0.0:
-            self._level[channel] = 0.0  # already there: no walk will say so
+        # already there: no walk will say so. A shorted device reads 0 V at any level
+        if volts == 0.0 and self._level.get(channel):
+            with contextlib.suppress(Exception):
+                self._level[channel] = self._programmed(channel)
         return volts
 
     def measure_current(self, channel):
@@ -342,7 +346,8 @@ class Keithley(kinds.SourceMeter, DCMeter):
         return False
 
     def _last_level(self, channel):
-        """The last level asked of the source, for the SDK's walk down with no answer."""
+        """The last level asked of the source; 0 once walked back, or read off. The SDK
+        walks down from it when a run that set nothing gets no answer."""
         return self._level.get(channel)
 
     def _before_walk(self, channel, walk, zero):

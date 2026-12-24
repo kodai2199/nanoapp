@@ -667,6 +667,104 @@ def test_a_reading_between_a_failed_zero_and_safe_switches_nothing_on(
     assert "on" not in tokens(fake.writes[before:])
 
 
+def levels(fake, channel):
+    """The voltage at the output after each write from now on."""
+    seen, real = [fake.level[channel]], fake.write
+
+    def write(command):
+        real(command)
+        seen.append(fake.level[channel])
+
+    fake.write = write
+    return seen
+
+
+def largest_move(seen):
+    return max((abs(a - b) for a, b in zip(seen, seen[1:])), default=0.0)
+
+
+@pytest.mark.parametrize("model", MODELS)
+@pytest.mark.parametrize("kind", ["DCMeter", "SourceMeter"])
+@pytest.mark.parametrize("stop", [False, True])
+@pytest.mark.parametrize("lost", ["", "leveli SOUR:CURR:LEV", "source.func SOUR:FUNC"])
+def test_a_users_current_source_is_left_alone(connect, model, kind, stop, lost):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 8.0, kind, **STEPS)
+    fake.ilevel[channel] = 1e-3
+    fake.preset(channel, on=True, func="CURR", level=8.0)
+    real, before = fake.query, len(fake.writes)
+
+    def lose_one(command):
+        if any(part in command for part in lost.split()):
+            fake.query = real
+            raise OSError("no reply")
+        return real(command)
+
+    fake.query = lose_one
+    assert press(meter, channel, kind=kind, stop=stop, **STEPS)[0]
+    assert fake.writes[before:] == [] and fake.output[channel]
+
+
+@pytest.mark.parametrize("model", MODELS)
+@pytest.mark.parametrize("dies", [False, True])
+def test_a_new_runs_end_walks_a_mute_instrument_down(connect, monkeypatch, model, dies):
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
+    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 0.01)
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 8.0, "SourceMeter", **STEPS)
+    limits = {
+        "current_limit": 1e-6,
+        **STEPS,
+    }  # changed: another run, which sets nothing
+    binding = {"name": "m", "channel": channel, "kind": "SourceMeter", "limits": limits}
+    worker = _DriverWorker("x:y", lambda: meter, io.BytesIO(), io.BytesIO())
+    worker._connected = True
+    worker._begin(RunBegin.from_json({"run": 2, "bindings": [binding]}))
+    mute(fake)
+    seen = levels(fake, channel)
+    worker._end_of_input() if dies else worker._safe(Safe.from_json({"run": 2}))
+    assert seen[-1] == 0.0 and largest_move(seen) <= 0.5
+
+
+@pytest.mark.parametrize("model", MODELS)
+@pytest.mark.parametrize("step", [0.5, 20.0])
+def test_a_set_after_a_mute_stop_is_sent_though_nothing_can_be_read(
+    connect, model, step
+):
+    meter, fake = connect(model)
+    channel, steps, answers = CHANNEL[model], {**STEPS, "max_step": step}, fake.query
+    press(meter, channel, 8.0, **steps)
+    mute(fake)
+    press(meter, channel, stop=True, **steps)
+
+    def states_only(command):
+        if "READ" in command or "measure" in command:
+            raise OSError("no reply")
+        return answers(command)
+
+    fake.query = states_only
+    seen = levels(fake, channel)
+    assert press(meter, channel, 5.0, **steps)[0] is None
+    assert seen[-1] == 5.0 and largest_move(seen) <= step
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_a_shorted_device_reads_zero_and_the_next_walk_starts_at_the_level(
+    connect, monkeypatch, model
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    press(meter, channel, 8.0, **STEPS)
+    monkeypatch.setattr(meter, "_read", lambda channel: (0.0, 1e-6))
+    message = {"run": 1, "name": "m", "args": []}
+    worker, seen = meter.live[0], levels(fake, channel)
+    worker._call(Call.from_json({**message, "method": "measure_voltage"}))
+    worker._call(Call.from_json({**message, "method": "set_voltage", "args": [8.5]}))
+    assert seen[-1] == 8.5 and min(seen) == 8.0
+
+
 class Faulty:
     """Fails some of the instrument's lines, and notes each move of a live voltage output."""
 
@@ -680,7 +778,8 @@ class Faulty:
         fake.query, fake.write = self.asked, self.sent
 
     def asked(self, command):
-        if self.fail("query"):
+        reads = "READ" in command or "measure" in command
+        if self.fail("reading" if reads else "query"):
             raise OSError("no reply")
         return self.query(command)
 
@@ -701,7 +800,7 @@ class Faulty:
 
 def one_action(random, meter, fake, link, channel):
     """A press, a run, a hand at the panel or the app's death; what must hold after each."""
-    faults = random.choice(("none", "none", "once", "mute"))
+    faults = random.choice(("none", "none", "once", "mute", "readings"))
     left = [random.randrange(25)]
 
     def once(kind):
@@ -711,7 +810,8 @@ def one_action(random, meter, fake, link, channel):
     link.fail = {
         "none": lambda kind: "",
         "once": once,
-        "mute": lambda kind: "before" if kind == "query" else "",
+        "mute": lambda kind: "before" if kind != "write" else "",
+        "readings": lambda kind: "before" if kind == "reading" else "",
     }[faults]
     link.moves.clear()
     link.raised = False
@@ -767,16 +867,19 @@ def one_action(random, meter, fake, link, channel):
         if failed is None and said is None:  # what the app then shows is true
             assert not flows, "a current source is up, and nothing is said"
             assert target == 0.0 or fake.output[channel]
-            assert link.at() == target
+            # a level changed by hand and no reading: the one the app set is believed
+            assert link.at() == target or (link.touched and faults == "readings")
         if target and current and faults == "none":
             assert "sourcing" in failed or "put back" in failed
         if target == 0.0 and faults == "mute":
             assert link.at() == 0.0, "it obeys, and was left up"
     if action != "set" and action != "run":
-        assert was or not fake.output[channel], "a way down switched it on"
+        # a 2400 switched off by hand is switched on by the reading of an app that dies
+        byhand = link.touched and action == "death"
+        assert was or byhand or not fake.output[channel], "a way down switched it on"
         assert link.touched or not link.raised, "a way down went up"
-    if faults != "mute" and not link.touched:
-        # one that never answers may be sent its zero directly, and one a hand has moved
+    if faults not in ("mute", "readings") and not link.touched:
+        # one that cannot be read may be sent its zero directly, and one a hand has moved
         # may be walked from what was asked last
         assert max(link.moves, default=0.0) <= 0.5 + 1e-9, "a jump"
     if faults == "none" and action in ("zero", "stop", "set"):  # it was read

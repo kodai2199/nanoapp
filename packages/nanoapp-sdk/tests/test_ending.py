@@ -445,6 +445,29 @@ def test_a_zero_that_cannot_be_read_is_sent_and_not_taken_for_done():
     assert sim.voltages["a"] == 0.0
 
 
+def test_a_stop_in_doubt_with_no_reading_goes_to_zero():
+    made, sim, _asked = meter()
+    call(made, "a", "set_voltage", 1.0)
+    real, sim.set_voltage = sim.set_voltage, fails
+    with pytest.raises(OSError):
+        call(made, "a", "set_voltage", 1.2)
+    sim.set_voltage, sim.measure_voltage = real, fails
+    with pytest.raises(OSError):
+        call(made, "a", "_look", True)
+    assert sim.voltages["a"] == 0.0
+
+
+def test_a_reading_of_zero_is_no_level():
+    made, sim, _asked = meter()
+    call(made, "a", "set_voltage", 1.0)
+    real, sent = sim.set_voltage, []
+    sim.measure_voltage = lambda channel: 0.0  # a shorted device
+    call(made, "a", "measure_voltage")
+    sim.set_voltage = lambda channel, volts: (sent.append(volts), real(channel, volts))
+    call(made, "a", "set_voltage", 1.2)
+    assert min(sent) > 1.0
+
+
 def test_a_look_asks_again_after_one_lost_reply():
     made, sim, _asked = meter()
     call(made, "a", "set_voltage", 1.0)

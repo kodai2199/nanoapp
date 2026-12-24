@@ -66,7 +66,7 @@ def test_a_fill_that_fails_puts_the_entry_back_in_its_place(
     queue_set.queue.edit(2)
     assert seen == [("edit", "unknown-experiment", {"experiment": FORM_REF})]
     until(
-        lambda: queue_set.fake.current.entries[1].request is request,
+        lambda: queue_set.fake.current.entries[1].request == request,
         what="the entry moved to its place",  # the core cannot insert: add, then move
     )
     assert len(queue_set.fake.current.entries) == 3

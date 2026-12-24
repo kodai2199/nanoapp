@@ -167,7 +167,9 @@ def test_use_values_gives_the_picks_of_the_record_in_the_forms_shape(rig) -> Non
     project.runs.useParameters(str(folder))
     until(lambda: new, what="the values")
     assert len(new) == 1
-    assert new[0][3] == {
+    roles = new[0][1]["picks"]
+    assert all(item.pop("units") == {} for items in roles.values() for item in items)
+    assert roles == {
         "lockin": [{"channel": "sr830:ref", "settings": {}, "atEnd": "keep"}],
         "sources": [
             {
@@ -188,22 +190,25 @@ def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
     open_lockin(run_set)
     run_set.runs.parametersWanted.emit(
         run_fake.LOCKIN,
-        {"frequency": 200},
-        "S1",
         {
-            "lockin": [{"channel": "sr830:ref", "settings": {}, "atEnd": "keep"}],
-            "sources": [
-                {
-                    "channel": "sr830:aux1",
-                    "settings": {
-                        "use": "inner",
-                        "start": 0.5,
-                        "stop": 2.0,
-                        "points": 21,
-                    },
-                    "atEnd": "keep",
-                }
-            ],
+            "values": {"frequency": 200.0},
+            "sample": "S1",
+            "picks": {
+                "lockin": [{"channel": "sr830:ref", "settings": {}, "atEnd": "keep"}],
+                "sources": [
+                    {
+                        "channel": "sr830:aux1",
+                        "settings": {
+                            "use": "inner",
+                            "start": 0.5,
+                            "stop": 2.0,
+                            "points": 21,
+                        },
+                        "atEnd": "keep",
+                    }
+                ],
+            },
+            "units": {"frequency": "Hz"},
         },
     )
     until(lambda: run_set.run.sample == "S1", what="the values")
@@ -224,13 +229,16 @@ def test_a_channel_the_instruments_no_longer_has_is_dropped_and_shown(
     open_lockin(run_set)
     run_set.runs.parametersWanted.emit(
         run_fake.LOCKIN,
-        {},
-        "S2",
         {
-            "sources": [
-                {"channel": "smu1:a", "settings": {}, "atEnd": "zero"},
-                {"channel": "gone:ch", "settings": {}, "atEnd": "zero"},
-            ]
+            "values": {},
+            "sample": "S2",
+            "picks": {
+                "sources": [
+                    {"channel": "smu1:a", "settings": {}, "atEnd": "zero"},
+                    {"channel": "gone:ch", "settings": {}, "atEnd": "zero"},
+                ]
+            },
+            "units": {"frequency": "Hz"},
         },
     )
     until(lambda: run_set.run.sample == "S2", what="the values")
@@ -241,3 +249,23 @@ def test_a_channel_the_instruments_no_longer_has_is_dropped_and_shown(
         "not-on-instruments",
         {"channels": ["gone:ch"]},
     )
+
+
+def test_settings_a_record_gives_no_unit_take_their_defaults_if_they_have_one(
+    run_set: RunSet,
+) -> None:
+    """A record without units: a setting with none is the same, one with a unit may not be."""
+    open_lockin(run_set)
+    pick = {
+        "channel": "sr830:aux1",
+        "settings": {"points": 21, "start": 0.5},
+        "atEnd": "keep",
+    }
+    run_set.runs.parametersWanted.emit(
+        run_fake.LOCKIN,
+        {"values": {}, "sample": "S1", "picks": {"sources": [pick]}, "units": {}},
+    )
+    until(lambda: run_set.run.sample == "S1", what="the values")
+    (shown,) = run_set.run.picks["sources"]
+    assert shown["channel"] == "sr830:aux1" and shown["settings"]["points"] == "21"
+    assert shown["settings"]["start"] != "0.5"

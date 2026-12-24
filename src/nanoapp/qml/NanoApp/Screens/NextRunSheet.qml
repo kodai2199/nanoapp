@@ -12,7 +12,7 @@ import NanoApp.Bridge
 //
 // The set-up is a component given to it: `setup`, by default the experiment page's own (`ExperimentSetup`: the same
 // headings, preview and fields). When a run goes, the form is its record: the sheet opens it as the page's copy for
-// the next run does, and puts the values back once it closes.
+// the next run does, and the bridge puts it back once the sheet closes.
 Popup {
     id: root
     objectName: "nextRunSheet"
@@ -30,8 +30,6 @@ Popup {
     readonly property alias titleLabel: title
     readonly property alias errorLine: errorLine
     readonly property FocusReturn focusReturn: FocusReturn { popup: root }
-    // The values of a form that was locked, as they were when the sheet opened it; none otherwise.
-    property var was: null
 
     parent: Overlay.overlay
     modal: true
@@ -43,17 +41,6 @@ Popup {
     width: root.parent ? (root.narrow ? root.parent.width : Math.min(Math.round(root.parent.width / 2), Theme.sheetMaxWidth)) : Theme.finderWidth
     height: root.parent ? root.parent.height : implicitHeight
 
-    // The copy for the next run is shut: what changed goes back to the run's own values.
-    function putBack(): void {
-        if (root.was === null)
-            return
-        for (const name of Object.keys(root.was)) {
-            if (String(Run.values[name]) !== String(root.was[name]))
-                Run.setValue(name, root.was[name])
-        }
-        Run.setNext(false)
-        root.was = null
-    }
     // Add what the form says to the runs queue.
     function add(): void {
         root.error = ""
@@ -63,15 +50,13 @@ Popup {
     onAboutToShow: {
         root.error = ""
         focusReturn.save()
-        if (Run.locked) {
-            root.was = Object.assign({}, Run.values)
+        if (Run.locked)
             Run.setNext(true)
-        }
     }
     onOpened: experimentBox.forceActiveFocus(Qt.TabFocusReason)
     onAboutToHide: focusReturn.closing()
     onClosed: {
-        root.putBack()
+        Run.setNext(false)
         focusReturn.restore(Qt.TabFocusReason)
     }
 

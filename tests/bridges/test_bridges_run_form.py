@@ -106,6 +106,7 @@ def test_it_starts_from_the_projects_last_values_and_sample(run_set: RunSet) -> 
         "2026-05-01T10:00:00+02:00",
         {"vds": 0.5, "n": 7},
         "old",
+        units={"vds": "V"},
     )
     record_run(
         folder / "b",
@@ -220,14 +221,19 @@ def test_use_values_opens_that_experiment_with_them(run_set: RunSet) -> None:
     form(run_set)
     run_set.base.shell.setSection("runs")
     run_set.runs.parametersWanted.emit(
-        REF, {"vds": 0.3, "n": 4, "junk": 1, "tag": None}, "S9", {}
+        REF,
+        {
+            "values": {"vds": 0.3, "n": 4, "junk": 1, "tag": None},
+            "sample": "S9",
+            "units": {"vds": "V"},
+        },
     )
     assert run_set.base.shell.section == "experiments"
     assert run_set.run.values["vds"] == "0.3" and run_set.run.values["n"] == "4"
     assert run_set.run.values["tag"] == "" and "junk" not in run_set.run.values
     assert run_set.run.sample == "S9"
     seen = collect_refusals(run_set.run.refusedProblem)
-    run_set.run.useParameters("nope:x", {}, "")
+    run_set.run.useParameters("nope:x", {"values": {}, "sample": ""})
     assert seen == [("useParameters", "unknown-experiment", {"experiment": "nope:x"})]
 
 

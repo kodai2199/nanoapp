@@ -80,6 +80,7 @@ class Offer:
     blockers: tuple[Problem, ...]
     problem: Problem | None = None
     copy: Path | None = None  # of an author's plugin: what a request for it carries
+    newer: Problem | None = None  # also in `blockers`: the newest save is not shown
     # column name -> the label people read, as written (a text or one per language); only those
     # that have one
     column_labels: Mapping[str, str | Mapping[str, str]] = field(default_factory=dict)
@@ -184,6 +185,7 @@ def offers(
                     plots=spec.plots,
                     in_name=spec.in_name,
                     blockers=(*newer, *blocked),
+                    newer=newer[0] if newer else None,
                     copy=plugin.folder if plugin.code else None,
                     column_labels={c.name: c.label for c in spec.columns if c.label},
                     kind_labels=labels,
@@ -426,6 +428,16 @@ def check_parameters(
     accepts `converted`.
     """
     return check_parameter_specs(entry.spec.parameters, values)
+
+
+def keep_typed(
+    old: Sequence[ParamSpec], new: Sequence[ParamSpec], values: Mapping
+) -> dict:
+    """The `values` that may stay when `old` becomes `new`: name, type and unit match. A number
+    is never converted: anything else takes the new default."""
+    was = {s.name: (s.type, s.unit or "") for s in old}
+    now = {s.name: (s.type, s.unit or "") for s in new}
+    return {n: v for n, v in values.items() if n in now and was.get(n) == now[n]}
 
 
 def check_parameter_specs(

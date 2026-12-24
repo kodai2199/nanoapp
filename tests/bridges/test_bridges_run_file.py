@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core.runcontrol import Request
+from nanoapp_core.runcontrol import Described, Request
 from tests.bridges_support import until
 from tests.run_support import collect_refusals, RunSet, open_project
 from tools.fakes.run import FORM_PARAMETERS, make_offer
@@ -206,7 +206,8 @@ def test_a_form_taken_back_keeps_its_file(run_set: RunSet, tmp_path: Path) -> No
     run_set.run.setValue("n", "7")
     run_set.run.defaults()  # clears everything, the file too
     assert run_set.run.files == {} and run_set.run.values["table"] is None
-    request = Request(REF, {"n": 4, "table": value})
+    then = Described("", run_set.experiments.offer(REF).parameters, ())
+    request = Request(REF, {"n": 4, "table": value}, described=then)
     assert run_set.run.fill_form(request) is None
     entry = run_set.run.files["table"]
     assert entry["name"] == "rows.csv" and entry["size"] == 4

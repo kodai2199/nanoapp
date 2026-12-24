@@ -362,6 +362,10 @@ short_it = "richiede almeno {count} misure"
 en = "The form check is closed."
 it = "Il controllo del modulo è chiuso."
 
+[entry-changed]
+en = "The plugin changed since this run was added: edit it or remove it"
+it = "Il plugin è cambiato da quando l’esecuzione è in coda: modificala o rimuovila"
+
 [held-failed]
 en = "Failed: {error}"
 it = "Fallita: {error}"
@@ -1655,3 +1659,7 @@ some = "{file}: il programma è terminato durante il caricamento (uscita {code})
 [sdk-new]
 en = "This plugin uses an SDK newer than this NanoApp. Update NanoApp."
 it = "Questo plugin usa un SDK più nuovo di questo NanoApp. Aggiornare NanoApp."
+
+[experiment-gone]
+en = "“{name}” is no longer in its plugin."
+it = "“{name}” non è più nel suo plugin."

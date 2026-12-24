@@ -6,7 +6,10 @@ the series it answers are set per test."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
+
+import pytest
 
 from PySide6.QtCore import QObject, QPointF, Qt
 from PySide6.QtTest import QTest
@@ -17,6 +20,8 @@ from tests.bridges_support import until
 from tests.harness.experiments import Make
 from tests.harness.page import PageScreen, open_run, queue_card, reveal
 from tests.screens.test_experiment_page_queue import (
+    open_series,
+    form_page,
     core_says,
     draw,
     focus_row,
@@ -333,3 +338,46 @@ def test_removing_from_the_heading_removes_the_series(
     page.screen.shown.key(Qt.Key.Key_Return)
     until(lambda: queue_calls(page, "remove_series"), what="remove asked")
     assert queue_calls(page, "remove_series") == [("remove_series", "s1")]
+
+
+@pytest.mark.parametrize(
+    "change, kept",
+    [({"unit": "kV"}, ""), ({"type": "int"}, ""), ({"label": "Drain"}, "100, 200")],
+)
+def test_values_typed_for_a_series_stay_only_under_their_unit_and_type(
+    experiments_screen: Make, change: dict[str, str], kept: str
+) -> None:
+    page = form_page(experiments_screen)
+    screen = page.screen
+    run = screen.shown.bridges.run
+    ref = run.experiment["ref"]
+    series_says(page, ((100.0, 200.0), None))
+    open_series(page)
+    name = page.handle("dialogs.seriesDialog").property("parameter")
+    field = page.handle("dialogs.seriesDialog.valuesField")
+    offers = screen.seams.scene.offers
+    offer = next(o for o in offers if o.ref == ref)
+    unit = next(s for s in offer.parameters if s.name == name).unit
+    assert field.property("label") == f"Values ({unit})"
+    type_series(page, "100, 200")
+
+    free = {"min": None, "max": None, "step": None, "slider": None}
+    specs = tuple(
+        replace(s, **change, **free) if s.name == name else s for s in offer.parameters
+    )
+    screen.offer_now(
+        tuple(replace(o, parameters=specs) if o.ref == ref else o for o in offers)
+    )
+    screen.shown.bridges.experiments.reload()
+    until(
+        lambda: any(
+            p["name"] == name
+            and all(p[k] == v for k, v in change.items() if k != "type")
+            and (change.get("type") != "int" or p["kind"] == "integer")
+            for p in run.experiment["parameters"]
+        ),
+        what="the new description",
+    )
+    screen.shown.settle()
+    assert str(field.property("text")) == kept
+    assert field.property("label") == f"Values ({change.get('unit', unit)})"

@@ -321,6 +321,11 @@ class Experiments(Bridge):
         )
         return [str(folder) for folder in folders]
 
+    @property
+    def listed(self) -> bool:
+        """A list of the offers was read and none is loading."""
+        return self._listed and not self.loading
+
     def offer(self, ref: str) -> Offer | None:
         """The core's offer for `ref` as last read (Python side, for the Run bridge)."""
         return self._found.get(ref)

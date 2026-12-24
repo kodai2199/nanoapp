@@ -48,6 +48,7 @@ from nanoapp.bridges.run.fields import (
     _field,
     _Form,
     notes_of,
+    spec_of,
 )
 from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
@@ -144,6 +145,7 @@ class Run(Bridge):
     plan = state("QVariantMap", {})
     drawings = state("QVariantMap", {})
     nextOpen = state(bool, False)
+    nextWas = state("QVariantMap", {})  # the values when that copy opened
     log = Property(QObject, lambda s: s._log.model, constant=True)
 
     def __init__(
@@ -194,8 +196,10 @@ class Run(Bridge):
             used_roles=self._used_roles,
             instruments_roles=lambda: self._instruments_roles(),
             spec=self._spec,
+            open_control=lambda: self._hub.control is not None,
             not_locked=self._not_locked,
             locked_for=self._locked_for,
+            running=lambda ref: self.locked and self._is_run_of(ref),
             record_notes=self._record_notes,
             problems=lambda: self.problems,
             own_blocker=lambda: self.ownBlocker,
@@ -325,10 +329,10 @@ class Run(Bridge):
             self.gate
         )  # every way out of a project asks here first, then the instruments
         experiments.on_open = self._edit.open
-        experiments.on_listed = self._edit.resolve_wanted
+        experiments.on_listed = self._edit.offers_changed
         experiments.offersChanged.connect(self._edit.offers_changed)
-        experiments.loadingChanged.connect(self._edit.resolve_wanted)
-        runs.parametersWanted.connect(self.useParametersWithRoles)
+        experiments.loadingChanged.connect(self._edit.offers_changed)
+        runs.parametersWanted.connect(self.useParameters)
         self._hub.subscribe(self._watch.control_moved)
         self._hub.on_changing = self._leave.refresh
         closing = getattr(instruments, "closingChanged", None)
@@ -398,6 +402,8 @@ class Run(Bridge):
         there is a control. Computed from the views, so a queue start or a leave clears it too."""
         can = (
             self._check.form_ok
+            and self._offer is not None
+            and self._offer.newer is None
             and not (
                 self.view["busy"] or self.locked or self.confirming or self._start.going
             )
@@ -446,7 +452,7 @@ class Run(Bridge):
         return self._connections.rows() if self._connections is not None else []
 
     def _spec(self, offer: Offer | None) -> ExperimentSpec | None:
-        return self._experiments.spec(offer.ref) if offer is not None else None
+        return spec_of(self._experiments, offer) if offer is not None else None
 
     @Slot(int, result="QVariantMap")
     def formLayout(self, width: int) -> dict[str, Any]:
@@ -548,7 +554,11 @@ class Run(Bridge):
     def setNext(self, on: bool) -> None:
         """While a run goes, open its form for the next run (`on`) or shut it again: edits then
         reach the form, never the run, which went with the request it started from."""
+        if on:
+            self._edit.open_copy(self.runRef)
         self.assign(nextOpen=bool(on))
+        if not on:
+            self._edit.close_copy()
         if on and self.owed():  # an answer dropped while the form was locked
             self._check.schedule()
 
@@ -588,19 +598,13 @@ class Run(Bridge):
         """Put the declared defaults in the fields."""
         self._edit.defaults()
 
-    @action("useParameters", str, "QVariantMap", str)
-    def useParameters(self, ref: str, values: Mapping, sample: str) -> None:
-        """Open the experiment `ref` with these parameters and sample (what a past run used)."""
-        self._edit.use_parameters(ref, values, sample, None)
-
-    @action("useParameters", str, "QVariantMap", str, "QVariantMap")
-    def useParametersWithRoles(
-        self, ref: str, values: Mapping, sample: str, roles: Mapping | None
-    ) -> None:
-        """`useParameters`, and the picks of the run too: role -> [{channel, settings, atEnd}]
-        (the form's `picks` shape). A channel the instruments no longer has is dropped and the form
-        says `not-on-instruments`. None or empty leaves the picks as they are."""
-        self._edit.use_parameters(ref, values, sample, roles)
+    @action("useParameters", str, "QVariantMap")
+    def useParameters(self, ref: str, record: Mapping) -> None:
+        """Open the experiment `ref` with what the record of a past run says: `{values, units,
+        sample, picks}`, each role's picks a list of `{channel, settings, units, atEnd}`. A field it has
+        no value for, or one in another unit, takes its default. A channel the instruments no
+        longer has is dropped and the form says `not-on-instruments`."""
+        self._edit.use_parameters(ref, record)
 
     def relabel(self) -> None:
         """The app's language changed: the shown experiment again, its texts in it."""
@@ -656,6 +660,12 @@ class Run(Bridge):
     def present_request(self) -> Request | None:
         """The form as a request (what the queue adds), or None with no experiment open."""
         return self._edit.request()
+
+    @property
+    def newer(self) -> Problem | None:
+        """Why the form on show is not its plugin's newest (`Offer.newer`)."""
+        offer = self._edit.offer
+        return offer.newer if offer is not None else None
 
     def fill_form(self, request: Request) -> Problem | None:
         """Give the form a request taken back from the queue and show its experiment.
@@ -814,8 +824,8 @@ class Run(Bridge):
         for signal in (feed.changed, feed.points, feed.lines, feed.layout, feed.queue):
             cut(signal)
         cut(self._experiments.offersChanged, self._edit.offers_changed)
-        cut(self._experiments.loadingChanged, self._edit.resolve_wanted)
-        cut(self._runs.parametersWanted, self.useParametersWithRoles)
+        cut(self._experiments.loadingChanged, self._edit.offers_changed)
+        cut(self._runs.parametersWanted, self.useParameters)
         if self._connections is not None:
             cut(self._connections.rolesChanged, self._check.instruments_moved)
             cut(self.experimentChanged, self._follow_experiment)

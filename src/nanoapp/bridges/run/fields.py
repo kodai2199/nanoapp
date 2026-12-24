@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from functools import lru_cache
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -14,7 +16,13 @@ from nanoapp_core.experiments import (
     check_parameter_specs,
 )
 from nanoapp_core.formcheck import Pick
-from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
+from nanoapp_core.plugins import (
+    ExperimentSpec,
+    ParamSpec,
+    RoleSpec,
+    When,
+    find_experiment,
+)
 from nanoapp_core.problems import Problem
 
 from nanoapp_core.plotmodel import say
@@ -130,6 +138,21 @@ def _decls(offer: Offer, spec: ExperimentSpec | None) -> tuple[RoleSpec, ...]:
     if spec is not None:
         return spec.roles
     return tuple(RoleSpec(name, kind, ()) for name, kind in offer.roles)
+
+
+@lru_cache(maxsize=32)  # a copy never changes; rows are built on the window's thread
+def copy_spec(copy: Path, ref: str) -> ExperimentSpec | None:
+    """The experiment `ref` as the copy in `copy` declares it, or None."""
+    found = find_experiment((), ref, copy)
+    return found[1].spec if found else None
+
+
+def spec_of(experiments: Any, offer: Offer) -> ExperimentSpec | None:
+    """The manifest spec that goes with `offer`: its copy's, so the roles and settings shown
+    are the ones its request runs; a plugin that is not copied has the one read beside it."""
+    if offer.copy is not None:
+        return copy_spec(offer.copy, offer.ref)
+    return experiments.spec(offer.ref)
 
 
 def _base(name: str) -> str:
@@ -313,6 +336,10 @@ class _Form:
     """What is typed for one experiment."""
 
     values: dict[str, object]
+    # the description the values were typed under
+    specs: tuple[ParamSpec, ...] = ()
+    decls: tuple[RoleSpec, ...] = ()
+    copy: Path | None = None
     name: str = ""
     sample: str = ""
     notes: str = ""
@@ -342,13 +369,13 @@ class _Form:
     check_notes: dict[str, Any] = field(default_factory=dict)
     file_notes: dict[str, dict[str, Any]] = field(default_factory=dict)
 
-    def forget_files(self) -> None:
-        self.answers.clear()
-        self.file_notes.clear()
-        self.keys.clear()
-        self.disk.clear()
-        self.changed.clear()
-        self.file_problems.clear()
+    def forget_files(self, *names: str) -> None:
+        """Drop what is held about the file fields `names`; with none, about all of them."""
+        held_by_name = (self.answers, self.file_notes, self.keys, self.disk)
+        for held in (*held_by_name, self.file_problems):
+            for name in names or tuple(held):
+                held.pop(name, None)
+        self.changed.difference_update(names or tuple(self.changed))
 
 
 @dataclass

@@ -124,7 +124,10 @@ class RunFiles:
         rest = {
             k: v.get("sha256") if _is_file(v) else v for k, v in form.values.items()
         }
-        return form.values[file].get("sha256", ""), f"{rest}{form.picks}"
+        # an answer is typed only with the description it was asked under
+        asked = [s for s in form.specs if s.from_file == file]
+        sha = form.values[file].get("sha256", "")
+        return sha, f"{rest}{form.picks}{form.copy}{asked}"
 
     def owed(self, form: _Form, offer: Offer) -> list[str]:
         """The files whose hook has not answered for what the form holds now."""
@@ -233,12 +236,7 @@ class RunFiles:
         if ref is not None:
             self.stale(ref, name)
         form.values[name] = None
-        for found in (form.answers, form.keys):
-            found.pop(name, None)
-        form.disk.pop(name, None)
-        form.file_notes.pop(name, None)
-        form.changed.discard(name)
-        form.file_problems.pop(name, None)
+        form.forget_files(name)
         self._clear_problem(form, name)
 
     def _clear_problem(self, form: _Form, name: str) -> None:

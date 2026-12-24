@@ -476,7 +476,7 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     assert wanted == []
     project.runs.useParameters(str(here))  # in this project: as always
     until(lambda: wanted, what="the values")
-    assert [item[0] for item in wanted] == [REF] and wanted[0][2] == "chip 1"
+    assert [item[0] for item in wanted] == [REF] and wanted[0][1]["sample"] == "chip 1"
     assert project.runs.useBlocked(str(there)) is True
     assert project.runs.useBlocked(str(here)) is False
     assert project.runs.useBlocked(str(there) + "-nope") is False
@@ -484,7 +484,7 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     assert project.runs.useBlocked(str(there)) is False
     project.runs.useParameters(str(there))
     until(lambda: len(wanted) == 2, what="the values")
-    assert [item[2] for item in wanted] == ["chip 1", "chip 7"]
+    assert [item[1]["sample"] for item in wanted] == ["chip 1", "chip 7"]
     assert len(refused) == 1
 
 
@@ -775,7 +775,7 @@ def test_the_newest_use_values_request_wins_over_an_older_slower_one(
     new = project.run("b", sample="NEW")
     settled(project)
     wanted: list[str] = []
-    project.runs.parametersWanted.connect(lambda *a: wanted.append(a[2]))
+    project.runs.parametersWanted.connect(lambda *a: wanted.append(a[1]["sample"]))
     gate = threading.Event()
     real = runs_module.is_run
 

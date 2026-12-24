@@ -179,7 +179,7 @@ def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits
     def read(*args: Any) -> tuple[list, str, dict, list]:
         _, newest, declared, recent = real(*args)
         offer = make_offer(
-            plugin="scenarios", entry="scenarios:scenarios:tagged", parameters=LABELS
+            plugin="scenarios", entry="scenarios:tagged", parameters=LABELS
         )
         return [offer], newest, declared, recent
 
@@ -481,7 +481,8 @@ def test_use_these_values_asks_for_the_values_of_the_run(runs_screen: Make) -> N
     screen.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     screen.shown.click(screen.visible("view.useButton"))
     screen.wait(lambda: wanted, "the values asked for")
-    experiment, values, sample, _picks = wanted[0]
+    experiment, record = wanted[0]
+    values, sample = record["values"], record["sample"]
     assert experiment == "scenarios:scenarios:tagged"
     assert dict(values) == {"vds": 0.1, "start": 0.0, "stop": 2.0}
     assert sample == "chip 4"

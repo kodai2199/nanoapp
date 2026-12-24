@@ -48,11 +48,12 @@ a link to each run it read. A run that has been read by analyses shows **Analyse
 ## Reuse the parameters {#reuse}
 
 **Use these parameters**{.ui}, on an open run or a selected row, switches to **Experiments**{.ui} and opens the run's
-experiment with the same values for its parameters and the same sample. File parameters are not restored (the form keeps its
-own file), and neither are the name and the notes. For each role whose channel the instruments still has, the channel is restored
-with its settings and its At end choice; a channel the instruments no longer has is dropped, and the form says so until another is chosen.
-Change what is needed and press **Start**{.ui} there. While a run goes in the form, the form cannot be changed and the button
-is refused.
+experiment with its parameters and the same sample. A value is taken only where the experiment still has a parameter or
+channel setting of that name, type and unit; otherwise the field shows its default, so a number is never read in
+another unit. File parameters are not restored (the form keeps its own file), and neither are the name and the notes.
+For each role whose channel the instruments still has, the channel is restored with its settings and its At end choice;
+a channel the instruments no longer has is dropped, and the form says so until another is chosen. Change what is needed
+and press **Start**{.ui} there. While a run goes in the form, the form cannot be changed and the button is refused.
 
 A run from another project (see [search](#search)) can be reused only if the open project has the experiment; otherwise the
 button is off and the run says **Not in this project**{.ui}.

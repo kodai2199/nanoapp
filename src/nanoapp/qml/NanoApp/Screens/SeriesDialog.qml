@@ -20,8 +20,13 @@ AppFormDialog {
     // the ones every one of them has (`Queue.sharedTargets`), and the dialog says how many runs that makes.
     property var ids: []
     readonly property bool repeating: root.ids.length > 0
-    readonly property var choices: root.repeating ? Queue.sharedTargets(root.ids).map(item => ({ value: item.target, text: item.label })) : root.numeric.map(item => ({ value: item.name, text: item.label }))
+    readonly property var choices: root.repeating ? Queue.sharedTargets(root.ids).map(item => ({ value: item.target, text: item.label, unit: item.unit })) : root.numeric.map(item => ({ value: item.name, text: item.label, unit: item.unit, kind: item.kind }))
     property string parameter: ""
+    readonly property var chosen: root.choices.find(item => item.value === root.parameter)
+    readonly property string unit: root.chosen?.unit ?? ""
+    // what the values typed are read as: a save that moves it, or drops the target, empties them
+    readonly property string meaning: root.chosen === undefined ? "" : root.chosen.kind + " " + root.unit
+    onMeaningChanged: valuesField.text = ""
     readonly property alias parameterBox: parameterBox
     readonly property alias valuesField: valuesField
     readonly property alias waitSwitch: waitSwitch
@@ -77,7 +82,7 @@ AppFormDialog {
     AppTextField {
         id: valuesField
         field.objectName: "seriesValuesInput"
-        label: qsTr("Values")
+        label: qsTr("Values") + (root.unit ? " (" + root.unit + ")" : "")
         placeholderText: qsTr("0.1, 0.2, 0.5 or 0.1:0.5:0.1")
         Layout.fillWidth: true
     }

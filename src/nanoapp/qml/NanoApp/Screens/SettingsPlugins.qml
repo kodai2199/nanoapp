@@ -53,8 +53,9 @@ ColumnLayout {
             return
         let row = null
         for (let i = 0; i < repeater.count; i++) {
-            if (repeater.itemAt(i)?.path === root.heldPath)
-                row = repeater.itemAt(i)
+            const each = repeater.itemAt(i) as AppPluginRow
+            if (each?.path === root.heldPath)
+                row = each
         }
         row = row ?? repeater.itemAt(Math.min(root.heldIndex, repeater.count - 1))
         const item = row ?? newButton
@@ -279,7 +280,7 @@ ColumnLayout {
             onItemRemoved: (index, item) => {
                 if (!root.holds(item))
                     return
-                root.heldPath = item.path
+                root.heldPath = (item as AppPluginRow).path
                 root.heldIndex = index
                 Qt.callLater(root.restorePlace)
             }
@@ -288,7 +289,7 @@ ColumnLayout {
                 id: row
 
                 required property var modelData
-                readonly property string path: modelData.path
+                path: modelData.path
                 readonly property var stateOf: SettingsWords.state(modelData, Plugins.prepareProgress[modelData.path])
 
                 objectName: "pluginRow"

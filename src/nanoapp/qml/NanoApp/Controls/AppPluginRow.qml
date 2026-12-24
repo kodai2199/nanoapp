@@ -8,6 +8,8 @@ import NanoApp.Theme
 AppRow {
     id: root
 
+    // What the caller knows the plugin by.
+    property string path
     property string title
     property string source
     // Why it is not ready, in danger colour under the source ("" none).

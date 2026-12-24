@@ -1261,8 +1261,8 @@
     <message numerus="yes">
         <source>%n channel(s) are kept on by a run. Refreshing brings them to zero.</source>
         <translation>
-            <numerusform>%n canale è tenuto acceso da una misura. Aggiornando va a zero.</numerusform>
-            <numerusform>%n canali sono tenuti accesi da una misura. Aggiornando vanno a zero.</numerusform>
+            <numerusform>%n&#xa0;canale è lasciato acceso da una misura. Aggiornando viene azzerato.</numerusform>
+            <numerusform>%n&#xa0;canali sono lasciati accesi da una misura. Aggiornando vengono azzerati.</numerusform>
         </translation>
     </message>
     <message>

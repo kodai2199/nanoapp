@@ -1260,9 +1260,9 @@
     </message>
     <message numerus="yes">
         <source>%n channel(s) are kept on by a run. Refreshing brings them to zero.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n channel is kept on by a run. Refreshing brings it to zero.</numerusform>
+            <numerusform>%n channels are kept on by a run. Refreshing brings them to zero.</numerusform>
         </translation>
     </message>
     <message>

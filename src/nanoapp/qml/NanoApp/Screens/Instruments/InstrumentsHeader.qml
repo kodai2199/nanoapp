@@ -72,6 +72,7 @@ AppContentHeader {
         text: qsTr("Refresh")
         variant: "quiet"
         small: true
+        Layout.minimumWidth: implicitWidth  // the state line wraps before this is cut
         enabled: !Instruments.opening && !Instruments.closing && !Instruments.zeroing && !Instruments.stuck && !root.inRun
         Layout.alignment: Qt.AlignTop
         KeyNavigation.backtab: root.lastLink ?? root.prevItem

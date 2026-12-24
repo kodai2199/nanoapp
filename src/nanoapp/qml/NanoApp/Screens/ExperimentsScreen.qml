@@ -203,7 +203,7 @@ FocusScope {
         objectName: "experimentsActions"
         inherit: root.windowActions
         actions: [
-            { id: "copy", key: "C", label: qsTr("copy"), enabled: root.showList && grid.activeFocus && root.copyOf(root.current) !== "", shown: root.showList && root.copyOf(root.current) !== "", run: () => grid.cardAt(grid.currentIndex).copyButton.clicked() }, // lint-ok: keys and ids, not shown: C, copy
+            { id: "copy", key: "C", label: qsTr("copy"), enabled: root.showList && grid.activeFocus && root.copyOf(root.current) !== "", shown: root.showList && root.copyOf(root.current) !== "", run: () => (grid.cardAt(grid.currentIndex) as AppExperimentCard).copyButton.clicked() }, // lint-ok: keys and ids, not shown: C, copy
             { id: "details", key: "D", label: qsTr("details"), enabled: root.showList && grid.activeFocus && !!root.current && Messages.has(root.current.problem), shown: root.showList && !!root.current && Messages.has(root.current.problem), run: () => root.toggleFault(root.current) } // lint-ok: keys and ids, not shown: D, details
         ]
         set: root.showList ? "list" : root.hasOffers ? "offers" : "none" // lint-ok: names, not shown
@@ -212,6 +212,7 @@ FocusScope {
                 { keys: [KeyLabels.enter], label: qsTr("open"), by: "the cards" }, // lint-ok: keys and ids, not shown: the cards
                 { ids: ["find-experiments"], label: qsTr("filter") },
                 { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }, // lint-ok: keys and ids, not shown: section-1, section-2, section-3
+                "copy", // lint-ok: an action id, not shown
                 "details", // lint-ok: an action id, not shown
                 { keys: KeyLabels.vertical, label: qsTr("move"), by: "the cards" } // lint-ok: keys and ids, not shown: the cards
             ],

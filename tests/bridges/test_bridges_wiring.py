@@ -5,20 +5,19 @@ real bridges and reader, pressed as the screens press them."""
 import subprocess
 import sys
 import threading
+import time
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from core_support.copies import fresh  # noqa: F401
 from core_support.envs import needs_uv
-from nanoapp_core import reading
+from nanoapp_core import copies, environments, reading
 
 from nanoapp.bridges.instruments import jobs
 from tests.bridges.test_bridges_authors import (  # noqa: F401
     App,
-    add_parameter,
     app,
     created,
     edit,
@@ -26,7 +25,8 @@ from tests.bridges.test_bridges_authors import (  # noqa: F401
     offline,
     ready,
 )
-from tests.bridges_support import collect, enter_project, until
+from tests.bridges_support import collect, until
+from tests.plugins_support import git
 
 pytestmark = [needs_uv, pytest.mark.usefixtures("fresh")]
 pytest_plugins = ("tests.bridges_support",)
@@ -63,26 +63,6 @@ def test_the_settings_row_reads_a_failed_one_again(app: App) -> None:
     assert item(app, "mine")["again"] is False and item(app, "mine")["author"]
 
 
-def test_forget_then_add_reads_anew(app: App, tmp_path: Path) -> None:
-    (tmp_path / "elsewhere").mkdir()
-    far = created("iv-curve", "Far", tmp_path / "elsewhere")
-    app.start()
-    app.open_project()
-    page = app.made.plugins
-    page.addFolder(str(far))
-    before = names(app.offer("far", ready))
-    page.forget(str(far))
-    add_parameter(far)
-    page.addFolder(str(far))
-    assert app.offer("far", lambda o: ready(o) and names(o) != before)
-
-
-def git(repo: Path, *args: str) -> None:
-    who = ["-c", "user.name=t", "-c", "user.email=t@example.org"]
-    who += ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]
-    subprocess.run(["git", *who, *args], cwd=repo, check=True, capture_output=True)
-
-
 def test_an_update_makes_the_form_anew_whatever_it_declares(
     app: App, tmp_path: Path
 ) -> None:
@@ -108,6 +88,10 @@ def test_an_update_makes_the_form_anew_whatever_it_declares(
     declared = run.values[field]
     run.setValue(field, "0.25")
     until(lambda: run.values[field] != declared, what="typed")
+    hub, timer = app.made.instruments.hub, run._check.check_timer
+    until(
+        lambda: not timer.isActive() and hub.checking is None, what="the value checked"
+    )
     edit(repo / "iv_curve.py", "# The output goes back", "# The output returns")
     git(repo, "commit", "-qam", "two")
     git(repo, "tag", "v2")
@@ -167,6 +151,17 @@ def test_a_form_of_a_forgotten_plugin_closes(app: App, tmp_path: Path) -> None:
     assert not run.experiment
 
 
+def tell_wait_over(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
+    ended, real = threading.Event(), jobs._await_readings
+
+    def told(*args: Any) -> None:
+        real(*args)
+        ended.set()
+
+    monkeypatch.setattr(jobs, "_await_readings", told)
+    return ended
+
+
 def meter(app: App, tmp_path: Path) -> Path:
     """A driver plugin of the author's, and an instrument of this PC that uses it."""
     app.plugins.mkdir(parents=True, exist_ok=True)
@@ -185,17 +180,6 @@ def smu1(app: App) -> dict:
     )
 
 
-def enter(app: App) -> None:
-    made = app.made
-    rs = SimpleNamespace(
-        context=app.context,
-        shell=made.shell,
-        users=made.users,
-        projects=made.projects,
-    )
-    enter_project(rs, "g")
-
-
 def test_the_instruments_wait_for_a_driver_being_read(
     app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -203,7 +187,7 @@ def test_the_instruments_wait_for_a_driver_being_read(
     gate = hold_readings(monkeypatch)
     app.start()
     try:
-        enter(app)
+        app.enter()
         until(lambda: app.made.instruments.opening, what="opening")
         assert not app.made.instruments.active
     finally:
@@ -215,17 +199,10 @@ def test_leaving_the_project_ends_the_wait(
     app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     meter(app, tmp_path)
-    gate, ended = hold_readings(monkeypatch), threading.Event()
-    real = jobs._await_readings
-
-    def told(*args: Any) -> None:
-        real(*args)
-        ended.set()
-
-    monkeypatch.setattr(jobs, "_await_readings", told)
+    gate, ended = hold_readings(monkeypatch), tell_wait_over(monkeypatch)
     app.start()
     try:
-        enter(app)
+        app.enter()
         until(lambda: app.made.instruments.opening, what="opening")
         app.made.shell.leaveProject()
         assert ended.wait(10) and not app.made.instruments.opening
@@ -241,22 +218,90 @@ def test_a_folder_nobody_reads_does_not_hold_the_opening(app: App) -> None:
     app.open_project()
 
 
-@pytest.mark.parametrize("used, waits", [(False, False), (True, True)])
+def hold_locks(monkeypatch: pytest.MonkeyPatch, plugin: str) -> threading.Event:
+    """uv takes its time over the lock of `plugin`."""
+    gate, lock = threading.Event(), environments.lock
+
+    def slow(name: str, home: Path, **more: Any) -> None:
+        if name == plugin:
+            gate.wait(60)
+        lock(name, home, **more)
+
+    monkeypatch.setattr(environments, "lock", slow)
+    return gate
+
+
+@pytest.mark.parametrize("used", [False, True])
 def test_one_being_prepared_is_waited_for_only_when_used(
-    app: App, tmp_path: Path, used: bool, waits: bool
+    app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, used: bool
 ) -> None:
     home = meter(app, tmp_path)
-    app.start()  # from here on the folder is an author's
     if not used:
         (app.context.folders.settings / "instruments.toml").unlink()
-    seen: list[bool] = []
-    authors = SimpleNamespace(
-        homes=lambda: [home],
-        pending=lambda _: "preparing",
-        wait=lambda stop, until: seen.append(not until()),
-    )
-    jobs._await_readings(app.context, authors, threading.Event())
-    assert seen == [waits]
+    gate = hold_locks(monkeypatch, "meter")
+    app.start()
+    try:
+        app.enter()
+        app.state(home, "preparing")
+        if used:
+            until(lambda: app.made.instruments.opening, what="opening")
+            assert not app.made.instruments.active
+        else:
+            until(lambda: app.made.instruments.active, what="open without it")
+    finally:
+        gate.set()
+    until(lambda: app.made.instruments.active, what="the instruments")
+
+
+def test_a_driver_that_starts_changing_during_the_wait_is_not_connected(
+    app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    meter(app, tmp_path)
+    gate = hold_readings(monkeypatch)
+    app.start()
+    try:
+        app.enter()
+        until(lambda: app.made.instruments.opening, what="opening")
+        app.made.instruments.hub.set_changing("meter", True)
+    finally:
+        gate.set()
+    until(lambda: smu1(app), what="the instrument")
+    assert smu1(app)["reason"]["code"] == "plugin-changing"
+
+
+def test_quitting_ends_the_wait(app: App, tmp_path: Path, monkeypatch) -> None:
+    meter(app, tmp_path)
+    gate, ended = hold_readings(monkeypatch), tell_wait_over(monkeypatch)
+    app.start()
+    try:
+        app.enter()
+        until(lambda: app.made.instruments.opening, what="opening")
+        asked = time.monotonic()
+        app.made.instruments.shutdown()  # waits for the open's job
+        assert ended.wait(10) and time.monotonic() - asked < 20
+    finally:
+        gate.set()
+
+
+def test_a_plugin_forgotten_while_read_is_not_shown_again(
+    app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    far = created("iv-curve", "Far", tmp_path / "elsewhere")
+    gate = hold_readings(monkeypatch)
+    app.start()
+    page = app.made.plugins
+    try:
+        page.addFolder(str(far))
+        app.state(far, "reading", "preparing")
+        until(lambda: copies.shown(far), what="asked")
+        page.forget(str(far))
+    finally:
+        gate.set()
+    reader = app.made.authors.reader
+    for thread in list(reader._threads):
+        thread.join(30)
+    assert copies.shown(far) is None
 
 
 def test_a_driver_mistake_keeps_only_its_instrument_off(

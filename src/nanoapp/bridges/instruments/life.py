@@ -243,9 +243,13 @@ class Life:
         self._gen += 1
         gen = self._gen
         task = _Task("open", key, gen)
-        changing = set(self._hub.changing_names())  # read here, on the GUI thread
         work = open_work(
-            self._context, key, gen, self._ports.notify, changing, self._authors
+            self._context,
+            key,
+            gen,
+            self._ports.notify,
+            self._hub.changing_names,
+            self._authors,
         )
         self._ports.show(opening=True)
         self._start(task, work)

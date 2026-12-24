@@ -740,3 +740,45 @@ def test_cancel_at_the_zero_sheet_keeps_the_waiting_runs(leave: Leave) -> None:
     leave_and_cancel(leave)
     assert len(leave.fake.current.entries) == 3 and not leave.fake.current.on
     assert leave.fake.called("clear") == []
+
+
+def test_closing_the_window_while_zeroing_does_not_ask_for_the_runs_again(
+    leave: Leave,
+) -> None:
+    stuck_zero(leave)
+    leave.waiting()
+    _shell(leave).leaveProject()
+    leave.run.leaveConfirm()
+    instruments = leave.qs.rs.base.instruments
+    until(lambda: instruments.stuck, what="the zero stuck")
+    _close_event(leave)
+    assert leave.run.leaving == ""
+    until(lambda: instruments.stuck, what="the zero tried again")
+    instruments.leaveAnyway()
+    until(lambda: leave.window.closed, what="the window closed")
+
+
+def test_a_cancel_keeps_the_cores_own_queue_and_starts_nothing(
+    real_queue_set: QueueSet,
+) -> None:
+    control = ready(real_queue_set)
+    queue, run = real_queue_set.queue, real_queue_set.rs.run
+    base = real_queue_set.rs.base
+    control.show(busy=True, state="running", title=TITLE, started=1.0, run="r1")
+    until(lambda: run.view["busy"], what="the run going")
+    for count in (1, 2):
+        run.setName(f"waiting {count}")
+        queue.add()
+        until(lambda: queue.waiting == count, what="the entry")
+    queue.run()
+    real_queue_set.rs.live.live.zero_not_safe = (
+        NotSafe("gate", "smu1:a", Problem("lost"), 2.0),
+    )
+    base.shell.leaveProject()
+    run.leaveConfirm()
+    control.show(busy=False, state="done", title=TITLE, started=1.0)
+    until(lambda: base.instruments.stuck, what="the zero stuck")
+    base.instruments.cancelLeave()
+    until(lambda: not base.instruments.closing, what="the sheet cancelled")
+    settle()
+    assert queue.waiting == 2 and control.called("start") == []

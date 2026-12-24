@@ -139,7 +139,7 @@ all’origine del plugin:
 
 **Cerca aggiornamenti**{.ui} controlla, per ogni plugin da Git, se esiste un tag più recente. La pagina indica poi quanti plugin
 si possono aggiornare, oppure che **Ogni plugin da Git è aggiornato.** I plugin aggiornabili mostrano
-**aggiornamento: <versione>** e il pulsante **Aggiorna**{.ui}.
+**aggiornamento: <versione>** e il pulsante **Aggiorna**{.ui}. **Aggiorna**{.ui} non sovrascrive i file modificati o aggiunti nella cartella del plugin: indica quali sono e non cambia nulla.
 
 ## Quando una misura usa il plugin {#in-use}
 

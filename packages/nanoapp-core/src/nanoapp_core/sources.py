@@ -9,6 +9,7 @@ Git is run as a process with no shell, no prompt and a time limit.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -52,7 +53,7 @@ class SourceError(Exception):
     """A plugin source could not be added, updated or removed.
 
     ``code`` is one of "no-manifest", "bad-manifest", "exists", "not-found", "git-missing",
-    "git-failed", "in-use", "not-git", "not-folder", "added-folder", "trash-failed" or "shipped";
+    "git-failed", "in-use", "update-files", "not-git", "not-folder", "added-folder", "trash-failed" or "shipped";
     ``detail`` is a plain sentence.
     """
 
@@ -139,10 +140,12 @@ def add_git(
     git: str = "git",
     timeout: float = 120.0,
     taken: Collection[str] = (),
+    claim: Callable[[Path], None] = lambda folder: None,
 ) -> Source:
     """Clone ``url`` (at ``ref``: a tag or a branch; empty is the newest tag, else the head).
 
-    A plugin whose name is in `taken` is refused.
+    A plugin whose name is in `taken` is refused; `claim` hears the folder about to be made
+    and may raise to refuse it.
 
     The clone is made in ``<settings>/plugins/.incoming`` and moved to
     ``<settings>/plugins/<name>`` only when its manifest reads; on any failure nothing is left.
@@ -169,6 +172,7 @@ def add_git(
             raise SourceError("exists", f"{dest} already exists.")
         if name in taken:
             raise SourceError("plugin-name-taken", name)
+        claim(dest)
         try:
             os.rename(clone, dest)  # never into a folder that appeared since the check
         except OSError as error:
@@ -206,10 +210,10 @@ def update(
 ) -> Source:
     """Fetch a Git plugin and check out its newest tag (or its branch's head).
 
-    The record decides what is updated, not ``source``. The clone is the app's own: the checkouts
-    use ``--force``, so any edit made inside it is discarded. When anything fails the previous
-    commit is checked out again, also when the plugin's new name is in `taken`. The plugin's
-    environment is for the caller to prepare again.
+    The record decides what is updated, not ``source``. No file the user changed or put in the
+    clone is written over: the update is then refused ("update-files", naming them). When
+    anything fails after the checkout the previous commit is checked out again, also when the
+    plugin's new name is in `taken`. The plugin's environment is for the caller to prepare again.
     """
     source = _need_git(settings, source, shipped)
     folder = source.path
@@ -226,22 +230,16 @@ def update(
             timeout,
         )
         _refuse_in_use(folder, in_use)  # again: the fetch is slow
-        _check_out(git, folder, source.ref, timeout, remote=True)
+        _move_to(git, folder, _target(git, folder, source.ref, timeout, True), timeout)
         name = _plugin_in(folder).name
         if name != old and name in taken:
             raise SourceError("plugin-name-taken", name)
     except (SourceError, OSError) as error:
         if isinstance(error, SourceError) and error.code == "in-use":
-            raise  # nothing was checked out: a checkout would rewrite files in use
-        try:
-            _git(
-                git,
-                ["checkout", "--quiet", "--force", "--detach", before],
-                folder,
-                timeout,
-            )
-        except SourceError:
-            pass  # the first error is the one to tell
+            raise  # nothing was checked out
+        with contextlib.suppress(SourceError):  # the first error is the one to tell
+            if _git(git, ["rev-parse", "HEAD"], folder, timeout).strip() != before:
+                _move_to(git, folder, before, timeout)
         if isinstance(error, SourceError):
             raise
         raise SourceError(
@@ -576,26 +574,26 @@ def newest_tag(tags: list[str]) -> str:
     return best
 
 
-def _check_out(
-    git: str, folder: Path, ref: str, timeout: float, *, remote: bool = False
-) -> None:
-    """Check out ``ref`` (a tag or a branch), or the newest tag, or the default branch's head.
+_DETACH = ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach"]
 
-    ``remote`` after a fetch: a branch is then taken from ``origin``, as the local one is stale.
+
+def _check_out(git: str, folder: Path, ref: str, timeout: float) -> None:
+    """Put a fresh clone on ``ref``, or on the newest tag."""
+    if target := _target(git, folder, ref, timeout):
+        _git(git, [*_DETACH, "--force", target], folder, timeout)
+
+
+def _target(
+    git: str, folder: Path, ref: str, timeout: float, fetched: bool = False
+) -> str:
+    """The commit of ``ref`` (a tag or a branch), of the newest tag, or of the default branch's
+    head; "" when a fresh clone is on it already. A branch is taken from ``origin``: after a
+    fetch the local one is stale.
     """
-    quiet = [
-        "-c",
-        "advice.detachedHead=false",
-        "checkout",
-        "--quiet",
-        "--force",
-        "--detach",
-    ]
     if ref.startswith("-"):
         raise SourceError("git-failed", f"{ref!r} cannot be a tag or a branch name.")
     if ref:
-        tag = _has(git, folder, f"refs/tags/{ref}", timeout)
-        if tag:
+        if _has(git, folder, f"refs/tags/{ref}", timeout):
             target = f"refs/tags/{ref}"
         elif _has(git, folder, f"refs/remotes/origin/{ref}", timeout):
             target = f"refs/remotes/origin/{ref}"
@@ -605,11 +603,50 @@ def _check_out(
         newest = newest_tag(_git(git, ["tag", "--list"], folder, timeout).split())
         if newest:
             target = f"refs/tags/{newest}"
-        elif remote:
+        elif fetched:  # the default branch may have been renamed upstream
+            _git(git, ["remote", "set-head", "origin", "--auto"], folder, timeout)
             target = "refs/remotes/origin/HEAD"
         else:
-            return  # a fresh clone is on the default branch's head already
-    _git(git, [*quiet, f"{target}^{{commit}}"], folder, timeout)
+            return ""
+    return f"{target}^{{commit}}"
+
+
+def _move_to(git: str, folder: Path, target: str, timeout: float) -> None:
+    """Check out ``target`` in an installed clone, writing over nothing of the user's: Git
+    itself refuses that before it touches a file. A checkout that fails or is ended half way
+    is undone, unless the clone had edits, which a forced checkout would lose."""
+
+    def names(*args: str) -> set[str]:
+        command = ["diff", "--name-only", "--no-renames", "-z", *args]
+        return set(filter(None, _git(git, command, folder, timeout).split("\0")))
+
+    def there(name: str) -> bool:
+        return os.path.lexists(folder / name)
+
+    here = _git(git, ["rev-parse", "HEAD"], folder, timeout).strip()
+    edited = names("HEAD")
+    added = names("--diff-filter=A", "HEAD", target)
+    in_the_way = {n for n in edited & names("HEAD", target) | added if there(n)}
+    new = [n for n in added if not there(n)]
+    lock = folder / ".git" / "index.lock"
+    locked = os.path.lexists(lock)
+    try:
+        # ignored files too: Git writes over those unless told not to
+        _git(git, [*_DETACH, "--no-overwrite-ignore", target], folder, timeout)
+    except SourceError as error:
+        if not locked:  # left by the checkout just ended
+            with contextlib.suppress(OSError):
+                lock.unlink()
+        if not edited:
+            with contextlib.suppress(SourceError):
+                _git(git, [*_DETACH, "--force", here], folder, timeout)
+                for name in new:  # written before the end, and in no commit here
+                    with contextlib.suppress(OSError):
+                        (folder / name).unlink()
+        if in_the_way:
+            names_said = ", ".join(sorted(in_the_way))
+            raise SourceError("update-files", names_said) from error
+        raise
 
 
 def _has(git: str, folder: Path, name: str, timeout: float) -> bool:

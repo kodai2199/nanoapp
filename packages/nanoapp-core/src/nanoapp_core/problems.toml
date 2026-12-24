@@ -1554,6 +1554,10 @@ it = "Git non ci è riuscito: {detail}"
 en = "This plugin did not come from Git, so it has nothing to update."
 it = "Questo plugin non viene da Git, quindi non c’è nulla da aggiornare."
 
+[update-files]
+en = "Not updated: the update would write over files you changed or added in the plugin’s folder: {detail}. Move them elsewhere or undo your changes, then Update. Or remove the plugin and add it again."
+it = "Non aggiornato: l’aggiornamento sovrascriverebbe file modificati o aggiunti nella cartella del plugin: {detail}. Spostarli altrove o annullare le modifiche, poi Aggiorna. Oppure rimuovere il plugin e aggiungerlo di nuovo."
+
 [added-folder]
 en = "This plugin is in a folder you added, so it is not removed. Use Forget: the folder stays as it is."
 it = "Questo plugin è in una cartella aggiunta, quindi non si rimuove. Usare Dimentica: la cartella resta com’è."

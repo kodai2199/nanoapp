@@ -451,6 +451,108 @@ def test_update_goes_back_when_git_fails_halfway(
     assert head(added) == first
 
 
+def released(remote: Remote, files: dict[str, str]) -> None:
+    for name, text in files.items():
+        (remote.work / name).write_text(text, encoding="utf-8")
+    remote.release("v2.0")
+
+
+@needs_git
+@pytest.mark.parametrize("theirs", ["edited", "untracked", "ignored"])
+def test_update_writes_over_no_file_of_the_users(
+    settings: Path, remote: Remote, theirs: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As on Windows (CRLF in the clone), with the app's `.venv` there."""
+    for key, value in (("COUNT", "1"), ("KEY_0", "core.autocrlf"), ("VALUE_0", "true")):
+        monkeypatch.setenv(f"GIT_CONFIG_{key}", value)
+    if theirs == "edited":
+        released(remote, {"gain.txt": "1\n"})
+    added = sources.add_git(settings, remote.url)
+    (added.path / ".venv").mkdir()
+    (added.path / ".venv" / "made-by-the-app").write_text("x")
+    if theirs == "ignored":
+        (added.path / ".git" / "info" / "exclude").write_text("gain.txt\n")
+    mine = added.path / "gain.txt"
+    mine.write_text("measured here\n")
+    first = head(added)
+    (remote.work / "gain.txt").write_text("2\n")
+    remote.release("v3.0")
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, added)
+    assert (error.value.code, error.value.detail) == ("update-files", "gain.txt")
+    assert head(added) == first and mine.read_text() == "measured here\n"
+    mine.unlink()
+    sources.update(settings, added)
+    assert head(added) != first
+
+
+@needs_git
+def test_update_keeps_an_edit_it_does_not_touch_and_a_failed_fetch_keeps_all(
+    settings: Path, remote: Remote
+) -> None:
+    released(remote, {"gain.txt": "1\n"})
+    added = sources.add_git(settings, remote.url)
+    mine = added.path / "gain.txt"
+    mine.write_text("measured here\n")
+    (remote.work / "other.txt").write_text("new\n")
+    remote.release("v2.1")
+    sources.update(settings, added)
+    assert (added.path / "other.txt").exists()
+    assert mine.read_text() == "measured here\n"
+    rmtree(remote.bare)
+    with pytest.raises(SourceError):
+        sources.update(settings, added)
+    assert mine.read_text() == "measured here\n"
+
+
+@needs_git
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake git is a shell script")
+@pytest.mark.parametrize("edited", [False, True])
+def test_a_checkout_ended_half_way_is_undone(
+    settings: Path, remote: Remote, tmp_path: Path, edited: bool
+) -> None:
+    added = sources.add_git(settings, remote.url)
+    first = head(added)
+    released(remote, {"new.txt": "2\n"})
+    notes = added.path / "pulse_check.py"
+    if edited:
+        notes.write_text("mine\n")
+    stub = tmp_path / "git"
+    stub.write_text(
+        '#!/bin/sh\ncase "$*" in *"checkout "*v2.0*)\n'
+        "  echo 2 > new.txt; : > .git/index.lock; sleep 30;; esac\n"
+        'exec git "$@"\n'
+    )
+    stub.chmod(0o755)
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, added, git=str(stub), timeout=2.0)
+    assert error.value.code == "git-failed" and head(added) == first
+    assert not (added.path / ".git" / "index.lock").exists()
+    # with an edit in the clone nothing is forced: the files stay as they were left
+    assert (added.path / "new.txt").exists() == edited
+    if edited:
+        assert notes.read_text() == "mine\n"
+    else:
+        sources.update(settings, added)
+        assert head(added) != first
+
+
+@needs_git
+def test_update_follows_a_default_branch_renamed_upstream(
+    settings: Path, remote: Remote
+) -> None:
+    git(remote.bare, "tag", "-d", "v1.0")
+    added = sources.add_git(settings, remote.url)
+    git(remote.bare, "branch", "-m", "main", "trunk")
+    git(remote.work, "fetch", "-q", "origin")
+    (remote.work / "new.txt").write_text("2\n")
+    git(remote.work, "add", "-A")
+    git(remote.work, "commit", "-q", "-m", "two")
+    git(remote.work, "push", "-q", "origin", "main:trunk")
+    sources.update(settings, added)
+    assert (added.path / "new.txt").exists()
+
+
 @needs_git
 def test_update_is_refused_while_a_run_uses_the_plugin(
     settings: Path, remote: Remote

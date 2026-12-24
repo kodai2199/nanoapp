@@ -131,7 +131,7 @@ The three dots on a row (or right click, or the menu key) open its menu, which o
 ## Look for updates {#updates}
 
 **Look for updates**{.ui} asks every Git plugin whether a newer tag exists. The page says how many can be updated, or
-**Every plugin from Git is up to date.** A plugin with an update shows **update: <version>** and **Update**{.ui}.
+**Every plugin from Git is up to date.** A plugin with an update shows **update: <version>** and **Update**{.ui}. **Update**{.ui} writes over no file you changed or added in the plugin's folder: it says which, and changes nothing.
 
 ## While a run uses a plugin {#in-use}
 

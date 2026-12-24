@@ -5,6 +5,7 @@ import dataclasses
 import json
 import shutil
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -246,6 +247,10 @@ def test_confirm_and_plan_ask_the_pinned_copy(app, station, tmp_path):
         assert b.rc.confirm(request(offer)).lines == (line,)
         assert b.rc.plan(request(offer)).error is None
         assert b.rc.form(request(offer)).ok
+    # the queue asks about the old copy while a form asks about the new one
+    with ThreadPoolExecutor(4) as pool:
+        asked = pool.map(lambda o: b.rc.confirm(request(o)).lines, [old, new] * 4)
+        assert list(asked) == [("first",), ("second",)] * 4
 
 
 def test_queue_runs_while_the_newest_save_is_broken(app, station, tmp_path):

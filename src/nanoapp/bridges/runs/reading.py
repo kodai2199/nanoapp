@@ -196,11 +196,12 @@ def _picks_of(record: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
         owner, channel = row.get("instrument"), row.get("channel")
         if not owner:
             continue
-        settings = row.get("settings")
+        settings, units = row.get("settings"), row.get("units")
         found.setdefault(str(row["name"]).partition("[")[0], []).append(
             {
                 "channel": str(owner) if channel is None else f"{owner}:{channel}",
                 "settings": dict(settings) if isinstance(settings, Mapping) else {},
+                "units": dict(units) if isinstance(units, Mapping) else {},
                 "atEnd": str(row.get("at_end") or ""),
             }
         )

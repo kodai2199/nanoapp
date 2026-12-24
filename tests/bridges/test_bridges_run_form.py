@@ -222,17 +222,18 @@ def test_use_values_opens_that_experiment_with_them(run_set: RunSet) -> None:
     run_set.base.shell.setSection("runs")
     run_set.runs.parametersWanted.emit(
         REF,
-        {"vds": 0.3, "n": 4, "junk": 1, "tag": None},
-        "S9",
-        {},
-        {"units": {"vds": "V"}},
+        {
+            "values": {"vds": 0.3, "n": 4, "junk": 1, "tag": None},
+            "sample": "S9",
+            "units": {"vds": "V"},
+        },
     )
     assert run_set.base.shell.section == "experiments"
     assert run_set.run.values["vds"] == "0.3" and run_set.run.values["n"] == "4"
     assert run_set.run.values["tag"] == "" and "junk" not in run_set.run.values
     assert run_set.run.sample == "S9"
     seen = collect_refusals(run_set.run.refusedProblem)
-    run_set.run.useParameters("nope:x", {}, "")
+    run_set.run.useParameters("nope:x", {"values": {}, "sample": ""})
     assert seen == [("useParameters", "unknown-experiment", {"experiment": "nope:x"})]
 
 

@@ -1,6 +1,8 @@
 """Every door into a kept form: a value goes in only with the description it was written
 under (R13, R23)."""
 
+# ruff: noqa: F811  (the fixture imported from the keeps tests)
+
 from dataclasses import replace
 from pathlib import Path
 
@@ -19,6 +21,7 @@ from tests.bridges.test_bridges_form_keeps import (  # noqa: F401
     source,
 )
 from tests.bridges_support import until
+from tests.queue_support import QueueSet
 from tests.run_support import collect_refusals
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -64,7 +67,10 @@ def test_old_hook_value_never_lands_in_a_field_of_another_unit(
     gate = tmp_path / "gate"
     text = HOOKED.format(gate=str(gate), value=500.0, unit="mV")
     page.save(text)
-    until(lambda: any(p["name"] == "level" for p in page.run.experiment["parameters"]), what="form")
+    until(
+        lambda: any(p["name"] == "level" for p in page.run.experiment["parameters"]),
+        what="form",
+    )
     table = tmp_path / "t.csv"
     table.write_text("1\n")
     page.run.chooseFile("table", str(table))
@@ -77,8 +83,9 @@ def test_old_hook_value_never_lands_in_a_field_of_another_unit(
 
     until(lambda: page.run.values["level"] != "0", timeout=60, what="a hook answer")
     page.startable()
-    request = page.run.present_request()
-    assert page.run.values["level"] != "500", "500 (typed by the old hook as mV) now reads V"
+    assert page.run.values["level"] != "500", (
+        "500 (typed by the old hook as mV) now reads V"
+    )
 
 
 def test_dropped_channel_of_a_renamed_role_does_not_stick(page: Page) -> None:
@@ -86,7 +93,11 @@ def test_dropped_channel_of_a_renamed_role_does_not_stick(page: Page) -> None:
     gone = replace(asked, roles={"source": Pick("smu9:a", {}, None)})
     assert page.run.fill_form(gone) is None
     until(lambda: page.run.problems.get("source"), what="not on the instruments")
-    page.save(source().replace("source: kinds.SourceMeter, start", "meter: kinds.SourceMeter, start"))
+    page.save(
+        source().replace(
+            "source: kinds.SourceMeter, start", "meter: kinds.SourceMeter, start"
+        )
+    )
     until(lambda: page.run.experiment["roles"][0]["name"] == "meter", what="renamed")
     assert "source" not in page.run.picks
     page.run.addPick("meter", "smu1:a")
@@ -322,5 +333,127 @@ def test_the_page_of_a_going_run_is_kept_while_its_next_run_copy_is_open(
     page.rs.experiments.reload()
     until(lambda: page.rs.experiments.offer(REF) is None, timeout=60, what="gone")
     assert page.run.experiment, "the page of a going run keeps its Stop"
+    page.run.stop()
+    until(lambda: ran, timeout=60, what="the run's end")
+
+
+MV = GATE.format(default=100.0, unit="mV")
+V = GATE.format(default=0.1, unit="V")
+
+
+def setting(page: Page) -> object:
+    return page.run.present_request().roles["source"].settings["level"]
+
+
+@pytest.mark.parametrize("away", [False, True])
+def test_role_setting_unit_change(page: Page, away: bool) -> None:
+    page.save(MV)
+    until(lambda: page.run.experiment["roles"][0]["settings"], what="settings")
+    page.run.setPickSetting("source", 0, "level", "500")
+    page.run.setValue("start", "500")
+    if away:
+        page.open(OTHER)
+    page.save(V)
+    if away:
+        page.open()
+    assert float(setting(page)) == 0.1
+    assert page.run.values == {"start": "0.1"}
+
+
+def test_role_setting_edit_from_queue(page: Page, real_queue_set: QueueSet) -> None:
+    queue = real_queue_set.queue
+    page.save(MV)
+    until(lambda: page.run.experiment["roles"][0]["settings"], what="settings")
+    page.run.setPickSetting("source", 0, "level", "500")
+    page.run.setValue("start", "500")
+    page.startable()
+    queue.add()
+    until(lambda: queue.waiting == 1, what="waiting")
+    page.save(V)
+    queue.edit(queue.entries[0]["id"])
+    assert float(setting(page)) == 0.1
+    assert page.run.values == {"start": "0.1"}
+
+
+def test_queue_row_keeps_the_runs_words(page: Page, real_queue_set: QueueSet) -> None:
+    queue = real_queue_set.queue
+    page.save(source('start: float = Param(1.0, unit="V", label="Old start")'))
+    page.startable()
+    page.run.setValue("start", "5")
+    page.startable()
+    queue.add()
+    until(lambda: queue.waiting == 1, what="waiting")
+    page.run.setValue("start", "6")
+    page.startable()
+    queue.add()
+    until(lambda: queue.waiting == 2, what="waiting")
+    before = queue.entries[1]
+    page.save(source('begin: float = Param(1.0, unit="mV", label="New begin")'))
+    until(lambda: queue.entries[1]["edited"], what="edited")
+    after = queue.entries[1]
+    assert before["differs"] and before["differs"] == after["differs"]
+    assert [
+        t["unit"] for t in queue.sharedTargets([e["id"] for e in queue.entries])
+    ] == ["V"]
+
+
+def test_broken_save_add_series_and_the_waiting_run(
+    page: Page, real_queue_set: QueueSet
+) -> None:
+    queue = real_queue_set.queue
+    page.save(SLOW_PAIR)
+    page.startable()
+    queue.add()
+    until(lambda: queue.waiting == 1, what="waiting")
+    page.save(SLOW_PAIR + "(\n")
+    until(lambda: not page.run.canStart, what="off")
+    seen = collect_refusals(queue.refusedProblem)
+    queue.add()
+    queue.addSeries("start", "1,2", False, None)
+    assert [code for _, code, _ in seen] == ["plugin-mistake"] * 2, seen
+    assert queue.waiting == 1
+    ran = []
+    page.rs.base.instruments.hub.control.on_ended(ran.append)
+    queue.run()
+    until(lambda: ran, timeout=60, what="the waiting run")
+    assert ran[0].points == 1 and ran[0].error is None
+    page.save(SLOW_PAIR)
+    page.startable()
+    queue.add()
+    until(lambda: queue.waiting == 1, what="added again")
+
+
+SLOW_PAIR = """import thing
+from nanoapp_sdk import Param, experiment, kinds
+
+
+@experiment(name="Demo", columns={"x": "V"})
+def demo(run, source: kinds.SourceMeter, start: float = Param(1.0, unit="V")):
+    run.emit(x=start)
+
+
+@experiment(name="Other", columns={"x": "V"})
+def other(run, source: kinds.SourceMeter, gain: float = Param(1.0, unit="V")):
+    run.emit(x=gain)
+"""
+
+
+def test_the_copy_goes_back_whole_and_the_notes_of_the_run_stay(page: Page) -> None:
+    slow = BARE.replace("run.emit(x=1.0)", "run.emit(x=1.0)\n    run.sleep(30)")
+    page.save(slow)
+    page.run.setValue("start", "5")
+    page.startable()
+    ran = []
+    page.rs.base.instruments.hub.control.on_ended(ran.append)
+    page.run.start()
+    until(lambda: page.run.view["state"] == "running", timeout=60, what="running")
+    page.run.setNext(True)
+    page.run.setNext(True)  # the sheet over the page's copy keeps the first
+    assert page.run.nextWas == {"start": "5"}
+    page.run.setValue("start", "8")
+    page.run.setNotes("seen while it ran")
+    page.run.setNext(False)
+    assert page.run.values == {"start": "5"} and page.run.nextWas == {}
+    assert page.run.notes == "seen while it ran"
     page.run.stop()
     until(lambda: ran, timeout=60, what="the run's end")

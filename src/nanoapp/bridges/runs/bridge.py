@@ -17,7 +17,6 @@ from nanoapp_core import analyses as core_analyses
 from nanoapp_core.datafolder import RunSummary, is_run
 from nanoapp_core.export import EXPORT_KINDS, LIST_KINDS
 from nanoapp_core.problems import Problem
-from nanoapp_core.record import read_record
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp.bridges.base import Bridge, action, one_line, problem_of, said, state
@@ -80,7 +79,7 @@ class Runs(Bridge):
     # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
     # atEnd}] ({} for a record without any), and {units, code}: the unit of each value and the
     # code that ran
-    parametersWanted = Signal(str, "QVariantMap", str, "QVariantMap", "QVariantMap")
+    parametersWanted = Signal(str, "QVariantMap")
     # an analysis result's analysis (ref), the folders of the runs it read and its
     # parameters: the Analyse form asks for them
     analysisWanted = Signal(str, "QVariantList", "QVariantMap")
@@ -621,27 +620,24 @@ class Runs(Bridge):
         if path.parent != self._project_folder and not self._labels.offered(ref):
             self._tell("useParameters", Problem("not-here"))
             return
-        values = {
-            str(item["name"]): item.get("value")
+        rows = [
+            item
             for item in record.get("parameters") or ()
             if isinstance(item, Mapping) and "name" in item
+        ]
+        said_by_record = {
+            "values": {str(item["name"]): item.get("value") for item in rows},
+            "units": {str(item["name"]): item.get("unit") for item in rows},
+            "sample": str(record.get("sample") or ""),
+            "roles": _picks_of(record),
         }
-        sample = str(record.get("sample") or "")
-        made = {
-            "units": {
-                str(item["name"]): item.get("unit")
-                for item in record.get("parameters") or ()
-                if isinstance(item, Mapping) and "name" in item
-            },
-            "code": read_record(record).made_by.get("code") or "",
-        }
-        self.parametersWanted.emit(ref, values, sample, _picks_of(record), made)
+        self.parametersWanted.emit(ref, said_by_record)
 
     def _analysis_wanted(self, record: Mapping[str, Any], inputs: list[Path]) -> None:
         """`useParameters` of an analysis result: its analysis, the runs it read (each found
         now) and its parameters; `no-inputs` when one of them is gone or none was recorded."""
-        made = read_record(record).made_by
-        if not inputs or not (made.get("plugin") and made.get("entry")):
+        ref = _entry_ref(record)
+        if not inputs or ref is None:
             self._tell("useParameters", Problem("no-inputs"))
             return
         values = {
@@ -649,9 +645,7 @@ class Runs(Bridge):
             for item in record.get("parameters") or ()
             if isinstance(item, Mapping) and "name" in item
         }
-        self.analysisWanted.emit(
-            f"{made['plugin']}:{made['entry']}", [str(path) for path in inputs], values
-        )
+        self.analysisWanted.emit(ref, [str(path) for path in inputs], values)
 
     @Slot(str, result=bool)
     def useBlocked(self, folder: str) -> bool:

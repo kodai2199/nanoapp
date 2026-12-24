@@ -300,6 +300,7 @@ ColumnLayout {
 
     ExperimentNext {
         id: nextRun
+        was: Run.nextWas
         visible: root.going && Run.nextOpen
         parameters: root.parameters
         headings: root.experiment.headings ?? []
@@ -317,15 +318,10 @@ ColumnLayout {
         root.startReadyRequested()
     }
     function openNext() {
-        nextRun.was = Object.assign({}, Run.values)
         Run.setNext(true)
     }
-    // the copy is shut: what it changed goes back to what the run has
+    // the copy is shut: the bridge puts the run's form back
     function closeNext() {
-        for (const name of Object.keys(nextRun.was)) {
-            if (String(Run.values[name]) !== String(nextRun.was[name]))
-                Run.setValue(name, nextRun.was[name])
-        }
         Run.setNext(false)
     }
     function addNext() {

@@ -34,8 +34,6 @@ def _slots(run: Any) -> list[tuple[str, tuple[Any, ...]]]:
             continue
         name = bytes(method.name()).decode()
         args = tuple(_DEFAULTS[bytes(t).decode()] for t in method.parameterTypes())
-        if name == "useParameters" and len(args) == 4:
-            name = "useParametersWithRoles"
         found.append((name, args))
     return found
 
@@ -51,7 +49,7 @@ def _emit_connected(rs: RunSet) -> None:
     feed.queue.emit()
     rs.experiments.offersChanged.emit()
     rs.experiments.loadingChanged.emit()
-    rs.runs.parametersWanted.emit("a:b:c", {}, "", {}, {})
+    rs.runs.parametersWanted.emit("a:b:c", {"values": {}, "sample": ""})
     for name in (
         "closingChanged",
         "instrumentsChanged",

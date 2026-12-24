@@ -259,7 +259,7 @@ def test_a_waiting_use_values_is_dropped_by_a_load_that_lacks_it(
     run = run_set.run
     control = open_project(run_set)
     assert run_set.experiments.offers == []
-    run.useParametersWithRoles("plug:mod:exp", {}, "S9", None)
+    run.useParameters("plug:mod:exp", {"values": {}, "sample": "S9"})
     assert run._edit.wanted is not None  # nothing offered, no read under way
     reads = len(control.called("offers"))
     run_set.experiments.reload()

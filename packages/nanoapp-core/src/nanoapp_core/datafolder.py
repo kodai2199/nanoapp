@@ -210,9 +210,11 @@ def name_parts_of(record: Mapping) -> dict[str, object]:
     return {}
 
 
-def _entry(experiment: object) -> str:
-    ref = experiment.get("entry") if isinstance(experiment, dict) else None
-    return ref if isinstance(ref, str) else ""
+def _entry(made_by: object) -> str:
+    """The offer's ref of what a record says made it (`plugin:module:object`), or ""."""
+    made = made_by if isinstance(made_by, dict) else {}
+    plugin, entry = made.get("plugin"), made.get("entry")
+    return f"{plugin}:{entry}" if plugin and entry else ""
 
 
 def _seconds(started: str, ended: object) -> float | None:

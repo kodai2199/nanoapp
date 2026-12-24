@@ -35,7 +35,9 @@ def test_closing_the_next_run_copy_after_a_unit_change(
     changed = replace(
         offer,
         parameters=tuple(
-            replace(s, unit="mV", default=2.0, min=None, max=None, step=None, slider=None)
+            replace(
+                s, unit="mV", default=2.0, min=None, max=None, step=None, slider=None
+            )
             if s.name == name
             else s
             for s in offer.parameters
@@ -74,7 +76,9 @@ def test_sheet_closed_after_choosing_another_experiment(
         name="Other",
         plugin="other",
         parameters=(
-            replace(spec, unit="mV", default=2.0, min=None, max=None, step=None, slider=None),
+            replace(
+                spec, unit="mV", default=2.0, min=None, max=None, step=None, slider=None
+            ),
         ),
     )
     screen.offer_now((*offers, other))

@@ -4,6 +4,7 @@ it and how it becomes a request."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,6 @@ from typing import Any
 from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer
-from nanoapp_core import copies
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec
 from nanoapp_core.plotmodel import say
 from nanoapp_core.problems import LANGUAGES, Problem
@@ -61,6 +61,13 @@ def _recorded(
         ParamSpec(name, kind(value, wanted.get(name, "")), unit=units.get(name))
         for name, value in values.items()
     ]
+
+
+def _still_meant(
+    values: Mapping, units: Mapping, new: Sequence[ParamSpec]
+) -> dict[str, Any]:
+    """The values of a past run that still mean the same in the fields `new`."""
+    return keep_typed(_recorded(values, units, new), new, values)
 
 
 def _read_start(
@@ -132,11 +139,14 @@ class RunForm:
         self._drop_confirm = drop_confirm
         self.forms: dict[str, _Form] = {}
         self.offer: Offer | None = None
-        self.wanted: tuple[str, Mapping, str, Mapping | None] | None = None
+        self.wanted: tuple[str, Mapping] | None = None
         self.since_run = (
             False  # the form is as the last run left it: notes go to its record
         )
         self._reads: set[str] = set()  # launches a project move drops
+        # the run's form as it was when its copy for the next run opened (ref, form)
+        self._kept: tuple[str, _Form] | None = None
+        self._was: dict[str, Any] = {}  # its values as the page says "was"
         self.picks = RunPicks(
             form=lambda: self.form,
             offer=lambda: self.offer,
@@ -185,6 +195,7 @@ class RunForm:
         self.offer = None
         self.wanted = None
         self.since_run = False
+        self._kept = None
 
     def ran(self) -> None:
         """A run began, or ended: the form is as the last run left it."""
@@ -194,9 +205,39 @@ class RunForm:
         self.offer = None
         self.forms.clear()
         self.wanted = None
+        self._kept = None
         self.files.release()
         self.picks.release()
         drop_callbacks(self)
+
+    def open_copy(self, run_ref: str) -> None:
+        """The run's form is about to be edited for the next run: keep it whole."""
+        ref = run_ref if run_ref in self.forms else self.offer and self.offer.ref
+        form = self.forms.get(ref or "")
+        if self._kept is not None or form is None:
+            return
+        self._kept = ref, deepcopy(form)
+        self._was = self.shaped({"values": form.values})["values"]
+        self._set(nextWas=self._was)
+
+    def close_copy(self) -> None:
+        """The form goes back as it was, then follows the plugin like any form not on show:
+        no value is put back by name."""
+        if self._kept is None:
+            return
+        (ref, kept), self._kept = self._kept, None
+        self._set(nextWas={})
+        edited = self.forms.get(ref)
+        if edited is None:  # its experiment went meanwhile
+            return
+        kept.notes = edited.notes  # those are the going run's record's
+        self.files.stale(ref, *(s.name for s in edited.specs if _kind(s) == "file"))
+        self.forms[ref] = kept
+        offer = self._experiments.offer(ref)
+        if offer is not None:
+            self._follow(offer, kept)
+        if self.offer is not None and self.offer.ref == ref:
+            self.show()
 
     def shaped(self, changes: dict[str, Any]) -> dict[str, Any]:
         """`changes` as the bridge shows them: a file field shows what was read, and the file's
@@ -242,6 +283,9 @@ class RunForm:
         kept = keep_typed(form.specs, specs, form.values)
         gone = [s.name for s in form.specs if s.name not in kept]
         self.files.stale(offer.ref, *gone)
+        if gone and self._kept is not None and self._kept[0] == offer.ref:
+            self._was = {k: v for k, v in self._was.items() if k not in gone}
+            self._set(nextWas=self._was)
         for name in gone:
             for held in (form.keys, form.disk, form.file_problems):
                 held.pop(name, None)
@@ -435,27 +479,13 @@ class RunForm:
         )
         self._schedule()
 
-    def use_parameters(
-        self,
-        ref: str,
-        values: Mapping,
-        sample: str,
-        roles: Mapping | None = None,
-        made: Mapping | None = None,
-    ) -> None:
-        """`useParameters`, and the picks of that run too: role -> [{channel, settings, atEnd}]
-        (the form's `picks` shape). A channel the instruments no longer has is dropped and the form
-        says `not-on-instruments`. None or empty leaves the picks as they are."""
+    def use_parameters(self, ref: str, record: Mapping) -> None:
+        """Show the experiment `ref` with what the record of a past run says (see
+        `Run.useParameters`); wait for the offers when they are not read yet."""
         offer = self._experiments.offer(ref)
         if offer is None:
             if self._experiments.loading or not self._experiments.offers:
-                self.wanted = (
-                    ref,
-                    dict(values),
-                    sample,
-                    dict(roles) if roles else None,
-                    dict(made or {}),
-                )  # the offers are not read yet
+                self.wanted = (ref, dict(record))
             else:
                 self._refuse(
                     "useParameters",
@@ -463,42 +493,40 @@ class RunForm:
                 )
             return
         self.wanted = None
-        self.use(offer, values, sample, roles, made)
+        self.use(offer, record)
 
-    def use(
-        self,
-        offer: Offer,
-        values: Mapping,
-        sample: str,
-        roles: Mapping | None = None,
-        made: Mapping | None = None,
-    ) -> None:
-        """`made`: what the run's record says of its values, `{units, code}`."""
+    def use(self, offer: Offer, record: Mapping) -> None:
         self._not_locked(offer.ref)
         form = self.forms.get(offer.ref) or self._new(offer)
         self._follow(offer, form)
         form.read = True
         form.touched = True
-        made = made or {}
-        self._take(offer, form, values, made.get("units") or {})
-        form.sample = sample
-        # a record has no units for the roles' settings: only the same code vouches for them
-        code = copies.copy_of(offer.copy).code if offer.copy else ""
-        other = code != (made.get("code") or "")
-        if other:  # a field the record has not may be new since: its default
-            for spec in offer.parameters:
-                if spec.name not in values and _kind(spec) != "file":
-                    form.values[spec.name] = _typed(spec, spec.default)
-        if roles and other:
-            roles = {
-                name: [{**item, "settings": {}} for item in items]
-                for name, items in roles.items()
-            }
+        self._take(offer, form, record.get("values") or {}, record.get("units") or {})
+        form.sample = str(record.get("sample") or "")
         self.forms[offer.ref] = form
         self.offer = offer
-        if roles:  # the old run's picks, put back as a request's are
-            asked = _picks_asked(roles)
-            for decl in _decls(offer, self._spec(offer)):
+        if roles := record.get(
+            "roles"
+        ):  # the old run's picks, put back as a request's are
+            decls = _decls(offer, self._spec(offer))
+            settings = {d.name: d.settings for d in decls}
+            asked = _picks_asked(
+                {
+                    role: [
+                        {
+                            **item,
+                            "settings": _still_meant(
+                                item.get("settings") or {},
+                                item.get("units") or {},
+                                settings.get(role, ()),
+                            ),
+                        }
+                        for item in items
+                    ]
+                    for role, items in roles.items()
+                }
+            )
+            for decl in decls:
                 if (
                     decl.shape == "optional"
                 ):  # the old run left it out: so does this one
@@ -509,21 +537,13 @@ class RunForm:
         self._shell.setSection("experiments")
 
     def _take(self, offer: Offer, form: _Form, values: Mapping, units: Mapping) -> None:
-        """Put a past run's values in the form; one that now means something else is left at
-        its default."""
-        known = {s.name: s for s in offer.parameters}
-        # a past run's file comes without its bytes: keep the file the form has
-        values = {
-            n: v
-            for n, v in values.items()
-            if n in known and v is not None and known[n].type != "file"
-        }
-        old = _recorded(values, units, offer.parameters)
-        # a record writes a float as one, and an int as an int
-        kept = keep_typed(old, offer.parameters, values)
-        for name in values:
-            spec = known[name]
-            form.values[name] = _typed(spec, kept.get(name, spec.default))
+        """Put a past run's values in the form. A field it has no value for, or one that now
+        means something else, takes its default; a file field keeps the form's file, as a
+        record has no bytes."""
+        fields = [s for s in offer.parameters if _kind(s) != "file"]
+        kept = _still_meant(values, units, fields)
+        for spec in fields:
+            form.values[spec.name] = _typed(spec, kept.get(spec.name, spec.default))
 
     def offers_changed(self) -> None:
         offer = self.offer

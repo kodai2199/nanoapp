@@ -1608,6 +1608,11 @@ class Runner:
                         wired.limits_for(channel) if wired else {},
                     ),
                     "settings": settings,
+                    "units": {
+                        s.name: s.unit
+                        for s in items[argument].settings
+                        if s.unit and s.name in settings
+                    },
                     "at_end": at_end,
                     "limit_units": dict(kind_decl[0].limit_units) if kind_decl else {},
                     "kept": None,

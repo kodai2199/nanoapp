@@ -145,6 +145,7 @@ class Run(Bridge):
     plan = state("QVariantMap", {})
     drawings = state("QVariantMap", {})
     nextOpen = state(bool, False)
+    nextWas = state("QVariantMap", {})  # the values when that copy opened
     log = Property(QObject, lambda s: s._log.model, constant=True)
 
     def __init__(
@@ -331,7 +332,7 @@ class Run(Bridge):
         experiments.on_listed = self._edit.offers_changed
         experiments.offersChanged.connect(self._edit.offers_changed)
         experiments.loadingChanged.connect(self._edit.offers_changed)
-        runs.parametersWanted.connect(self.useRecorded)
+        runs.parametersWanted.connect(self.useParameters)
         self._hub.subscribe(self._watch.control_moved)
         self._hub.on_changing = self._leave.refresh
         closing = getattr(instruments, "closingChanged", None)
@@ -553,7 +554,11 @@ class Run(Bridge):
     def setNext(self, on: bool) -> None:
         """While a run goes, open its form for the next run (`on`) or shut it again: edits then
         reach the form, never the run, which went with the request it started from."""
+        if on:
+            self._edit.open_copy(self.runRef)
         self.assign(nextOpen=bool(on))
+        if not on:
+            self._edit.close_copy()
         if on and self.owed():  # an answer dropped while the form was locked
             self._check.schedule()
 
@@ -593,28 +598,13 @@ class Run(Bridge):
         """Put the declared defaults in the fields."""
         self._edit.defaults()
 
-    @action("useParameters", str, "QVariantMap", str)
-    def useParameters(self, ref: str, values: Mapping, sample: str) -> None:
-        """Open the experiment `ref` with these parameters and sample (what a past run used)."""
-        self._edit.use_parameters(ref, values, sample, None)
-
-    def useRecorded(
-        self, ref: str, values: Mapping, sample: str, roles: Mapping, made: Mapping
-    ) -> None:
-        """A past run's parameters, with what its record says of them (`{units, code}`)."""
-        try:
-            self._edit.use_parameters(ref, values, sample, roles, made)
-        except Refused as refused:
-            self._refuse("useParameters", self.refusal(refused))
-
-    @action("useParameters", str, "QVariantMap", str, "QVariantMap")
-    def useParametersWithRoles(
-        self, ref: str, values: Mapping, sample: str, roles: Mapping | None
-    ) -> None:
-        """`useParameters`, and the picks of the run too: role -> [{channel, settings, atEnd}]
-        (the form's `picks` shape). A channel the instruments no longer has is dropped and the form
-        says `not-on-instruments`. None or empty leaves the picks as they are."""
-        self._edit.use_parameters(ref, values, sample, roles)
+    @action("useParameters", str, "QVariantMap")
+    def useParameters(self, ref: str, record: Mapping) -> None:
+        """Open the experiment `ref` with what the record of a past run says: `{values, units,
+        sample, roles}`, each role a list of `{channel, settings, units, atEnd}`. A field it has
+        no value for, or one in another unit, takes its default. A channel the instruments no
+        longer has is dropped and the form says `not-on-instruments`."""
+        self._edit.use_parameters(ref, record)
 
     def relabel(self) -> None:
         """The app's language changed: the shown experiment again, its texts in it."""
@@ -829,7 +819,7 @@ class Run(Bridge):
             cut(signal)
         cut(self._experiments.offersChanged, self._edit.offers_changed)
         cut(self._experiments.loadingChanged, self._edit.offers_changed)
-        cut(self._runs.parametersWanted, self.useRecorded)
+        cut(self._runs.parametersWanted, self.useParameters)
         if self._connections is not None:
             cut(self._connections.rolesChanged, self._check.instruments_moved)
             cut(self.experimentChanged, self._follow_experiment)

@@ -465,9 +465,6 @@ Module {
             name: "parametersWanted"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QVariantMap" }
-            Parameter { name: "arg3"; type: "QString" }
-            Parameter { name: "arg4"; type: "QVariantMap" }
-            Parameter { name: "arg5"; type: "QVariantMap" }
         }
         Signal {
             name: "analysisWanted"
@@ -691,7 +688,8 @@ Module {
         Property { name: "plan"; type: "QVariantMap"; notify: "planChanged"; index: 34; isReadonly: true }
         Property { name: "drawings"; type: "QVariantMap"; notify: "drawingsChanged"; index: 35; isReadonly: true }
         Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 36; isReadonly: true }
-        Property { name: "log"; type: "QObject"; isPointer: true; index: 37; isReadonly: true; isConstant: true }
+        Property { name: "nextWas"; type: "QVariantMap"; notify: "nextWasChanged"; index: 37; isReadonly: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 38; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -738,6 +736,7 @@ Module {
         Signal { name: "planChanged" }
         Signal { name: "drawingsChanged" }
         Signal { name: "nextOpenChanged" }
+        Signal { name: "nextWasChanged" }
         Method {
             name: "formLayout"
             type: "QVariantMap"
@@ -808,15 +807,7 @@ Module {
         Method {
             name: "useParameters"
             Parameter { name: "ref"; type: "QString" }
-            Parameter { name: "values"; type: "QVariantMap" }
-            Parameter { name: "sample"; type: "QString" }
-        }
-        Method {
-            name: "useParametersWithRoles"
-            Parameter { name: "ref"; type: "QString" }
-            Parameter { name: "values"; type: "QVariantMap" }
-            Parameter { name: "sample"; type: "QString" }
-            Parameter { name: "roles"; type: "QVariantMap" }
+            Parameter { name: "record"; type: "QVariantMap" }
         }
         Method { name: "start" }
         Method { name: "confirmStart" }

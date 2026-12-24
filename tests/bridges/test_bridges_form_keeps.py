@@ -146,12 +146,12 @@ class TestSaves:
 
     def test_past_run_follows_the_rule(self, page: Page) -> None:
         emit = page.rs.runs.parametersWanted.emit
-        emit(REF, {"start": 4.0}, "S", {}, {"units": {"start": "V"}, "code": ""})
+        emit(REF, {"values": {"start": 4.0}, "sample": "S", "units": {"start": "V"}})
         assert page.run.values == {"start": "4"}
-        emit(REF, {"start": 4.0}, "S", {}, {"units": {"start": "mV"}, "code": ""})
+        emit(REF, {"values": {"start": 4.0}, "sample": "S", "units": {"start": "mV"}})
         assert page.run.values == {"start": "1"}
         page.run.setValue("start", "9")
-        emit(REF, {"start": "4"}, "S", {}, {"units": {"start": "V"}, "code": ""})
+        emit(REF, {"values": {"start": "4"}, "sample": "S", "units": {"start": "V"}})
         assert page.run.values == {"start": "1"}
 
     def test_last_run_in_an_untouched_form_follows_the_rule(
@@ -201,5 +201,7 @@ class TestSaves:
         assert page.run.values == {"begin": "1"}
         page.run.setValue("begin", "9")
         made = {"units": {"start": "V"}, "code": "older"}
-        page.rs.runs.parametersWanted.emit(REF, {"start": 4.0}, "S", {}, made)
+        page.rs.runs.parametersWanted.emit(
+            REF, {"values": {"start": 4.0}, "sample": "S", "units": made["units"]}
+        )
         assert page.run.values == {"begin": "1"}

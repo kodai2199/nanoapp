@@ -67,9 +67,7 @@ for _member in ("unavailable runTitle noLimits simulated ended useParameters").s
 
 MEMBERS["Run.usedRoles"] = "the bridge tests read which roles a run used"
 
-for _member in (
-    "Run.pluginError Run.useParametersWithRoles Queue.seriesTargets"
-).split():
+for _member in ("Run.pluginError Queue.seriesTargets").split():
     MEMBERS[_member] = "M6.4 step 7 (QML) reads it"
 
 for _member in (

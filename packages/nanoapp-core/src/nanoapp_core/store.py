@@ -130,7 +130,7 @@ class Store:
         """
         try:
             if self.kind == "toml":
-                data = tomllib.loads(_again(self.path.read_text, "utf-8-sig"))
+                data = tomllib.loads(_again(self.path.read_text, "utf-8"))
             else:
                 data = read_json(self.path)
         except FileNotFoundError:

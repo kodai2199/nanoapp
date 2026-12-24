@@ -474,8 +474,7 @@ class RunControl:
         running = self._running_name()
         if running is not None:  # told "run-active": an ending's call is owed to it
             self._actor.send(Contended())
-        found = self._find(request.experiment, request.copy)
-        return self._check(request, running, found)
+        return self._check(request, running)[:3]
 
     def form(self, request: Request) -> FormResult:
         """What the form shows for `request`: the core's own problems (parameters, files,
@@ -674,8 +673,7 @@ class RunControl:
 
     def _start(self, go: _Go, request: Request) -> str:
         # looked up once: the check, the lend and the runner use this very plugin
-        found = self._find(request.experiment, request.copy)
-        converted, problems, blockers = self._check(request, None, found)
+        converted, problems, blockers, found = self._check(request, None)
         if problems or blockers:
             raise RunRefused(_sentence(blockers, problems), blockers, problems)
         plugin, entry = found  # type: ignore[misc]
@@ -1752,23 +1750,26 @@ class RunControl:
         )
         return drives and (opened is None or opened.folder != plugin.folder)
 
-    def _check(self, request: Request, running: str | None, found):
+    def _check(self, request: Request, running: str | None):
+        """`check`'s answer, then the `(plugin, entry)` it was made about."""
+        found = self._find(request.experiment, request.copy)
         if found is None:
             return (
                 {},
                 {},
                 (Problem("unknown-experiment", {"experiment": request.experiment}),),
+                None,
             )
         plugin, entry = found
         converted, problems = experiments.check_parameters(entry, request.values)
         if request.roles is not None:
-            _, found = check_roles(
+            _, flaws = check_roles(
                 entry.spec.roles,
                 self._offered_channels(entry),
                 request.roles,
                 at_ends=self._at_ends_of,
             )
-            for item in found:
+            for item in flaws:
                 problems.setdefault(
                     item["field"] or "roles",
                     Problem(item["code"], dict(item["facts"])),
@@ -1809,7 +1810,7 @@ class RunControl:
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
-        return converted, problems, blockers
+        return converted, problems, blockers, found
 
 
 def _run_scope(plugin, entry) -> str:

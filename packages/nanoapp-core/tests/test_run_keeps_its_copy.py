@@ -88,7 +88,7 @@ def app(tmp_path, monkeypatch):
     made.close()
 
 
-class Bench:
+class Station:
     """Live instruments opened on what is shown now, and a run control over them."""
 
     def __init__(self, make_rig, tmp_path, *folders, driver="file-source-meter"):
@@ -134,11 +134,11 @@ class Bench:
 
 
 @pytest.fixture
-def bench(make_rig, tmp_path):
+def station(make_rig, tmp_path):
     made = []
 
     def build(*folders, **more):
-        made.append(Bench(make_rig, tmp_path, *folders, **more))
+        made.append(Station(make_rig, tmp_path, *folders, **more))
         return made[-1]
 
     yield build
@@ -161,9 +161,9 @@ def row(result) -> tuple[float, float]:
     return x, dep
 
 
-def test_queued_runs_use_the_old_code_and_packages(app, bench, tmp_path):
+def test_queued_runs_use_the_old_code_and_packages(app, station, tmp_path):
     author = Author(tmp_path, app)
-    b = bench(tmp_path / "mine")
+    b = station(tmp_path / "mine")
     old = b.offer()
     queue = RunQueue(b.rc, keep_awake=FakeAwake([]))
     try:
@@ -192,9 +192,9 @@ def test_queued_runs_use_the_old_code_and_packages(app, bench, tmp_path):
     assert row(b.run(request(new))) == (21.0, 2.0)
 
 
-def test_reading_between_check_and_start(app, bench, tmp_path, monkeypatch):
+def test_reading_between_check_and_start(app, station, tmp_path, monkeypatch):
     author = Author(tmp_path, app)
-    b = bench(tmp_path / "mine")
+    b = station(tmp_path / "mine")
     old = b.offer()
     channels, real = b.rig.live.channels, b.rig.live.channels.bind_scope
 
@@ -208,9 +208,9 @@ def test_reading_between_check_and_start(app, bench, tmp_path, monkeypatch):
     assert record(result)["made_by"]["code"] == copies.copy_of(old.copy).code
 
 
-def test_no_look_in_the_folders_once_requested(app, bench, tmp_path, monkeypatch):
+def test_no_look_in_the_folders_once_requested(app, station, tmp_path, monkeypatch):
     author = Author(tmp_path, app)
-    b = bench(tmp_path / "mine")
+    b = station(tmp_path / "mine")
     asked = request(b.offer())
     author.save({"exp.py": code(20, "second")})
 
@@ -235,9 +235,9 @@ def test_no_look_in_the_folders_once_requested(app, bench, tmp_path, monkeypatch
         queue.close()
 
 
-def test_confirm_and_plan_ask_the_pinned_copy(app, bench, tmp_path):
+def test_confirm_and_plan_ask_the_pinned_copy(app, station, tmp_path):
     author = Author(tmp_path, app)
-    b = bench(tmp_path / "mine")
+    b = station(tmp_path / "mine")
     old = b.offer()
     assert b.rc.confirm(request(old)).lines == ("first",)
     author.save({"exp.py": code(20, "second")})
@@ -248,9 +248,9 @@ def test_confirm_and_plan_ask_the_pinned_copy(app, bench, tmp_path):
         assert b.rc.form(request(offer)).ok
 
 
-def test_queue_runs_while_the_newest_save_is_broken(app, bench, tmp_path):
+def test_queue_runs_while_the_newest_save_is_broken(app, station, tmp_path):
     author = Author(tmp_path, app)
-    b = bench(tmp_path / "mine")
+    b = station(tmp_path / "mine")
     old = b.offer()
     queue = RunQueue(b.rc, keep_awake=FakeAwake([]))
     try:
@@ -278,9 +278,9 @@ def test_not_read_yet(app, tmp_path):
     assert found.problem.code == "plugin-reading" and found.entries == ()
 
 
-def test_renamed_role_runs_from_the_old_copy(app, bench, tmp_path):
+def test_renamed_role_runs_from_the_old_copy(app, station, tmp_path):
     author = Author(tmp_path, app)
-    b = bench(tmp_path / "mine")
+    b = station(tmp_path / "mine")
     old = b.offer()
     author.save({"exp.py": code(20, "second", role="smu")})
     new = b.offer()
@@ -288,17 +288,17 @@ def test_renamed_role_runs_from_the_old_copy(app, bench, tmp_path):
     assert row(b.run(request(new, role="smu")))[0] == 21.0
 
 
-def test_a_plugin_made_after_the_instruments_opened(app, bench, tmp_path):
+def test_a_plugin_made_after_the_instruments_opened(app, station, tmp_path):
     (tmp_path / "mine").mkdir()
-    b = bench(tmp_path / "mine")
+    b = station(tmp_path / "mine")
     Author(tmp_path, app)
     assert row(b.run(request(b.offer())))[0] == 11.0
 
 
 @pytest.mark.parametrize("had, has", [(True, True), (True, False), (False, True)])
-def test_driver_plugin_from_another_opening_refused(app, bench, tmp_path, had, has):
+def test_driver_plugin_from_another_opening_refused(app, station, tmp_path, had, has):
     author = Author(tmp_path, app, driver=had)
-    b = bench(tmp_path / "mine", driver="plug" if had else "file-source-meter")
+    b = station(tmp_path / "mine", driver="plug" if had else "file-source-meter")
     old = b.offer()
     if has and not had:
         shutil.copy(DRIVER, author.home / "meter.py")
@@ -311,14 +311,14 @@ def test_driver_plugin_from_another_opening_refused(app, bench, tmp_path, had, h
         assert row(b.run(request(old)))[0] == 11.0
 
 
-def test_record_names_code_and_drivers(app, bench, tmp_path):
+def test_record_names_code_and_drivers(app, station, tmp_path):
     author = Author(tmp_path, app, driver=True)
-    b = bench(tmp_path / "mine", driver="plug")
+    b = station(tmp_path / "mine", driver="plug")
     first = record(b.run(request(b.offer())))
     author.save({"exp.py": code(20, "second")})
     b.rc.close()
     b.rig.close()
-    again = bench(tmp_path / "mine", driver="plug")
+    again = station(tmp_path / "mine", driver="plug")
     second = record(again.run(request(again.offer())))
     codes = []
     for found in (first, second):
@@ -329,14 +329,14 @@ def test_record_names_code_and_drivers(app, bench, tmp_path):
     assert codes[0] != codes[1]
 
 
-def test_plugins_without_copies_unchanged(app, bench, tmp_path):
+def test_plugins_without_copies_unchanged(app, station, tmp_path):
     author = Author(tmp_path, app)
     plain = plugins.at(copies.shown(author.home).copy.folder).folder
     copies.forget(author.home)
     other = tmp_path / "plain" / "plug"
     shutil.copytree(plain, other)
     reading.environments.ensure("plug", other, offline=True)
-    b = bench(tmp_path / "plain")
+    b = station(tmp_path / "plain")
     offer = b.offer()
     assert offer.copy is None
     result = record(b.run(request(offer)))

@@ -401,7 +401,8 @@ def test_the_window_closes_only_once_the_note_is_saved_or_given_up(
         screen.shown.bridges.run,
     )
     write_notes(screen, "vg swept")  # still in the box
-    assert window.close() is False and disk.begun.is_set()
+    assert window.close() is False
+    screen.wait(disk.begun.is_set, "the write")
     disk.full = full
     disk.go.set()
     if full:
@@ -498,3 +499,54 @@ def test_a_run_opened_from_elsewhere_ends_the_comparison(runs_screen: Make) -> N
     screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: not screen.is_opened(), "the list")
     assert not page.property("comparing")
+
+
+@pytest.mark.parametrize("starts", [True, False])
+def test_an_update_asks_about_the_note_being_typed_and_again_if_it_fails(
+    runs_screen: Make, monkeypatch, tmp_path: Path, starts: bool
+) -> None:
+    screen = runs_screen(two_runs)
+    screen.open_run("a")
+    health, run = screen.shown.bridges.health, screen.shown.bridges.run
+    window, tried = screen.shown.window, []
+
+    def start(script: Path) -> None:
+        tried.append(script)
+        if not starts:
+            raise OSError(12, "Cannot allocate memory")
+
+    health.starter, health.quitter = start, window.close
+    health._script = tmp_path / "update.sh"
+    disk = Disk(monkeypatch)
+    disk.full = True
+    disk.go.set()
+    write_notes(screen, "vg swept")  # still in the box
+    health.askToLeave()
+    screen.wait(lambda: run.leaving == "asking", "the question")
+    assert run.leaveFacts["notes"] == ["a"] and tried == []
+    run.leaveConfirm()
+    screen.wait(lambda: tried, "the update started")
+    if starts:
+        screen.wait(lambda: not window.isVisible(), "the window closed")
+        return
+    screen.settle()
+    assert window.close() is False
+    screen.wait(lambda: run.leaving == "asking", "the question again")
+    assert run.leaveFacts["notes"] == ["a"]
+
+
+@pytest.mark.parametrize("what", ["projects", "users"])
+def test_held_notes_go_with_the_project_or_user_in_the_trash(
+    runs_screen: Make, monkeypatch, what: str
+) -> None:
+    screen = runs_screen(two_runs)
+    disk = Disk(monkeypatch)
+    disk.full = True
+    disk.go.set()
+    screen.runs.setNotes(str(screen.project / "a"), "vg swept")
+    screen.wait(
+        lambda: any(n["refused"] for n in screen.runs.heldNotes.values()), "refused"
+    )
+    gone = screen.project if what == "projects" else screen.project.parent
+    getattr(screen.shown.bridges, what).trashed.emit(str(gone))
+    assert screen.runs.heldNotes == {}

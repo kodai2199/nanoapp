@@ -128,6 +128,7 @@ class RunForm:
         self._context = context
         self._experiments = experiments
         self._set = face.publish
+        self._get = face.get
         self._schedule = schedule
         self._sync_shown = sync_shown
         self._used_roles = used_roles
@@ -150,8 +151,7 @@ class RunForm:
         self.since_run = (
             False  # the form is as the last run left it: notes go to its record
         )
-        # the page started a run from the form, and it has no folder yet
-        self.begun = False
+        self.begun = False  # a run started from the form has no folder yet
         # the last run was started from the form: until the form is edited, both have its notes
         self.follows = False
         self._reads: set[str] = set()  # launches a project move drops
@@ -209,13 +209,24 @@ class RunForm:
         self._kept = None
 
     def ran(self) -> None:
-        """A run ended: the form is as the last run left it."""
-        self.since_run = True
+        """A run ended: the form is as the last run left it, or the next one's already."""
+        self.since_run = self._kept is None
 
-    def began(self, on: bool) -> None:
-        """A run is starting from the form (`on`), or was refused: the form is its own again."""
-        self.since_run = self.begun = on
+    def began(self, request: Request | None) -> None:
+        """A run is starting from the form with `request`, or (None) it never began: the form is
+        its own again."""
+        if request is None and not self.begun:
+            return
+        form = self.forms.get(request.experiment) if request else None
+        if form is not None:
+            form.notes = request.notes  # the box said the last run's
+        self.since_run = self.begun = request is not None
         self.follows = False
+
+    def _own_again(self, ref: str) -> None:
+        """The form of `ref` was changed: when it was the last run's, it is that no more."""
+        if self._get("runRef") in ("", ref):
+            self.since_run = False
 
     def release(self) -> None:
         self.offer = None
@@ -242,11 +253,11 @@ class RunForm:
         if self._kept is None:
             return
         (ref, kept), self._kept = self._kept, None
+        self.since_run = True
         self._set(nextWas={})
         edited = self.forms.get(ref)
         if edited is None:  # its experiment went meanwhile
             return
-        kept.notes = edited.notes  # those are the going run's record's
         self.files.stale(ref, *(s.name for s in edited.specs if _kind(s) == "file"))
         self.forms[ref] = kept
         offer = self._experiments.offer(ref)
@@ -362,7 +373,6 @@ class RunForm:
                 values={},
                 name="",
                 sample="",
-                notes="",
                 picks={},
                 hidden=[],
                 pluginError=None,
@@ -378,7 +388,6 @@ class RunForm:
             fieldNotes=notes_of(form, self._context.language),
             name=form.name,
             sample=form.sample,
-            notes=form.notes,
             usedRoles=self._used_roles(),
             picks=self.picks.shown(form),
             hidden=self.picks.hidden(offer, form),
@@ -412,7 +421,7 @@ class RunForm:
         form = self.form
         if form is not None:
             form.touched = True
-        self.since_run = False
+            self._own_again(self.offer.ref)
 
     def set_value(self, name: str, value: Any) -> None:
         """Set a field of the form to what was typed (text, or a bool for a switch)."""
@@ -456,15 +465,19 @@ class RunForm:
         self._set(sample=text)
         self._schedule()
 
-    def set_notes(self, text: str) -> None:
-        """Set the notes of the form."""
-        if self.form is not None:
-            self.form.notes = text
+    def set_notes(self, text: str, ref: str = "") -> None:
+        """Set the notes of the form, or of that of `ref`."""
+        form = self.forms.get(ref) if ref else self.form
+        if form is not None:
+            form.notes = text
             self._set()
 
     def noted(self, ref: str, text: str) -> None:
         """The run started from the form of `ref` has new notes: the form's are the same."""
-        form = self.forms.get(ref)
+        if self._kept is not None and self._kept[0] == ref:
+            form = self._kept[1]
+        else:
+            form = self.forms.get(ref)
         if form is not None and self.follows:
             form.notes = text
 
@@ -540,7 +553,7 @@ class RunForm:
                 ):  # the old run left it out: so does this one
                     asked.setdefault(decl.name, ())
             self.picks.put_back(offer, form, asked)
-        self.since_run = False
+        self._own_again(offer.ref)
         self.show()
         self._shell.setSection("experiments")
 
@@ -674,7 +687,7 @@ class RunForm:
         self.offer, self.unlisted = offer, None
         then = {d.name: d.settings for d in (ran.roles if ran else ())}
         self.picks.put_back(offer, form, request.roles, then)
-        self.since_run = False
+        self._own_again(offer.ref)
         self.show()
         self._shell.setSection("experiments")
         return None

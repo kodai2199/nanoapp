@@ -344,11 +344,13 @@ def test_the_copy_goes_back_whole_and_the_notes_of_the_run_stay(page: Page) -> N
     page.rs.base.instruments.hub.control.on_ended(ran.append)
     page.run.start()
     until(lambda: page.run.view["state"] == "running", timeout=60, what="running")
+    page.run.setNotes(page.run.notesRun, "seen while it ran")
     page.run.setNext(True)
     assert page.run.nextWas == {"start": "5"}
     page.run.setValue("start", "8")
     page.run.setNext(True)  # the sheet over the page's copy keeps the first
-    page.run.setNotes(page.run.notesRun, "seen while it ran")
+    page.run.setNotes(page.run.notesRun, "of the next one")
+    assert page.run.notes == "of the next one"
     page.run.setNext(False)
     assert page.run.values == {"start": "5"} and page.run.nextWas == {}
     assert page.run.notes == "seen while it ran"

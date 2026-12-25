@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp.bridges import run as run_module
+from nanoapp.bridges.runs import bridge as runs_bridge
 from nanoapp.bridges.run import lines as log_module
 from nanoapp.bridges.run.parts import IDLE
 from nanoapp.plot import PlotFeed
@@ -356,7 +357,7 @@ def test_export_and_copy_details(
     ]
     written = []
     monkeypatch.setattr(
-        run_module,
+        runs_bridge,
         "_write_export",
         lambda folder, kind: (
             written.append((folder, kind)) or [native(f"/d/r1/exports/r1.{kind}")]

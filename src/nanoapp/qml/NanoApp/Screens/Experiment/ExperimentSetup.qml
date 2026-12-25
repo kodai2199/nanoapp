@@ -157,7 +157,7 @@ ColumnLayout {
         color: Theme.clear
         name: Run.name
         sample: Run.sample
-        runKey: Run.notesRun !== "" ? Run.view.run + "\n" + Run.notesRun : ""
+        runKey: Run.notesRun === "" ? "" : (Run.notesRun.startsWith("starting:") ? Run.notesRun : Run.view.run) + "\n" + Run.notesRun // lint-ok: a key, not shown
         notes: Run.notes
         unsaved: Runs.heldNotes[Run.notesRun]?.refused ?? false
         folderName: Run.folderName

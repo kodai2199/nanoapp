@@ -93,6 +93,7 @@ def test_a_real_run_going_is_shown_read_only_by_runs_and_ends_done(
     assert read_json(folder / "run.json")["state"] == "running"
     refused.clear()
     runs.setNotes(str(folder), "mine")  # its writer takes them, at once
+    until(lambda: not runs.heldNotes, what="the notes written")
     assert read_json(folder / "run.json")["notes"] == "mine" == run_set.run.notes
     record = (folder / "run.json").read_bytes()
     runs.trash(str(folder))

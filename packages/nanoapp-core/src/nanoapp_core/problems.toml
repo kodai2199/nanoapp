@@ -906,6 +906,10 @@ some = "The plugin’s process ended (exit code {exit_code}). Its last line: “
 none = "Il processo del plugin è terminato (codice di uscita {exit_code})."
 some = "Il processo del plugin è terminato (codice di uscita {exit_code}). Ultima riga: “{last}”"
 
+[no-plots]
+en = "This experiment draws no plots: there is no picture to export."
+it = "Questo esperimento non disegna grafici: non c’è alcuna immagine da esportare."
+
 [project-closing]
 en = "The project is closing"
 it = "Il progetto si sta chiudendo"
@@ -1552,6 +1556,10 @@ it = "Nome e Campione sono una sola riga di al massimo 80 caratteri."
 [cannot-open]
 en = "“{path}” could not be opened. Check that it is still there."
 it = "“{path}” non si è potuto aprire. Controllare che ci sia ancora."
+
+[notes-changed]
+en = "They were changed meanwhile, in another NanoApp or outside it: saving yours replaces those."
+it = "Nel frattempo sono state modificate, in un altro NanoApp o all’esterno: salvare queste sostituisce quelle."
 
 [notes-held]
 en = "The notes of {name} are not saved yet. {reason} They are kept here while NanoApp is open: leave the Notes box again to save them."

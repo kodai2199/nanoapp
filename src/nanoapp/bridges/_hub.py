@@ -220,13 +220,17 @@ class RunHub:
         after a forced or late close, whose set goes on answering for what it lost (R19)."""
         self._live = None
 
+    def stayed(self) -> None:
+        """A way out was given up, or failed: the app goes on, and the next one asks again."""
+        if self.on_stay is not None:
+            self.on_stay()
+
     def renew(self) -> None:
-        """The instruments stay open (a cancel at the outputs-to-zero sheet) after the run bridge
+        """The instruments stay open (a cancel of the way out) after the run bridge
         abandoned the control: that one is closed for good, so, with the queue first, it is
         closed and another control and queue are made on the same live instruments (never two at
         once). Nothing happens for a control that was not abandoned."""
-        if self.on_stay is not None:
-            self.on_stay()
+        self.stayed()
         before = self._control
         if before is None or before is not self._abandoned or self._live is None:
             return

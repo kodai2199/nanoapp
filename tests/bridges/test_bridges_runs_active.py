@@ -62,6 +62,7 @@ def test_the_run_that_is_not_known_yet_by_folder_is_never_completed(rig) -> None
     assert project.runs.opened["interrupted"] is False
     refused, done = signals(project.runs)
     project.runs.setNotes(str(folder), "x")
+    until(lambda: refused, what="the notes refused")
     project.runs.trash(str(folder))
     assert [r[:2] for r in refused] == [("setNotes", "notes-wait"), ("trash", "in-run")]
     assert tree(folder) == before

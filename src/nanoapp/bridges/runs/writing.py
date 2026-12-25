@@ -9,7 +9,7 @@ from nanoapp_core import export as core_export
 from nanoapp_core.record import (
     RecordFormatError,
 )
-from nanoapp_core.errors import ProblemError
+from nanoapp_core.errors import ProblemError, Refused
 from nanoapp_core.problems import Problem
 from nanoapp_core.table import open_run
 
@@ -20,7 +20,15 @@ from nanoapp.bridges.base import one_line
 def _write_export(folder: Path, kind: str) -> list[str]:
     """Export the run into its `exports/` folder; the files written."""
     stored = open_run(folder)
-    return [str(path) for path in core_export.export(stored, [kind])]
+    written = [str(path) for path in core_export.export(stored, [kind])]
+    if not written:
+        raise Refused(Problem("no-plots"))
+    return written
+
+
+def exported_as(paths: list[str]) -> str:
+    """One file: its path; several (a plot each): the folder they are in."""
+    return paths[0] if len(paths) == 1 else str(Path(paths[0]).parent)
 
 
 def _move_to_trash(folder: Path) -> tuple[bool, str]:

@@ -288,6 +288,7 @@ def test_notes_of_the_run_that_is_going_wait_for_its_end(rig) -> None:
     assert project.open(folder) == []
     refused, done = signals(project.runs)
     project.runs.setNotes(str(folder), "changed")
+    until(lambda: refused, what="the refusal")
     assert refused == [("setNotes", "notes-wait", {"name": "going"})] and done == []
     assert read_json(folder / "run.json")["notes"] == "mine"
 
@@ -564,6 +565,7 @@ def test_a_run_another_app_is_recording_is_going_here_too(rig, trashed) -> None:
         assert not project.runs.opened["interrupted"]
         refused, done = signals(project.runs)
         project.runs.setNotes(str(folder), "changed")
+        until(lambda: refused, what="the refusal")
         project.runs.trash(str(folder))
         assert [code for _, code, _ in refused] == ["notes-wait", "in-run"]
         assert done == [] and trashed == []

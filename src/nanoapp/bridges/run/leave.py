@@ -112,8 +112,12 @@ class RunLeave:
         made later; False: nothing open, the caller makes it."""
         if self._is_shut():
             return False
-        if hold and self._notes.wait(
-            lambda: self._ask(change, hold) or change(), self._get("view")["busy"]
+        if (
+            hold
+            and not self._get("leaving")
+            and self._notes.wait(
+                lambda: self._ask(change, hold) or change(), self._get("view")["busy"]
+            )
         ):
             return True  # asked once the notes being written are on the disk
         return self._ask(change, hold)
@@ -211,6 +215,7 @@ class RunLeave:
             raise Refused(Problem("impossible-state"))
         self._kept = None
         self._publish(leaving="", leaveFacts={})
+        self._hub.renew()  # after "Leave anyway" too: a control that works, all asked again
 
     def confirm(self) -> None:
         """Leave: the queue is held, a going run is asked to end (the window's thread never waits
@@ -301,7 +306,12 @@ class RunLeave:
         if self._kept[1] and self._notes.unsaved(False):
             self.timer.stop()
             facts = self.facts(True) or {}
-            self._publish(leaving="asking", leaveFacts=facts, leaveCanForce=False)
+            self._publish(
+                leaving="asking",
+                leaveFacts=facts,
+                leaveCanForce=False,
+                leaveReason={},
+            )
             return
         change, hold = self._leave_ended()
         try:
@@ -377,11 +387,16 @@ class RunLeave:
             self._publish(leaving="stuck", leaveReason=said(Problem("abandon-failed")))
             return
         self._hub.abandoned(control)
+        self._on_changed()  # no run goes any more
         self._go_through(title, outcome[1])
 
     def _go_through(self, title: str, left: LeftBehind) -> None:
-        """Close the project through the instruments regardless, and say what was left behind."""
-        kept = self._leave_ended()
+        """Close the project through the instruments regardless (once notes nobody was asked about
+        are), and say what was left behind."""
+        ask = bool(self._kept and self._kept[1] and self._notes.unsaved(False))
+        kept = None if ask else self._leave_ended()
+        if ask:
+            self._hand_on()
         if kept is not None:
             change, hold = kept
             if self._instruments().request(change, hold):

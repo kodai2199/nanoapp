@@ -24,7 +24,7 @@ class RunStart:
     experiment the run was of before it and what it replaced (the run shown, its state, result and
     log), to put back if the start is refused. It publishes through `publish`, and knows the
     form as `request()`, the Before-run sheet as `confirm`, the run shown only as the callables it
-    is given: `shown_started()`, `own_run(ref)` and `began(on)`."""
+    is given: `shown_started()`, `own_run(ref)` and `began(request)`."""
 
     def __init__(
         self,
@@ -47,7 +47,7 @@ class RunStart:
         sync_can_start: Callable[[], None],
         on_changed: Callable[[], None],
         own_run: Callable[[str], None],
-        began: Callable[[bool], None],
+        began: Callable[[Request | None], None],
         shown_started: Callable[[], float | None],
     ) -> None:
         self._hub = hub
@@ -172,7 +172,7 @@ class RunStart:
         )
         self._log.clear()
         self._own_run(request.experiment)
-        self._began(True)
+        self._began(request)
         self._publish(view={**IDLE, "busy": True, "state": "starting"}, locked=True)
 
         queue = self._hub.queue
@@ -202,8 +202,8 @@ class RunStart:
         self._on_changed()  # the view is what says busy
         if error is None:
             return
+        self._began(None)
         if before is not None and self._shown_started() == before[0]:  # no run began
-            self._began(False)
             self._log.restore(before[2])
             if not self._get("view")["busy"]:
                 self._publish(view=before[1])

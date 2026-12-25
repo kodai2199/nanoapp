@@ -50,6 +50,7 @@ from nanoapp.bridges.runs.writing import (
     _read_problem,
     _move_to_trash,
     _write_export,
+    exported_as,
     _write_list,
 )
 from nanoapp.bridges.shell import Shell
@@ -538,21 +539,35 @@ class Runs(Bridge):
         if is_going(path, self._active()):
             self._tell("export", Problem("in-run"))
             return
-        self._writes.launch(
-            f"export:{path}:{kind}",
-            lambda: _write_export(path, kind),
-            lambda paths: self._exported(path, paths),
+        self.launch_export(
+            path,
+            kind,
+            lambda paths: self.done.emit("export", exported_as(paths)),
             self._writes.told("export"),
-            busy=[path],
         )
 
-    def _exported(self, folder: Path, paths: list[str]) -> None:
-        self._opened.with_exports(folder)
-        # One file: its path; several (a plot each): the folder they are in.
-        shown = (
-            paths[0] if len(paths) == 1 else str(Path(paths[0]).parent) if paths else ""
+    def launch_export(
+        self,
+        folder: Path,
+        kind: str,
+        done: Callable[[list[str]], None],
+        failed: Callable[[BaseException], None],
+        by: str = "",
+    ) -> None:
+        """Export the run in `folder` in a job of its own (`by`: the page that asked): the run is
+        neither renamed, moved nor trashed meanwhile."""
+
+        def written(paths: list[str]) -> None:
+            self._opened.with_exports(folder)
+            done(paths)
+
+        self._writes.launch(
+            f"export:{folder}:{kind}:{by}",
+            lambda: _write_export(folder, kind),
+            written,
+            failed,
+            busy=[folder],
         )
-        self.done.emit("export", shown)
 
     @action("exportList", str)
     def exportList(self, kind: str) -> None:

@@ -7,9 +7,10 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.datafolder import set_notes
+from nanoapp_core.errors import Refused
 from nanoapp_core.problems import Problem, words
-from nanoapp_core.record import is_going
-from nanoapp_core.store import resolved
+from nanoapp_core.record import RUN_FILE, is_going
+from nanoapp_core.store import read_json, resolved
 from PySide6.QtCore import QTimer
 
 from nanoapp.bridges.base import problem_of
@@ -20,9 +21,51 @@ from nanoapp.bridges.runs.writes import Writes
 SETTLE_MS = 3000  # longest the window's close waits for a write before it asks
 
 
-def _not_taken(folder: Path, text: str) -> bool:
+def _no_control() -> None:
     """No run of ours goes."""
-    return False
+
+
+class _Waits(Exception):
+    """The run is recorded by another app, or its record is closing: later."""
+
+
+class _Changed(Refused):
+    """Somebody else wrote the run's notes since these were typed."""
+
+
+def _write(
+    control: Any,
+    folder: Path,
+    text: str,
+    over: list[str | None],
+    active: Collection[Path],
+) -> None:
+    """Write the notes of the run in `folder`, off the window's thread: through its writer when
+    it is the one going in `control`, else in its record. `over` is what the record said when
+    these were typed, None (filled here) at their first try: notes that somebody changed since
+    are not replaced."""
+    if control is not None:
+        try:
+            control.set_notes(folder, text)
+            return
+        except Refused:  # not that run (any more)
+            pass
+    now = _notes_in(folder)
+    if over[0] is None:
+        over[0] = now
+    elif now not in (None, over[0], text):
+        raise _Changed(Problem("notes-changed"))
+    if is_going(folder, active):
+        raise _Waits
+    set_notes(folder, text, active=active)
+
+
+def _notes_in(folder: Path) -> str | None:
+    """The notes a run's record has now; None when it cannot be read."""
+    try:
+        return str(read_json(folder / RUN_FILE).get("notes") or "")
+    except OSError, ValueError, AttributeError:
+        return None
 
 
 def _problem(error: BaseException) -> Problem:
@@ -35,9 +78,9 @@ def _problem(error: BaseException) -> Problem:
 class NotesKeeper:
     """Owns the notes not on the disk yet, by run folder; every note of a run goes through it.
     `keep` holds a text before its write starts and lets it go once that very text is written: a
-    refused one stays, and `retry` tries it again. The writer of our own going run takes its
-    notes (`take(folder, text)`, set by the Run bridge: False when it does not); for any other
-    run one write at a time goes to its record, so an older text is never the last. It publishes
+    refused one stays, and `retry` tries it again. One write at a time for a run, so an older
+    text is never the last; it goes through the run control (`control()`, set by the Run bridge)
+    when the run is the one going there. It publishes
     `{folder: {"text", "refused"}}` through `publish`, says a refusal through `refuse`, a new
     text through `kept(folder, text)` and one written through `written(folder, text)`."""
 
@@ -56,8 +99,10 @@ class NotesKeeper:
         self._refuse = refuse
         self._kept = kept
         self._written = written
-        self.take: Callable[[Path, str], bool] = _not_taken
+        self.control: Callable[[], Any] = _no_control
         self._held: dict[Path, str] = {}
+        self._over: dict[Path, str | None] = {}  # what the record said when typed
+        self._changed: set[Path] = set()  # refused: it says something else since
         self._refused: set[Path] = set()
         self._flying: set[Path] = set()
         self._agreed: dict[Path, str] = {}  # texts the person quits without
@@ -69,6 +114,8 @@ class NotesKeeper:
     def keep(self, folder: Path, text: str) -> None:
         """Hold the notes of the run in `folder` and write them; a run nobody here can write yet
         (another app records it, its record is closing) is written at a later `retry`."""
+        if folder not in self._held or folder in self._changed:
+            self._over.pop(folder, None)  # typed over what is there now
         self._held[folder] = text
         self._refused.discard(folder)
         self._kept(folder, text)
@@ -85,14 +132,21 @@ class NotesKeeper:
         written by another way."""
         for at in list(self._held):
             if any(at.is_relative_to(folder) for folder in folders):
-                del self._held[at]
-                self._refused.discard(at)
+                self._let_go(at)
         self._show()
+
+    def _let_go(self, folder: Path) -> None:
+        self._held.pop(folder, None)
+        self._over.pop(folder, None)
+        self._refused.discard(folder)
+        self._changed.discard(folder)
 
     def follow(self, moves: Mapping[Path, Path]) -> None:
         """Runs went to new folders."""
         self._held = {moves.get(at, at): text for at, text in self._held.items()}
+        self._over = {moves.get(at, at): text for at, text in self._over.items()}
         self._refused = {moves.get(at, at) for at in self._refused}
+        self._changed = {moves.get(at, at) for at in self._changed}
         self._show()
 
     def project_renamed(self, old: Path, new: Path) -> None:
@@ -141,42 +195,51 @@ class NotesKeeper:
         self._deadline.timeout.disconnect(self._go_on)
         self._held, self._flying, self._after = {}, set(), None
         self._active = tuple
-        self.take = _not_taken
+        self.control = _no_control
         self._publish = self._refuse = self._kept = self._written = _nothing
 
     def _write(self, folder: Path, told: bool) -> None:
         if folder in self._flying:  # its landing writes the newer text
             return
-        text = self._held[folder]
-        if self.take(folder, text):
-            self._landed(folder, text, None, told)
-            return
-        active = self._active()
-        if is_going(folder, active):
-            if told:
-                self._refuse("setNotes", Problem("notes-wait", {"name": folder.name}))
-            return
+        text, control, active = self._held[folder], self.control(), self._active()
+        over = [self._over.get(folder)]
         self._flying.add(folder)
         self._writes.launch(
             f"setNotes:{folder}",
-            lambda: set_notes(folder, text, active=active),
-            lambda _: self._landed(folder, text, None, told),
-            lambda error: self._landed(folder, text, error, told),
+            lambda: _write(control, folder, text, over, active),
+            lambda _: self._landed(folder, text, over[0], active, None, told),
+            lambda error: self._landed(folder, text, over[0], active, error, told),
             busy=[folder],
         )
 
     def _landed(
-        self, folder: Path, text: str, error: BaseException | None, told: bool
+        self,
+        folder: Path,
+        text: str,
+        over: str | None,
+        active: Collection[Path],
+        error: BaseException | None,
+        told: bool,
     ) -> None:
         self._flying.discard(folder)
+        self._changed.discard(folder)
         held = self._held.get(folder)
+        if held is not None:
+            self._over[folder] = text if error is None else over
         if held is not None and held != text:  # typed since: before anything retries it
             self._write(folder, told=True)
         elif error is None:
-            self._held.pop(folder, None)
-            self._refused.discard(folder)
+            self._let_go(folder)
+        elif held is not None and isinstance(error, _Waits):
+            if set(active) - set(self._active()):  # a run of ours ended meanwhile
+                self._write(folder, told)
+            elif told:
+                self._refuse("setNotes", Problem("notes-wait", {"name": folder.name}))
         elif held is not None:
+            told = told or folder not in self._refused
             self._refused.add(folder)
+            if isinstance(error, _Changed):
+                self._changed.add(folder)
             if told:
                 facts = {"name": folder.name, "reason": words(_problem(error))}
                 self._refuse("setNotes", Problem("notes-held", facts))

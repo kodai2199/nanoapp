@@ -177,10 +177,9 @@ class RunQueue:
         self._on_change = on_change
         self._series_ids: set[str] = set()  # the ids this queue gave, one per series
         self._settling: Problem | None = None  # a step waits for the temperature
-        # the step whose temperature was set and is not reached
-        self._heating: Item | None = None
-        # the step (series, number) whose temperature last held: its next run needs no dwell
-        self._reached: tuple[str, int] | None = None
+        # the series of the step whose temperature was set last, and that set (`asked`)
+        self._heating: tuple[Mapping[str, Any], object] | None = None
+        self._dwelt = False  # ... and it has held for its dwell
         self._wake = threading.Event()  # a Stop, a clear or a close ends that wait now
         self._actor = Actor(
             QueueState(),
@@ -811,14 +810,14 @@ class RunQueue:
         self._changed()
         return gave
 
-    def _wait(self, item: Item) -> None:
+    def _wait(self, item: Item, there: bool) -> None:
         """A step's wait, on a thread of its own: read the temperature until it has stayed
         within `tolerance` of the step's value for `dwell` seconds, the set point arrived, then start the entry. The
         queue holds when `timeout` passes first; a Stop, a clear or a close ends the wait
         (the start then answers for it)."""
         try:
             try:
-                outcome = self._hold_temperature(item.request.series)
+                outcome = self._hold_temperature(item.request.series, there)
             finally:
                 self._control.leave_temperature()
             if outcome is None:
@@ -831,49 +830,51 @@ class RunQueue:
         self._drop_heating()  # cleared as the time ran out
         self._feed(gave)
 
-    def _on_its_way(self, item: Item) -> bool:
-        """The set point still walks to the value the queue set for this very entry (its wait
-        had timed out)."""
-        if self._heating is None or self._heating.id != item.id:
+    def _is_set(self, series: Mapping[str, Any]) -> bool:
+        """The queue set the temperature of this step, and nobody has set the controller since."""
+        if self._heating is None or not _same_step(self._heating[0], series):
             return False
-        return self._control.walking(item.request.series["settle"]["channel"])
+        return self._control.asked(series["settle"]["channel"]) == self._heating[1]
 
     def _drop_heating(self) -> None:
-        """The step the queue set a temperature for left the list before it was reached (its
-        wait had timed out): the temperature is given up with it."""
-        item, queue = self._heating, self._actor.snapshot()
-        if item is None or queue.feeding is not None:  # its wait answers for it
+        """The last run of the step the queue set a temperature for left the list before it was
+        reached (its wait had timed out): the temperature is given up with it."""
+        heating, queue = self._heating, self._actor.snapshot()
+        if heating is None or queue.feeding is not None:  # its wait answers for it
             return
-        if all(i.id != item.id for i in queue.items):
-            self._heating = None
-            self._leave_temperature(item.request.series)
+        if not any(
+            i.kind == "run" and _same_step(i.request.series, heating[0])
+            for i in queue.items
+        ):
+            self._leave_temperature()
 
-    def _leave_temperature(self, series: Mapping[str, Any]) -> None:
+    def _leave_temperature(self) -> None:
         """The step is given up: the set point goes no further (at its rate it may take many
         minutes more)."""
+        heating, self._heating = self._heating, None
+        if heating is None:  # given up on another thread
+            return
+        series, asked = heating
         try:
-            self._control.stop_temperature(
-                series["settle"]["channel"], series["value"]["set"]
-            )
+            self._control.stop_temperature(series["settle"]["channel"], asked)
         except Refused:  # the instruments close, or go to zero
             pass
 
-    def _hold_temperature(self, series: Mapping[str, Any]) -> Problem | None:
+    def _hold_temperature(
+        self, series: Mapping[str, Any], there: bool
+    ) -> Problem | None:
         """None once the temperature has held (or the wait was ended); else the hold of a
-        timeout."""
+        timeout. `there`: it had held for the run before and nobody set it since, so there is
+        no second dwell, unless it is read away from the step's value."""
         settle, target = series["settle"], series["value"]["set"]
         began, within = time.monotonic(), None
-        step = (series["id"], series["step"])
-        there = step == self._reached  # until it is seen away from it
         while True:
             reading = self._control.temperature(settle["channel"])
             now = time.monotonic()
-            if self._control.walking(settle["channel"]) or (  # no run can start yet
-                reading is not None and abs(reading - target) > settle["tolerance"]
-            ):
+            if reading is not None and abs(reading - target) > settle["tolerance"]:
                 within, there = None, False
-            elif reading is None:
-                within = None
+            elif reading is None or self._control.walking(settle["channel"]):
+                within = None  # on its way (or sent once more): no run can start yet
             elif within is None:
                 within = now
             self._settling = Problem(
@@ -884,15 +885,14 @@ class RunQueue:
             if queue.closed:
                 return None
             if queue.stop_asked or queue.dropped:
-                self._leave_temperature(series)
-                self._heating = None  # a walk set by hand later is not the queue's
+                self._leave_temperature()
                 return None
             gone = self._control.unconnected(settle["channel"])
             if gone is not None:  # before the dwell: a last reading could finish it
                 lost = Problem("temperature-lost", {"instrument": gone})
                 return _refusal((), {"": lost})
             if within is not None and (there or now - within >= settle["dwell"]):
-                self._reached = step
+                self._dwelt = True
                 return None
             if now - began >= settle["timeout"]:
                 return Problem(
@@ -910,7 +910,9 @@ class RunQueue:
             if getattr(self._control.view(), "busy", False):
                 return "busy"  # the last run's ending is not over: its listener calls again
             _, problems, blockers = self._control.check(request)
-            if not settled and self._on_its_way(item):  # Continue waits for it again
+            heats = not settled and "settle" in (request.series or {})
+            ours = heats and self._is_set(request.series)
+            if ours:  # its own walk after a time-out: Continue waits for it again
                 blockers = [b for b in blockers if b.code != "instruments-busy"]
             if any(b.code == "run-active" for b in blockers) and not problems:
                 return "busy"
@@ -939,12 +941,15 @@ class RunQueue:
                 return "dropped"
             if queue.stop_asked:
                 return Problem("held-stopped")
-            if not settled and "settle" in (request.series or {}):
-                self._control.set_temperature(
-                    request.series["settle"]["channel"], request.series["value"]["set"]
+            if heats:  # sent even if it is there: its panel may have changed it
+                series, there = request.series, ours and self._dwelt
+                asked = self._control.set_temperature(
+                    series["settle"]["channel"], series["value"]["set"]
                 )
-                self._heating = item
-                threading.Thread(target=self._wait, args=(item,), daemon=True).start()
+                self._heating, self._dwelt = (series, asked), False
+                threading.Thread(
+                    target=self._wait, args=(item, there), daemon=True
+                ).start()
                 return _SETTLING
             self._changed()  # "Run n of m" is told before the run is: the window never shows a run first
             self._control.start(request)
@@ -1072,6 +1077,10 @@ def _say(temperature: float | None) -> dict[str, str] | None:
         return None
     text = f"{temperature:.1f}"
     return {"en": text, "it": text.replace(".", ",")}
+
+
+def _same_step(one: Mapping[str, Any] | None, other: Mapping[str, Any]) -> bool:
+    return one is not None and all(one.get(k) == other[k] for k in ("id", "step"))
 
 
 def _not_settled(

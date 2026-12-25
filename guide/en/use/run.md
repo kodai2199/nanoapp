@@ -303,7 +303,7 @@ step's runs, through a held or stopped queue and after the series, until you set
 If the temperature does not settle within the time limit, the queue waits as for a failed run (see [When the queue waits](#hold))
 and says "79.2 K, not within 0.1 K of 80 K after 30 min"; the runs of that step stay in the queue.
 **Continue**{.ui} sets the controller and waits again; **Remove**{.ui} takes a run out of the queue, and
-the other runs of its step still wait for the step's temperature. They wait for the dwell again only if the temperature has moved away.
+the other runs of its step still wait for the step's temperature. They wait for the dwell again only if the temperature has moved away, or somebody has set the controller in between.
 
 In [Runs](runs.md) a run of a series says its place in its tag, "Series, step 3 of 30, 80 K". Select them and
 press <kbd>C</kbd> to [compare](analyse.md#compare) them: one curve for each step, coloured by the value of the step.

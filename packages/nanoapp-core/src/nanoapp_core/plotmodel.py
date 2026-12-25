@@ -346,7 +346,7 @@ def _step(span: float, about: int) -> float:
 
 def nice_ticks(lo: float, hi: float, about: int = 5) -> list[float]:
     """Ticks inside `lo`..`hi` stepping by 1, 2 or 5 times a power of ten; about `about` of them."""
-    if not (math.isfinite(lo) and math.isfinite(hi)):
+    if not math.isfinite(hi - lo):
         return []
     lo, hi = min(lo, hi), max(lo, hi)
     if lo == hi:

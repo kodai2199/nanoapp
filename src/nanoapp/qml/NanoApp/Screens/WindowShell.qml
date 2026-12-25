@@ -107,7 +107,8 @@ Item {
 
             RunBar {
                 id: runBar
-                visible: root.win.runGoing && !root.win.onRunPage
+                // the run's page tells of the run itself, not of the temperature the queue waits for
+                visible: root.win.runGoing && (!root.win.onRunPage || Queue.settling.code !== undefined)
                 after: nav.firstStop
                 before: nav.lastFoot
                 onShowRun: root.win.showRun()

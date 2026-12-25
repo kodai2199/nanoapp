@@ -27,6 +27,7 @@ class HeatControl(FakeControl):
         self.stopped = []  # the channels whose walk was ended
         self.reading = 300.0
         self.refuses = None
+        self.last_set = None  # the last set asked, by the queue or by hand
 
     def channels_of(self, kind):
         return self.channels if kind == "TemperatureController" else ()
@@ -35,6 +36,11 @@ class HeatControl(FakeControl):
         if self.refuses is not None:
             raise self.refuses
         self.heard.append((channel, value))
+        self.last_set = object()
+        return self.last_set
+
+    def asked(self, channel):
+        return self.last_set
 
     def walking(self, channel):
         return False
@@ -42,8 +48,8 @@ class HeatControl(FakeControl):
     def leave_temperature(self):
         pass
 
-    def stop_temperature(self, channel, value):
-        self.stopped.append((channel, value))
+    def stop_temperature(self, channel, asked):
+        self.stopped.append(channel)
         if self.refuses is not None:
             raise self.refuses
 
@@ -339,7 +345,7 @@ def test_a_later_run_of_a_step_dwells_only_if_the_temperature_was_left(
     waits = []
     real = queue._hold_temperature
 
-    def counted(series):
+    def counted(series, there):
         looks = []
         monkeypatch.setattr(
             heat, "temperature", lambda channel: looks.append(1) or heat.reading
@@ -351,7 +357,7 @@ def test_a_later_run_of_a_step_dwells_only_if_the_temperature_was_left(
                 lambda channel: looks.append(1) or (90.0 if len(looks) == 1 else 80.0),
             )
         try:
-            return real(series)
+            return real(series, there)
         finally:
             waits.append(len(looks))
 
@@ -372,4 +378,24 @@ def test_a_clear_as_the_time_runs_out_gives_the_temperature_up(heat, queue):
     heat.leave_temperature = queue.clear  # the wait has its answer: a time-out
     queue.run()
     until(lambda: heat.stopped, "the walk ended")
-    assert heat.stopped == [("cryo:sample", 80.0)] and heat.started == []
+    assert heat.stopped == ["cryo:sample"] and heat.started == []
+
+
+def test_continue_after_a_dwell_that_was_not_finished_dwells_again(
+    heat, queue, monkeypatch
+):
+    there = []
+    real = queue._hold_temperature
+    monkeypatch.setattr(
+        queue,
+        "_hold_temperature",
+        lambda series, held: (there.append(held), real(series, held))[1],
+    )
+    settle = {**FAST, "dwell": "30", "timeout": "1"}
+    queue.add_series(sweep(), "temperature", "80", settle=settle)
+    heat.reading = 80.0
+    queue.run()
+    until(lambda: queue.view().held is not None, "the hold")
+    queue.proceed(queue.view().hold)
+    until(lambda: len(there) == 2, "the wait again")
+    assert there == [False, False] and heat.started == []

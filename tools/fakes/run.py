@@ -2014,7 +2014,17 @@ class FakeQueue:
         if index is None:
             raise KeyError(entry_id)
         entries = self._entries()
-        entries.insert(max(0, min(len(entries) - 1, index + by)), entries.pop(index))
+        # as the core's: a run trades places with a run, and holds stay where they are
+        slots = [
+            n
+            for n, entry in enumerate(entries)
+            if entry.kind == "run" or entries[index].kind == "hold"
+        ]
+        at = slots.index(index)
+        moving = [entries[n] for n in slots]
+        moving.insert(max(0, min(len(slots) - 1, at + by)), moving.pop(at))
+        for n, entry in zip(slots, moving, strict=True):
+            entries[n] = entry
         self._put(entries)
         self._changed()
 

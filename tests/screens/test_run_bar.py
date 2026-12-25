@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import Qt
 
 
@@ -175,3 +176,20 @@ def test_tab_goes_round_the_window_with_the_bar_and_without_it(
     screen.focus_on(screen.find(top).item())
     screen.key(Qt.Key.Key_Backtab)
     assert screen.focus_name() not in ("", top, "runBarStop"), "stuck at the top"
+
+
+def test_the_bar_is_on_the_experiments_page_too_while_the_queue_waits_for_a_temperature(
+    experiments_screen: Make,
+) -> None:
+    """No run goes yet, so the page has no Stop of its own: the heater would walk on."""
+    screen = open_run(experiments_screen, "queue-idle").screen
+    held = screen.seams.queues[-1]
+    wait = Problem("settling", {"target": 80, "temperature": {"en": "79", "it": "79"}})
+    for settling, shown in ((wait, True), (None, False), (wait, True)):
+        queue = replace(held.scene.queue, on=True, settling=settling)
+        held.scene = replace(held.scene, queue=queue)
+        held.on_change()
+        screen.shown.wait_until(lambda: bar_shown(screen) is shown, "the bar")
+    laid_out(screen)
+    screen.shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier)
+    screen.shown.wait_until(lambda: "stop" in calls(screen), "Ctrl+.")

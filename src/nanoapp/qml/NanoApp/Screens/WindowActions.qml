@@ -24,7 +24,7 @@ AppActions {
         { id: "settings", key: "Ctrl+,", label: qsTr("settings"), run: () => Navigator.open("settings", {}) }, // lint-ok: Ctrl+,, settings are codes and key names, not shown
         { id: "help", key: "F1", silent: true, run: () => Navigator.open("help", {}) }, // lint-ok: a name or a code, not shown
         { id: "rename", key: "F2", silent: true, enabled: !root.win.inProject && root.start.grid.activeFocus, run: () => root.win.overlays.askRenameProject(root.start.current) }, // lint-ok: a name or a code, not shown
-        { id: "stop", key: "Ctrl+.", silent: true, enabled: root.shell.runBar.visible, run: () => Run.stop() }, // lint-ok: a name or a code, not shown
+        { id: "stop", key: "Ctrl+.", silent: true, enabled: root.win.runGoing, run: () => Run.stop() }, // lint-ok: a name or a code, not shown
         { id: "add-instrument", key: "Ctrl+I", silent: true, enabled: root.win.inProject, run: () => root.shell.need("instruments").openAdd() }, // lint-ok: a name or a code, not shown
         { id: "new-project", key: "Ctrl+N", label: qsTr("new project"), enabled: !root.win.inProject, run: () => root.win.askNewProject() }, // lint-ok: Ctrl+N, new-project are codes and key names, not shown
         { id: "new-user", key: "Ctrl+U", label: qsTr("new user"), enabled: !root.win.inProject, run: () => root.win.askNewUser() }, // lint-ok: Ctrl+U, new-user are codes and key names, not shown

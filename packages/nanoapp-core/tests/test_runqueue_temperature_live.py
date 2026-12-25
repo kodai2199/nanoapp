@@ -5,6 +5,8 @@ the controller stays where it was set through all of it. Events, never fixed sle
 
 import threading
 
+import time
+
 import pytest
 
 from nanoapp_core import instrument_files, environments, plugins, runcontrol, runqueue
@@ -207,7 +209,7 @@ def test_the_walk_ends_with_the_step_it_was_for(rig, way):
     rig.queue.add_series(request, "temperature", "400; 390", settle=settle)
     rig.queue.run()
     assert rig.held().code == "held-failed"
-    assert live.walks.heading("cryo:sample") == 400
+    assert live.walks.walking("cryo:sample")
     first = rig.queue.view().entries[0]
     if way == "remove":
         rig.queue.remove(first.id)
@@ -219,7 +221,7 @@ def test_the_walk_ends_with_the_step_it_was_for(rig, way):
         rig.queue.remove_series(first.request.series["id"])
     else:
         rig.queue.move(first.id, 1)
-        assert live.walks.heading("cryo:sample") == 400  # still lined up
+        assert live.walks.walking("cryo:sample")  # still lined up
         rig.queue.clear()
     waits.release()
     until(lambda: not live.walks.walking("cryo:sample"), "no walk")
@@ -252,7 +254,7 @@ def test_a_clear_leaves_a_walk_set_by_hand_after_the_step_was_stopped(rig):
     waits.hold(waits.steps + 3)
     live.walks.set("cryo:sample", "400")  # by hand, to the same value
     rig.queue.clear()
-    assert live.walks.heading("cryo:sample") == 400
+    assert live.walks.walking("cryo:sample")
     waits.release()
     until(lambda: not live.walks.walking("cryo:sample"), "no walk")
     assert live.channels.outs()["cryo:sample"] == 400
@@ -326,6 +328,72 @@ def test_continue_waits_again_while_the_set_point_is_still_on_its_way(rig):
     rig.queue.clear()
     waits.release()
     until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+
+
+def timed_out(rig, runs=1):
+    """The step's time is over and its set point still walks."""
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    ids = [rig.queue.add(Request(rig.read, {})).id for _ in range(runs)]
+    settle = {**FAST, "timeout": "1"}
+    rig.queue.repeat_series(ids, "temperature", "400", settle=settle)
+    rig.queue.run()
+    assert rig.held().code == "held-failed"
+    assert live.walks.walking("cryo:sample")
+    return waits, live
+
+
+@pytest.mark.parametrize("value", ["310", "400"])
+def test_continue_does_not_take_over_a_set_point_walked_by_hand(rig, value):
+    waits, live = timed_out(rig)
+    live.walks.set("cryo:sample", value)
+    by_hand, hold = live.walks.asked("cryo:sample"), rig.queue.view().hold
+    rig.queue.proceed(hold)
+    until(lambda: rig.queue.view().hold != hold and rig.queue.view().held, "an answer")
+    assert rig.queue.view().held.code == "held-refused"
+    assert live.walks.asked("cryo:sample") == by_hand
+    rig.queue.clear()
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] == float(value)
+
+
+def test_continue_waits_again_with_another_run_of_the_step_first(rig):
+    waits, live = timed_out(rig, runs=2)
+    rig.queue.move(rig.queue.view().entries[0].id, 1)
+    rig.queue.proceed(rig.queue.view().hold)
+    until(lambda: rig.queue.view().settling is not None, "the wait again")
+    rig.queue.clear()
+    waits.release()
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+def test_a_later_run_of_a_step_dwells_again_only_if_someone_set_the_controller(
+    rig, monkeypatch, by_hand
+):
+    """Away and back by hand at a hold point (another sample put in) is a new dwell."""
+    live, there = rig.instruments.live, []
+    real = rig.queue._hold_temperature
+    monkeypatch.setattr(
+        rig.queue,
+        "_hold_temperature",
+        lambda series, held: (there.append(held), real(series, held))[1],
+    )
+    ids = [rig.queue.add(Request(rig.read, {})).id for _ in range(2)]
+    settle = {**FAST, "dwell": "2"}
+    rig.queue.repeat_series(ids, "temperature", "100", settle=settle)
+    rig.queue.add_hold(rig.queue.view().entries[1].id)
+    rig.queue.run()
+    assert rig.held().code == "held-point"
+    for value in ("300", "100") if by_hand else ():
+        live.walks.set("cryo:sample", value)
+        until(lambda: not live.walks.walking("cryo:sample"), f"at {value}")
+    began = time.monotonic()
+    rig.queue.proceed(rig.queue.view().hold)
+    until(lambda: len(rig.started) == 2, "the second run", RUNS_WAIT)
+    assert (time.monotonic() - began >= 2) is by_hand
+    assert there == [False, not by_hand]
 
 
 def waits_still(rig):
@@ -412,3 +480,20 @@ def test_the_controller_cannot_be_disconnected_while_it_walks_to_the_step(
     finally:
         rig.queue.close()
         rig.control.rc.close()
+
+
+def test_continue_after_the_controller_was_renamed_says_it_is_gone(rig):
+    settle = {**FAST, "dwell": "30", "timeout": "1"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.run()
+    rig.held()
+    live = rig.instruments.live
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    live.connections.rename_instrument("cryo", "cold")
+    hold = rig.queue.view().hold
+    rig.queue.proceed(hold)
+    until(
+        lambda: rig.queue.view().hold != hold and rig.queue.view().held, "the refusal"
+    )
+    said = str(rig.queue.view().held)
+    assert "not-found" in said and "cryo" in said and "Error" not in said

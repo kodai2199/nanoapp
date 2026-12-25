@@ -95,6 +95,9 @@ class _Agent:
         self.due: dict[str, float] = {}  # earliest clock time of a role's next set
         self.slower: dict[str, float] = {}  # what a slower pace another app saved added
         self.walks: dict[str, _Walk] = {}
+        self.asked: dict[
+            str, _Walk
+        ] = {}  # the last walk asked of each role, ended or not
         self.zero_requested = False
         self.zero_active = False
         self.zero_failed: dict[str, str] = {}
@@ -565,15 +568,15 @@ class Walks(Part):
             self._channels.set_readings(role, values)
         self._notify.mark("readings")
 
-    def heading(self, role: str) -> float | None:
-        """The value the role's walk goes to, None when none goes."""
+    def asked(self, role: str) -> object:
+        """The last set asked of the role, as `set` gave it: another one once anybody sets the
+        role again, or the instrument connects again."""
         target = self._channels.target(role)
         agent = self.agents.get(target.instrument) if target else None
         if agent is None:
             return None
         with agent.plock:
-            walk = agent.walks.get(role)
-            return None if walk is None else walk.target
+            return agent.asked.get(role), agent.link
 
     def walking(self, role: str) -> bool:
         """The role has a walk (by hand, stopping or zeroing) in progress."""
@@ -780,14 +783,19 @@ class Walks(Part):
         a.last_set.pop(role, None)
         self._notify.mark("roles", "zero", "ready")
 
-    def set(self, role: str, text: str) -> None:
-        """Walk the role's channel to a voltage, under its limits; returns at once."""
+    def set(self, role: str, text: str) -> object:
+        """Walk the role's channel to a voltage, under its limits; returns at once, with what
+        `asked` says until the next set."""
         with self._lock:
             self._life.check_open()
             self._loans.check_lent(self._channels.channel_key(role).partition(":")[0])
             info = self._channels.hold(role)
+            target = self._channels.target(role)
+            if target is None or target.instrument is None:  # renamed or removed since
+                name = role.partition(":")[0]
+                raise Refused(Problem("not-found", {"what": "none", "name": name}))
             # the limits in the file now
-            self._connections.reread(self._channels.target(role).instrument)
+            self._connections.reread(target.instrument)
             self._loans.check_lent_role(role)
             why = self.why_not_set(info)
             if why is not None:
@@ -804,10 +812,13 @@ class Walks(Part):
             with (
                 agent.plock
             ):  # under the instruments' lock: a zero or a rebind cannot slip in
-                agent.walks[role] = _Walk(value, "walking", limits, takes_over=True)
+                walk = _Walk(value, "walking", limits, takes_over=True)
+                agent.walks[role] = agent.asked[role] = walk
+                asked = walk, agent.link
                 agent.walk_errors.pop(role, None)
         agent.wake.set()
         self._notify.mark("roles", "problems")
+        return asked
 
     def stop(self, role: str) -> None:
         """Bring the channel back to zero: a walk ends and walks back; a channel the

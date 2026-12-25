@@ -549,27 +549,33 @@ class RunControl:
         `kind`: a series over temperature takes the first."""
         return tuple(item.channel for item in self._live.channels.fitting(kind))
 
-    def set_temperature(self, channel: str, value: float) -> None:
+    def set_temperature(self, channel: str, value: float) -> object:
         """Walk the temperature controller on `channel` to `value`, as the Instruments page
         does a set point (at its `max_rate`, refused above its `max_temperature`). The
-        channel is read from here to `leave_temperature`, whatever the experiments bind."""
-        self._live.walks.set(channel, repr(float(value)))
+        channel is read from here to `leave_temperature`, whatever the experiments bind.
+        What it returns is `asked` until anybody sets the controller again."""
+        asked = self._live.walks.set(channel, repr(float(value)))
         role = RoleSpec("temperature", "TemperatureController")
         try:
             self._live.channels.bind_scope(_STEP, {role.name: channel}, (role,))
         except BaseException:  # nobody would wait for it
-            self.stop_temperature(channel, float(value))
+            self.stop_temperature(channel, asked)
             raise
+        return asked
+
+    def asked(self, channel: str) -> object:
+        """The last set asked of the controller on `channel`, by the queue or by hand."""
+        return self._live.walks.asked(channel)
 
     def leave_temperature(self) -> None:
         """The wait for a set temperature is over: its channel is read no more for it."""
         self._live.channels.release_scope(_STEP)
 
-    def stop_temperature(self, channel: str, value: float) -> None:
-        """End the walk of the controller on `channel` to `value`, if it goes: the set point
-        stays where it is, as with the channel's own Stop. A walk to another value was set by
-        hand since, and goes on."""
-        if self._live.walks.heading(channel) == value:
+    def stop_temperature(self, channel: str, asked: object) -> None:
+        """End the walk that `set_temperature` began on `channel`, if it still goes: the set
+        point stays where it is, as with the channel's own Stop. A walk set by hand since goes
+        on."""
+        if self.walking(channel) and self.asked(channel) == asked:
             self._live.walks.stop(channel)
 
     def walking(self, channel: str) -> bool:

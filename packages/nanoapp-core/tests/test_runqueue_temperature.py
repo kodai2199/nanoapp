@@ -4,6 +4,7 @@ for the wait. A wait that times out holds the queue with the sentence, and the s
 waits first; a Stop ends it. The cap of 200 counts the series' runs only."""
 
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -447,3 +448,27 @@ def test_continue_is_refused_while_another_channel_walks(heat, queue):
     queue.proceed(hold)
     until(lambda: queue.view().held and queue.view().hold != hold, "the refusal")
     assert queue.view().held.code == "held-refused" and len(heat.heard) == 1
+
+
+@pytest.mark.parametrize("every", [1.0, 5.0])
+def test_time_with_no_new_reading_does_not_count_toward_the_dwell(
+    heat, queue, monkeypatch, every
+):
+    """A read that hangs, or a computer that sleeps, saw nothing. A slow controller is no gap."""
+    now, seen = [0.0], [0.0]
+    monkeypatch.setattr(
+        runqueue, "time", SimpleNamespace(**{**vars(time), "monotonic": lambda: now[0]})
+    )
+    reads = iter([every] * 10 + [700.0] + [every] * 1000)
+
+    def temperature(channel):
+        now[0] += next(reads)  # the next reading, that much later
+        seen[0] += 1
+        return 80.0, now[0]
+
+    monkeypatch.setattr(heat, "temperature", temperature)
+    settle = {"tolerance": "0.5", "dwell": "600", "timeout": "100000"}
+    queue.add_series(sweep(), "temperature", "80", settle=settle)
+    queue.run()
+    until(lambda: heat.started, "the start")
+    assert 600 / every <= seen[0] <= 600 / every + 5

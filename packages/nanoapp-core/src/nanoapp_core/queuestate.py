@@ -447,13 +447,21 @@ def _q_add_many(queue: QueueState, event: QAddMany) -> Out:
     return _q_done(_added(queue, new, event.follow), event=event, value=tuple(found))
 
 
+def _without(queue: QueueState, items: Sequence[Item]) -> QueueState:
+    """The queue with only `items` left; one with no run left forgets why it was held, as a
+    clear does: the next run added is not under the reason of one that is gone."""
+    queue = replace(queue, items=_tidy(items))
+    if any(i.kind == "run" for i in queue.items) or queue.held is None:
+        return queue
+    return replace(queue, held=None, started=0)
+
+
 @_handles(QRemoveSeries)
 def _q_remove_series(queue: QueueState, event: QRemoveSeries) -> Out:
     mine = [i for i in queue.items if i.series == event.series != ""]
     if not any(i.kind == "run" for i in mine):
         return _unknown(queue, event, event.series)
-    items = [i for i in queue.items if i not in mine]
-    queue = replace(queue, items=_tidy(items))
+    queue = _without(queue, [i for i in queue.items if i not in mine])
     runs = sum(1 for i in mine if i.kind == "run")
     return _q_done(queue, event=event, value=runs)
 
@@ -477,7 +485,7 @@ def _q_remove(queue: QueueState, event: QRemove) -> Out:
     if index is None:
         return _unknown(queue, event, event.id)
     items = queue.items[:index] + queue.items[index + 1 :]
-    return _q_done(replace(queue, items=_tidy(items)), event=event, value=True)
+    return _q_done(_without(queue, items), event=event, value=True)
 
 
 @_handles(QMove)
@@ -511,8 +519,7 @@ def _q_take(queue: QueueState, event: QTake) -> Out:
     if index is None or queue.items[index].kind == "hold":
         return _unknown(queue, event, event.id)
     taken = queue.items[index]
-    items = queue.items[:index] + queue.items[index + 1 :]
-    queue = replace(queue, items=_tidy(items))
+    queue = _without(queue, queue.items[:index] + queue.items[index + 1 :])
     return _q_done(queue, event=event, value=taken)
 
 

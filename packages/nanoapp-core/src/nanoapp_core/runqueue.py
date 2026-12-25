@@ -66,6 +66,7 @@ MAX_SERIES = 200
 TEMPERATURE = "temperature"
 _CONTROLLER = "TemperatureController"
 _SETTLE_EVERY = 1.0  # seconds between two readings of the temperature
+_SEEN = 2.0  # what two readings vouch for between them, at least (s)
 # what a step waits for, by name: default, lowest, unit, and the name in each language
 _SETTLE = (
     ("tolerance", 0.1, 0, "K", {"en": "Tolerance", "it": "Tolleranza"}),
@@ -867,22 +868,25 @@ class RunQueue:
         timeout. `there`: it had held for the run before and nobody set it since, so there is
         no second dwell, unless it is read away from the step's value."""
         settle, target = series["settle"], series["value"]["set"]
-        began, within = time.monotonic(), None
-        read, fresh = (
-            None,
-            began,
-        )  # the last reading's own time, and when it was new here
+        began, held = time.monotonic(), None  # how long new readings said it is there
+        # the last reading's own time, when it was new here, and the shortest time between two
+        read, fresh, usual = None, began, math.inf
         while True:
             reading, at = self._control.temperature(settle["channel"])
             now = time.monotonic()
-            if at != read:
+            new, counts = at != read, 0.0
+            if new and read is not None:
+                # a read that hung, or a computer that slept, saw nothing meanwhile
+                usual = min(usual, now - fresh)
+                counts = min(now - fresh, max(_SEEN, 2 * usual))
+            if new:
                 read, fresh = at, now
             if reading is not None and abs(reading - target) > settle["tolerance"]:
-                within, there = None, False
+                held, there = None, False
             elif reading is None or self._control.walking(settle["channel"]):
-                within = None  # on its way (or sent once more): no run can start yet
-            elif within is None:
-                within = now
+                held = None  # on its way (or sent once more): no run can start yet
+            elif new:
+                held = 0.0 if held is None else held + counts
             self._settling = Problem(
                 "settling", {"target": target, "temperature": _say(reading)}
             )
@@ -900,7 +904,7 @@ class RunQueue:
             if not self._is_set(series):  # set by hand: the reading may not show it yet
                 other = Problem("temperature-set", {"target": target})
                 return _refusal((), {"": other})
-            if within is not None and (there or fresh - within >= settle["dwell"]):
+            if held is not None and (there or held >= settle["dwell"]):
                 self._dwelt = True
                 return None
             if now - began >= settle["timeout"]:

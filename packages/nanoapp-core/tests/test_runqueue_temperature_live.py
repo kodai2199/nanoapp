@@ -567,3 +567,16 @@ def test_a_step_follows_its_controller_renamed(rig, name, when):
         rig.queue.proceed(hold)
         until(lambda: rig.queue.view().hold != hold, "the wait again", RUNS_WAIT)
         assert rig.held().code == "held-failed"  # it was set and read again
+
+
+def test_renaming_the_controller_in_the_dwell_is_not_setting_it(rig):
+    settle = {**FAST, "tolerance": "1", "dwell": "2", "timeout": "60"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.run()
+    live = rig.instruments.live
+    until(lambda: live.walks.asked("cryo:sample")[0], "the set point sent", RUNS_WAIT)
+    until(lambda: not live.walks.walking("cryo:sample"), "arrived", RUNS_WAIT)
+    live.connections.rename_instrument("cryo", "cold")
+    rig.over()
+    assert rig.queue.view().held is None, rig.queue.view().held
+    assert [x.state for x in rig.control.spy.given] == [RunState.DONE]

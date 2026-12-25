@@ -64,7 +64,8 @@ def test_an_add_goes_on_after_the_run_only_when_nothing_came_between(
     queue = AT_PRESS[press]
     events, may = BETWEEN[between]
     landed = after(queue, *events, ADDS[add](queue.epoch))
-    goes = may and press == "empty"  # older runs, or a hold, wait for a person
+    # older runs, or a hold, wait for a person; one of a run that is gone is no hold
+    goes = may and press in ("empty", "held, its run removed")
     assert landed.on == goes and landed.awake == goes
     assert "new" in [item.ref for item in landed.items]  # never lost
     if goes:  # and a bad end from here on holds it as any queue

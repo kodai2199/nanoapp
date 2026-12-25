@@ -315,9 +315,10 @@ def test_random_walks_keep_the_queue_consistent_and_answer_every_ticket():
             if queue.closed:
                 assert not queue.on, seed  # entries may still be added
             if before.held is not None and queue.held is None:
+                gone = (qs.QRemove, qs.QRemoveSeries, qs.QTake)
                 assert isinstance(
                     event, (qs.QRun, qs.QProceed, qs.QClear, qs.QClose)
-                ), (seed, event)
+                ) or (isinstance(event, gone) and not queue.items), (seed, event)
             if before.feeding is None and queue.feeding is not None:
                 assert any(isinstance(e, qs.StartEntry) for e in effects), seed
             assert queue.awake == (queue.on and not queue.closed), (seed, event)

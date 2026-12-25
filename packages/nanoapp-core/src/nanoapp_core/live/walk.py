@@ -133,6 +133,11 @@ class Walks(Part):
         operation counted on it. Caller holds the lock."""
         agent = self.agents.pop(name)
         agent.name = text
+        with agent.plock:  # what was asked of its channels is still asked
+            agent.asked = {
+                f"{text}:{role.partition(':')[2]}" if ":" in role else role: walk
+                for role, walk in agent.asked.items()
+            }
         self.agents[text] = agent
         agent.ops += 1
         return agent

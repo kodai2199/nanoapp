@@ -70,7 +70,8 @@ def parse_gate_voltages(text):
     pieces = str(text).split(";" if ";" in str(text) else ",")
     if ";" not in str(text) and all(pieces) and two_ways(pieces):
         listed = "; ".join(piece.strip() for piece in pieces)
-        one = ".".join(pieces) if len(pieces) == 2 else "0.5"
+        whole = re.fullmatch(r"\s*[+-]?\d+,\d+\s*", str(text))
+        one = str(text).strip().replace(",", ".") if whole else "0.5"
         raise GateListError(
             f"'{text}' can be read in two ways: write {one} for one voltage, {listed} for a list",
             f"'{text}' si può leggere in due modi: {one} è una tensione, {listed} una lista",

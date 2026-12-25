@@ -45,8 +45,8 @@ _WORD = re.compile(r"[\s=,;:()\[\]]+")
 
 
 def dotted(text: str) -> str:
-    """`text` with every comma between two digits a point: "0,5" is found as 0.5."""
-    return re.sub(r"(?<=\d),(?=\d)", ".", text)
+    """`text` with a lone comma between digits a point: "0,5" is found as 0.5, "0,5,10" is a list."""
+    return re.sub(r"(?<!\d)(?<!\d,)(\d+),(\d+)(?!,?\d)", r"\1.\2", text)
 
 
 def active_runs(context: AppContext) -> Collection[Path]:

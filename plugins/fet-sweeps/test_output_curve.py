@@ -50,6 +50,13 @@ def test_the_two_readings_said_are_the_ones_of_the_text():
         assert "10.20" in said and "10; 20" in said
 
 
+@pytest.mark.parametrize("text", ["-10,-20", "0,-5", ".5,5", "1.5,2", "1,000,000"])
+def test_what_the_refusal_says_to_write_for_one_voltage_is_a_number(text):
+    with pytest.raises(GateListError) as raised:
+        parse_gate_voltages(text)
+    assert "write 0.5 for one voltage" in str(raised.value)
+
+
 def test_a_bad_gate_list_is_refused_readably_before_any_instrument_is_touched():
     smu, roles = sim_roles()
     for text, words in [

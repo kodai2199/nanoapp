@@ -371,6 +371,16 @@ def test_a_decimal_comma_in_the_filter_finds_the_number(rig) -> None:
     assert "other" in [row["name"] for row in project.runs.rows]
 
 
+def test_a_list_typed_tight_in_the_filter_finds_the_list(rig) -> None:
+    project = rig()
+    project.run("gates", name="gates", notes="gates 0, 5, 10, 15")
+    project.run("other", name="other", notes="step 0.5")
+    project.reload()
+    for typed in ("0,5,10", "0,5,10,15"):
+        project.runs.filter = typed
+        assert [row["name"] for row in project.runs.rows] == ["gates"]
+
+
 def test_the_run_list_is_exported_into_the_project_with_a_free_name(rig) -> None:
     project = rig()
     for index in range(3):

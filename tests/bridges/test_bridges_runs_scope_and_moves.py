@@ -585,7 +585,7 @@ def test_a_list_job_in_flight_cannot_undo_a_move_or_new_notes(
     until(started.is_set, what="the list job")
     project.runs.move([str(a)], "wafer-b")
     _, done = signals(project.runs)
-    project.runs.setNotes("later")
+    project.runs.setNotes(project.runs.opened["folder"], "later")
     until(lambda: done, what="the notes")
     gate.set()
     project.settle()
@@ -621,14 +621,14 @@ def test_a_run_being_written_cannot_be_edited_moved_or_trashed(
     gate = held(
         {
             "export": "_write_export",
-            "setNotes": "_write_notes",
+            "setNotes": "set_notes",
             "exportList": "_write_list",
         }[kind]
     )
     if kind == "export":
-        project.runs.export("csv")
+        project.runs.export(str(a), "csv")
     elif kind == "setNotes":
-        project.runs.setNotes("words")
+        project.runs.setNotes(str(a), "words")
     else:
         project.runs.exportList("csv")
     until(gate.started.is_set, what="the write")

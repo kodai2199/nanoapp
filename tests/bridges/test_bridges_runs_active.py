@@ -61,9 +61,9 @@ def test_the_run_that_is_not_known_yet_by_folder_is_never_completed(rig) -> None
     assert project.open(folder) == []
     assert project.runs.opened["interrupted"] is False
     refused, done = signals(project.runs)
-    project.runs.setNotes("x")
+    project.runs.setNotes(str(folder), "x")
     project.runs.trash(str(folder))
-    assert [r[:2] for r in refused] == [("setNotes", "in-run"), ("trash", "in-run")]
+    assert [r[:2] for r in refused] == [("setNotes", "notes-wait"), ("trash", "in-run")]
     assert tree(folder) == before
 
 
@@ -75,7 +75,7 @@ def test_the_export_of_a_run_that_is_going_is_refused(rig) -> None:
     assert project.open(folder) == []
     before = tree(folder)
     refused, done = signals(project.runs)
-    project.runs.export("csv")
+    project.runs.export(str(folder), "csv")
     until(lambda: refused or done, what="the answer")
     assert refused == [("export", "in-run", {})] and done == []
     assert tree(folder) == before

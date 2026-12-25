@@ -41,7 +41,8 @@ AppFormDialog {
 
     // From a row of the runs list (its `notesAll` is the whole of the notes): the run is not opened.
     function editRow(row) {
-        root.edit(row.folder, row.name ?? "", row.sample ?? "", row.notesAll ?? "", row.notesAll ?? "")
+        const saved = row.notesAll ?? ""
+        root.edit(row.folder, row.name ?? "", row.sample ?? "", Runs.heldNotes[row.folder]?.text ?? saved, saved)
     }
 
     // Ctrl+Enter in the Notes field saves.

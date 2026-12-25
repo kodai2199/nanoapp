@@ -158,10 +158,13 @@ ColumnLayout {
         name: Run.name
         sample: Run.sample
         notes: Run.notes
+        // refused for the run on show, and still what the form says
+        readonly property var held: Run.runShown ? Runs.heldNotes[Run.view.folder ?? ""] : undefined
+        unsaved: held !== undefined && held.refused && held.text === Run.notes
         folderName: Run.folderName
         onNameEdited: text => Run.setName(text)
         onSampleEdited: text => Run.setSample(text)
-        onNotesCommitted: text => Run.setNotes(text)
+        onNotesCommitted: (folder, text) => Run.setNotes(text)
         onStartRequested: root.startRequested()
         onAddRequested: root.addRequested()
         Layout.fillWidth: true

@@ -365,7 +365,7 @@ class RunHub:
     def has_work(self) -> bool:
         """True while a run goes (or ends), an entry waits in the queue or is being started, or a
         form check is out: the app may not be replaced then."""
-        if self.active_runs() or self.checking is not None:
+        if self.active_runs() or self.checking is not None or self.starting is not None:
             return True
         return self.queue_has_work()
 

@@ -27,7 +27,8 @@ La pagina riporta sia ciò che era stato richiesto sia ciò che ne è risultato:
 
 - **Parametri**{.ui}, con l’indicazione **come nella misura**{.ui}: sono i parametri del modulo, con i rispettivi valori e unità.
 - **Dettagli**{.ui}: nome, campione, note e la cartella della misura, alla voce **Salvata come**{.ui}. Le note si possono
-  ancora modificare e vengono salvate appena si esce dal campo (compare **Salvato**{.ui}).
+  ancora modificare e vengono salvate appena si esce dal campo (compare **Salvato**{.ui}). Se non si possono scrivere, per esempio con il disco pieno, restano
+  con la loro misura: il campo le mostra di nuovo, e NanoApp chiede prima di chiudersi senza averle salvate.
 - **Strumenti**{.ui}: per ogni ruolo, lo strumento e il canale che lo hanno svolto, insieme ai limiti in vigore.
 - Il grafico, con la riga del risultato, e il **Registro**{.ui}. Il grafico è quello disegnato durante la misura (curve con
   legenda, famiglie, mappe, una scheda per ciascun grafico), come spiegato in [Leggere il grafico](run.md#plot). La riga del
@@ -37,8 +38,8 @@ La pagina riporta sia ciò che era stato richiesto sia ciò che ne è risultato:
 
 Se una misura si è conclusa **NON in sicurezza**{.ui}, un avviso in alto indica anche i canali che potrebbero essere ancora
 attivi. Una misura ancora in corso si può aprire, ma **Analizza…**{.ui}, **Confronta**{.ui}, **Modifica dettagli…**{.ui},
-**Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} restano disattivati, e finché non termina vengono rifiutati sia il
-salvataggio delle note sia l’esportazione.
+**Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} restano disattivati, e finché non termina l’esportazione
+viene rifiutata. Le note scritte qui nel frattempo restano, e vengono salvate quando è finita.
 
 Le misure scritte da una vecchia versione di sviluppo di NanoApp, e quelle la cui registrazione è danneggiata, non compaiono
 nell’elenco, anche se il numero di misure del progetto le conta. Una misura a cui manca il file dei dati è nell’elenco ma non si apre:

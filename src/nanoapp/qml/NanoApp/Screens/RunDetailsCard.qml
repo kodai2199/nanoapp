@@ -19,8 +19,11 @@ AppCard {
     property string name
     property string sample
     property string notes
-    // Which run the card shows: another run's notes never stay in the box.
+    // Which run the card shows: its visit and its folder, a line each. Text typed for one run is said for that run
+    // before another's comes into the box; the same visit in another folder is a run that moved.
     property string runKey
+    // The notes shown are on no disk yet: a write was refused, and leaving the box asks for it again.
+    property bool unsaved: false
     property string folderName
     // Under the folder name: what that name is (the page where the run starts says it).
     property string folderNote
@@ -28,8 +31,9 @@ AppCard {
     property bool notesEditable: true
     property bool locked: false
     property bool saved: false
-    // What the box held when it was last filled or said: it was typed in since when it holds anything else.
-    property string heldNotes
+    // What the box was last filled with or said, and for which run (`runKey`): it was typed in since when it holds anything else.
+    property string filledNotes
+    property string filledKey
     readonly property alias notesField: notesArea
     readonly property alias runName: nameLabel
     readonly property alias runSample: sampleLabel
@@ -42,7 +46,7 @@ AppCard {
     readonly property alias folderNoteLine: folderNoteLabel
     signal nameEdited(string text)
     signal sampleEdited(string text)
-    signal notesCommitted(string text)
+    signal notesCommitted(string folder, string text)
     // Ctrl+Enter in Notes, after it committed (the page starts the run with it).
     signal startRequested
     // Ctrl+Shift+Enter in Notes, after it committed (the page adds the form to the queue).
@@ -61,27 +65,25 @@ AppCard {
 
     // The text of the notes field is what is kept: said once, when the field is left or Ctrl+Enter is pressed.
     function commit() {
-        if (notesEditable && (notesArea.text !== notes || notesArea.text !== heldNotes)) {
-            heldNotes = notesArea.text
-            notesCommitted(notesArea.text)
+        if (notesEditable && (notesArea.text !== filledNotes || unsaved)) {
+            filledNotes = notesArea.text
+            notesCommitted(filledKey.split("\n")[1] ?? "", notesArea.text)
         }
     }
     // Typing ends a binding of the text for good, so the box is filled by hand.
     function fillNotes() {
-        heldNotes = notes
+        filledNotes = notes
         notesArea.text = notes
     }
-    // A write was refused: the text in the box is on no disk, and what the disk says never takes its place.
-    function notesRefused() {
-        heldNotes = notes
-    }
-    onRunKeyChanged: fillNotes()
-    onNotesChanged: {
-        if (notesArea.text === heldNotes)
+    onRunKeyChanged: {
+        const moved = runKey.split("\n")[0] === filledKey.split("\n")[0]
+        if (!moved && notesArea.text !== filledNotes)
+            commit()
+        filledKey = runKey
+        if (!moved)
             fillNotes()
-        else
-            heldNotes = notes
     }
+    onNotesChanged: if (notesArea.text === filledNotes) fillNotes()
 
     // The note ("· optional") sits right after the title; it goes under the title when the two do not fit on one line.
     GridLayout {
@@ -208,8 +210,18 @@ AppCard {
         Layout.minimumWidth: 0
     }
     AppLabel {
+        id: unsavedLabel
+        objectName: "notesUnsaved"
+        visible: root.unsaved
+        text: qsTr("Not saved yet: leave the box again to save")
+        color: Theme.danger
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
+    AppLabel {
         id: savedLabel
-        visible: root.saved
+        visible: root.saved && !root.unsaved
         text: qsTr("Saved")
         role: "muted"
     }

@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core import sources
+from nanoapp_core.errors import Refused
 from nanoapp_core.sources import Source
 
 from nanoapp.bridges import trash
@@ -157,6 +158,43 @@ def test_a_folder_added_during_a_check_is_read_when_the_check_ends(
         gate.set()
         until(lambda: ps.rs.controls.control is not first, what="the control replaced")
         assert str(tmp_path / "extra") in [str(f) for f in hub._folders]
+    finally:
+        gate.set()
+        queue.shutdown()
+
+
+@pytest.mark.parametrize("refused", [False, True])
+def test_a_folder_added_during_a_start_waits_for_the_run(
+    plugins_set: PluginsSet, tmp_path: Path, refused: bool
+) -> None:
+    """The run would begin on a control that no bridge asks any more."""
+    ps = plugins_set
+    queue, _ = ready(ps)
+    gate = threading.Event()
+    try:
+        first = ps.rs.controls.control
+        real, begun = first.start, threading.Event()
+
+        def held(request: Any) -> Any:
+            begun.set()
+            assert gate.wait(30)
+            if refused:
+                raise Refused("no")
+            real(request)
+            first.show(state="running", busy=True, run="r1")
+
+        first.start = held
+        ps.rs.run.start()
+        until(begun.is_set, what="the start")
+        make_plugin(tmp_path / "extra", "extra")
+        ps.plugins.addFolder(str(tmp_path / "extra"))
+        assert ps.rs.controls.control is first
+        gate.set()
+        if refused:
+            until(lambda: ps.rs.controls.control is not first, what="the new control")
+        else:
+            until(lambda: ps.rs.run.view["state"] == "running", what="the run")
+            assert ps.rs.controls.control is first
     finally:
         gate.set()
         queue.shutdown()

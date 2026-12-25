@@ -66,8 +66,6 @@ FocusScope {
     onMessageChanged: if (root.message !== "") root.saidMessage = null
     property bool messageIsDone: false
     property string messageFolder
-    // An export asked from a row of the list: the run is opened, exported, and left again.
-    property string pendingExport
     // What the status line says; Esc, F3 and the sections are the window's keys, the others this screen's.
     readonly property var hints: root.keys.hints
     // The window's keys, to name them in `keys`.
@@ -150,7 +148,6 @@ FocusScope {
             return true
         }
         if (root.opened) {
-            root.leaving = true // until it is left, or its notes are refused
             view.commit()
             Runs.close()
             return true
@@ -167,6 +164,10 @@ FocusScope {
         return false
     }
 
+    function commitNotes() {
+        view.commit()
+    }
+
     function leftOpened() {
         if (!root.visible)
             return
@@ -174,11 +175,10 @@ FocusScope {
     }
 
     onOpenedChanged: {
-        root.leaving = false
+        if (root.opened)
+            root.compareIds = [] // one page at a time, whatever asked for the run
         root.leftOpened()
     }
-    // Esc was pressed while the notes were on their way: what was typed meanwhile is saved too, then the run is left.
-    property bool leaving: false
     // C: the selected runs side by side; the view is left by its own back.
     function askCompare() {
         if (Runs.selection.length < 2 || dialogs.refuseGoing(Runs.selection))
@@ -207,7 +207,6 @@ FocusScope {
     onShowListChanged: Qt.callLater(root.keepFocus)
     onNoRunsChanged: Qt.callLater(root.keepFocus)
     onNothingFoundChanged: Qt.callLater(root.keepFocus)
-    onVisibleChanged: if (!visible) root.pendingExport = ""
 
     // The experiment of a run is gone: the page that would show the refusal is not there.
     Connections {
@@ -224,8 +223,6 @@ FocusScope {
         function onRowsChanged() { root.reselect() }
         function onFilterChanged() { if (toolbar.find.text !== Runs.filter) toolbar.find.text = Runs.filter }
         function onRefusedProblem(action, problem) {
-            root.pendingExport = ""
-            root.leaving = false
             // the sheets of a change say their refusals themselves
             if ((action === "edit" && dialogs.editSheet.opened) || (action === "move" && dialogs.moveSheet.opened))
                 return
@@ -233,28 +230,14 @@ FocusScope {
             root.messageIsDone = false
         }
         function onDone(action, detail) {
-            if (action === "open")
-                root.leaving = false
-            if (action === "setNotes" && root.leaving && root.opened && detail === Runs.opened.folder) {
-                root.back()
-            } else if (action === "open" && root.pendingExport !== "") {
-                const kind = root.pendingExport
-                root.pendingExport = ""
-                root.exported = true
-                Runs.export(kind)
-            } else if (action === "export" || action === "exportList") {
+            if (action === "export" || action === "exportList") {
                 root.message = RunWords.done(action, detail)
                 root.messageIsDone = true
-                root.messageFolder = action === "export" ? Runs.opened.folder ?? "" : ""
-                if (root.exported) {
-                    root.exported = false
-                    Runs.close()
-                }
+                // <run>/exports/<file>, or <run>/exports when several were written
+                root.messageFolder = action === "export" ? detail.replace(/[\\/]exports([\\/][^\\/]*)?$/, "") : ""
             }
         }
     }
-    // An export that came from a row of the list: the run is closed again once it is written.
-    property bool exported: false
 
     AppColumn {
         id: columnFrame
@@ -460,10 +443,6 @@ FocusScope {
             root.messageIsDone = false
         }
         onCompareRequested: root.askCompare()
-        onExportChosen: (kind, folder) => {
-            root.pendingExport = kind
-            Runs.open(folder)
-        }
         onAnalysisOpened: folder => {
                 root.compareIds = [] // a Compare left open would show under the result
                 Runs.openLinked(folder) // saved in the project of the first run read, not always this one

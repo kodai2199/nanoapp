@@ -3,6 +3,8 @@ the controller and waits until the temperature holds, then starts its runs; no r
 for the wait. A wait that times out holds the queue with the sentence, and the step's run
 waits first; a Stop ends it. The cap of 200 counts the series' runs only."""
 
+import time
+
 import pytest
 
 from nanoapp_core import runqueue
@@ -54,7 +56,7 @@ class HeatControl(FakeControl):
             raise self.refuses
 
     def temperature(self, channel):
-        return self.reading
+        return self.reading, time.monotonic()
 
     def unconnected(self, channel):
         return None
@@ -348,13 +350,18 @@ def test_a_later_run_of_a_step_dwells_only_if_the_temperature_was_left(
     def counted(series, there):
         looks = []
         monkeypatch.setattr(
-            heat, "temperature", lambda channel: looks.append(1) or heat.reading
+            heat,
+            "temperature",
+            lambda channel: (looks.append(1) or heat.reading, time.monotonic()),
         )
         if waits and away:  # it left the band during the run before
             monkeypatch.setattr(
                 heat,
                 "temperature",
-                lambda channel: looks.append(1) or (90.0 if len(looks) == 1 else 80.0),
+                lambda channel: (
+                    looks.append(1) or (90.0 if len(looks) == 1 else 80.0),
+                    time.monotonic(),
+                ),
             )
         try:
             return real(series, there)
@@ -399,3 +406,44 @@ def test_continue_after_a_dwell_that_was_not_finished_dwells_again(
     queue.proceed(queue.view().hold)
     until(lambda: len(there) == 2, "the wait again")
     assert there == [False, False] and heat.started == []
+
+
+def test_a_reading_that_comes_no_more_does_not_finish_the_dwell(heat, queue):
+    """An instrument that hangs keeps its last reading on show."""
+    heat.reading = 80.0
+    heat.temperature = lambda channel: (heat.reading, 1.0)  # always the same one
+    settle = {**FAST, "timeout": "1"}
+    queue.add_series(sweep(), "temperature", "80", settle=settle)
+    queue.run()
+    until(lambda: queue.view().held is not None, "the hold")
+    assert queue.view().held.code == "held-failed" and heat.started == []
+
+
+def test_a_set_point_typed_as_the_wait_ends_holds_the_queue(heat, queue, monkeypatch):
+    real = queue._hold_temperature
+
+    def then_by_hand(*told):
+        answer = real(*told)
+        heat.last_set = object()
+        return answer
+
+    monkeypatch.setattr(queue, "_hold_temperature", then_by_hand)
+    heat.reading = 80.0
+    queue.add_series(sweep(), "temperature", "80", settle=FAST)
+    queue.run()
+    until(lambda: queue.view().held is not None, "the hold")
+    found = queue.view().held.facts["problems"][""]
+    assert found["code"] == "temperature-set" and heat.started == []
+
+
+def test_continue_is_refused_while_another_channel_walks(heat, queue):
+    """Only the step's own walk is waited for again."""
+    settle = {**FAST, "timeout": "1"}
+    queue.add_series(sweep(), "temperature", "80", settle=settle)
+    queue.run()
+    until(lambda: queue.view().held is not None, "the time-out")
+    heat.blockers = [Problem("instruments-busy")]
+    hold = queue.view().hold
+    queue.proceed(hold)
+    until(lambda: queue.view().held and queue.view().hold != hold, "the refusal")
+    assert queue.view().held.code == "held-refused" and len(heat.heard) == 1

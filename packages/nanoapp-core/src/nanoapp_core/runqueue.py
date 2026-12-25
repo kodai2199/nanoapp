@@ -519,7 +519,7 @@ class RunQueue:
 
     def _accept(self, request: Request, back: bool = False) -> None:
         _, problems, blockers = self._control.check(request)
-        never = {"unknown-experiment"}  # no instruments cure these
+        never = {"unknown-experiment", "bad-details"}  # no instruments cure these
         if not back:
             never |= {"form-outdated", "driver-replaced"}
         unknown = tuple(b for b in blockers if b.code in never)
@@ -868,9 +868,15 @@ class RunQueue:
         no second dwell, unless it is read away from the step's value."""
         settle, target = series["settle"], series["value"]["set"]
         began, within = time.monotonic(), None
+        read, fresh = (
+            None,
+            began,
+        )  # the last reading's own time, and when it was new here
         while True:
-            reading = self._control.temperature(settle["channel"])
+            reading, at = self._control.temperature(settle["channel"])
             now = time.monotonic()
+            if at != read:
+                read, fresh = at, now
             if reading is not None and abs(reading - target) > settle["tolerance"]:
                 within, there = None, False
             elif reading is None or self._control.walking(settle["channel"]):
@@ -894,7 +900,7 @@ class RunQueue:
             if not self._is_set(series):  # set by hand: the reading may not show it yet
                 other = Problem("temperature-set", {"target": target})
                 return _refusal((), {"": other})
-            if within is not None and (there or now - within >= settle["dwell"]):
+            if within is not None and (there or fresh - within >= settle["dwell"]):
                 self._dwelt = True
                 return None
             if now - began >= settle["timeout"]:
@@ -955,6 +961,10 @@ class RunQueue:
                     target=self._wait, args=(item, there), daemon=True
                 ).start()
                 return _SETTLING
+            if settled and not self._is_set(request.series):  # set since the wait ended
+                target = request.series["value"]["set"]
+                other = Problem("temperature-set", {"target": target})
+                return _refusal((), {"": other})
             self._changed()  # "Run n of m" is told before the run is: the window never shows a run first
             self._control.start(request)
             return "started"

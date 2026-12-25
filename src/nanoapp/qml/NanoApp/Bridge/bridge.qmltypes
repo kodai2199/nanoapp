@@ -457,8 +457,9 @@ Module {
         Property { name: "opened"; type: "QVariantMap"; notify: "openedChanged"; index: 6; isReadonly: true }
         Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 7; isReadonly: true }
         Property { name: "log"; type: "QVariantList"; notify: "logChanged"; index: 8; isReadonly: true }
-        Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 9 }
-        Property { name: "scope"; type: "QString"; notify: "scopeChanged"; index: 10 }
+        Property { name: "heldNotes"; type: "QVariantMap"; notify: "heldNotesChanged"; index: 9; isReadonly: true }
+        Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 10 }
+        Property { name: "scope"; type: "QString"; notify: "scopeChanged"; index: 11 }
         Signal { name: "filterChanged" }
         Signal { name: "scopeChanged" }
         Signal {
@@ -500,6 +501,7 @@ Module {
         Signal { name: "openedChanged" }
         Signal { name: "plotsChanged" }
         Signal { name: "logChanged" }
+        Signal { name: "heldNotesChanged" }
         Method { name: "reload" }
         Method {
             name: "select"
@@ -526,10 +528,12 @@ Module {
         Method { name: "close" }
         Method {
             name: "setNotes"
+            Parameter { name: "folder"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
         }
         Method {
             name: "export"
+            Parameter { name: "folder"; type: "QString" }
             Parameter { name: "kind"; type: "QString" }
         }
         Method {

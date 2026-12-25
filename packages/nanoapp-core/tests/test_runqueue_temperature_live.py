@@ -53,6 +53,7 @@ class Rig:
             plugins_=found,
         ).open()
         self.instruments.connected("cryo")
+        self.instruments.waits.ticks = "real"  # read all the time, as in the app
         self.instruments.wait_until(
             lambda v: self.instruments.role("controller").readings[0].value is not None,
             what="a reading",
@@ -124,7 +125,7 @@ def test_a_step_reads_a_controller_that_no_experiment_has_bound(rig):
     """The form of the experiment on show may use no temperature at all."""
     live = rig.instruments.live
     live.channels.bind_scope("", {}, ())  # the rig's own binding
-    assert rig.control.rc.temperature("cryo:sample") is None
+    assert rig.control.rc.temperature("cryo:sample") == (None, None)
     picks = {"controller": Pick("cryo:sample")}
     request = Request(rig.read, {}, roles=picks)
     rig.queue.add_series(request, "temperature", "100; 200", settle=FAST)
@@ -524,3 +525,37 @@ def test_a_set_point_typed_during_the_dwell_holds_the_queue(rig):
     assert rig.started == [] and waits_still(rig)
     until(lambda: not walks.walking("cryo:sample"), "the hand's walk over")
     assert rig.instruments.live.channels.outs()["cryo:sample"] == 300
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_a_reading_that_is_no_number_never_starts_the_run(rig, monkeypatch, value):
+    """A sensor taken out: many controllers answer with a number that is none."""
+    walks = rig.instruments.live.walks
+    real = walks.call
+    monkeypatch.setattr(
+        walks,
+        "call",
+        lambda a, role, method, *more: (
+            value if method == "read_temperature" else real(a, role, method, *more)
+        ),
+    )
+    settle = {**FAST, "timeout": "2"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.run()
+    assert rig.held().code == "held-failed"
+    assert rig.started == [] and rig.level() is None
+
+
+def test_the_channels_own_stop_during_the_wait_holds_the_queue(rig):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    settle = {**FAST, "timeout": "600"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    live.walks.stop("cryo:sample")
+    waits.release()
+    held = rig.held()
+    assert held.facts["problems"][""]["code"] == "temperature-set"
+    assert rig.started == [] and waits_still(rig)

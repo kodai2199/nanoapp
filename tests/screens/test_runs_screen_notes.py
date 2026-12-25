@@ -6,12 +6,14 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import Qt
 
-from nanoapp.bridges.runs import bridge
+from nanoapp.bridges.runs import notes
 from nanoapp_core.tidy import edit_run
 from tests.harness.runs import Make, RunsScreen, record_of
 from tests.runs_support import quick_run, stamp
+from tests.screens.test_runs_screen import choose, open_row_menu
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -126,14 +128,14 @@ def test_a_note_whose_write_was_refused_is_saved_by_the_sheet(
     """The sheet shows it: what it shows is what it saves, with a new name or without."""
     screen = runs_screen(two_runs)
     screen.open_run("a")
-    real, refused = bridge._write_notes, []
+    real, refused = notes.set_notes, []
 
-    def once(*args):
-        monkeypatch.setattr(bridge, "_write_notes", real)
+    def once(*args, **more):
+        monkeypatch.setattr(notes, "set_notes", real)
         refused.append(args)
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr(bridge, "_write_notes", once)
+    monkeypatch.setattr(notes, "set_notes", once)
     write_notes(screen, "probe 3 was lifted")
     screen.key(Qt.Key.Key_Tab, None)
     screen.wait(lambda: refused and not screen.runs.launching(), "the refusal")
@@ -157,14 +159,14 @@ def test_a_box_cleared_while_its_text_is_being_saved_is_saved_empty(
 ) -> None:
     screen = runs_screen(two_runs)
     screen.open_run("a")
-    real, begun, go = bridge._write_notes, threading.Event(), threading.Event()
+    real, begun, go = notes.set_notes, threading.Event(), threading.Event()
 
-    def slow(*args):
+    def slow(*args, **more):
         begun.set()
         assert go.wait(20)
-        return real(*args)
+        return real(*args, **more)
 
-    monkeypatch.setattr(bridge, "_write_notes", slow)
+    monkeypatch.setattr(notes, "set_notes", slow)
     write_notes(screen, "x")
     screen.key(Qt.Key.Key_Tab, None)
     screen.wait(begun.is_set, "the first write")
@@ -215,11 +217,11 @@ def test_a_refused_note_stays_when_the_notes_on_the_disk_change(
     screen.open_run("a")
     refused = []
 
-    def full(*args):
+    def full(*args, **more):
         refused.append(args)
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(bridge, "_write_notes", full)
+    monkeypatch.setattr(notes, "set_notes", full)
     write_notes(screen, "typed and refused")
     screen.key(Qt.Key.Key_Tab, None)
     screen.wait(lambda: refused and not screen.runs.launching(), "the refusal")
@@ -227,49 +229,6 @@ def test_a_refused_note_stays_when_the_notes_on_the_disk_change(
     screen.runs.reload()
     screen.wait(lambda: screen.runs.opened["notes"] == "theirs", "read again")
     assert box_text(screen) == "typed and refused"
-
-
-def test_what_is_typed_after_esc_while_the_notes_are_saved_is_saved_too(
-    runs_screen: Make, monkeypatch
-) -> None:
-    screen = runs_screen(two_runs)
-    screen.open_run("a")
-    real, begun, go = bridge._write_notes, threading.Event(), threading.Event()
-
-    def slow(*args):
-        begun.set()
-        assert go.wait(20)
-        return real(*args)
-
-    monkeypatch.setattr(bridge, "_write_notes", slow)
-    write_notes(screen, "vg swept")
-    screen.key(Qt.Key.Key_Escape)
-    screen.wait(begun.is_set, "the write")
-    assert screen.is_opened()
-    screen.key(Qt.Key.Key_End)
-    screen.shown.type(", probe 3 lifted")
-    go.set()
-    screen.wait(lambda: not screen.is_opened(), "the run left")
-    assert notes_of(screen, "a") == "vg swept, probe 3 lifted"
-
-
-def test_a_later_save_does_not_close_a_run_whose_notes_were_refused_on_leaving(
-    runs_screen: Make, monkeypatch
-) -> None:
-    screen = runs_screen(two_runs)
-    screen.open_run("a")
-    going = {screen.project / "a"}
-    monkeypatch.setattr(screen.runs, "_active", lambda: going)
-    write_notes(screen, "typed while it goes")
-    screen.key(Qt.Key.Key_Escape)
-    screen.settle()
-    assert screen.is_opened() and box_text(screen) == "typed while it goes"
-    going.clear()  # the run ends
-    screen.focus_on(screen.handle("view.details.notesField.field"))
-    screen.key(Qt.Key.Key_Tab, None)
-    screen.wait(lambda: notes_of(screen, "a") == "typed while it goes", "saved")
-    screen.settle_list()
-    assert screen.is_opened()
 
 
 def test_a_run_trashed_while_it_is_being_read_does_not_open(
@@ -303,3 +262,204 @@ def test_a_run_trashed_while_it_is_being_read_does_not_open(
     screen.wait(lambda: not screen.runs.launching(), "all jobs")
     screen.settle()
     assert not screen.is_opened()
+
+
+class Disk:
+    """The notes' writes: held while `slow`, refused while `full`."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.begun, self.go, self.full = threading.Event(), threading.Event(), False
+        real = notes.set_notes
+
+        def write(*args, **more):
+            self.begun.set()
+            assert self.go.wait(20)
+            if self.full:
+                raise OSError(28, "No space left on device")
+            return real(*args, **more)
+
+        monkeypatch.setattr(notes, "set_notes", write)
+
+
+def leave(screen: RunsScreen, way: str) -> None:
+    if way == "esc":
+        screen.key(Qt.Key.Key_Escape)
+    elif way == "section":
+        screen.key(Qt.Key.Key_2, CTRL)
+    elif way == "another run":
+        screen.runs.openLinked(str(screen.project / "b"))
+    else:
+        screen.shown.window.leaveProject(False)
+
+
+WAYS = ["esc", "section", "another run", "project"]
+
+
+@pytest.mark.parametrize("way", WAYS)
+@pytest.mark.parametrize("full", [False, True])
+def test_a_note_ends_on_its_run_or_comes_back_in_its_box(
+    runs_screen: Make, monkeypatch, way: str, full: bool
+) -> None:
+    """However its page is left, with the write slow and maybe refused in the end."""
+    screen = runs_screen(two_runs)
+    screen.open_run("a")
+    disk = Disk(monkeypatch)
+    write_notes(screen, "vg swept")
+    leave(screen, way)
+    screen.wait(disk.begun.is_set, "the write")
+    shell = screen.shown.bridges.shell
+    if way == "esc":
+        screen.wait(lambda: not screen.is_opened(), "the page left at once")
+    elif way == "another run":
+        screen.wait(lambda: screen.runs.opened.get("name") == "B", "b")
+        assert box_text(screen) == "of b"
+    elif way == "project":
+        screen.wait(lambda: not shell.project, "the project left")
+    disk.full = full
+    disk.go.set()
+    screen.wait(lambda: not screen.runs.launching(), "the write over")
+    assert notes_of(screen, "b") == "of b"
+    if not full:
+        assert notes_of(screen, "a") == "vg swept" and screen.runs.heldNotes == {}
+        return
+    assert notes_of(screen, "a") == ""
+    said = screen.one("statusLine").property("notice")
+    assert said == "The notes of a are not saved yet"
+    if way == "project":
+        shell.chooseProject("g")
+        screen.wait(lambda: shell.project == "g", "the project again")
+    shell.setSection("runs")
+    screen.settle_list()
+    screen.runs.open(str(screen.project / "a"))
+    screen.wait(lambda: screen.runs.opened.get("name") == "A", "a again")
+    screen.settle()
+    assert box_text(screen) == "vg swept"
+
+
+def test_a_refused_note_is_saved_when_its_box_is_left_again(
+    runs_screen: Make, monkeypatch
+) -> None:
+    screen = runs_screen(two_runs)
+    screen.open_run("a")
+    disk = Disk(monkeypatch)
+    disk.full = True
+    disk.go.set()
+    write_notes(screen, "vg swept")
+    screen.key(Qt.Key.Key_Tab, None)
+    screen.wait(lambda: screen.present("notesUnsaved"), "the words under the box")
+    disk.full = False
+    screen.focus_on(screen.handle("view.details.notesField.field"))
+    screen.key(Qt.Key.Key_Tab, None)
+    screen.wait(lambda: notes_of(screen, "a") == "vg swept", "saved")
+    screen.wait(lambda: not screen.present("notesUnsaved"), "the words gone")
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_the_window_closes_only_once_the_note_is_saved_or_given_up(
+    runs_screen: Make, monkeypatch, full: bool
+) -> None:
+    screen = runs_screen(two_runs)
+    screen.open_run("a")
+    disk, window, run = (
+        Disk(monkeypatch),
+        screen.shown.window,
+        screen.shown.bridges.run,
+    )
+    write_notes(screen, "vg swept")  # still in the box
+    assert window.close() is False and disk.begun.is_set()
+    disk.full = full
+    disk.go.set()
+    if full:
+        screen.wait(lambda: run.leaving == "asking", "the question")
+        assert run.leaveFacts["notes"] == ["a"]
+        assert "a" in screen.one("leavingNotes").property("text")
+        assert screen.one("leavingConfirm").property("text") == "Quit anyway"
+        run.leaveStay()
+        assert window.isVisible() and box_text(screen) == "vg swept"
+        assert window.close() is False
+        screen.wait(lambda: run.leaving == "asking", "the question again")
+        run.leaveConfirm()
+    screen.wait(lambda: not window.isVisible(), "the window closed")
+    assert notes_of(screen, "a") == ("" if full else "vg swept")
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_a_rows_export_opens_and_closes_nothing(
+    runs_screen: Make, monkeypatch, full: bool
+) -> None:
+    from nanoapp.bridges.runs import bridge
+
+    begun, go, asked = threading.Event(), threading.Event(), []
+
+    def slow(folder, kind):
+        asked.append((folder.name, kind))
+        begun.set()
+        assert go.wait(20)
+        if full:
+            raise OSError(28, "No space left on device")
+        return [str(folder / "exports" / f"points.{kind}")]
+
+    monkeypatch.setattr(bridge, "_write_export", slow)
+    screen = runs_screen(two_runs)
+    screen.settle_list()
+    screen.key(Qt.Key.Key_Down)  # from b to a
+    open_row_menu(screen)
+    choose(screen, "rowMenu", "csv")
+    screen.wait(begun.is_set, "the export")
+    assert not screen.is_opened()
+    screen.open_run("b")
+    write_notes(screen, "typed meanwhile")
+    go.set()
+    screen.wait(lambda: not screen.runs.launching(), "the export over")
+    screen.settle()
+    assert screen.runs.opened.get("name") == "B" and asked == [("a", "csv")]
+    assert box_text(screen) == "typed meanwhile"
+    if not full:
+        folder = screen.one("runsScreen").property("messageFolder")
+        assert folder == str(screen.project / "a")
+
+
+@pytest.mark.parametrize("way", ["trash", "move", "part of a trash"])
+def test_the_counts_and_the_last_experiments_follow_the_runs_that_went(
+    runs_screen: Make, monkeypatch, way: str
+) -> None:
+    screen = runs_screen(two_runs)
+    bridges = screen.shown.bridges
+
+    def count() -> int:
+        return {p["name"]: p["runs"] for p in bridges.projects.projects}["g"]
+
+    screen.wait(lambda: bridges.experiments.latest and count() == 2, "both runs")
+
+    def bin_it(path: Path):
+        if way != "trash" and path.name == "b":
+            return False, "no trash here"
+        path.rename(screen.project.parent.parent / path.name)
+        return True, ""
+
+    monkeypatch.setattr("nanoapp.bridges.trash.move_to_trash", bin_it)
+    both = [str(screen.project / name) for name in "ab"]
+    if way == "move":
+        screen.runs.moveToNew(both, "elsewhere")
+    else:
+        screen.runs.trashMany(both)
+    left = 1 if way == "part of a trash" else 0
+    screen.wait(lambda: count() == left, "the count")
+    screen.wait(lambda: len(bridges.experiments.latest) == left, "the last used")
+
+
+def test_a_run_opened_from_elsewhere_ends_the_comparison(runs_screen: Make) -> None:
+    screen = runs_screen(two_runs)
+    screen.settle_list()
+    screen.key(Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
+    screen.wait(lambda: len(screen.runs.selection) == 2, "two chosen")
+    screen.key(Qt.Key.Key_C)
+    page = screen.one("runsScreen")
+    screen.wait(lambda: page.property("comparing"), "the comparison")
+    screen.runs.openLinked(str(screen.project / "a"))
+    screen.wait(screen.is_opened, "the run")
+    screen.settle()
+    assert not page.property("comparing")
+    screen.key(Qt.Key.Key_Escape)
+    screen.wait(lambda: not screen.is_opened(), "the list")
+    assert not page.property("comparing")

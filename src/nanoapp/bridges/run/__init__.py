@@ -34,7 +34,6 @@ from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import (
     Bridge,
     action,
-    one_line,
     state,
 )
 from nanoapp.bridges.instruments import Instruments
@@ -262,6 +261,7 @@ class Run(Bridge):
             face=face,
             launch=self.launch,
             refused=self._refuse,
+            notes=self._runs.keeper,
             apply=lambda view: self._watch.apply(view),
             on_changed=lambda: self._watch.on_changed(),
         )
@@ -334,6 +334,8 @@ class Run(Bridge):
         experiments.offersChanged.connect(self._edit.offers_changed)
         experiments.loadingChanged.connect(self._edit.offers_changed)
         runs.parametersWanted.connect(self.useParameters)
+        self._early_notes: str | None = None  # typed while the run was starting
+        self.viewChanged.connect(self._follow_start)
         runs.noted.connect(self._noted_in_runs)
         runs.moved.connect(self._moved_in_runs)
         runs.trashed.connect(self._watch.trashed)
@@ -590,19 +592,31 @@ class Run(Bridge):
         self._edit.set_notes(text)
 
     def _record_notes(self, text: str) -> None:
-        control = self._hub.control
-        if control is None or not (
-            self.runShown
-            and (
-                self.locked
-                or (self._edit.since_run and self._watch.shown.started is not None)
-            )
-        ):
+        control, folder = self._hub.control, self.view["folder"]
+        if not self.runShown:
             return
-        try:
-            control.set_notes(text)
-        except ValueError as error:
-            raise Refused(Problem("not-saved", {"detail": one_line(error)})) from error
+        if self.locked and control is not None:
+            try:
+                control.set_notes(text)
+                if folder:
+                    self._runs.keeper.drop([Path(folder)])
+                return
+            except Refused:
+                pass  # its record is closed, or not made: below
+            if not folder:  # still starting: once it has a folder
+                self._early_notes = text
+                return
+        if folder and (self.locked or self._edit.since_run):
+            self._runs.keeper.keep(Path(folder), text)
+
+    def _follow_start(self) -> None:
+        """A run that was starting has its folder now (or began not at all): the notes typed
+        meanwhile go to it."""
+        early = self._early_notes
+        if early is not None and (self.view["folder"] or not self.view["busy"]):
+            self._early_notes = None
+            if self.view["folder"]:
+                self._record_notes(early)
 
     def _noted_in_runs(self, folder: str, text: str) -> None:
         if folder == self.view["folder"]:

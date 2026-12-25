@@ -1404,8 +1404,8 @@ en = "The temperature can no longer be read: {instrument} was disconnected, and 
 it = "Non si legge più la temperatura: {instrument} si è scollegato e mantiene l’ultima temperatura impostata. Controllare che sia collegato, poi premere Continua."
 
 [temperature-set]
-en = "Somebody set the temperature controller while the queue waited for {target:short} K. Press Continue to set {target:short} K again."
-it = "Qualcuno ha impostato il controllore di temperatura mentre la coda aspettava {target:short} K. Premere Continua per impostare di nuovo {target:short} K."
+en = "The temperature controller was set, stopped or connected again while the queue waited for {target:short} K. Press Continue to set {target:short} K again."
+it = "Il controllore di temperatura è stato impostato, fermato o ricollegato mentre la coda aspettava {target:short} K. Premere Continua per impostare di nuovo {target:short} K."
 
 [runs-waiting]
 en = "Runs are waiting in the queue, and refreshing the instruments would lose them. Run them or clear the queue first."
@@ -1552,6 +1552,16 @@ it = "Nome e Campione sono una sola riga di al massimo 80 caratteri."
 [cannot-open]
 en = "“{path}” could not be opened. Check that it is still there."
 it = "“{path}” non si è potuto aprire. Controllare che ci sia ancora."
+
+[notes-held]
+en = "The notes of {name} are not saved yet. {reason} They are kept here while NanoApp is open: leave the Notes box again to save them."
+short_en = "The notes of {name} are not saved yet"
+it = "Le note di {name} non sono ancora salvate. {reason} Restano qui finché NanoApp è aperto: uscire di nuovo dal campo Note per salvarle."
+short_it = "Le note di {name} non sono ancora salvate"
+
+[notes-wait]
+en = "{name} is going: its notes are kept, and saved when it ends."
+it = "{name} è in corso: le sue note sono conservate e verranno salvate quando finisce."
 
 [being-written]
 en = "The file is still being written."

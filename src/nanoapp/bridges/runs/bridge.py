@@ -9,7 +9,6 @@ destroyed there).
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -20,7 +19,7 @@ from nanoapp_core.export import EXPORT_KINDS, LIST_KINDS
 from nanoapp_core.problems import Problem
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from nanoapp.bridges.base import Bridge, action, one_line, problem_of, said, state
+from nanoapp.bridges.base import Bridge, action, one_line, said, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.labels import plugin_folders_of
 from nanoapp.bridges.runs.common import (
@@ -33,6 +32,7 @@ from nanoapp.bridges.runs.common import (
 from nanoapp.bridges.runs.labels import Labels
 from nanoapp.bridges.runs.listing import _read_list
 from nanoapp_core.record import is_going
+from nanoapp.bridges.runs.notes import NotesKeeper
 from nanoapp.bridges.runs.opened import OpenedRun
 from nanoapp.bridges.runs.reading import (
     _picks_of,
@@ -51,7 +51,6 @@ from nanoapp.bridges.runs.writing import (
     _move_to_trash,
     _write_export,
     _write_list,
-    _write_notes,
 )
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
@@ -103,6 +102,7 @@ class Runs(Bridge):
     opened = state("QVariantMap", {})
     plots = state("QVariantList", [])
     log = state("QVariantList", [])
+    heldNotes = state("QVariantMap", {})
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
@@ -117,12 +117,6 @@ class Runs(Bridge):
         self._released = False
         self._heard: list[tuple[Any, Callable[..., None]]] = []
         # The parts, each owning its state; they meet only through what is passed here.
-        self._notes: dict[Path, str] = {}  # the last notes asked of each run
-        self._notes_lock = threading.Lock()
-        self._notes_refused: tuple[Path, str] | None = None  # the last write refused
-        self._notes_kept = (
-            False  # refused at once: the first `close` leaves them on show
-        )
         self._labels = Labels(context)
         self._list = RunList(
             context, self._labels, self._show_rows, self._show_total, self._show_latest
@@ -141,6 +135,13 @@ class Runs(Bridge):
             self.launch,
             self.launching,
             self._tell,
+        )
+        self.keeper = NotesKeeper(
+            self._writes,
+            self._active,
+            lambda held: self.assign(heldNotes=held),
+            self._tell,
+            self._notes_written,
         )
         self._tidy = Tidy(
             Desk(
@@ -295,6 +296,7 @@ class Runs(Bridge):
     @Slot()
     def reload(self) -> None:
         """Read the open project again, off the window's thread."""
+        self.keeper.retry()
         if self._project_folder is None:
             return
         self._load()
@@ -455,7 +457,6 @@ class Runs(Bridge):
 
     def _start_open(self, path: Path) -> None:
         read = self._reader(path)
-        self._notes_kept = False
         self._opened.start_opening(path)
         self._writes.launch(
             "open",
@@ -480,20 +481,8 @@ class Runs(Bridge):
 
     @Slot()
     def close(self) -> None:
-        """Leave the opened run. With its notes on their way to the disk it stays: the page leaves
-        again once they are there (`done("setNotes")`). Refused, it stays with the text in its box,
-        until it is left again with the same text."""
-        folder = self._opened.folder
-        if (
-            folder is not None
-            and self.launching(f"setNotes:{folder}")
-            and self._notes_refused != (folder, self._notes[folder])
-        ):
-            return
-        if self._notes_kept:
-            self._notes_kept = False
-        else:
-            self._clear_opened()
+        """Leave the opened run. Its notes not on the disk yet are held (`heldNotes`)."""
+        self._clear_opened()
 
     def declared_from(self, experiments: Any) -> None:
         """Label the parameters in the list with the declared labels `experiments` offers
@@ -516,76 +505,49 @@ class Runs(Bridge):
         """The core writes the exports of the run in `folder` (None: of none)."""
         self._writes.exporting = folder
 
-    @action("setNotes", str)
-    def setNotes(self, text: str) -> None:
-        """Write the notes of the opened run, in a job (`done`/`refused` later); a run
-        going keeps its own (`in-run`)."""
-        folder = self._opened.folder
-        if folder is None:
+    @action("setNotes", str, str)
+    def setNotes(self, folder: str, text: str) -> None:
+        """Write the notes of the run in `folder`, in a job (`done`/`refused` later). They are in
+        `heldNotes` until they are on the disk: `notes-held` says a write was refused,
+        `notes-wait` that the run still goes (its notes are written once it ends)."""
+        if not folder:
             self._tell("setNotes", Problem("not-found", {"what": "thing"}))
             return
-        active = self._active()
-        self._notes_kept = False
-        if is_going(folder, active):
-            self._notes_kept = self._notes_refused != (folder, text)
-            self._notes_refused = (folder, text)
-            self._tell("setNotes", Problem("in-run"))
-            return
-        self._notes[folder] = text
+        self.keeper.keep(Path(folder), text)
 
-        def write() -> tuple[Path, str]:
-            with (
-                self._notes_lock
-            ):  # one at a time, always the last text: never an older one last
-                return _write_notes(folder, self._notes[folder], active)
-
-        def failed(error: BaseException) -> None:
-            self._notes_refused = (folder, text)
-            self._tell(
-                "setNotes",
-                Problem("unreadable")
-                if type(error) is ValueError
-                else problem_of(error, (), "setNotes"),
-            )
-
-        self._writes.launch(
-            f"setNotes:{folder}", write, self._notes_written, failed, busy=[folder]
-        )
-
-    def _notes_written(self, outcome: tuple[Path, str]) -> None:
-        folder, text = outcome
-        self._notes_refused = None
+    def _notes_written(self, folder: Path, text: str) -> None:
         self._opened.with_notes(folder, text)
         self._list.with_notes(folder, text)
+        if self._opened.opening == folder:  # read before they were there
+            self._start_open(folder)
         self.reload()  # a list job in flight read the old notes
         self.noted.emit(str(folder), text)
         self.done.emit("setNotes", str(folder))
 
-    @action("export", str)
-    def export(self, kind: str) -> None:
-        """Write the opened run as ``csv``, ``feather`` or ``png`` into its `exports/` folder."""
-        folder = self._opened.folder
+    @action("export", str, str)
+    def export(self, folder: str, kind: str) -> None:
+        """Write the run in `folder` as ``csv``, ``feather`` or ``png`` into its `exports/` folder;
+        ``done("export", "<file or folder written>")``."""
+        path = self._run_place(folder)
         if kind not in EXPORT_KINDS:
             self._tell("export", Problem("unknown-format"))
             return
-        if folder is None:
+        if path is None:
             self._tell("export", Problem("not-found", {"what": "thing"}))
             return
-        if is_going(folder, self._active()):
+        if is_going(path, self._active()):
             self._tell("export", Problem("in-run"))
             return
         self._writes.launch(
-            f"export:{folder}",
-            lambda: _write_export(folder, kind),
-            self._exported,
+            f"export:{path}",
+            lambda: _write_export(path, kind),
+            lambda paths: self._exported(path, paths),
             self._writes.told("export"),
-            busy=[folder],
+            busy=[path],
         )
 
-    def _exported(self, paths: list[str]) -> None:
-        folder = self._opened.folder
-        if folder is not None and paths and Path(paths[0]).parent.parent == folder:
-            self._opened.with_exports(folder)
+    def _exported(self, folder: Path, paths: list[str]) -> None:
+        self._opened.with_exports(folder)
         # One file: its path; several (a plot each): the folder they are in.
         shown = (
             paths[0] if len(paths) == 1 else str(Path(paths[0]).parent) if paths else ""
@@ -668,6 +630,7 @@ class Runs(Bridge):
         if self._opened.opening in paths:  # read before it went
             self.drop_launches("open")
             self._opened.stop_opening()
+        self.keeper.drop(paths)
         if self._opened.folder in paths:
             self._clear_opened()
         for path in paths:
@@ -751,6 +714,9 @@ class Runs(Bridge):
         self.drop_launches("open", "refresh")
         self._list.follow(moves, **fields)
         self._selection.follow({str(old): str(new) for old, new in moves.items()})
+        if "notes" in fields:
+            self.keeper.drop(moves)
+        self.keeper.follow(moves)
         self._opened.follow(moves, fields)
         self._list.apply(force=True)
         if pending is not None:
@@ -785,6 +751,9 @@ class Runs(Bridge):
         """A project of the user was renamed (folder names): the rows, and the opened run
         under the old folder, follow it; the list is read again."""
         self._tidy.project_renamed(old, new)
+        user = self._shell.current_user()
+        if user is not None:
+            self.keeper.project_renamed(user.folder / old, user.folder / new)
 
     # The end.
 
@@ -818,5 +787,6 @@ class Runs(Bridge):
         self._list.release()
         self._selection.release()
         self._labels.release()
+        self.keeper.release()
         self._writes.release()
         self._tidy.release()

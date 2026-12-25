@@ -204,6 +204,7 @@ def _follow_tidying(
             experiments.refresh()
 
     runs.done.connect(done)
+    runs.refusedProblem.connect(done)  # a move or a trash may have done a part of it
     language.languageChanged.connect(finder.refresh)  # the runs' experiment names
 
 

@@ -45,6 +45,7 @@ class _RunsModules:
         "common",
         "labels",
         "listing",
+        "notes",
         "opened",
         "reading",
         "rowlist",

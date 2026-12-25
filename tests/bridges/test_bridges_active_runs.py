@@ -92,12 +92,12 @@ def test_a_real_run_going_is_shown_read_only_by_runs_and_ends_done(
     assert (folder / "run.json").read_bytes() == record  # Runs rewrote nothing
     assert read_json(folder / "run.json")["state"] == "running"
     refused.clear()
-    runs.setNotes("mine")
+    runs.setNotes(str(folder), "mine")
     runs.trash(str(folder))
-    runs.export("csv")
+    runs.export(str(folder), "csv")
     until(lambda: len(refused) >= 3, what="the refusals")
     assert [r[:2] for r in refused] == [
-        ("setNotes", "in-run"),
+        ("setNotes", "notes-wait"),
         ("trash", "in-run"),
         ("export", "in-run"),
     ]
@@ -107,6 +107,8 @@ def test_a_real_run_going_is_shown_read_only_by_runs_and_ends_done(
     until(lambda: ended, timeout=60, what="the ending")
     assert ended == ["stopped"]
     assert read_json(folder / "run.json")["state"] == "stopped"
+    until(lambda: runs.heldNotes == {}, what="the notes kept for the end")
+    assert read_json(folder / "run.json")["notes"] == "mine"
     assert run_set.base.context.active_runs() == []
     run_set.base.shell.leaveProject()
     until(lambda: not run_set.base.instruments.active, what="left")

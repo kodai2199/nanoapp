@@ -38,7 +38,10 @@ QtObject {
     }
 
     // A refused action of the Runs screen, in one sentence: what was refused, then why.
+    // Notes kept until they can be saved are not lost: their sentence says so whole.
     function refusal(action, problem) {
+        if (problem?.code === "notes-held" || problem?.code === "notes-wait")
+            return said(problem)
         return qsTr("Could not %1: %2").arg(RunWords.verb(action)).arg(said(problem))
     }
 

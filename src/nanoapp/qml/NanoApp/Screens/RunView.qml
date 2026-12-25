@@ -90,6 +90,8 @@ FocusScope {
         return true
     }
 
+    // The notes of the run that are not on the disk yet (undefined: none).
+    readonly property var heldNotes: Runs.heldNotes[root.run.folder ?? ""]
     // The notes field keeps what was typed when it is left; the page closing says so first.
     function commit() {
         detailsCard.commit()
@@ -140,8 +142,7 @@ FocusScope {
     Connections {
         target: Runs
         function onOpenedChanged() { root.saved = false }
-        function onDone(action) { if (action === "setNotes") root.saved = true }
-        function onRefusedProblem(action) { if (action === "setNotes") detailsCard.notesRefused() }
+        function onDone(action, folder) { if (action === "setNotes" && folder === root.run.folder) root.saved = true }
     }
     // The keys of the open run are the screen's (`RunsScreen` declares them); these are what they ask for.
     readonly property bool hasFocus: root.focused !== null && Tree.holds(root, root.focused)
@@ -296,11 +297,12 @@ FocusScope {
                         id: detailsCard
                         name: root.run.name ?? ""
                         sample: root.run.sample ?? ""
-                        runKey: String(root.run.visit ?? "")
-                        notes: root.run.notes ?? ""
+                        runKey: root.run.folder ? root.run.visit + "\n" + root.run.folder : ""
+                        notes: root.heldNotes?.text ?? root.run.notes ?? ""
+                        unsaved: root.heldNotes?.refused ?? false
                         folderName: root.run.folderName ?? ""
                         saved: root.saved
-                        onNotesCommitted: text => Runs.setNotes(text)
+                        onNotesCommitted: (folder, text) => Runs.setNotes(folder, text)
                     }
                     RunSourceCard {
             id: sourceCard
@@ -407,6 +409,6 @@ FocusScope {
             { id: "feather", text: qsTr("Export as Feather"), iconName: "external-link" },  // lint-ok: the id feather of a menu entry, not shown
             { id: "png", text: qsTr("Export as PNG"), iconName: "external-link" }  // lint-ok: the id png of a menu entry, not shown
         ]
-        onTriggered: itemId => Runs.export(itemId)
+        onTriggered: itemId => Runs.export(root.run.folder, itemId)
     }
 }

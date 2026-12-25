@@ -45,6 +45,7 @@ class RunLeave:
         face: Face,
         launch: Callable[..., None],
         refused: Callable[[str, dict[str, Any]], None],
+        notes: Any,
         apply: Callable[[Any], None],
         on_changed: Callable[[], None],
     ) -> None:
@@ -54,6 +55,7 @@ class RunLeave:
         self._get = face.get
         self._launch = launch
         self._refused = refused
+        self._notes = notes  # the runs' `NotesKeeper`
         self._clock = face.clock
         self._apply = apply
         self._on_changed = on_changed
@@ -108,7 +110,11 @@ class RunLeave:
         made later; False: nothing open, the caller makes it."""
         if self._is_shut():
             return False
-        if self._instruments() is None and not (hold and self._hub.changing_names()):
+        if hold and self._notes.wait(change):
+            return True  # asked again once the notes being written are on the disk
+        if self._instruments() is None and not (
+            hold and (self._hub.changing_names() or self._notes.unsaved())
+        ):
             return False  # nothing open to leave; a quit still asks about a plugin job
         if self._get("leaving"):
             self._kept = (change, hold)
@@ -130,13 +136,14 @@ class RunLeave:
         return True
 
     def facts(self, quitting: bool = False) -> dict[str, Any] | None:
-        """`{running, title, waiting, queueOn}` (and `kept`, the instruments' kept channels, only
-        while some are), or None when nothing goes, nothing waits, nothing is kept and the
+        """`{running, title, waiting, queueOn}` (and, only while there are some, `kept`: the instruments' kept channels, `notes`:
+        the runs whose notes are not saved), or None when nothing goes, nothing waits, nothing is kept and the
         queue is off (on between two runs it still feeds: it is asked about). The queue is not
         counted while a way out goes through the instruments: it was answered for."""
         control = self._hub.control
         changing = self._hub.changing_names() if quitting else []
-        if control is None and not changing:
+        notes = self._notes.unsaved() if quitting else []
+        if control is None and not changing and not notes:
             return None
         running, title, waiting = (
             bool(self._get("view")["busy"]),
@@ -159,7 +166,7 @@ class RunLeave:
         ):  # defensive, the question is asked with what could be read: logged, go on
             log.exception("The run was not read for leaving")
         kept = self._kept_channels()
-        if not running and not waiting and not queue_on and not kept and not changing:
+        if not (running or waiting or queue_on or kept or changing or notes):
             return None
         facts: dict[str, Any] = {
             "running": running,
@@ -169,6 +176,8 @@ class RunLeave:
         }
         if kept:
             facts["kept"] = kept
+        if notes:
+            facts["notes"] = notes  # not on the disk: quitting loses them
         if changing:
             facts["changing"] = changing[
                 0
@@ -198,6 +207,8 @@ class RunLeave:
         if self._get("leaving") != "asking":
             raise Refused(Problem("impossible-state"))
         kept = self._kept
+        if kept and kept[1] and self._get("leaveFacts").get("notes"):
+            self._notes.give_up()
         if kept and isinstance(kept[0], Reopen) and self._hub.queue_has_work():
             self._hand_over()  # an Undo put runs back: the instruments refuse, none is lost
             return

@@ -128,6 +128,12 @@ ApplicationWindow {
         win.changed()
     }
 
+    // The window is asked to close: what is being typed in a Notes box is said first.
+    function commitNotes() {
+        shell?.runsScreen?.commitNotes()
+        shell?.experimentPage?.details?.commit()
+    }
+
     // The run bar's Show: the run's page.
     function showRun() {
         if (!win.inProject)
@@ -258,6 +264,15 @@ ApplicationWindow {
             shell.select.cancelLeave()
         }
         win.changed()
+    }
+
+    // Notes a write refused after their page was left: told wherever the person is now.
+    Connections {
+        target: win.live ? Runs : null
+        function onRefusedProblem(action, problem) {
+            if (problem.code === "notes-held")
+                win.say(Messages.saidShort(problem))
+        }
     }
 
     width: win.live ? Shell.windowWidth : win.startWidth

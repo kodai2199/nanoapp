@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
 from nanoapp_core import export as core_export
-from nanoapp_core.datafolder import (
-    set_notes,
-)
 from nanoapp_core.record import (
     RecordFormatError,
 )
@@ -25,12 +21,6 @@ def _write_export(folder: Path, kind: str) -> list[str]:
     """Export the run into its `exports/` folder; the files written."""
     stored = open_run(folder)
     return [str(path) for path in core_export.export(stored, [kind])]
-
-
-def _write_notes(folder: Path, text: str, active: Collection[Path]) -> tuple[Path, str]:
-    """Write the notes into the run's record (the core's `set_notes`): the folder and the text."""
-    set_notes(folder, text, active=active)
-    return folder, text
 
 
 def _move_to_trash(folder: Path) -> tuple[bool, str]:

@@ -291,12 +291,14 @@ def _make_gate_class() -> Any:
             def eventFilter(self, watched: Any, event: Any) -> bool:
                 if self._mouse_button(watched, event):
                     return True
-                if event.type() == QEvent.Type.Close and self._ask(
-                    self._later, hold=True
-                ):
-                    event.ignore()
-                    return True
-                return False
+                if event.type() != QEvent.Type.Close:
+                    return False
+                if hasattr(watched, "commitNotes"):
+                    watched.commitNotes()
+                if not self._ask(self._later, hold=True):
+                    return False
+                event.ignore()
+                return True
 
             def _mouse_button(self, window: Any, event: Any) -> bool:
                 """The mouse's back button is Esc and its forward button the Forward key,

@@ -34,6 +34,7 @@ AppDialog {
     readonly property var keptRows: root.facts.kept ?? []
 // The plugin a Git job is changing while the window is being closed ("" when none).
 readonly property string changing: root.facts.changing ?? ""
+    readonly property var unsavedNotes: root.facts.notes ?? []
     readonly property bool needed: Run.leaving !== "" || root.behindOpen
     // The channels the instruments hold, which the leave makes safe, with the readings going down.
     readonly property var used: Instruments.held
@@ -135,6 +136,13 @@ readonly property string changing: root.facts.changing ?? ""
         objectName: "leavingQueueOn"
         visible: root.asking && !root.running && root.facts.queueOn === true
         text: ExperimentWords.leaveQueueOn()
+        wrap: true
+        Layout.fillWidth: true
+    }
+    AppLabel {
+        objectName: "leavingNotes"
+        visible: root.asking && root.unsavedNotes.length > 0
+        text: ExperimentWords.leaveNotes(root.unsavedNotes)
         wrap: true
         Layout.fillWidth: true
     }
@@ -255,7 +263,7 @@ readonly property string changing: root.facts.changing ?? ""
         AppButton {
             objectName: "leavingConfirm"
             visible: root.asking
-            text: ExperimentWords.leaveConfirm(root.running, root.changing !== "", root.refresh)
+            text: ExperimentWords.leaveConfirm(root.running, root.changing !== "" || root.unsavedNotes.length > 0, root.refresh)
             variant: "accent"
             onClicked: Run.leaveConfirm()
         },

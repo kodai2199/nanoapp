@@ -1,6 +1,7 @@
 """The instrument threads and the walks: one thread per instrument runs its instruments run, reads
 its channels and takes every voltage to where it was asked, one step at a time."""
 
+import math
 import contextlib
 import itertools
 import sys
@@ -550,6 +551,8 @@ class Walks(Part):
             try:
                 value = self.call(a, role, method)
                 number = float(value) if isinstance(value, int | float) else None
+                if number is not None and not math.isfinite(number):
+                    number = None  # no sensor, over range: nothing was read
             except InstrumentLost:
                 raise
             except Exception:
@@ -840,6 +843,7 @@ class Walks(Part):
                 current = agent.walks.get(role)
                 if current is not None and not self._channels.kind_for(role).zeroable:
                     del agent.walks[role]
+                    agent.asked.pop(role, None)  # it goes there no more
                     acted = True
                 elif current is not None:
                     agent.walks[role] = _Walk(

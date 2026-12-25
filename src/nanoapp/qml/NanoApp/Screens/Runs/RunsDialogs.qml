@@ -25,7 +25,6 @@ Item {
     // The form of an analysis was refused: what it said (`AnalyseForm.said`), as data, for the screen to word.
     signal analysisRefused(var said)
     signal compareRequested
-    signal exportChosen(string kind, string folder)
     signal analysisOpened(string folder)
 
     function rowLabel(row) {
@@ -151,7 +150,7 @@ Item {
         } else if (id === "trash") {
             root.askTrash(root.targetsOf(root.menuIndex))
         } else {
-            root.exportChosen(id, row.folder)
+            Runs.export(row.folder, id)
         }
     }
 

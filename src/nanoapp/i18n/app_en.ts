@@ -1278,6 +1278,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>These runs’ notes are not saved, and are lost if you quit: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Refresh</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2975,6 +2979,10 @@
     </message>
     <message>
         <source>Notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not saved yet: leave the box again to save</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

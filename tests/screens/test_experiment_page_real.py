@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt
 from nanoapp.bridges import AppContext
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
+from nanoapp_core.store import read_json
 from tests.bridges_support import enter_project, gone, real_factory, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.harness.keys import Keys
@@ -181,8 +182,14 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     keys.wait(lambda: not shown.bridges.plugins.busy, "the folder added")
     shown.settle()
     assert hub.control is control and run.view["state"] == "done"
-    keys.key(Qt.Key.Key_3)
+    last = Path(run.view["folder"])
+    keys.tab_to("details.notesField.field")
+    shown.type("gate leaked")
+    keys.ctrl(Qt.Key.Key_1)  # from the box itself, to a screen that asks no instrument
     keys.wait(lambda: hub.control not in (control, None), "the plugins read on leaving")
+    keys.wait(
+        lambda: read_json(last / "run.json")["notes"] == "gate leaked", "its notes"
+    )
     keys.key(Qt.Key.Key_2)
     keys.wait(lambda: keys.page_shown() and run.canStart, "the page again")
 

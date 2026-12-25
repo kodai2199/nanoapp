@@ -53,10 +53,7 @@ Popup {
         Run.setSheet(true)
     }
     onOpened: experimentBox.forceActiveFocus(Qt.TabFocusReason)
-    onAboutToHide: {
-        (host.item as ExperimentSetup)?.detailsCard.commit(true) // before the form goes back
-        focusReturn.closing()
-    }
+    onAboutToHide: focusReturn.closing() // a note being typed is said as the focus goes
     onClosed: {
         Run.setSheet(false)
         focusReturn.restore(Qt.TabFocusReason)

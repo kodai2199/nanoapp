@@ -64,6 +64,19 @@ def test_notes_typed_on_one_run_never_reach_the_next(runs_screen: Make) -> None:
     assert notes_of(screen, "b") == "of b"
 
 
+def test_esc_from_a_box_come_back_to_saves_what_was_refused(runs_screen: Make) -> None:
+    screen = runs_screen(two_runs)
+    screen.open_run("b")
+    card = screen.handle("view.details").item()
+    said: list[str] = []
+    card.notesCommitted.connect(lambda folder, text: said.append(text))
+    card.setProperty("unsaved", True)
+    screen.focus_on(screen.handle("view.details.notesField.field"))
+    screen.key(Qt.Key.Key_Escape)
+    screen.wait(lambda: not screen.is_opened(), "the list")
+    assert said == ["of b"]
+
+
 def test_notes_changed_elsewhere_reach_a_box_typed_in_before(runs_screen: Make) -> None:
     screen = runs_screen(two_runs)
     screen.open_run("a")

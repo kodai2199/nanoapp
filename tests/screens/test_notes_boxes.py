@@ -97,6 +97,19 @@ def test_a_sheet_opened_after_a_run_never_writes_in_it(
     assert (page.run.notesRun, page.run.notes) == ("", "fresh tip")  # the form's now
 
 
+def test_an_add_in_the_sheet_leaves_the_copy_under_it_open(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    open_copy(page)
+    open_sheet(page)
+    page.screen.click(sheet(page).part("addButton"))
+    until(lambda: queue_calls(page, "add"), what="the add")
+    page.screen.shown.bridges.queue.done.emit("add", None)
+    until(lambda: not is_open(page), what="the sheet closed")
+    assert page.run.nextOpen
+
+
 def test_the_runs_own_box_stays_its_own_beside_the_copy_for_the_next_run(
     experiments_screen: Make,
 ) -> None:

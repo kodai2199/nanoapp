@@ -112,7 +112,8 @@ def test_the_set_and_measured_numbers_are_bold_and_a_change_draws_bold_again(
         f"{role} # V · # {unit}"
         for role, unit in zip(("gate", "drain"), units, strict=True)
     ]
-    screen.show(gate_at(2.5), lambda: any("2.500" in t for t in raw_readings(screen)))
+    # in its place, not only made: a new line is found before the layout has placed it
+    screen.show(gate_at(2.5), lambda: "2.500" in (raw_readings(screen) or [""])[0])
     assert bold_numbers(screen)[0] == ["2.500", "1.00"]
     assert regular_text(screen)[0] == "gate # V · # nA"
     assert_drawn_bold(screen)

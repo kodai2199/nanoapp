@@ -336,6 +336,7 @@ class Run(Bridge):
         runs.parametersWanted.connect(self.useParameters)
         runs.noted.connect(self._noted_in_runs)
         runs.moved.connect(self._moved_in_runs)
+        runs.trashed.connect(self._watch.trashed)
         self._hub.subscribe(self._watch.control_moved)
         self._hub.on_changing = self._leave.refresh
         closing = getattr(instruments, "closingChanged", None)
@@ -842,6 +843,7 @@ class Run(Bridge):
         cut(self._runs.parametersWanted, self.useParameters)
         cut(self._runs.noted, self._noted_in_runs)
         cut(self._runs.moved, self._moved_in_runs)
+        cut(self._runs.trashed, self._watch.trashed)
         if self._connections is not None:
             cut(self._connections.rolesChanged, self._check.instruments_moved)
             cut(self.experimentChanged, self._follow_experiment)

@@ -83,6 +83,7 @@ class Runs(Bridge):
     done = Signal(str, str)  # action, detail
     noted = Signal(str, str)  # the folder of a run, its new notes
     moved = Signal(str, str)  # the folder a run had, the one it has now
+    trashed = Signal(str)  # the folder of a run that went to the trash
     # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
     # atEnd}] ({} for a record without any), and {units, code}: the unit of each value and the
     # code that ran
@@ -142,6 +143,7 @@ class Runs(Bridge):
                 drop_rows=self._list.drop,
                 reload=self.reload,
                 clear_opened=self._clear_opened,
+                trashed=self._gone_to_trash,
                 in_project_scope=lambda: self._scope == "project",
             ),
             context,
@@ -594,10 +596,15 @@ class Runs(Bridge):
         if not moved:
             self._tell("trash", Problem("no-trash", {"reason": why}))
             return
-        if self._opened.folder == path:
-            self._clear_opened()
+        self._gone_to_trash([path])
         self.reload()
         self.done.emit("trash", folder)
+
+    def _gone_to_trash(self, paths: Collection[Path]) -> None:
+        if self._opened.folder in paths:
+            self._clear_opened()
+        for path in paths:
+            self.trashed.emit(str(path))
 
     # Using a run's parameters.
 

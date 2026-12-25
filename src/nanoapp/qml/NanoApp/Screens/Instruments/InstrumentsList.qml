@@ -181,8 +181,19 @@ ColumnLayout {
             }
             enabled: !root.inRun
             menuLabel: qsTr("Instrument menu")
-            onActionClicked: card.safe.state === "connecting" || card.safe.state === "preparing"
-                ? Instruments.disconnectInstrument(card.key) : Instruments.connectInstrument(card.key)
+            // Cancel takes the place of Connect: the second press of a double click is not a Cancel
+            Timer {
+                id: justAsked
+                interval: Math.min(Application.styleHints.mouseDoubleClickInterval, 500)
+            }
+            onActionClicked: {
+                if (card.safe.state !== "connecting" && card.safe.state !== "preparing") {
+                    justAsked.restart()
+                    Instruments.connectInstrument(card.key)
+                } else if (!justAsked.running) {
+                    Instruments.disconnectInstrument(card.key)
+                }
+            }
         }
     }
 

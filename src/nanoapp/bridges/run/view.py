@@ -83,6 +83,7 @@ class _Shown:
     ended: bool = False
     ran: bool = False  # the form told to be the run's, once, as the core let the run go
     extra: list[Path] = field(default_factory=list)  # exports asked for after the run
+    trashed: str = ""  # its folder, once it went to the trash
 
 
 class RunView:
@@ -163,6 +164,12 @@ class RunView:
             now = self._get("view")
             self._publish(view=self._shape(view, now["state"], now["busy"]))
 
+    def trashed(self, folder: str) -> None:
+        """A run went to the trash: the one shown has no folder to open or export any more."""
+        if folder == self._get("view")["folder"]:
+            self.shown.trashed = folder
+            self._publish(view={**self._get("view"), "folder": ""})
+
     def release(self) -> None:
         self.tick_timer.stop()
         try:
@@ -181,7 +188,7 @@ class RunView:
         """A run began: the last one left cleared (plots, log); `apply` shows the new one."""
         shown = self.shown
         shown.started, shown.run, shown.ended, shown.extra = view.started, "", False, []
-        shown.ran = False
+        shown.ran, shown.trashed = False, ""
         self._publish(plot=0)
         self._own_run(view.experiment or self._get("runRef"))
         self._plots.clear()
@@ -327,6 +334,8 @@ class RunView:
             ],
             exporting=bool(view.exporting) if exporting is None else exporting,
         )
+        if self.shown.trashed and shape["folder"] == self.shown.trashed:
+            shape["folder"] = ""
         return shape
 
     def tick(self) -> None:

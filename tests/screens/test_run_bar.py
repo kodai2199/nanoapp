@@ -153,3 +153,25 @@ def test_a_queue_that_is_on_keeps_the_bar_between_two_runs(
     assert not screen.find("runBarProgress").property("visible")
     screen.shown.click(screen.one("runBarStop"))
     screen.shown.wait_until(lambda: "stop" in calls(screen), "Stop")
+
+
+def test_tab_goes_round_the_window_with_the_bar_and_without_it(
+    experiments_screen: Make,
+) -> None:
+    screen = elsewhere(running(experiments_screen))
+    screen.focus_on(screen.one("runBarStop").item())
+    screen.key(Qt.Key.Key_Tab)
+    top = screen.focus_name()
+    assert top not in ("", "runBarStop", "runBarShow")
+    screen.key(Qt.Key.Key_Backtab)
+    assert screen.focus_name() == "runBarStop"
+    screen.focus_on(screen.one("runBarShow").item())
+    screen.key(Qt.Key.Key_Backtab)
+    assert screen.focus_name() == "schemeSwitch"
+    screen.key(Qt.Key.Key_Tab)
+    assert screen.focus_name() == "runBarShow"
+    ends(screen)
+    screen.shown.wait_until(lambda: not bar_shown(screen), "the bar goes")
+    screen.focus_on(screen.find(top).item())
+    screen.key(Qt.Key.Key_Backtab)
+    assert screen.focus_name() not in ("", top, "runBarStop"), "stuck at the top"

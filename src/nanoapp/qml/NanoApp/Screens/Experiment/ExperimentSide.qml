@@ -130,6 +130,7 @@ ColumnLayout {
             AppButton {
                 id: exportButton
                 objectName: "exportButton"
+                visible: root.info.kept
                 text: qsTr("Export as…")
                 iconName: "external-link"
                 small: true
@@ -139,6 +140,7 @@ ColumnLayout {
             AppButton {
                 id: showButton
                 objectName: "showButton"
+                visible: root.info.kept
                 text: qsTr("Show in the file manager")
                 iconName: "folder"
                 small: true

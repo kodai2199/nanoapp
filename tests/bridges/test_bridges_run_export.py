@@ -127,3 +127,20 @@ def test_the_ending_is_told_once_the_exports_are_written(run_set: RunSet) -> Non
     )
     until(lambda: ended, what="the ending")
     assert ended == ["done"] and run_set.run.view["exporting"] is False
+
+
+@pytest.mark.parametrize("many", [False, True])
+def test_a_run_trashed_in_runs_has_no_folder_on_the_page(
+    run_set: RunSet, trashed: list[Path], many: bool
+) -> None:
+    control, folder = finished(run_set)
+    assert run_set.run.view["folder"] == str(folder)
+    if many:
+        run_set.runs.trashMany([str(folder)])
+    else:
+        run_set.runs.trash(str(folder))
+    until(lambda: run_set.run.view["folder"] == "", what="the page without it")
+    assert len(trashed) == 1 and run_set.run.view["state"] == "done"
+    control.show(state="done", run="r1", started=100.0, folder=folder, points=3)
+    until(lambda: run_set.run.view["points"] == 3, what="the next reading")
+    assert run_set.run.view["folder"] == "", "the next reading brings it back"

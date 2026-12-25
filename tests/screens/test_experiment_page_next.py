@@ -4,12 +4,14 @@ changed goes back to the run's values, added or cancelled. "Open in Runs" leaves
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import until
 from tests.harness.experiments import Make
+from tests.runs_support import make_record_run
 from tests.harness.page import PageScreen, fields_of, open_run, reveal, unfold
 from tests.screens.test_experiment_page_queue import queue_calls
 
@@ -103,3 +105,33 @@ def test_open_in_runs_leaves_for_the_runs_section(experiments_screen: Make) -> N
     page.screen.shown.wait_until(
         lambda: page.screen.section() == "runs", "the Runs section"
     )
+
+
+def test_a_run_trashed_in_runs_leaves_no_button_for_its_folder(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "done")
+    folder = page.run.view["folder"]
+    names = ("side.exportButton", "side.showButton", "header.openInRunsButton")
+    assert all(page.present(name) for name in names) and folder
+    page.screen.shown.bridges.runs.trashed.emit(folder)
+    page.screen.settle()
+    assert not any(page.handle(name).shown() for name in names)
+    assert page.handle("header.startButton").shown(), "it can start again"
+
+
+def test_open_in_runs_opens_a_run_moved_to_another_project(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "done")
+    bridges = page.screen.shown.bridges
+    folder = make_record_run(
+        bridges.shell.current_user().folder / "other project" / "moved"
+    )
+    control = page.screen.seams.controls[-1]
+    view = replace(control.scene.view, folder=folder)
+    control.scene = replace(control.scene, view=view)
+    control.on_change()
+    until(lambda: page.run.view["folder"] == str(folder), what="where it is now")
+    page.screen.click(page.visible("header.openInRunsButton"))
+    until(lambda: bridges.runs.opened.get("folder") == str(folder), what="it opened")

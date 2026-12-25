@@ -75,6 +75,7 @@ AppContentHeader {
             AppButton {
                 id: openInRunsButton
                 objectName: "openInRunsButton"
+                visible: root.info.kept
                 text: qsTr("Open in Runs")
                 iconName: "list"
                 Layout.minimumWidth: implicitWidth

@@ -14,6 +14,7 @@ from PySide6.QtCore import Qt
 
 from tools.fakes import run as run_fake
 from nanoapp.bridges import run as run_module
+from nanoapp.bridges.runs import bridge as runs_bridge
 from tests.bridges_support import until
 from tests.harness.page import go, open_run, PageScreen, press
 from tests.harness.experiments import Make
@@ -60,7 +61,7 @@ def seen(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, list[Any]
         found["show"].append(Path(folder))
         return True
 
-    monkeypatch.setattr(run_module, "_write_export", write)
+    monkeypatch.setattr(runs_bridge, "_write_export", write)
     monkeypatch.setattr(run_module, "show_folder", show)
     monkeypatch.setattr(run_module, "copy_text", found["copy"].append)
     return found

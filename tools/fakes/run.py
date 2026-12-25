@@ -1601,8 +1601,10 @@ class FakeControl:
         self.order.append("control stop")
         return True
 
-    def set_notes(self, notes: str) -> None:
-        self._do("set_notes", notes)
+    def set_notes(self, folder: Path, notes: str) -> None:
+        self._do("set_notes", folder, notes)
+        if not self.current.busy or self.current.folder != folder:
+            raise RunRefused("no run goes there")
 
     def follow(self, old: Path, new: Path) -> None:
         self._do("follow", old, new)
@@ -1628,6 +1630,10 @@ class FakeControl:
         self._do("abandon", *((reason, "force") if force else (reason,)))
         self.closed = True
         self.order.append("control abandoned")
+        # as the core's: the run it gave up is not busy before the answer is back
+        self.current = replace(self.current, busy=False, state="failed")
+        if "on_change" in self.kwargs:
+            self.kwargs["on_change"]()
         return True
 
     def left_behind(self) -> LeftBehind:
@@ -1853,6 +1859,19 @@ class FakeQueue:
         self.order: list[str] = []
         self.gate: threading.Event | None = None  # `add` and `run` wait for it when set
         self._ids = itertools.count(1)
+        self.epoch = 0
+
+    def renew(self) -> int:
+        self.epoch += 1
+        return self.epoch
+
+    def _added(self, entries: list[QueueEntry], follow: int | None) -> None:
+        """As the core: the queue goes on with them when `follow` says so and nothing waited."""
+        now = self.current
+        alone = not (now.entries or now.on or now.held)
+        on = now.on or (alone and follow == self.epoch)
+        self._put([*now.entries, *entries], on=on)
+        self._changed()
 
     def _do(self, name: str, *args: Any) -> None:
         self.threads[name] = threading.current_thread().name
@@ -1884,14 +1903,15 @@ class FakeQueue:
             **{**self._kept(), **more, "entries": tuple(entries)}
         )
 
-    def add(self, request: Request, *, back: bool = False) -> QueueEntry:
+    def add(
+        self, request: Request, *, back: bool = False, follow: int | None = None
+    ) -> QueueEntry:
         self._do("add", request)
         if self.gate is not None:
             assert self.gate.wait(30)
         value = request.values.get("vds")
         entry = make_entry(next(self._ids), value, request.experiment, request=request)
-        self._put([*self._entries(), entry])
-        self._changed()
+        self._added([entry], follow)
         return entry
 
     def series_values(
@@ -1911,6 +1931,7 @@ class FakeQueue:
         *,
         wait_between: bool = False,
         settle: Any = None,
+        follow: int | None = None,
     ) -> tuple[QueueEntry, ...]:
         self._do("add_series", request, parameter, text, wait_between, settle)
         entries = tuple(
@@ -1922,8 +1943,7 @@ class FakeQueue:
             if wait_between and mixed:
                 mixed.append(make_hold(next(self._ids)))
             mixed.append(entry)
-        self._put([*self._entries(), *mixed])
-        self._changed()
+        self._added(mixed, follow)
         return entries
 
     def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
@@ -2000,7 +2020,17 @@ class FakeQueue:
         if index is None:
             raise KeyError(entry_id)
         entries = self._entries()
-        entries.insert(max(0, min(len(entries) - 1, index + by)), entries.pop(index))
+        # as the core's: a run trades places with a run, and holds stay where they are
+        slots = [
+            n
+            for n, entry in enumerate(entries)
+            if entry.kind == "run" or entries[index].kind == "hold"
+        ]
+        at = slots.index(index)
+        moving = [entries[n] for n in slots]
+        moving.insert(max(0, min(len(slots) - 1, at + by)), moving.pop(at))
+        for n, entry in zip(slots, moving, strict=True):
+            entries[n] = entry
         self._put(entries)
         self._changed()
 
@@ -2027,11 +2057,14 @@ class FakeQueue:
 
     def clear(self) -> None:
         self._do("clear")
+        self.renew()
         self.order.append("queue cleared")
         self._put([], held=None, on=False, position=None, total=None)
         self._changed()
 
-    def run(self, seen: int = 0) -> None:
+    def run(self, seen: int = 0, epoch: int | None = None) -> None:
+        if epoch not in (None, self.epoch):
+            return
         self._do("run")
         if self.gate is not None:
             assert self.gate.wait(30)
@@ -2041,6 +2074,7 @@ class FakeQueue:
 
     def stop(self) -> bool:
         self._do("stop")
+        self.renew()
         if not self.current.on:
             return False
         self.order.append("queue held")
@@ -2053,7 +2087,9 @@ class FakeQueue:
         self._put(self._entries(), hold_after=on)
         self._changed()
 
-    def proceed(self, seen: int = 0) -> None:
+    def proceed(self, seen: int = 0, epoch: int | None = None) -> None:
+        if epoch not in (None, self.epoch):
+            return
         self._do("proceed")
         self._put(self._entries(), held=None, on=True)
         self._changed()
@@ -2085,15 +2121,21 @@ class StillQueue:
         self._control = control
         self.calls: list[tuple[Any, ...]] = []
         self.begun = False
+        self.epoch = 0
         self.shared: tuple[str, ...] = ("vds",)  # `shared_targets` answers
         self.note: Problem | None = None  # `series_note` answers
+
+    def renew(self) -> int:
+        return self.epoch
 
     def view(self) -> QueueView:
         if not self.begun:
             return make_queue_view()
         return _stamped(self.scene.queue, self.scene.offers, self._control.spec)
 
-    def add(self, request: Request, *, back: bool = False) -> QueueEntry:
+    def add(
+        self, request: Request, *, back: bool = False, follow: int | None = None
+    ) -> QueueEntry:
         self.calls.append(("add", request))
         return entries(float(request.values.get("vds", 0.1)))[0]  # type: ignore[arg-type]
 
@@ -2126,6 +2168,7 @@ class StillQueue:
         *,
         wait_between: bool = False,
         settle: Any = None,
+        follow: int | None = None,
     ) -> tuple:
         self.calls.append(
             ("add_series", request, parameter, text, wait_between, settle)
@@ -2179,7 +2222,7 @@ class StillQueue:
     def clear(self) -> None:
         self._record("clear")
 
-    def run(self, seen: int = 0) -> None:
+    def run(self, seen: int = 0, epoch: int | None = None) -> None:
         self._record("run")
 
     def stop(self) -> bool:
@@ -2189,7 +2232,7 @@ class StillQueue:
     def hold_after(self, on: bool) -> None:
         self._record("hold_after", on)
 
-    def proceed(self, seen: int = 0) -> None:
+    def proceed(self, seen: int = 0, epoch: int | None = None) -> None:
         self._record("proceed")
 
     def close(self) -> None:

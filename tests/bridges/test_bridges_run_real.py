@@ -125,3 +125,24 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     run_set.base.shell.leaveProject()
     until(lambda: not instruments.active, what="left")
     assert gone(pids)
+
+
+def test_a_start_after_the_project_was_renamed_elsewhere_makes_no_folder(
+    run_set: RunSet, worker_token: str
+) -> None:
+    """Another window renamed it: the run would be saved where nobody looks."""
+    rig(run_set)
+    run_set.experiments.open(REF)
+    until(lambda: run_set.run.experiment.get("ref") == REF, what="the form")
+    fill(run_set, start="0", stop="1", step="0.5")
+    until(lambda: run_set.run.canStart, what="Start")
+    shell = run_set.base.shell
+    project = shell.current_user().folder / shell.project
+    project.rename(project.with_name("Renamed elsewhere"))
+    refusals = collect_refusals(run_set.run.refusedProblem)
+    run_set.run.start()
+    until(lambda: refusals and not run_set.run.view["busy"], what="the refusal")
+    assert refusals[0][:2] == ("start", "save-folder")
+    assert not project.exists()
+    shell.leaveProject()
+    until(lambda: not run_set.base.instruments.active, what="left")

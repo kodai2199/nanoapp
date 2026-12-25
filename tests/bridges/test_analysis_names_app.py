@@ -157,7 +157,7 @@ def test_an_analysis_result_lists_under_the_run_it_read_in_the_language(
     assert [item["name"] for item in shown] == ["Tensione di soglia · S1"]
 
 
-def test_saving_an_unchanged_worded_name_keeps_the_parts_and_a_typed_one_drops_them(
+def test_an_edit_of_the_notes_keeps_a_worded_names_parts_and_a_typed_name_drops_them(
     bridges: Set, rig: Callable[..., Rig]
 ) -> None:
     project = rig()
@@ -166,15 +166,15 @@ def test_saving_an_unchanged_worded_name_keeps_the_parts_and_a_typed_one_drops_t
     project.reload()
     set_language(bridges, "it")
     project.reload()
-    shown = "Tensione di soglia · 2 misure"
-    project.runs.editDetails(str(keep), shown, "chip 4", "better notes")
+    project.runs.editDetails(str(keep), {"notes": "better notes"})
     until(
         lambda: read_json(keep / RUN_FILE)["notes"] == "better notes", what="the edit"
     )
     record = read_json(keep / RUN_FILE)
     assert record["name"] == "Threshold voltage · 2 runs"  # the record's own text
     assert record["name_parts"] == MANY
-    project.runs.editDetails(str(typed), "My fit", "chip 4", "")
+    project.runs.editDetails(str(typed), {"name": "My fit"})
+    assert "My fit" in [row["name"] for row in project.runs.rows]  # at once
     until(
         lambda: any(
             "name_parts" not in read_json(p / RUN_FILE) for p in typed.parent.iterdir()

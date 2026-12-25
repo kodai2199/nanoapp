@@ -1960,9 +1960,9 @@ class Runner:
             writer.update(notes=text)
         except RecordError as exc:
             self._save_failed(run, exc)
-        else:
-            if writer.failed is not None or writer.record.get("notes") != text:
-                raise Refused(Problem("notes-not-written"))
+            raise Refused(Problem("notes-not-written")) from exc
+        if writer.failed is not None or writer.record.get("notes") != text:
+            raise Refused(Problem("notes-not-written"))
 
     def log(self, text: str, *, level: str = "info") -> None:
         """Add a line from the core to the log of the run that is going (and its events).

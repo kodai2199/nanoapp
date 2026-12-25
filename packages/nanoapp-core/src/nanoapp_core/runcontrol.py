@@ -25,7 +25,6 @@ from nanoapp_sdk.spec import ExperimentSpec, ParamSpec, RoleSpec
 from nanoapp_core import (
     awake,
     copies,
-    datafolder,
     environments,
     experiments,
     export,
@@ -48,6 +47,7 @@ from nanoapp_core.record import now_iso
 from nanoapp_core.runsnapshot import RunSnapshot, snapshot
 from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
 from nanoapp_core.store import resolved
+from nanoapp_core.tidy import NAME_LIMIT
 from nanoapp_core.runstate import (
     RELEASE_STEPS,
     AbandonRequested,
@@ -92,9 +92,6 @@ _ABANDON_WAIT = (
     5.0  # longest `abandon` waits for an ending that already has the loan back
 )
 _OVER_GRACE = 5.0  # longest `close` waits for the exports after the loan is back
-_FINAL_WAIT = (
-    10.0  # longest a note's thread waits for the record of a run that just ended
-)
 _THREAD_JOIN = 2.0
 _ABANDON_START_WAIT = 5.0  # longest `abandon` waits for a start still under way
 _SILENCE_WAIT = 2.0  # longest `close` waits a window call already under way
@@ -102,6 +99,9 @@ _HOLDER_WAIT = (
     10.0  # longest a reader waits for the start that holds the slot to take `_go`
 )
 _FORCE_WAIT = 2.0  # longest a forced `abandon` waits for the start, and for the kill
+
+
+_STEP = "queue#temperature"  # the scope of the channel a temperature step waits for
 
 
 @dataclass(frozen=True)
@@ -463,7 +463,6 @@ class RunControl:
         # thread idents -> the run whose ending listeners the thread calls now (each
         # thread touches only its own key)
         self._delivering: dict[int, _Go] = {}
-        self._io = Lane("control-notes")  # the notes writes, one at a time
         # the model's slot: what the window shows of the run is `slot.shown`
         self._actor = Actor(Machine(), _RunEffects(), "control")
         self._keys = itertools.count(1)
@@ -546,22 +545,57 @@ class RunControl:
         `kind`: a series over temperature takes the first."""
         return tuple(item.channel for item in self._live.channels.fitting(kind))
 
-    def set_temperature(self, channel: str, value: float) -> None:
+    def set_temperature(self, channel: str, value: float) -> object:
         """Walk the temperature controller on `channel` to `value`, as the Instruments page
-        does a set point (at its `max_rate`, refused above its `max_temperature`)."""
-        self._live.walks.set(channel, repr(float(value)))
+        does a set point (at its `max_rate`, refused above its `max_temperature`). The
+        channel is read from here to `leave_temperature`, whatever the experiments bind.
+        What it returns is `asked` until anybody sets the controller again."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
+        asked = self._live.walks.set(channel, repr(float(value)))
+        role = RoleSpec("temperature", "TemperatureController")
+        try:
+            self._live.channels.bind_scope(_STEP, {role.name: channel}, (role,))
+        except BaseException:  # nobody would wait for it
+            self.stop_temperature(channel, asked)
+            raise
+        return asked
+
+    def asked(self, channel: str) -> object:
+        """The last set asked of the controller on `channel`, by the queue or by hand."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
+        return self._live.walks.asked(channel)
+
+    def leave_temperature(self) -> None:
+        """The wait for a set temperature is over: its channel is read no more for it."""
+        self._live.channels.release_scope(_STEP)
+
+    def stop_temperature(self, channel: str, asked: object) -> None:
+        """End the walk that `set_temperature` began on `channel`, if it still goes: the set
+        point stays where it is, as with the channel's own Stop. A walk set by hand since goes
+        on."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
+        if self.walking(channel) and self.asked(channel) == asked:
+            self._live.walks.stop(channel)
+
+    def walking(self, channel: str) -> bool:
+        """Whether a set point is still on its way on `channel`: no run can start meanwhile."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
+        return self._live.walks.walking(channel)
 
     def unconnected(self, channel: str) -> str | None:
         """The instrument of `channel` when it can no longer be read there, else None."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
         name = channel.partition(":")[0]
         return name if self._live.walks.gone(name) else None
 
-    def temperature(self, channel: str) -> float | None:
-        """The temperature the instruments read on `channel`, None when they read none."""
+    def temperature(self, channel: str) -> tuple[float | None, float | None]:
+        """The temperature the instruments read on `channel` and when (epoch seconds), None
+        when they read none."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
         for role in self._live.view().roles:
             if role.channel == channel and role.readings:
-                return role.readings[0].value
-        return None
+                return role.readings[0].value, role.readings[0].at
+        return None, None
 
     def folder_name(self, request: Request) -> str:
         """The name the run folder would get, its date and time left as `names.START_STAMP`
@@ -1150,29 +1184,15 @@ class RunControl:
             raise Refused(Problem("no-run", {"action": action}))
         return runner
 
-    def set_notes(self, notes: str) -> None:
-        """Change the notes of the going run (through its record, at once) or of the last
-        one (in its saved record, on a small thread: this never waits on the run). A
-        failure there comes back as a warning through `on_log`. ValueError when there is
-        no saved run."""
-        go = self._shown_go()
-        if go is None:
-            raise ValueError("There is no run to add notes to.")
-        runner = go.runner
-        facts = self._facts(go)
-        ended, folder, previous = facts.ended, self._folder(go), facts.notes
-        if runner is not None and go.live and not ended:
-            try:
-                runner.set_notes(notes)
-            except Refused:
-                pass  # it ended meanwhile, or it is not saved: the record on disk
-            else:
-                self._noted(go, notes)
-                return
-        if folder is None or not datafolder.is_run(folder):
-            raise ValueError("The run was not saved, or its folder is gone.")
-        self._noted(go, notes)
-        self._io.put(lambda: self._write_notes(go, folder, notes, previous))
+    def set_notes(self, folder: Path, notes: str) -> None:
+        """Change the notes of the run going in `folder`, through its record. Refused (`no-run`)
+        when that run does not go: the notes of one that ended are `datafolder.set_notes`'s."""
+        go = self._go
+        if go is None or go.runner is None or self._folder(go) != folder:
+            raise Refused(Problem("no-run", {"action": "change the notes"}))
+        go.runner.set_notes(notes)
+        self._annotate(go, notes=notes)
+        self._changed()
 
     def follow(self, old: Path, new: Path) -> None:
         """A run folder was renamed or moved: the last run, when it is the one, is there now."""
@@ -1194,29 +1214,6 @@ class RunControl:
                     return go
                 go = go.previous
         return None
-
-    def _noted(self, go: _Go, notes: str) -> None:
-        self._annotate(go, notes=notes)
-        self._changed()
-
-    def _write_notes(self, go: _Go, folder: Path, notes: str, previous: str) -> None:
-        try:
-            if go.runner is not None and go.live:
-                go.runner.wait(_FINAL_WAIT)  # its record is closed before this returns
-            # on the io lane: one write at a time, and an older text never last
-            if self._facts(go).notes == notes:  # not replaced by a later text
-                datafolder.set_notes(folder, notes)
-        except Exception as error:
-            self._annotate(go, {"notes": notes}, notes=previous)
-            line = {
-                "time": now_iso(),
-                "level": "warning",
-                "source": "core",
-                "text": f"The notes could not be saved: {error}",
-            }
-            if self._on_log is not None:
-                self._guarded("on_log", self._on_log, self._facts(go).run, line)
-            self._changed()
 
     def view(self) -> RunSnapshot:
         """What the run going, or the last one, is doing: one value, read from the model."""
@@ -1358,9 +1355,8 @@ class RunControl:
         self._close_lanes(timeout)
 
     def _close_lanes(self, timeout: float | None = None) -> bool:
-        """End the control's own threads (what they were handed is done first)."""
-        ended = self._notifier.close(timeout)
-        return self._io.close(timeout) and ended
+        """End the control's own thread (what it was handed is done first)."""
+        return self._notifier.close(timeout)
 
     def abandon(self, reason: str = "", *, force: bool = False) -> bool:
         """The last resort for a run that will not end, offered only as "Leave anyway".
@@ -1842,6 +1838,8 @@ class RunControl:
             copied=copies.copy_of(plugin.folder) is not None,
             roles=request.roles,
         )
+        if max(len(request.name.strip()), len(request.sample.strip())) > NAME_LIMIT:
+            blockers = (Problem("bad-details"), *blockers)
         typed = request.described
         if self._other_driver(plugin):
             blockers = (Problem("driver-replaced", {"plugin": plugin.name}), *blockers)

@@ -326,6 +326,10 @@ class _Form:
     name: str = ""
     sample: str = ""
     notes: str = ""
+    # it is as the run on show left it (its Notes box is that run's), until it is edited; and that
+    # run was started from it: its notes are what the form keeps
+    of_run: bool = False
+    follows: bool = False
     touched: bool = (
         False  # a person changed something: the last parameters no longer replace it
     )

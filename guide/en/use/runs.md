@@ -25,7 +25,8 @@ The page shows what was asked and what came out:
 
 - **Parameters**{.ui}, marked **as they ran**{.ui}: the parameters of the form with their values and units.
 - **Details**{.ui}: name, sample, notes, and the folder the run is **Saved as**{.ui}. The notes stay editable and are saved
-  when the field loses focus (**Saved**{.ui}).
+  when the field loses focus (**Saved**{.ui}). Notes that cannot be written, for example on a full disk, stay with their run:
+  the field shows them again, and NanoApp asks before it closes without them.
 - **Instruments**{.ui}: which instrument and channel played each role, with the limits that held.
 - The plot with its result line, and the **Log**{.ui}. The plot is the one the run drew (curves with a legend, a family, a map,
   a tab per plot; see [the run's page](run.md#plot)). The result line gives the number of points, the time and whether the
@@ -34,9 +35,10 @@ The page shows what was asked and what came out:
 
 A run that ended **NOT safe**{.ui} also has a banner naming the channels that may still be live. A run that is still measuring
 can be opened, but **Analyse…**{.ui}, **Compare**{.ui}, **Edit details…**{.ui}, **Move to project…**{.ui} and
-**Move to the trash**{.ui} are off, and saving notes or exporting is refused until it ends.
+**Move to the trash**{.ui} are off, and exporting is refused until it ends. Notes typed here meanwhile are saved at once; those of a run that another NanoApp is measuring are kept, and saved once it has ended, unless somebody changed its notes there: NanoApp then says so, and replaces them only when you leave the box again.
 
-A run written by an older development version of NanoApp, or one whose record is damaged, does not open; see
+A run written by an older development version of NanoApp, or one whose record is damaged, is not in the list, though the project's
+number of runs counts it. A run whose data file is missing is listed but does not open; see
 [A run that cannot be read](problems.md#saving).
 
 ### Analyses and their inputs {#analysis-rows}

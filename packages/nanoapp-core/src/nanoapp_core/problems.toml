@@ -278,6 +278,10 @@ it = "La misura precedente viene ancora portata allo stato sicuro: una misura al
 en = "The entry could not be put back into the queue and is lost"
 it = "La voce non si è potuta rimettere in coda ed è andata persa"
 
+[entry-temperature-step]
+en = "This run is a step of a series over the temperature, and the form does not hold a temperature. Remove it and add the series again."
+it = "Questa misura è un passo di una serie sulla temperatura, e il modulo non tiene una temperatura. Rimuoverla e aggiungere di nuovo la serie."
+
 [environment]
 by = "cause,detail"
 
@@ -418,6 +422,10 @@ it = "Non si può avviare"
 [held-stopped]
 en = "Stopped by you"
 it = "Fermata a mano"
+
+[series-temperature-step]
+en = "These runs are steps of a series over the temperature, and a run belongs to one series. Queue the series over the other parameter first, then repeat it over the temperature."
+it = "Queste misure sono passi di una serie sulla temperatura, e una misura sta in una sola serie. Accodare prima la serie sull’altro parametro, poi ripeterla sulla temperatura."
 
 [series-invalid]
 en = "Not a valid series"
@@ -841,6 +849,10 @@ it = "Gli strumenti sono in pausa per una misura."
 en = "The channels chosen do not fit: see the form"
 it = "I canali scelti non vanno bene: si veda il modulo"
 
+[points-missing]
+en = "The run’s data file ({file}) is missing. It was moved or removed outside NanoApp."
+it = "Manca il file dei dati della misura ({file}). È stato spostato o rimosso fuori da NanoApp."
+
 [plugin-missing]
 by = "nearest"
 
@@ -893,6 +905,10 @@ some = "The plugin’s process ended (exit code {exit_code}). Its last line: “
 [process-ended.it]
 none = "Il processo del plugin è terminato (codice di uscita {exit_code})."
 some = "Il processo del plugin è terminato (codice di uscita {exit_code}). Ultima riga: “{last}”"
+
+[no-plots]
+en = "This experiment draws no plots: there is no picture to export."
+it = "Questo esperimento non disegna grafici: non c’è alcuna immagine da esportare."
 
 [project-closing]
 en = "The project is closing"
@@ -1060,6 +1076,10 @@ it = "{name} pesa {size:bytes}, oltre il limite di {max_kb:kb}"
 [settle-below-min]
 en = "{name} must be at least {min:short} {unit}"
 it = "{name} deve essere almeno {min:short} {unit}"
+
+[settle-limit]
+en = "The time limit must be longer than the dwell ({dwell:short} s)"
+it = "Il tempo massimo deve superare la permanenza ({dwell:short} s)"
 
 [settling]
 by = "temperature"
@@ -1391,6 +1411,10 @@ it = "Si sta lasciando il progetto"
 en = "The temperature can no longer be read: {instrument} was disconnected, and keeps the last temperature it was given. Check that it is connected, then press Continue."
 it = "Non si legge più la temperatura: {instrument} si è scollegato e mantiene l’ultima temperatura impostata. Controllare che sia collegato, poi premere Continua."
 
+[temperature-set]
+en = "The temperature controller was set, stopped, refused a set point or was connected again while the queue waited for {target:short} K. Once its set point has stopped moving, press Continue to set {target:short} K again."
+it = "Il controllore di temperatura è stato impostato, fermato o ricollegato, o ha rifiutato un valore, mentre la coda aspettava {target:short} K. Quando la temperatura impostata non cambia più, premere Continua per impostare di nuovo {target:short} K."
+
 [runs-waiting]
 en = "Runs are waiting in the queue, and refreshing the instruments would lose them. Run them or clear the queue first."
 it = "Ci sono misure in coda, e aggiornando gli strumenti andrebbero perse. Prima eseguirle o svuotare la coda."
@@ -1536,6 +1560,20 @@ it = "Nome e Campione sono una sola riga di al massimo 80 caratteri."
 [cannot-open]
 en = "“{path}” could not be opened. Check that it is still there."
 it = "“{path}” non si è potuto aprire. Controllare che ci sia ancora."
+
+[notes-changed]
+en = "Somebody changed the notes of this run meanwhile, in another NanoApp or outside it, and saving these replaces that text."
+it = "Nel frattempo le note di questa misura sono state modificate altrove (un altro NanoApp, o all’esterno): salvare queste sostituisce quel testo."
+
+[notes-held]
+en = "The notes of {name} are not saved yet. {reason} They are kept here while NanoApp is open: leave the Notes box again to save them."
+short_en = "The notes of {name} are not saved yet"
+it = "Le note di {name} non sono ancora salvate. {reason} Restano qui finché NanoApp è aperto: uscire di nuovo dal campo Note per salvarle."
+short_it = "Le note di {name} non sono ancora salvate"
+
+[notes-wait]
+en = "{name} is going: its notes are kept, and saved when it ends."
+it = "{name} è in corso: le sue note sono conservate e verranno salvate quando finisce."
 
 [being-written]
 en = "The file is still being written."

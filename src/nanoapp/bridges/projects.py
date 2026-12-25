@@ -62,6 +62,7 @@ class Projects(Bridge):
 
     projects = state("QVariantList", [])
     renamed = Signal(str, str)  # old path, new path
+    trashed = Signal(str)  # the folder of a project that went to the trash
     done = Signal(str, str)  # action ("rename"), detail ("old\tnew")
 
     def __init__(
@@ -243,6 +244,7 @@ class Projects(Bridge):
         moved, why = trash.move_to_trash(folder)
         if not moved:
             refuse("no-trash", reason=why)
+        self.trashed.emit(str(folder))
         if chosen == path or chosen.startswith(f"{path}/"):
             self._shell.leaveProject()
         self.refresh()

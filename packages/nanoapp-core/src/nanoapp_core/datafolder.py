@@ -249,7 +249,13 @@ def _read_summary(path: Path) -> tuple[bool, RunSummary | None]:
         return True, None
     try:
         return True, _summary(path, record)
-    except (ValueError, KeyError, TypeError, AttributeError) as error:
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        OverflowError,  # a number too big for its field
+    ) as error:
         log.warning("Run %s skipped, record unusable: %s", path, error)
         return True, None
 

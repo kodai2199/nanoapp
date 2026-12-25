@@ -42,6 +42,7 @@ _ORDER = (
     "run-active",
     "form-outdated",
     "driver-replaced",
+    "bad-details",
     "not-safe",
     "preparing",
     "environment",

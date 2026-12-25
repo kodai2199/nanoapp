@@ -341,13 +341,15 @@ def test_runs_skips_a_broken_record_with_one_warning(
     nostart.mkdir()
     Store(nostart / RUN_FILE, None).write({"format": RECORD_FORMAT, "run": "x"})
 
+    _make_run(user.folder / "endless", points=float("inf"))
+
     runs = datafolder.runs(user.folder)
 
     assert [r.folder.name for r in runs] == ["good"]
     warnings = _warnings(caplog)
-    assert len(warnings) == 3
+    assert len(warnings) == 4
     text = " ".join(w.getMessage() for w in warnings)
-    for name in ("bad", "worse", "nostart"):
+    for name in ("bad", "worse", "nostart", "endless"):
         assert name in text
 
 

@@ -8,6 +8,7 @@ variable the tests move.
 
 import os
 import threading
+from dataclasses import replace
 
 import pytest
 
@@ -278,26 +279,24 @@ def test_a_run_that_could_not_be_made_safe_reaches_the_view_and_the_instruments(
 # 5. notes
 
 
-def test_notes_are_changed_during_a_run_and_after_it(control):
+def test_notes_are_changed_during_a_run_only(control):
     b = control()
     request = tagged(**LONG)
     b.rc.start(request)
     b.voltage()
     folder = b.rc.view().folder
-    b.rc.set_notes("while it ran")
+    with pytest.raises(Refused, match="no run is active"):  # another run's
+        b.rc.set_notes(folder.with_name("before"), "not this one's")
+    b.rc.set_notes(folder, "while it ran")
     assert read_json(folder / "run.json")["notes"] == "while it ran"
     assert b.rc.view().request.notes == "while it ran"
     assert b.rc.stop()
     b.rc.wait(WAIT)
     b.settled()
     assert read_json(folder / "run.json")["notes"] == "while it ran"
-    b.rc.set_notes("after")  # a small thread writes it: the call does not wait
-    assert b.rc.view().request.notes == "after"
-    until(
-        lambda: read_json(folder / "run.json")["notes"] == "after",
-        "the notes on disk",
-    )
-    assert read_json(folder / "run.json")["state"] == "stopped"
+    with pytest.raises(Refused, match="no run is active"):  # its record is on the disk
+        b.rc.set_notes(folder, "after")
+    assert b.rc.view().request.notes == "while it ran"
 
 
 def test_the_last_run_is_followed_to_the_folder_it_was_moved_to(control, tmp_path):
@@ -310,13 +309,8 @@ def test_the_last_run_is_followed_to_the_folder_it_was_moved_to(control, tmp_pat
     b.rc.follow(tmp_path / "another-run", tmp_path / "elsewhere")
     assert b.rc.view().folder == old
     old.rename(new)
-    with pytest.raises(ValueError, match="gone"):
-        b.rc.set_notes("lost")
-    assert b.rc.view().request.notes != "lost"
     b.rc.follow(old, new)
     assert b.rc.view().folder == new
-    b.rc.set_notes("leaky")
-    until(lambda: read_json(new / "run.json")["notes"] == "leaky", "the notes on disk")
 
 
 # 6. check is what start enforces
@@ -506,3 +500,13 @@ def test_a_runner_without_a_run_refuses_notes_and_log_lines_and_a_bad_level():
             runner.log("nothing going")
         with pytest.raises(ValueError):
             runner.log("bad", level="loud")
+
+
+@pytest.mark.parametrize("field", ["name", "sample"])
+def test_a_name_or_sample_too_long_blocks_the_start(control, field):
+    b = control()
+    said = [
+        [p.code for p in b.rc.check(replace(tagged(), **{field: "x" * n}))[2]]
+        for n in (80, 81)
+    ]
+    assert said == [[], ["bad-details"]]

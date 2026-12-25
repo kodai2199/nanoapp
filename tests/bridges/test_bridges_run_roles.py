@@ -314,6 +314,7 @@ def test_the_plugins_error_turns_start_off(run_set: RunSet) -> None:
 
 def test_an_answer_to_an_older_request_is_dropped(run_set: RunSet) -> None:
     control = open_lockin(run_set)
+    until(lambda: run_set.run.canStart, what="the opening form checked")
     gate, seen = threading.Event(), []
 
     def hook(request: Request) -> FormResult:

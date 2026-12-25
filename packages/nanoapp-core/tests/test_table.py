@@ -15,6 +15,8 @@ import pyarrow.parquet as pq
 import pytest
 from nanoapp_core import record, table, tidy
 from nanoapp_core.datafolder import set_notes
+from nanoapp_core.errors import ProblemValueError
+from nanoapp_core.export import export
 from nanoapp_core.record import (
     is_recording,
     JOURNAL,
@@ -566,3 +568,24 @@ def test_an_ending_that_cannot_be_put_in_words_frees_the_run(tmp_path):
     with pytest.raises(UnicodeEncodeError):
         writer.close(state="failed", error="\ud800")
     assert not is_recording(tmp_path)
+
+
+def test_a_run_whose_points_file_is_gone_says_so_and_exports_nothing(tmp_path):
+    folder = tmp_path / "r"
+    make_run(folder, [{"vg": 1.0}], end={"state": "done", "ended": None})
+    open_run(folder)  # sealed
+    (folder / POINTS).unlink()
+    (folder / JOURNAL).unlink(missing_ok=True)
+    with pytest.raises(ProblemValueError) as error:
+        open_run(folder).table()
+    assert error.value.problem.code == "points-missing"
+    with pytest.raises(ProblemValueError):
+        export(open_run(folder), ["csv"])
+
+
+def test_a_run_with_no_points_needs_no_points_file(tmp_path):
+    folder = tmp_path / "r"
+    make_run(folder, end={"state": "failed", "ended": None})
+    for name in (POINTS, JOURNAL):
+        (folder / name).unlink(missing_ok=True)
+    assert open_run(folder).table().num_rows == 0

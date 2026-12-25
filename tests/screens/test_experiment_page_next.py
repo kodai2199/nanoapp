@@ -7,12 +7,13 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+import pytest
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import until
 from tests.harness.experiments import Make
 from tests.runs_support import make_record_run
-from tests.harness.page import PageScreen, fields_of, open_run, reveal, unfold
+from tests.harness.page import PageScreen, fields_of, go, open_run, reveal, unfold
 from tests.screens.test_experiment_page_queue import queue_calls
 
 pytest_plugins = (
@@ -135,3 +136,43 @@ def test_open_in_runs_opens_a_run_moved_to_another_project(
     until(lambda: page.run.view["folder"] == str(folder), what="where it is now")
     page.screen.click(page.visible("header.openInRunsButton"))
     until(lambda: bridges.runs.opened.get("folder") == str(folder), what="it opened")
+
+
+def test_the_copy_stays_until_the_queue_has_the_run(
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An experiment that asks first, or a refusal, leaves it as it is typed."""
+    page = open_run(experiments_screen, "queue")
+    copy = open_copy(page)
+    edit_first(page, copy, "0.7")
+    asked: list[str] = []
+    bridge = page.screen.shown.bridges.queue
+    monkeypatch.setattr(bridge, "_submit", lambda action, *more: asked.append(action))
+    click(page, "form.nextRun.addButton")
+    until(lambda: asked == ["add"], what="the add asked")
+    page.screen.shown.settle()
+    assert page.run.nextOpen and float(page.run.values["vds"]) == 0.7
+    page.screen.shown.bridges.queue.done.emit("add", None)
+    until(lambda: not page.run.nextOpen, what="the copy shut")
+
+
+@pytest.mark.parametrize("how", ["the run ends", "another page"])
+def test_what_is_typed_in_the_copy_is_never_put_back_by_itself(
+    experiments_screen: Make, how: str
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    copy = open_copy(page)
+    edit_first(page, copy, "0.7")
+    if how == "the run ends":
+        go(page, "done")
+        assert not page.run.nextOpen
+    else:
+        ref = page.run.experiment["ref"]
+        experiments = page.screen.shown.bridges.experiments
+        other = next(o["ref"] for o in experiments.offers if o["ref"] != ref)
+        experiments.open(other)
+        page.screen.shown.settle()
+        experiments.open(ref)
+        page.screen.shown.settle()
+        assert page.run.nextOpen
+    assert float(page.run.values["vds"]) == 0.7

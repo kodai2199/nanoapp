@@ -712,6 +712,10 @@ class Channels(Part):
         where it was."""
         if not self._drives(role):
             return
+        if self.keep_only(role) and not self.kind_for(role).zeroable:
+            # no zero would ever clear it
+            self.keep_unknown(role, self.kind_for(role).setting[1], "")
+            return
         self._note_kind(role)
         self._lost[role] = None
         self._lost_why[role] = reason

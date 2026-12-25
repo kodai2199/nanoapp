@@ -8,6 +8,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject
 
+from nanoapp_core.datafolder import name_parts_of
 from nanoapp_core.plugins import ParamSpec
 from nanoapp_core.plotmodel import say
 from nanoapp.bridges._text import analysis_name, heading_name
@@ -42,6 +43,9 @@ class OpenedRun:
         self.view: dict[str, Any] = {}  # what is published as `opened`
         self.log: list[Any] = []
         self.folder: Path | None = None
+        self.record: Mapping[str, Any] = {}  # the opened run's, as read
+        # another number for each run opened: its folder changes with a new name
+        self._visit = 0
         self._opening: Path | None = None  # the run an open job in flight reads
         self._name = ""  # the opened run's name as recorded, and its parts
         self._name_parts: Mapping[str, object] = {}
@@ -73,6 +77,8 @@ class OpenedRun:
 
     def read(self, found: Any) -> None:
         """An open job ended: show what it read."""
+        if self._opening is not None:  # opened, not only read again
+            self._visit += 1
         self._opening = None
         self._drop_plots()
         self._plots = [built for spec in found["plots"] for built in self._feed(spec)]
@@ -84,11 +90,13 @@ class OpenedRun:
         self._choices = found["choices"]
         self._analyses = found["analyses"]
         self.folder = Path(found["opened"]["folder"])
+        self.record = found["record"]
         self.log = found["log"]
         self.view = {
             **{k: v for k, v in found["opened"].items() if k != "nameParts"},
             **self._worded(),
             **self.place(self.folder),
+            "visit": self._visit,
         }
         self._publish(opened=self.view, plots=self._entries(), log=self.log)
 
@@ -107,7 +115,7 @@ class OpenedRun:
         self._plots = []
         self._opening = self.folder = None
         self._analyses, self._declared, self.log = [], [], []
-        self.view = {}
+        self.view, self.record = {}, {}
         self._parent = None
         self._project = _no_project
         self._publish = self._renew_plots = _nothing
@@ -139,6 +147,17 @@ class OpenedRun:
     def with_notes(self, folder: Path, text: str) -> None:
         if self.folder == folder:
             self._update(notes=text)
+
+    def with_details(self, record: Mapping[str, Any]) -> None:
+        """What a person writes in the record, read again (nothing is told when it is the same)."""
+        self.record = record
+        self._name = str(record.get("name") or "")
+        self._name_parts = name_parts_of(record)
+        self._update(
+            name=self._shown_name(),
+            sample=str(record.get("sample") or ""),
+            notes=str(record.get("notes") or ""),
+        )
 
     def with_exports(self, folder: Path) -> None:
         if self.folder == folder:

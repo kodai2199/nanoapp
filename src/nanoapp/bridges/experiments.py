@@ -178,8 +178,10 @@ def _read(
             if run.kind == "experiment" and key not in seen:
                 seen.add(key)
                 recent.append((ref, run.experiment, run.started))
-        if runs:
-            newest = ref_of(max(runs, key=lambda run: (run.started, run.folder.name)))
+        measured = [run for run in runs if run.kind == "experiment"]
+        if measured:
+            last = max(measured, key=lambda run: (run.started, run.folder.name))
+            newest = ref_of(last)
     specs: dict[str, ExperimentSpec] = {}
     ask = getattr(control, "spec", None)
     for offer in offers if ask is not None else ():
@@ -319,10 +321,12 @@ class Experiments(Bridge):
         if self.order == "last-used":
             used = {ref: i for i, (ref, _, _) in enumerate(self._recent)}
 
+            never = len(self._recent)  # after every place, those of removed ones too
+
             def place(offer: Mapping[str, Any]) -> int:
                 if offer["file"]:  # damaged
-                    return len(used) + 1
-                return used.get(offer["ref"], len(used))
+                    return never + 1
+                return used.get(offer["ref"], never)
 
             shown.sort(key=place)
         self.shown = shown

@@ -8,6 +8,7 @@ from __future__ import annotations
 import dataclasses
 import random
 
+import pytest
 from nanoapp_core import queuestate as qs
 from nanoapp_core import runstate as rs
 from nanoapp_core.queuestate import QueueState, transition
@@ -110,7 +111,8 @@ def test_a_stop_in_the_gap_holds_the_queue_unless_nothing_waits():
     kept, answer, _ = step(last, qs.QStop())  # nothing waits: nothing to hold (PR #90)
     assert answer is True and kept.held is None and kept.on
     off, answer, _ = step(filled(2), qs.QStop())
-    assert answer is False and off == filled(2)
+    assert answer is False
+    assert off == dataclasses.replace(filled(2), epoch=1)  # an add on its way waits
 
 
 def test_a_stop_while_an_entry_is_in_hand_is_kept_for_its_answer():
@@ -159,6 +161,18 @@ def test_an_ending_that_comes_while_an_entry_is_in_hand_is_taken_up_after_its_an
     queue, _, _ = step(queue, qs.QEnded(result()))
     queue, answer, _ = step(queue, qs.EntryOutcome(first.item.id, "busy"))
     assert answer.item.id == first.item.id and not queue.busy
+
+
+@pytest.mark.parametrize("press", [qs.QStop, qs.QClear])
+def test_a_stop_after_a_run_was_over_and_before_its_answer_holds_the_rest(press):
+    queue, first, _ = step(filled(2), qs.QRun())
+    queue, _, _ = step(queue, qs.QEnded(result()))
+    queue, _, _ = step(queue, press())
+    if press is qs.QClear:
+        queue, _, _ = step(queue, qs.QAdd("later", "request"))
+    queue, answer, _ = step(queue, qs.EntryOutcome(first.item.id, "started"))
+    assert answer.item is None and queue.feeding is None and not queue.on
+    assert queue.held.code == "held-stopped" and len(queue.items) == 1
 
 
 def test_a_refused_entry_goes_back_to_the_top_and_holds_the_queue():
@@ -314,9 +328,10 @@ def test_random_walks_keep_the_queue_consistent_and_answer_every_ticket():
             if queue.closed:
                 assert not queue.on, seed  # entries may still be added
             if before.held is not None and queue.held is None:
+                gone = (qs.QRemove, qs.QRemoveSeries, qs.QTake)
                 assert isinstance(
                     event, (qs.QRun, qs.QProceed, qs.QClear, qs.QClose)
-                ), (seed, event)
+                ) or (isinstance(event, gone) and not queue.items), (seed, event)
             if before.feeding is None and queue.feeding is not None:
                 assert any(isinstance(e, qs.StartEntry) for e in effects), seed
             assert queue.awake == (queue.on and not queue.closed), (seed, event)

@@ -291,12 +291,12 @@ def _make_gate_class() -> Any:
             def eventFilter(self, watched: Any, event: Any) -> bool:
                 if self._mouse_button(watched, event):
                     return True
-                if event.type() == QEvent.Type.Close and self._ask(
-                    self._later, hold=True
-                ):
-                    event.ignore()
-                    return True
-                return False
+                if event.type() != QEvent.Type.Close:
+                    return False
+                if not self._ask(self._later, True):
+                    return False
+                event.ignore()
+                return True
 
             def _mouse_button(self, window: Any, event: Any) -> bool:
                 """The mouse's back button is Esc and its forward button the Forward key,
@@ -325,6 +325,15 @@ def _make_gate_class() -> Any:
 
         _gate_class = Gate
     return _gate_class
+
+
+def _ask_to_quit(window: Any, gate: Any, change: Any, hold: bool) -> bool:
+    """A way out that quits (the window's close, the update): what is typed in a box and not
+    left yet is asked about too."""
+    target = window()
+    if target is not None:
+        target.commitNotes()
+    return gate(change, hold)
 
 
 def _close_gate(window: Any, ask: Any) -> Any:
@@ -541,7 +550,12 @@ def _create(
     if real_start and bridges.health is not None:
         bridges.health.start()  # a job: the window is not held, an offline machine is silent
     if running.window is not None:
-        running._gate = _close_gate(running.window, bridges.run.gate)
+        ask = functools.partial(
+            _ask_to_quit, weakref.ref(running.window), bridges.run.gate
+        )
+        running._gate = _close_gate(running.window, ask)
+        if bridges.health is not None:
+            bridges.health.gate = ask
     return running
 
 

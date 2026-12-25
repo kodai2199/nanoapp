@@ -136,7 +136,7 @@ Popup {
         AppSwitch {
             id: holdAfter
             objectName: "holdAfterSwitch"
-            visible: Queue.on
+            visible: Queue.on && Queue.waiting > 0 // with no run to hold there is no hold
             label: qsTr("Hold after this run")
             checked: Queue.holdAfter
             onToggled: Queue.setHoldAfter(checked)

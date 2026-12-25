@@ -253,7 +253,8 @@ def test_every_bridge_member_has_a_caller() -> None:
         if kind == "Signal":
             handler = "on" + member[0].upper() + member[1:]
             used = re.search(rf"\b{handler}\b", qml) is not None or python_calls(
-                singleton, f"{member}\\.connect"
+                singleton,
+                f"{member}(\\.connect|, )",  # `listen(x.member, slot)` too
             )
         else:
             used = re.search(

@@ -13,7 +13,6 @@ import re
 import weakref
 from collections import deque
 from collections.abc import Callable, Mapping
-from functools import partial
 from typing import Any
 
 from nanoapp_core.errors import RunRefused
@@ -487,18 +486,19 @@ class Queue(Bridge):
         }
         return said(problem, parameter=label)
 
-    def _follows(self) -> bool:
-        """The form is another experiment's than the run that goes: Start waits for the run's
-        end, so what is lined up from here goes on after it."""
-        return self._run.view["busy"] and not self._run.runShown
-
-    @staticmethod
-    def _then_run(queue: Any, follow: bool, added: Any) -> Any:
-        """`added` (what the core gave), and the queue on when `follow` and it is not yet."""
-        view = queue.view()
-        if follow and not view.on and view.held is None:
-            queue.run()
-        return added
+    def _follows(self, queue: Any) -> int | None:
+        """What is lined up now goes on after the run that goes: the queue's `epoch` it is asked
+        for under (the core drops it at a Stop, a Clear or a bad ending meanwhile), or None. Only
+        from another experiment's form: Start waits for the run's end."""
+        control = self._hub.control
+        if control is None or not self._run.view["busy"] or self._run.runShown:
+            return None
+        epoch = queue.epoch  # read first: a bad ending after it is a newer one
+        now = control.view()
+        if self._hub.starting is not None and not now.busy:
+            return self._hub.starting_epoch  # the view is still the run before's
+        over = now.state in ("stopping", "stopped", "failed") or now.safe is False
+        return None if over else epoch
 
     @action("add")
     def add(self) -> None:
@@ -511,10 +511,8 @@ class Queue(Bridge):
         request = self._request("add") if queue is not None else None
         if request is None or (not asked and self._run.ask_add(request)):
             return
-        follow = self._follows()
-        self._submit(
-            "add", None, lambda: self._then_run(queue, follow, queue.add(request))
-        )
+        follow = self._follows(queue)
+        self._submit("add", None, lambda: queue.add(request, follow=follow))
 
     @action("addSeries", str, str, bool, "QVariantMap")
     def addSeries(
@@ -532,20 +530,17 @@ class Queue(Bridge):
         request = self._request("addSeries") if queue is not None else None
         if request is None:
             return
-        follow = self._follows()
+        follow = self._follows(queue)
         self._submit(
             "addSeries",
             target,
-            lambda: self._then_run(
-                queue,
-                follow,
-                queue.add_series(
-                    request,
-                    target,
-                    text,
-                    wait_between=bool(waitBetween),
-                    settle=settle,
-                ),
+            lambda: queue.add_series(
+                request,
+                target,
+                text,
+                wait_between=bool(waitBetween),
+                settle=settle,
+                follow=follow,
             ),
         )
 
@@ -760,6 +755,9 @@ class Queue(Bridge):
         if entry.kind == "hold":
             self._refuse("edit", "internal", detail="a hold point has nothing to edit")
             return
+        if "settle" in (entry.request.series or {}):  # the form would lose it
+            self._refuse("edit", "entry-temperature-step")
+            return
         ref = entry.request.experiment
         # a plugin that cannot be read now gives no form: its values stay in the queue
         if broken := self._hub.control.problem(ref):
@@ -823,7 +821,8 @@ class Queue(Bridge):
         seen = self._hold  # as pressed, as `proceed`'s
         queue = self._ready("run")
         if queue is not None and not self._changing("run"):
-            self._submit("run", None, partial(queue.run, seen))
+            epoch = queue.epoch
+            self._submit("run", None, lambda: queue.run(seen, epoch))
 
     @action("setHoldAfter", bool)
     def setHoldAfter(self, on: bool) -> None:
@@ -840,7 +839,8 @@ class Queue(Bridge):
         seen = self._hold  # as pressed: the job may wait its turn
         queue = self._ready("proceed")
         if queue is not None and not self._changing("proceed"):
-            self._submit("proceed", None, partial(queue.proceed, seen))
+            epoch = queue.epoch
+            self._submit("proceed", None, lambda: queue.proceed(seen, epoch))
 
     def _direct(
         self, action: str, entry_id: int | str, call: Callable[[Any], None]

@@ -77,7 +77,11 @@ class Leave:
 
     def waiting(self, count: int = 3) -> None:
         self.fake.show(
-            entries=tuple(make_entry(i + 1) for i in range(count)),
+            entries=(  # a hold point between two runs is no run
+                *(make_entry(i + 1) for i in range(count)[:1]),
+                *(make_entry(99, kind="hold") for _ in range(count)[1:2]),
+                *(make_entry(i + 1) for i in range(count)[1:]),
+            ),
             on=count > 0,  # the core queue is off with nothing in it and nothing going
             position=1,
             total=count,
@@ -500,6 +504,16 @@ def test_the_question_follows_what_goes_and_what_waits(leave: Leave) -> None:
     assert leave.run.leaving == "" and leave.run.leaveFacts == {}
 
 
+def test_the_run_its_step_waits_for_is_counted_among_the_waiting(leave: Leave) -> None:
+    leave.waiting(1)
+    queue = leave.run._hub.queue
+    queue.show(
+        on=True, settling=Problem("settling", {"target": 80, "temperature": None})
+    )
+    _shell(leave).leaveProject()
+    assert leave.run.leaveFacts["waiting"] == 2
+
+
 # After a first "Leave anyway" the control is closed for good: a cancel at the zero sheet keeps
 # the project, so the hub makes another control and queue on the same live instruments (M6 step 8 fix X6).
 
@@ -809,7 +823,7 @@ def test_cancel_at_the_zero_sheet_keeps_the_waiting_runs(leave: Leave) -> None:
     stuck_zero(leave)
     leave.waiting()
     leave_and_cancel(leave)
-    assert len(leave.fake.current.entries) == 3 and not leave.fake.current.on
+    assert leave.fake.current.waiting == 3 and not leave.fake.current.on
     assert leave.fake.called("clear") == []
 
 

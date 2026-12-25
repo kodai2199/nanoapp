@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -334,6 +334,24 @@ def _worded_choice(
     return {**item, "text": label, "shown": label, "shownUnit": ""}
 
 
+# what of a record a person changes after the run (`set_notes`, `edit_run`)
+_DETAILS = frozenset({"name", "sample", "notes", "name_parts", "changes"})
+
+
+def _read_changed(
+    folder: Path, seen: Mapping[str, Any], read: Callable[[], dict[str, Any]]
+) -> dict[str, Any]:
+    """The run in `folder` against the record `seen` of it: its `record` alone when no more than
+    its details changed, all that `read` says of it otherwise."""
+    record = read_record(read_json(folder / RUN_FILE)).raw
+    if any(
+        record.get(key) != seen.get(key)
+        for key in (record.keys() | seen.keys()) - _DETAILS
+    ):
+        return {"folder": str(folder), **read()}
+    return {"folder": str(folder), "record": record}
+
+
 def _read_opened(
     folder: Path,
     active: bool,
@@ -488,6 +506,7 @@ def _read_opened(
     parameters = declared_parameters(found.made_by, plugins)
     return {
         "opened": opened,
+        "record": record,
         "declared": parameters if found.kind == "analysis" else [],
         "choices": _choice_labels_of(parameters),
         "plots": plots,

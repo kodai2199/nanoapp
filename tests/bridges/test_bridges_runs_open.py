@@ -266,7 +266,7 @@ def test_notes_are_written_to_the_record_and_read_back(rig) -> None:
     noted: list[tuple[str, str]] = []
     project.runs.noted.connect(lambda *told: noted.append(told))
     refused, done = signals(project.runs)
-    project.runs.setNotes("second line\nsmudge")
+    project.runs.setNotes(str(folder), "second line\nsmudge")
     until(lambda: refused or done, what="the notes")  # a job: the answer comes later
     assert refused == [] and done == [("setNotes", str(folder))]
     assert noted == [(str(folder), "second line\nsmudge")]
@@ -280,28 +280,29 @@ def test_notes_are_written_to_the_record_and_read_back(rig) -> None:
     assert project.runs.opened["notes"] == "second line\nsmudge"
 
 
-def test_notes_of_the_run_that_is_going_are_refused(rig) -> None:
+def test_notes_of_the_run_that_is_going_wait_for_its_end(rig) -> None:
     project = rig()
     folder = project.real("going", state="running", ended=None, notes="mine")
     project.active.add(folder)
     project.reload()
     assert project.open(folder) == []
     refused, done = signals(project.runs)
-    project.runs.setNotes("changed")
-    assert refused == [("setNotes", "in-run", {})] and done == []
+    project.runs.setNotes(str(folder), "changed")
+    until(lambda: refused, what="the refusal")
+    assert refused == [("setNotes", "notes-wait", {"name": "going"})] and done == []
     assert read_json(folder / "run.json")["notes"] == "mine"
 
 
-def test_notes_with_no_opened_run_are_refused(rig) -> None:
+def test_notes_of_no_run_are_refused(rig) -> None:
     project = rig()
     refused, _ = signals(project.runs)
-    project.runs.setNotes("x")
+    project.runs.setNotes("", "x")
     assert refused == [("setNotes", "not-found", {"what": "thing"})]
 
 
 def exported(project, kind: str) -> list[str]:
     refused, done = signals(project.runs)
-    project.runs.export(kind)
+    project.runs.export(project.runs.opened["folder"], kind)
     until(lambda: refused or done, what=f"the {kind} export")
     assert refused == [], refused
     return [item[1] for item in done]
@@ -337,8 +338,8 @@ def test_a_png_export_of_two_plots_says_the_folder(rig) -> None:
 def test_an_export_that_cannot_be_made_is_refused(rig) -> None:
     project = rig()
     refused, done = signals(project.runs)
-    project.runs.export("csv")  # nothing opened
-    project.runs.export("pdf")
+    project.runs.export("", "csv")  # no run
+    project.runs.export("", "pdf")
     assert [item[:2] for item in refused] == [
         ("export", "not-found"),
         ("export", "unknown-format"),
@@ -563,9 +564,10 @@ def test_a_run_another_app_is_recording_is_going_here_too(rig, trashed) -> None:
         assert project.open(folder) == []
         assert not project.runs.opened["interrupted"]
         refused, done = signals(project.runs)
-        project.runs.setNotes("changed")
+        project.runs.setNotes(str(folder), "changed")
+        until(lambda: refused, what="the refusal")
         project.runs.trash(str(folder))
-        assert [code for _, code, _ in refused] == ["in-run", "in-run"]
+        assert [code for _, code, _ in refused] == ["notes-wait", "in-run"]
         assert done == [] and trashed == []
         assert read_json(folder / "run.json")["state"] == "running"
     finally:

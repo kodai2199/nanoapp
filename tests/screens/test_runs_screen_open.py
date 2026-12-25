@@ -467,7 +467,7 @@ def test_a_refused_save_says_what_was_refused_and_the_focus_stays(
     assert (
         screen.visible("messageBox")
         .property("text")
-        .startswith("Could not save the notes")
+        .startswith("The notes of r-done are not saved yet.")
     )
     assert screen.visible("messageBox").property("tone") == "error"
     assert screen.present("view.details.notesSaved") == []

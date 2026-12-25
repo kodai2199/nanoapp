@@ -14,12 +14,16 @@ never a bridge, so a thread never drops the last reference to a QObject.
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import weakref
 from collections.abc import Callable, Collection, Mapping
+from errno import ENOENT
 from pathlib import Path
 from typing import Any
 
+from nanoapp_core.errors import Refused
+from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.runqueue import RunQueue
@@ -161,10 +165,14 @@ class RunHub:
         self._changing: set[str] = set()  # plugins a Plugins job is changing
         # Run's: told when that set changes, so a quit question open can follow it.
         self.on_changing: Callable[[], None] | None = None
+        self.on_stay: Callable[[], None] | None = None  # Run's: a way out was given up
         self._building: set[str] = set()  # plugins Experiments is preparing
         self.checking: Any = None  # the request of a form check in flight (Run bridge)
         self.starting: Any = None  # the request of a start the control has not taken up
+        self.starting_epoch: int | None = None  # the queue's `epoch` under that start
         self.lining_up = False  # a job of the Queue bridge goes or waits its turn
+        # The window's: the page of a run that ended is open, its notes maybe being typed.
+        self.on_result: Callable[[], bool] = lambda: False
         self._retry = False  # a plugin folders change waits for the hub to go idle
         self._retrying = False  # that retry is scheduled
 
@@ -178,7 +186,8 @@ class RunHub:
     def release(self) -> None:
         """Cut what the hub keeps to itself: the listeners and the shell (see `Instruments.release`)."""
         self._listeners.clear()
-        self.on_changing = None
+        self.on_changing = self.on_stay = None
+        self.on_result = lambda: False
         self._shell = None
 
     def _set(self, control: Any) -> None:
@@ -211,11 +220,17 @@ class RunHub:
         after a forced or late close, whose set goes on answering for what it lost (R19)."""
         self._live = None
 
+    def stayed(self) -> None:
+        """A way out was given up, or failed: the app goes on, and the next one asks again."""
+        if self.on_stay is not None:
+            self.on_stay()
+
     def renew(self) -> None:
-        """The instruments stay open (a cancel at the outputs-to-zero sheet) after the run bridge
+        """The instruments stay open (a cancel of the way out) after the run bridge
         abandoned the control: that one is closed for good, so, with the queue first, it is
         closed and another control and queue are made on the same live instruments (never two at
         once). Nothing happens for a control that was not abandoned."""
+        self.stayed()
         before = self._control
         if before is None or before is not self._abandoned or self._live is None:
             return
@@ -225,7 +240,8 @@ class RunHub:
         """The plugin folders changed (a folder added or forgotten, the first Git plugin): the
         control, which looks in the folders it was made with, is replaced by one made for the
         present list, on the same live instruments. Only while nothing goes, nothing waits in the
-        queue and no check is out (the form stays; the queue would be lost). True when it was
+        queue, no check is out (the form stays; the queue would be lost) and no ended run's page
+        is open (it would empty under the hands, and its notes be nobody's). True when it was
         replaced; when it was not for that reason, `idle()` tries again once the hub is idle.
         A plugin that changed inside a folder already listed needs nothing: the core reads it
         again each time."""
@@ -235,7 +251,7 @@ class RunHub:
         if self._plugin_folders() == self._folders:
             self._retry = False
             return False
-        if self.has_work():
+        if self.has_work() or self.on_result():
             self._retry = True
             return False
         self._retry = False
@@ -243,13 +259,14 @@ class RunHub:
         return True
 
     def idle(self) -> None:
-        """A bridge saw the run or the queue change (GUI thread): a plugin folders change that had
-        to wait is made now when nothing goes, waits or is being checked any more."""
+        """The run, the queue or the page shown changed (GUI thread): a plugin folders change that
+        had to wait is made now when nothing holds it any more (see `reread_plugins`)."""
         if (
             self._retry
             and not self._retrying
             and not self._shut
             and not self.has_work()
+            and not self.on_result()
         ):
             self._retrying = True
             QTimer.singleShot(0, self._reread_later)
@@ -355,7 +372,7 @@ class RunHub:
     def has_work(self) -> bool:
         """True while a run goes (or ends), an entry waits in the queue or is being started, or a
         form check is out: the app may not be replaced then."""
-        if self.active_runs() or self.checking is not None:
+        if self.active_runs() or self.checking is not None or self.starting is not None:
             return True
         return self.queue_has_work()
 
@@ -455,6 +472,9 @@ class RunHub:
         who = {"folder": user.folder.name, "name": user.settings.name}
 
         def save(request: Any) -> SaveTo:
+            if not project_folder.is_dir():  # renamed outside the app: not made again
+                gone = {"project": str(project_folder), "why": os.strerror(ENOENT)}
+                raise Refused(Problem("save-folder", gone))
             return SaveTo(
                 project_folder,
                 who,

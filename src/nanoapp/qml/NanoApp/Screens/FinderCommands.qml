@@ -71,7 +71,7 @@ QtObject {
             else
                 Queue.run()
         } else if (id.startsWith("export-")) {
-            root.runsOpened ? Runs.export(id.substring(7)) : Run.export(id.substring(7))
+            root.runsOpened ? Runs.export(Runs.opened.folder, id.substring(7)) : Run.export(id.substring(7))
         } else {
             return false
         }

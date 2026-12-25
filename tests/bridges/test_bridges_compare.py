@@ -285,3 +285,11 @@ def test_a_run_without_a_plots_column_is_said_in_the_windows_language(
         "“A” non ha la colonna “other”.",
         "“B” non ha la colonna “other”.",
     ]
+
+
+def test_a_run_without_its_data_file_is_named(compare) -> None:
+    bridge, one = compare
+    a, b = two(one)
+    (b / "points.parquet").unlink()
+    refused, _ = opened(bridge, a, b)
+    assert refused == [("compare", "points-missing", {"file": "b/points.parquet"})]

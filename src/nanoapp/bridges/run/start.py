@@ -24,7 +24,7 @@ class RunStart:
     experiment the run was of before it and what it replaced (the run shown, its state, result and
     log), to put back if the start is refused. It publishes through `publish`, and knows the
     form as `request()`, the Before-run sheet as `confirm`, the run shown only as the callables it
-    is given: `shown_started()`, `own_run(ref)` and `ran()`."""
+    is given: `shown_started()`, `own_run(ref)` and `began(request)`."""
 
     def __init__(
         self,
@@ -47,7 +47,7 @@ class RunStart:
         sync_can_start: Callable[[], None],
         on_changed: Callable[[], None],
         own_run: Callable[[str], None],
-        ran: Callable[[], None],
+        began: Callable[[Request], None],
         shown_started: Callable[[], float | None],
     ) -> None:
         self._hub = hub
@@ -70,7 +70,7 @@ class RunStart:
         self._sync_can_start = sync_can_start
         self._on_changed = on_changed
         self._own_run = own_run
-        self._ran = ran
+        self._began = began
         self._shown_started = shown_started
         self.going = False
         self._ran_before = ""  # the run's experiment before a start under way
@@ -127,6 +127,8 @@ class RunStart:
             raise Refused(Problem("confirming"))
         request, control = self.preflight()
         if self.ask_add(request, adds=False):
+            if self._hub.queue is not None:  # nothing else starts under the sheet
+                self._hub.queue.renew()
             return
         self.begin(control, request)
 
@@ -170,11 +172,24 @@ class RunStart:
         )
         self._log.clear()
         self._own_run(request.experiment)
-        self._ran()
+        self._began(request)
         self._publish(view={**IDLE, "busy": True, "state": "starting"}, locked=True)
+
+        queue = self._hub.queue
+        # what is added from here on goes on after this run, until it is stopped or fails
+        self._hub.starting_epoch = None if queue is None else queue.renew()
+
+        def job() -> Any:
+            try:
+                return control.start(request)
+            except BaseException:
+                if queue is not None:  # a run added to go on after it waits
+                    queue.stop()
+                raise
+
         self._launch(
             "start",
-            lambda: control.start(request),
+            job,
             lambda outcome: self.ended(None),
             self.ended,
         )

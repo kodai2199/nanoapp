@@ -135,7 +135,7 @@ def test_every_change_reaches_the_control_check_with_the_request(
     run.setValue("fast", True)
     run.setName("curve")
     run.setSample("S1")
-    run.setNotes("n1")
+    run.setNotes(run.notesRun, "n1")
     until(lambda: run.folderName == "run-curve", what="the check")
     assert last_request(run_set) == Request(
         REF,
@@ -319,7 +319,7 @@ def _ran(run_set: RunSet, **typed: str) -> Request:
         run_set.run.setValue(name, value)
     run_set.run.setName("go")
     run_set.run.setSample("S")
-    run_set.run.setNotes("N")
+    run_set.run.setNotes(run_set.run.notesRun, "N")
     until(lambda: run_set.run.folderName == "run-go", what="the check")
     run_set.run.start()
     until(lambda: control.called("start"), what="the start")
@@ -351,7 +351,7 @@ def test_after_a_run_the_form_shows_the_values_that_ran_and_start_runs_them_agai
     assert control.called("start")[1][0] == request
 
 
-def test_a_going_run_locks_the_form_and_notes_go_to_the_record(run_set: RunSet) -> None:
+def test_a_going_run_locks_the_form(run_set: RunSet) -> None:
     form(run_set)
     control = run_set.controls.control
     control.show(
@@ -369,33 +369,6 @@ def test_a_going_run_locks_the_form_and_notes_go_to_the_record(run_set: RunSet) 
         ("setSample", "locked"),
         ("defaults", "locked"),
     ]
-    run_set.run.setNotes("during")
-    assert (
-        control.called("set_notes") == [("during",)] and run_set.run.notes == "during"
-    )
-    control.show(
-        state="done", busy=False, run="r1", experiment="Transfer curve", started=5.0
-    )
-    until(lambda: not run_set.run.locked, what="the unlock")
-    run_set.run.setNotes("after")
-    assert control.called("set_notes")[-1] == ("after",)
-    run_set.run.setValue("vds", "0.3")
-    run_set.run.setNotes("form only")
-    assert control.called("set_notes")[-1] == ("after",)
-
-
-def test_notes_the_record_will_not_take_are_a_refusal(run_set: RunSet) -> None:
-    form(run_set)
-    control = run_set.controls.control
-    control.show(state="running", busy=True, run="r1", started=5.0)
-    until(lambda: run_set.run.locked, what="the lock")
-    seen = collect_refusals(run_set.run.refusedProblem)
-    control.refuse["set_notes"] = ValueError("not a run folder")
-    run_set.run.setNotes("x")
-    assert seen == [("setNotes", "not-saved", {"detail": "not a run folder"})]
-    control.refuse["set_notes"] = Refused("no")
-    run_set.run.setNotes("y")
-    assert seen[-1][:2] == ("setNotes", "error")
 
 
 @pytest.mark.parametrize("name", ["pause", "resume"])

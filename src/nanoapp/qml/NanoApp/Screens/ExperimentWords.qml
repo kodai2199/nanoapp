@@ -570,6 +570,10 @@ QtObject {
     function leaveChanging(plugin) {
         return qsTr("A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.").arg(plugin)
     }
+    // Notes that could not be saved while the window is being closed (`Run.leaveFacts.notes`: the runs' folder names).
+    function leaveNotes(runs) {
+        return qsTr("These runs’ notes are not saved, and are lost if you quit: %1.").arg(runs.join(", "))
+    }
     function leaveConfirm(running, changing, refresh) {
         if (refresh)  // never asked while a run goes
             return qsTr("Refresh")

@@ -1278,6 +1278,10 @@
         <translation>Un plugin è in modifica: %1. Uscendo ora il lavoro si ferma e resta incompleto.</translation>
     </message>
     <message>
+        <source>These runs’ notes are not saved, and are lost if you quit: %1.</source>
+        <translation>Le note di queste misure non sono salvate e chiudendo si perdono: %1.</translation>
+    </message>
+    <message>
         <source>Refresh</source>
         <translation>Aggiorna</translation>
     </message>
@@ -2976,6 +2980,10 @@
     <message>
         <source>Notes</source>
         <translation>Note</translation>
+    </message>
+    <message>
+        <source>Not saved yet: leave the box again to save</source>
+        <translation>Non ancora salvate: uscire di nuovo dal campo per salvarle</translation>
     </message>
     <message>
         <source>Saved</source>

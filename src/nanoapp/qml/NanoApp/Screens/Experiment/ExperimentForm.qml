@@ -49,11 +49,15 @@ ColumnLayout {
         const candidates = root.wiring.find(item => item.name === role.name)?.candidates ?? []
         return { role: role.label, channels: (Run.picks[role.name] ?? []).map(pick => ({ channel: pick.channel, label: candidates.find(item => item.channel === pick.channel)?.label })) }
     }))
+    // the fewest channels a role takes: a list says its own, which may be none
+    function needed(role: var): int {
+        return role.shape === "optional" ? 0 : role.shape === "list" ? role.min ?? 0 : 1
+    }
     // complete: every role has the channels it needs and the project's connections hold them (a channel
     // the instruments suggested but nobody chose is not saved yet)
     readonly property bool wiresReady: root.roles.every(role => {
         const picked = (Run.picks[role.name] ?? []).map(pick => pick.channel)
-        if (picked.length < (role.shape === "optional" ? 0 : Math.max(1, role.min ?? 1)))
+        if (picked.length < root.needed(role))
             return false
         if (picked.length === 0)
             return true
@@ -76,7 +80,7 @@ ColumnLayout {
     // Start and Add to runs queue wait for it
     readonly property bool needsConfirm: root.wired && !root.confirmed
     // every role has the channels it needs
-    readonly property bool picksComplete: root.roles.every(role => (Run.picks[role.name] ?? []).length >= (role.shape === "optional" ? 0 : Math.max(1, role.min ?? 1)))
+    readonly property bool picksComplete: root.roles.every(role => (Run.picks[role.name] ?? []).length >= root.needed(role))
     onRefChanged: root.confirmMode = "auto" // lint-ok: internal mode name, not shown
     function unconfirm() {
         root.confirmMode = "no" // lint-ok: internal mode name, not shown
@@ -211,6 +215,7 @@ ColumnLayout {
         held: root.confirmed ? "" : ExperimentWords.confirmFirst()
         reason: root.setupReason
         folded: root.going
+        typing: Queue.on && setupBody.detailsCard.notesField.field.activeFocus // a Start pressed there leaves it
         Layout.alignment: Qt.AlignTop
         actions: AppButton {
             id: resetButton
@@ -308,7 +313,7 @@ ColumnLayout {
         problems: root.problemTexts
         queueable: root.queueable
         Layout.fillWidth: true
-        onAddRequested: root.addNext()
+        onAddRequested: root.addToQueueRequested()
         onCancelRequested: root.closeNext()
     }
 
@@ -323,10 +328,6 @@ ColumnLayout {
     // the copy is shut: the bridge puts the run's form back
     function closeNext() {
         Run.setNext(false)
-    }
-    function addNext() {
-        root.addToQueueRequested()
-        root.closeNext()
     }
 
     ExperimentNoLimits {

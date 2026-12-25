@@ -4,6 +4,7 @@ can still be told run-active; it then sends a change notice, and the form is che
 from types import SimpleNamespace
 
 
+from nanoapp_core.runstate import RunState
 from tests.bridges_support import settle, until
 from tests.run_support import RunSet
 from tests.bridges.test_bridges_run_run import going, ready
@@ -53,7 +54,7 @@ def test_start_stays_off_from_the_ending_until_a_fresh_check_says_yes(
         Problem("run-active", {"experiment": "Transfer curve"}),
     )  # the core holds it for the ending's listeners
     control.show(state="done", busy=False, run="r1", started=100.0)
-    control.end(SimpleNamespace(run="r1", state="done"))
+    control.end(SimpleNamespace(run="r1", state=RunState.DONE, safe=True))
     until(
         lambda: run.view["state"] == "done" and not run.view["busy"], what="the ending"
     )

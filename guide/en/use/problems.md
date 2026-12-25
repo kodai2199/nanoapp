@@ -207,6 +207,7 @@ free space of the data folder, see [The data folder](settings.md#data-folder).
     | Message | What happened | What to do |
     |---|---|---|
     | "The record of the run cannot be read." | The run's `run.json` is damaged, missing, or from another development version. NanoApp does not repair it; the data files stay. | Look at the folder with **Show in the file manager**{.ui}. |
+    | "The run's data file (points.parquet) is missing. …" | The run's `points.parquet` was moved or removed outside NanoApp: the run does not open and is not exported. | Put the file back in the run's folder. |
     | "The system said: %1" | Saving the details or moving runs failed for the system's reason %1. Runs already moved stay moved. | Fix the reason (permissions, free space), then repeat. |
     | "The run is not in the list any more." | The folder was moved or removed outside NanoApp; the list is now up to date. | None. |
     | "A run is going: it cannot be changed until it ends." | That run is being measured. | Wait for it to end. |

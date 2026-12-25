@@ -1250,7 +1250,7 @@
     <message numerus="yes">
         <source>%n run(s) are waiting in the queue and will be dropped.</source>
         <translation>
-            <numerusform>%n run are waiting in the queue and will be dropped.</numerusform>
+            <numerusform>%n run is waiting in the queue and will be dropped.</numerusform>
             <numerusform>%n runs are waiting in the queue and will be dropped.</numerusform>
         </translation>
     </message>
@@ -1275,6 +1275,10 @@
     </message>
     <message>
         <source>A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>These runs’ notes are not saved, and are lost if you quit: %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2975,6 +2979,10 @@
     </message>
     <message>
         <source>Notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not saved yet: leave the box again to save</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

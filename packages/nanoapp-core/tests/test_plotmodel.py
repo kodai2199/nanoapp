@@ -198,3 +198,7 @@ def test_a_log_axis_drops_zero_and_keeps_its_unit_whole() -> None:
     assert model.dropped == 1
     assert model.y.title == "|I| [A]" and model.y.factor == 1.0
     assert model.pieces[0].ys == (1e-6, 2e-6)
+
+
+def test_a_span_too_large_for_a_number_has_no_ticks() -> None:
+    assert nice_ticks(-1e308, 1e308) == []

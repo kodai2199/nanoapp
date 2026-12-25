@@ -212,7 +212,7 @@ buttons to move it and to remove it. <kbd>Esc</kbd> closes it. The list also has
 
 After each run ends **Done**, the next entry starts ("Run 2 of 5"). Entries can still be added while the queue is on.
 <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move an entry, <kbd>Del</kbd> removes it, <kbd>↵</kbd> (or **Edit**{.ui}) takes it back
-into the set-up to change and add again. While a run goes the set-up is locked, so the entry stays where it is. If the set-up refuses an entry, it cannot always be put back: "The entry could not be put back
+into the set-up to change and add again. While a run goes the set-up is locked, so the entry stays where it is. A step of a series over the temperature cannot be edited, as the set-up holds no temperature: remove it and add the series again. If the set-up refuses an entry, it cannot always be put back: "The entry could not be put back
 into the queue and is lost" means it is gone and has to be added again from the page.
 
 An experiment's [summary](experiments.md#before-run) is made when the entry is added, so the queue does not stop to
@@ -231,6 +231,10 @@ You do not have to wait for a run to end to prepare the next one. There are thre
 - **Add another run…**{.ui} in the queue list, from any page, opens a side sheet, "Next run · Transfer curve", over the right half of the window (over
   the whole page on a narrow window). It has the same set-up, a box to choose the experiment, and **Add to runs queue**{.ui}.
 - On the page of any other experiment, while a run is going, the main button reads **Add to runs queue**{.ui} instead of Start.
+
+A run of another experiment added while a run goes starts by itself once that run ends **Done**. It waits for **Run the queue**{.ui}
+when that run is stopped or fails, or when other runs were already waiting. Another run of the experiment that goes always waits for
+**Run the queue**{.ui}.
 
 ### One entry for each value {#series}
 
@@ -286,18 +290,21 @@ series that are still waiting; a run that is going is not touched.
 ### A series over temperature {#series-temperature}
 
 With the **Temperature** parameter, the dialog also asks what each step waits for: the **Tolerance (K)**{.ui} (in K, 0.1 at
-first), the **Dwell (s)**{.ui} (in s, 60) and the **Time limit (s)**{.ui} (in s, 1800, that is 30 minutes). They belong to the series.
+first), the **Dwell (s)**{.ui} (in s, 60) and the **Time limit (s)**{.ui} (in s, 1800, that is 30 minutes), which must be longer than the dwell. They belong to the series.
 Each step first sets the controller to the step's value, at the **Maximum rate**{.ui} of its channel and never above its
-**Maximum temperature**{.ui}, and reads the temperature about once a second. The step's runs start once the temperature has
+**Maximum temperature**{.ui}, and reads the temperature about once a second. The step's runs start once the set point has arrived and the temperature has
 stayed within the tolerance of the value for the dwell; if it leaves, the count starts again. While it waits, the queue says so
 ("Reaching 80 K: 79.6 K now"). No run and no folder is made for the wait. The controller stays on that value through the
 step's runs, through a held or stopped queue and after the series, until you set it or zero it on the instruments (see
 [A channel kept on](instruments.md#kept)).
 
-**Stop**{.ui} works during the wait and holds the queue with the step's first run still waiting; **Hold after this run**{.ui} makes the queue wait once that run has ended.
+**Stop**{.ui} works during the wait: the set point stays where it is, even half way there, and the queue is held with the step's first run still waiting
+(**Clear the queue**{.ui} leaves the set point where it is too); **Hold after this run**{.ui} makes the queue wait once that run has ended.
 If the temperature does not settle within the time limit, the queue waits as for a failed run (see [When the queue waits](#hold))
 and says "79.2 K, not within 0.1 K of 80 K after 30 min"; the runs of that step stay in the queue.
-**Continue**{.ui} sets the controller and waits again; **Remove**{.ui} on the first run of the step takes it out of the queue.
+**Continue**{.ui} sets the controller and waits again; **Remove**{.ui} takes a run out of the queue, and
+the other runs of its step still wait for the step's temperature. They wait for the dwell again only if the temperature has moved away, or somebody has set the controller in between.
+If somebody sets, stops or connects it again while the queue waits for the temperature, if it refuses a set point, or if **All outputs to 0 V**{.ui} is pressed, the queue is put on hold.
 
 In [Runs](runs.md) a run of a series says its place in its tag, "Series, step 3 of 30, 80 K". Select them and
 press <kbd>C</kbd> to [compare](analyse.md#compare) them: one curve for each step, coloured by the value of the step.
@@ -342,6 +349,7 @@ which also removes the hold point.
 ??? note "Details: hold points"
     A hold point moves and goes like an entry (<kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd>, <kbd>Del</kbd> or its **×**). It is not a
     run, so **3 waiting** does not count it. Two never sit side by side, and they go when no run waits.
+    A run that is moved trades places with the next run; the hold points stay where they are.
 
 ### Know when the queue waits while you are away {#queue-tells}
 

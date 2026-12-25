@@ -46,6 +46,7 @@ from nanoapp_core.queuestate import (
     QProceed,
     QRemove,
     QRemoveSeries,
+    QRenew,
     QRun,
     QSettle,
     QStop,
@@ -65,6 +66,7 @@ MAX_SERIES = 200
 TEMPERATURE = "temperature"
 _CONTROLLER = "TemperatureController"
 _SETTLE_EVERY = 1.0  # seconds between two readings of the temperature
+_SEEN = 2.0  # what two readings vouch for between them, at least (s)
 # what a step waits for, by name: default, lowest, unit, and the name in each language
 _SETTLE = (
     ("tolerance", 0.1, 0, "K", {"en": "Tolerance", "it": "Tolleranza"}),
@@ -176,6 +178,9 @@ class RunQueue:
         self._on_change = on_change
         self._series_ids: set[str] = set()  # the ids this queue gave, one per series
         self._settling: Problem | None = None  # a step waits for the temperature
+        # the series of the step whose temperature was set last, and that set (`asked`)
+        self._heating: tuple[Mapping[str, Any], object] | None = None
+        self._dwelt = False  # ... and it has held for its dwell
         self._wake = threading.Event()  # a Stop, a clear or a close ends that wait now
         self._actor = Actor(
             QueueState(),
@@ -207,21 +212,40 @@ class RunQueue:
 
     # adding
 
-    def add(self, request: Request, *, back: bool = False) -> QueueEntry:
+    def renew(self) -> int:
+        """What was asked for until now (an add's `follow`, a Run's or a Continue's `epoch`) no
+        longer switches the queue on: a run is stopped, or started by hand. The new `epoch`."""
+        return self._ask(QRenew(), closed=0)
+
+    @property
+    def epoch(self) -> int:
+        """The number that a Stop, a Clear, a bad ending and `renew` move on."""
+        return self._actor.snapshot().epoch
+
+    def add(
+        self, request: Request, *, back: bool = False, follow: int | None = None
+    ) -> QueueEntry:
         """Line a request up at the end. RunRefused (with `problems`, or a blocker of
         `_accept`'s) when it could not run on whatever instruments; what the instruments lack
         does not refuse. `back`: an entry taken back returns, and is held at its turn
-        instead."""
+        instead. With `follow` (the `epoch` it was asked for under) the queue goes on with it
+        after the run that goes, unless the `epoch` moved on or other entries wait."""
         request = self._stamped(request)
         self._accept(request, back)
         request = replace(request, confirmation=self._confirm(request))
         last = self._control.view().request
-        item = self._ask(QAdd(request.experiment, request))
+        item = self._ask(QAdd(request.experiment, request, follow))
         if item is None:
             raise _closed()
         entries = self._entries([item], last)
-        self._changed()
+        self._followed(follow)
         return entries[0]
+
+    def _followed(self, follow: int | None) -> None:
+        """Entries were added: told, then the first is started if that switched the queue on."""
+        self._changed()
+        if follow is not None:
+            self._feed(self._ask(QSettle()))
 
     def series_values(
         self,
@@ -286,13 +310,17 @@ class RunQueue:
         *,
         wait_between: bool = False,
         settle: Mapping[str, object] | None = None,
+        follow: int | None = None,
     ) -> tuple[QueueEntry, ...]:
         """One entry per value, in order, each a copy of `request` with it, checked and
         confirmed on its own: all or none; the case of `repeat_series` with one run. With
-        `wait_between`, a hold point sits between each two runs. Returns the run entries only.
+        `wait_between`, a hold point sits between each two runs. `follow` as for `add`.
+        Returns the run entries only.
         RunRefused (`problems` names the parameter) for what `series_values` reports, or for
         the other values of the request."""
-        return self._series([request], (), parameter, text, wait_between, settle)
+        return self._series(
+            [request], (), parameter, text, wait_between, settle, follow
+        )
 
     def repeat_series(
         self,
@@ -377,6 +405,7 @@ class RunQueue:
         count = self._ask(QRemoveSeries(series), key=series)
         if count is None:
             raise KeyError(series)
+        self._drop_heating()
         self._changed()
         return count
 
@@ -397,10 +426,11 @@ class RunQueue:
         text: str,
         wait_between: bool,
         settle: Mapping[str, object] | None,
+        follow: int | None = None,
     ) -> tuple[QueueEntry, ...]:
         """Add `requests` once per value of `parameter` (a block each), where the waiting
-        runs `replaced` were. Over the temperature, the first run of each step carries what
-        its wait needs: `settle`, the first controller."""
+        runs `replaced` were. Over the temperature, every run of a step carries what its wait
+        needs: `settle`, the first controller (one may be removed, or moved, without the rest)."""
         requests = [self._stamped(request) for request in requests]
         fitted = []
         for request in requests:
@@ -424,6 +454,9 @@ class RunQueue:
                     parameter, Problem("series-invalid", {"parameter": parameter})
                 )
         heat = self.sets_temperature(requests[0], parameter)
+        if not heat and any("settle" in (r.series or {}) for r in requests):
+            # one series a run: the new one would take the temperature away
+            raise _series_refused(parameter, Problem("series-temperature-step"))
         series = self._new_series_id()
         built = []
         for step, value in enumerate(fitted[0], 1):
@@ -433,17 +466,16 @@ class RunQueue:
                 "of": len(fitted[0]),
                 "value": {"name": parameter, "unit": spec.unit or "", "set": value},
             }
-            for n, (request, values) in enumerate(zip(requests, fitted)):
+            if heat:
+                wait = {"channel": self.controllers()[0], **_read_settle(settle)[0]}
+                block["settle"] = wait
+            for request, values in zip(requests, fitted):
                 each = (
                     request
                     if heat
                     else _series_request(request, parameter, values[step - 1])
                 )
-                if heat and n == 0:  # the step starts by setting the temperature
-                    wait = {"channel": self.controllers()[0], **_read_settle(settle)[0]}
-                    built.append(replace(each, series={**block, "settle": wait}))
-                else:
-                    built.append(replace(each, series=block))
+                built.append(replace(each, series=block))
         for each in built:
             try:  # all checked before any is confirmed
                 self._accept(each)
@@ -464,13 +496,15 @@ class RunQueue:
                 len(requests),
                 replaced,
                 series,
+                follow,
             ),
             key=replaced[0] if replaced else None,
         )
         if items is None:
             raise _closed()
         entries = self._entries([x for x in items if x.kind == "run"], last)
-        self._changed()
+        self._drop_heating()
+        self._followed(follow)
         return entries
 
     def _new_series_id(self) -> str:
@@ -486,7 +520,7 @@ class RunQueue:
 
     def _accept(self, request: Request, back: bool = False) -> None:
         _, problems, blockers = self._control.check(request)
-        never = {"unknown-experiment"}  # no instruments cure these
+        never = {"unknown-experiment", "bad-details"}  # no instruments cure these
         if not back:
             never |= {"form-outdated", "driver-replaced"}
         unknown = tuple(b for b in blockers if b.code in never)
@@ -605,6 +639,7 @@ class RunQueue:
         """Drop an entry. KeyError when it is not waiting (the caller's list is stale)."""
         if self._ask(QRemove(entry_id), key=entry_id) is None:
             raise KeyError(entry_id)
+        self._drop_heating()
         self._changed()
 
     def take(self, entry_id: int) -> Request:
@@ -613,6 +648,7 @@ class RunQueue:
         item = self._ask(QTake(entry_id), key=entry_id)
         if item is None:
             raise KeyError(entry_id)
+        self._drop_heating()
         self._changed()
         return replace(item.request, confirmation=())
 
@@ -620,22 +656,24 @@ class RunQueue:
         """Drop what waits (and the hold, as there is nothing left to hold). A going run is
         never touched; the queue switches itself off when it ends. An entry being checked or
         started at the moment is dropped too: it does not start (one that already did is
-        stopped)."""
+        stopped). A temperature step held as not settled may still be on its way: it ends too."""
         self._ask(QClear())
+        self._drop_heating()
         self._wake.set()
         self._changed()
 
     # going
 
-    def run(self, seen: int = 0) -> None:
+    def run(self, seen: int = 0, epoch: int | None = None) -> None:
         """Switch on: start the first entry now when nothing is going, else when the
         going run ends "done". After a hold, the same as `proceed`. When the queue is off, a
         hold point at the top goes first (pressing Run is Continue, on the hold `seen`); while it is on,
-        a hold at the top is "Hold after this run" and stays."""
+        a hold at the top is "Hold after this run" and stays. With `epoch`, nothing once that
+        moved on."""
         before = self._actor.snapshot()
         if before.held is not None:
-            return self.proceed(seen)
-        self._ask(QRun(settle=False))
+            return self.proceed(seen, epoch)
+        self._ask(QRun(settle=False, epoch=epoch))
         self._moved(before)
         self._feed(self._ask(QSettle()))
 
@@ -658,10 +696,11 @@ class RunQueue:
         self._ask(QHoldAfter(on))
         self._moved(before)
 
-    def proceed(self, seen: int) -> None:
+    def proceed(self, seen: int, epoch: int | None = None) -> None:
         """ "Continue" on the hold `seen` (`QueueView.hold`): clear it, remove the hold point
         at the top, and start the next entry if nothing is going. The instruments are looked at
-        again: not safe holds it again. Another hold than `seen` stays as it is."""
+        again: not safe holds it again. Another hold than `seen` stays as it is; `epoch` as
+        for `run`."""
         before = self._actor.snapshot()
         if before.held is None or seen != before.hold:
             return
@@ -671,7 +710,7 @@ class RunQueue:
             for item in before.items:
                 if item.id == key:
                     accepted = key, replace(item.request, confirmation=lines)
-        self._ask(QProceed(seen=seen, settle=False, accepted=accepted))
+        self._ask(QProceed(seen=seen, settle=False, accepted=accepted, epoch=epoch))
         self._moved(before)
         self._feed(self._ask(QSettle()))
 
@@ -772,45 +811,102 @@ class RunQueue:
         self._changed()
         return gave
 
-    def _wait(self, item: Item) -> None:
+    def _wait(self, item: Item, there: bool) -> None:
         """A step's wait, on a thread of its own: read the temperature until it has stayed
-        within `tolerance` of the step's value for `dwell` seconds, then start the entry. The
+        within `tolerance` of the step's value for `dwell` seconds, the set point arrived, then start the entry. The
         queue holds when `timeout` passes first; a Stop, a clear or a close ends the wait
         (the start then answers for it)."""
         try:
-            outcome = self._hold_temperature(item.request.series)
+            try:
+                outcome = self._hold_temperature(item.request.series, there)
+            finally:
+                self._control.leave_temperature()
             if outcome is None:
                 outcome = self._try(item, settled=True)
         except Exception as error:
             sentence = f"{type(error).__name__}: {error}"
             outcome = _refusal((), {"": Problem("error", {"detail": sentence})})
         self._settling = None
-        self._feed(self._answer(item, outcome))
+        gave = self._answer(item, outcome)
+        self._drop_heating()  # cleared as the time ran out
+        self._feed(gave)
 
-    def _hold_temperature(self, series: Mapping[str, Any]) -> Problem | None:
+    def _is_set(self, series: Mapping[str, Any]) -> bool:
+        """The queue set the temperature of this step, and nobody has set the controller since."""
+        if self._heating is None or not _same_step(self._heating[0], series):
+            return False
+        return self._control.asked(series["settle"]["channel"]) == self._heating[1]
+
+    def _drop_heating(self) -> None:
+        """The last run of the step the queue set a temperature for left the list before it was
+        reached (its wait had timed out): the temperature is given up with it."""
+        heating, queue = self._heating, self._actor.snapshot()
+        if heating is None or queue.feeding is not None:  # its wait answers for it
+            return
+        if not any(
+            i.kind == "run" and _same_step(i.request.series, heating[0])
+            for i in queue.items
+        ):
+            self._leave_temperature()
+
+    def _leave_temperature(self) -> None:
+        """The step is given up: the set point goes no further (at its rate it may take many
+        minutes more)."""
+        heating, self._heating = self._heating, None
+        if heating is None:  # given up on another thread
+            return
+        series, asked = heating
+        try:
+            self._control.stop_temperature(series["settle"]["channel"], asked)
+        except Refused:  # the instruments close, or go to zero
+            pass
+
+    def _hold_temperature(
+        self, series: Mapping[str, Any], there: bool
+    ) -> Problem | None:
         """None once the temperature has held (or the wait was ended); else the hold of a
-        timeout."""
+        timeout. `there`: it had held for the run before and nobody set it since, so there is
+        no second dwell, unless it is read away from the step's value."""
         settle, target = series["settle"], series["value"]["set"]
-        began, within = time.monotonic(), None
+        began, held = time.monotonic(), None  # how long new readings said it is there
+        # the last reading's own time, when it was new here, and the shortest time between two
+        read, fresh, usual = None, began, math.inf
         while True:
-            reading = self._control.temperature(settle["channel"])
+            reading, at = self._control.temperature(settle["channel"])
             now = time.monotonic()
-            if reading is None or abs(reading - target) > settle["tolerance"]:
-                within = None
-            elif within is None:
-                within = now
+            new, counts = at != read, 0.0
+            if new and read is not None:
+                # a read that hung, or a computer that slept, saw nothing meanwhile
+                gap = now - fresh
+                counts = min(gap, _SEEN if usual == math.inf else max(_SEEN, 2 * usual))
+                usual = min(usual, gap)
+            if new:
+                read, fresh = at, now
+            if reading is not None and abs(reading - target) > settle["tolerance"]:
+                held, there = None, False
+            elif reading is None or self._control.walking(settle["channel"]):
+                held = None  # on its way (or sent once more): no run can start yet
+            elif new:
+                held = 0.0 if held is None else held + counts
             self._settling = Problem(
                 "settling", {"target": target, "temperature": _say(reading)}
             )
             self._changed()
             queue = self._actor.snapshot()
-            if queue.stop_asked or queue.dropped or queue.closed:
+            if queue.closed:
+                return None
+            if queue.stop_asked or queue.dropped:
+                self._leave_temperature()
                 return None
             gone = self._control.unconnected(settle["channel"])
             if gone is not None:  # before the dwell: a last reading could finish it
                 lost = Problem("temperature-lost", {"instrument": gone})
                 return _refusal((), {"": lost})
-            if within is not None and now - within >= settle["dwell"]:
+            if not self._is_set(series):  # set by hand: the reading may not show it yet
+                other = Problem("temperature-set", {"target": target})
+                return _refusal((), {"": other})
+            if held is not None and (there or held >= settle["dwell"]):
+                self._dwelt = True
                 return None
             if now - began >= settle["timeout"]:
                 return Problem(
@@ -828,6 +924,11 @@ class RunQueue:
             if getattr(self._control.view(), "busy", False):
                 return "busy"  # the last run's ending is not over: its listener calls again
             _, problems, blockers = self._control.check(request)
+            heats = not settled and "settle" in (request.series or {})
+            ours = heats and self._is_set(request.series)
+            if ours and self._control.walking(request.series["settle"]["channel"]):
+                # its own walk, after a time-out: Continue waits for it again
+                blockers = [b for b in blockers if b.code != "instruments-busy"]
             if any(b.code == "run-active" for b in blockers) and not problems:
                 return "busy"
             if any(b.code == "form-outdated" for b in blockers):
@@ -855,12 +956,20 @@ class RunQueue:
                 return "dropped"
             if queue.stop_asked:
                 return Problem("held-stopped")
-            if not settled and "settle" in (request.series or {}):
-                self._control.set_temperature(
-                    request.series["settle"]["channel"], request.series["value"]["set"]
+            if heats:  # sent even if it is there: its panel may have changed it
+                series, there = request.series, ours and self._dwelt
+                asked = self._control.set_temperature(
+                    series["settle"]["channel"], series["value"]["set"]
                 )
-                threading.Thread(target=self._wait, args=(item,), daemon=True).start()
+                self._heating, self._dwelt = (series, asked), False
+                threading.Thread(
+                    target=self._wait, args=(item, there), daemon=True
+                ).start()
                 return _SETTLING
+            if settled and not self._is_set(request.series):  # set since the wait ended
+                target = request.series["value"]["set"]
+                other = Problem("temperature-set", {"target": target})
+                return _refusal((), {"": other})
             self._changed()  # "Run n of m" is told before the run is: the window never shows a run first
             self._control.start(request)
             return "started"
@@ -978,6 +1087,9 @@ def _read_settle(given: Mapping[str, object] | None) -> tuple[dict, Problem | No
             problem = Problem(
                 "settle-below-min", {"name": label, "min": low, "unit": unit}
             )
+    # the dwell begins after the limit's time does: it could never be over
+    if problem is None and found["timeout"] <= found["dwell"]:
+        problem = Problem("settle-limit", {"dwell": found["dwell"]})
     return found, problem
 
 
@@ -987,6 +1099,10 @@ def _say(temperature: float | None) -> dict[str, str] | None:
         return None
     text = f"{temperature:.1f}"
     return {"en": text, "it": text.replace(".", ",")}
+
+
+def _same_step(one: Mapping[str, Any] | None, other: Mapping[str, Any]) -> bool:
+    return one is not None and all(one.get(k) == other[k] for k in ("id", "step"))
 
 
 def _not_settled(

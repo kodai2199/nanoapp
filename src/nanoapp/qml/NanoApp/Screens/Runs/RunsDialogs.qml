@@ -25,7 +25,6 @@ Item {
     // The form of an analysis was refused: what it said (`AnalyseForm.said`), as data, for the screen to word.
     signal analysisRefused(var said)
     signal compareRequested
-    signal exportChosen(string kind, string folder)
     signal analysisOpened(string folder)
 
     function rowLabel(row) {
@@ -79,12 +78,13 @@ Item {
         moveSheet.ask(folders, own)
     }
 
-    // The sheet of a run's details: from a list row (`row`, its run is not opened) or from the opened run's page.
-    function askEdit(row) {
+    // The sheet of a run's details: from a list row (`row`, its run is not opened) or from the opened run's page
+    // (`notes`: its box, which may say more than what is saved yet).
+    function askEdit(row, notes) {
         if (row)
             editSheet.editRow(row)
         else
-            editSheet.edit(Runs.opened.folder, Runs.opened.name ?? "", Runs.opened.sample ?? "", Runs.opened.notes ?? "")
+            editSheet.edit(Runs.opened.folder, Runs.opened.name ?? "", Runs.opened.sample ?? "", notes, Runs.opened.notes ?? "")
     }
 
     // Whether any of the rows named is still being measured.
@@ -150,7 +150,7 @@ Item {
         } else if (id === "trash") {
             root.askTrash(root.targetsOf(root.menuIndex))
         } else {
-            root.exportChosen(id, row.folder)
+            Runs.export(row.folder, id)
         }
     }
 

@@ -10,7 +10,6 @@ import pytest
 from PySide6.QtCore import Qt
 
 from tools.fakes import run as run_fake
-from nanoapp.bridges import run as run_module
 from tests.runs_support import runs_module
 from nanoapp_core.plotmodel import say
 from nanoapp_sdk.problem import Problem
@@ -261,7 +260,7 @@ def test_export_reaches_the_bridge(
         written.append(what)
         return [str(tmp_path / f"out.{what}")]
 
-    monkeypatch.setattr(run_module, "_write_export", write)
+    monkeypatch.setattr(runs_module, "_write_export", write)
     page = open_run(experiments_screen, "done")
     choose(page.screen, f"Export as {kind}")
     until(lambda: written == [kind.lower()], what="the export")

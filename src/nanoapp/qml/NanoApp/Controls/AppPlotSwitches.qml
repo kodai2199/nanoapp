@@ -68,7 +68,7 @@ Flow {
         onAccepted: apply()
         onEdited: apply()
         function apply(): void {
-            const n = parseInt(text)
+            const n = /^[0-9]+$/.test(text.trim()) ? Number(text) : 0 // "2,5" is not 2
             if (root.feed && n >= 2)
                 root.feed.lastN = n
             text = Qt.binding(() => root.feed ? String(root.feed.lastN) : "")

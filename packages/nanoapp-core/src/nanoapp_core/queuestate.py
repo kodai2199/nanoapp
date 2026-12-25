@@ -78,12 +78,16 @@ class QueueState:
     freed: bool = False  # the slot was freed while `feeding`
     closed: bool = False
     awake: bool = False  # the PC is asked to stay awake
+    # moves on at a Stop, a Clear, a bad ending and a new start by hand: what was asked for under
+    # an older one (a series takes seconds to add) switches nothing on
+    epoch: int = 0
 
 
 @dataclass(frozen=True)
 class QAdd(Event):
     ref: str = ""
     request: object = None
+    follow: int | None = None  # the `epoch` it goes on under: see `_added`
     ticket: object = None  # answered with the new `Item`
 
 
@@ -100,6 +104,7 @@ class QAddMany(Event):
     per: int = 1
     replace: tuple[int, ...] = ()
     series: str = ""
+    follow: int | None = None  # as `QAdd.follow`
     ticket: object = None
 
 
@@ -147,6 +152,7 @@ class QHoldAfter(Event):
 
 @dataclass(frozen=True)
 class QRun(Event):
+    epoch: int | None = None  # the one it was pressed under: an older one does nothing
     settle: bool = (
         True  # False: only switch on (the caller tells the window, then `QSettle`)
     )
@@ -156,6 +162,7 @@ class QRun(Event):
 @dataclass(frozen=True)
 class QProceed(Event):
     seen: int = 0  # the number of the hold it was pressed on
+    epoch: int | None = None  # as `QRun.epoch`
     settle: bool = True  # False: only clear the hold (then `QSettle`)
     # `(item id, request)`: what that entry asks from here on
     accepted: tuple[int, object] | None = None
@@ -172,6 +179,13 @@ class QSettle(Event):
 @dataclass(frozen=True)
 class QStop(Event):
     ticket: object = None  # answered with a bool
+
+
+@dataclass(frozen=True)
+class QRenew(Event):
+    """What was asked for before no longer counts (a run is stopped, or started by hand)."""
+
+    ticket: object = None  # answered with the new `epoch`
 
 
 @dataclass(frozen=True)
@@ -258,8 +272,34 @@ def _wait(queue: QueueState, event: Wait) -> Out:
 
 @_handles(QEnded)
 def _q_end(queue: QueueState, event: QEnded) -> Out:
+    if _hold_for(event.result) is not None:
+        queue = _renewed(queue)
     queue, effects = _q_ended(queue, event.result)
     return _q_answer(queue, effects, event)
+
+
+def _renewed(queue: QueueState) -> QueueState:
+    return replace(queue, epoch=queue.epoch + 1)
+
+
+def _stale(queue: QueueState, epoch: int | None) -> bool:
+    return epoch is not None and epoch != queue.epoch
+
+
+@_handles(QRenew)
+def _q_renew(queue: QueueState, event: QRenew) -> Out:
+    queue = _renewed(queue)
+    return quiet(queue, event, queue.epoch)
+
+
+def _added(old: QueueState, new: QueueState, follow: int | None) -> QueueState:
+    """`new` switched on when what it adds to `old` goes on after the run that goes: asked for
+    under this `epoch`, and nothing waited before it (older runs were not asked to start; a hold
+    that a run left with nothing waiting is not its: the run that goes was started since)."""
+    idle = not (old.on or old.items or old.closed)
+    if follow is None or _stale(old, follow) or not idle:
+        return new
+    return replace(new, on=True, started=0, held=None)
 
 
 def _tidy(items: Sequence[Item]) -> tuple[Item, ...]:
@@ -378,10 +418,10 @@ def _q_done(queue: QueueState, effects=(), *, event=None, value=None) -> Out:
 @_handles(QAdd)
 def _q_add(queue: QueueState, event: QAdd) -> Out:
     item = Item(queue.ids_next, event.ref, "run", event.request)
-    queue = replace(
+    new = replace(
         queue, items=_tidy(queue.items + (item,)), ids_next=queue.ids_next + 1
     )
-    return _q_done(queue, event=event, value=item)
+    return _q_done(_added(queue, new, event.follow), event=event, value=item)
 
 
 @_handles(QAddMany)
@@ -404,8 +444,17 @@ def _q_add_many(queue: QueueState, event: QAddMany) -> Out:
         at = min(gone.values())  # nothing before it leaves
         items = [item for i, item in enumerate(items) if i not in gone.values()]
     items[at:at] = found
-    queue = replace(queue, items=_tidy(items), ids_next=ids)
-    return _q_done(queue, event=event, value=tuple(found))
+    new = replace(queue, items=_tidy(items), ids_next=ids)
+    return _q_done(_added(queue, new, event.follow), event=event, value=tuple(found))
+
+
+def _without(queue: QueueState, items: Sequence[Item]) -> QueueState:
+    """The queue with only `items` left; one with no run left forgets why it was held, as a
+    clear does: the next run added is not under the reason of one that is gone."""
+    queue = replace(queue, items=_tidy(items))
+    if any(i.kind == "run" for i in queue.items) or queue.held is None:
+        return queue
+    return replace(queue, held=None, started=0)
 
 
 @_handles(QRemoveSeries)
@@ -413,8 +462,7 @@ def _q_remove_series(queue: QueueState, event: QRemoveSeries) -> Out:
     mine = [i for i in queue.items if i.series == event.series != ""]
     if not any(i.kind == "run" for i in mine):
         return _unknown(queue, event, event.series)
-    items = [i for i in queue.items if i not in mine]
-    queue = replace(queue, items=_tidy(items))
+    queue = _without(queue, [i for i in queue.items if i not in mine])
     runs = sum(1 for i in mine if i.kind == "run")
     return _q_done(queue, event=event, value=runs)
 
@@ -438,7 +486,7 @@ def _q_remove(queue: QueueState, event: QRemove) -> Out:
     if index is None:
         return _unknown(queue, event, event.id)
     items = queue.items[:index] + queue.items[index + 1 :]
-    return _q_done(replace(queue, items=_tidy(items)), event=event, value=True)
+    return _q_done(_without(queue, items), event=event, value=True)
 
 
 @_handles(QMove)
@@ -446,11 +494,22 @@ def _q_move(queue: QueueState, event: QMove) -> Out:
     index = _q_index(queue, event.id)
     if index is None:
         return _unknown(queue, event, event.id)
-    target = max(0, min(len(queue.items) - 1, index + event.by))
-    if event.by == 0 or target == index:
-        return quiet(queue, event, True)
     items = list(queue.items)
-    items.insert(target, items.pop(index))
+    # a run trades places with the runs around it and every hold stays where it is (a run put
+    # past a hold would make two of them touch, and one go); a hold moves among all
+    slots = [
+        n
+        for n, item in enumerate(items)
+        if item.kind == "run" or items[index].kind == "hold"
+    ]
+    at = slots.index(index)
+    target = max(0, min(len(slots) - 1, at + event.by))
+    if target == at:
+        return quiet(queue, event, True)
+    moving = [items[n] for n in slots]
+    moving.insert(target, moving.pop(at))
+    for n, item in zip(slots, moving, strict=True):
+        items[n] = item
     queue = replace(queue, items=_tidy(items))
     return _q_done(queue, event=event, value=True)
 
@@ -461,14 +520,13 @@ def _q_take(queue: QueueState, event: QTake) -> Out:
     if index is None or queue.items[index].kind == "hold":
         return _unknown(queue, event, event.id)
     taken = queue.items[index]
-    items = queue.items[:index] + queue.items[index + 1 :]
-    queue = replace(queue, items=_tidy(items))
+    queue = _without(queue, queue.items[:index] + queue.items[index + 1 :])
     return _q_done(queue, event=event, value=taken)
 
 
 @_handles(QClear)
 def _q_clear(queue: QueueState, event: QClear) -> Out:
-    queue = replace(queue, items=())
+    queue = replace(_renewed(queue), items=())
     if queue.feeding is not None:
         queue = replace(queue, dropped=True)
     if queue.held is not None:
@@ -518,7 +576,8 @@ def _q_settle_now(queue: QueueState, event: QSettle) -> Out:
 
 @_handles(QRun)
 def _q_run(queue: QueueState, event: QRun) -> Out:
-    if queue.closed or (not queue.items and not queue.on):
+    idle = not queue.items and not queue.on
+    if queue.closed or idle or _stale(queue, event.epoch):
         return quiet(queue, event, Next())
     if not queue.on:
         queue = _drop_top_hold(queue)
@@ -530,7 +589,8 @@ def _q_run(queue: QueueState, event: QRun) -> Out:
 
 @_handles(QProceed)
 def _q_proceed(queue: QueueState, event: QProceed) -> Out:
-    if queue.closed or queue.held is None or event.seen != queue.hold:
+    stale = event.seen != queue.hold or _stale(queue, event.epoch)
+    if queue.closed or queue.held is None or stale:
         return quiet(queue, event, Next())
     queue = replace(_drop_top_hold(queue), held=None, on=True)
     if event.accepted is not None:
@@ -545,6 +605,7 @@ def _q_proceed(queue: QueueState, event: QProceed) -> Out:
 @_handles(QStop)
 def _q_stop(queue: QueueState, event: QStop) -> Out:
     """A Stop with no run to stop: in the gap between two runs."""
+    queue = _renewed(queue)
     if queue.closed or not queue.on:
         return quiet(queue, event, False)
     if queue.feeding is not None:
@@ -610,7 +671,12 @@ def _entry_outcome(queue: QueueState, event: EntryOutcome) -> Out:
         (kind == "busy" and (ended is not None or freed))
         or (kind == "started" and ended is not None)
     )
-    if again:
+    if again and stop:  # the run was over already: the Stop is for what comes next
+        held = _hold_for(ended[0]) or Problem("held-stopped")
+        waits = queue.items or held.code != "held-stopped"
+        queue = _hold(queue, held) if waits else replace(queue, on=False)
+        queue = replace(queue, started=0)
+    elif again:
         queue, more = _q_settle(queue, ended)
         effects += more
     queue, more = _q_sync(queue)

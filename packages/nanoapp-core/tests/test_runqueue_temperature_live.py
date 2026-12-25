@@ -5,12 +5,14 @@ the controller stays where it was set through all of it. Events, never fixed sle
 
 import threading
 
+import time
+
 import pytest
 
 from nanoapp_core import instrument_files, environments, plugins, runcontrol, runqueue
 from nanoapp_core import runner as runner_module
 from nanoapp_core.errors import Refused
-from nanoapp_core.runcontrol import Request
+from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
 
@@ -51,6 +53,7 @@ class Rig:
             plugins_=found,
         ).open()
         self.instruments.connected("cryo")
+        self.instruments.waits.ticks = "real"  # read all the time, as in the app
         self.instruments.wait_until(
             lambda v: self.instruments.role("controller").readings[0].value is not None,
             what="a reading",
@@ -118,8 +121,23 @@ def test_each_step_sets_the_controller_and_runs_only_its_run(rig):
     assert rig.kept() == (200, "K")  # kept through the step and after the series
 
 
+def test_a_step_reads_a_controller_that_no_experiment_has_bound(rig):
+    """The form of the experiment on show may use no temperature at all."""
+    live = rig.instruments.live
+    live.channels.bind_scope("", {}, ())  # the rig's own binding
+    assert rig.control.rc.temperature("cryo:sample") == (None, None)
+    picks = {"controller": Pick("cryo:sample")}
+    request = Request(rig.read, {}, roles=picks)
+    rig.queue.add_series(request, "temperature", "100; 200", settle=FAST)
+    rig.queue.run()
+    rig.over()
+    assert rig.queue.view().held is None
+    assert [x.state for x in rig.control.spy.given] == [RunState.DONE] * 2
+    assert live.channels.scope_of("queue#temperature") == {}  # let go
+
+
 def test_a_step_that_never_settles_holds_the_queue_and_the_run_waits(rig):
-    settle = {**FAST, "dwell": "30", "timeout": "1"}  # it cannot stay for the dwell
+    settle = {**FAST, "dwell": "0.99", "timeout": "1"}  # it cannot stay for the dwell
     rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
     rig.queue.run()
     until(lambda: rig.queue.view().held is not None, "a hold", RUNS_WAIT)
@@ -144,6 +162,274 @@ def test_a_stop_during_the_wait_holds_the_queue_and_starts_nothing(rig):
     until(lambda: rig.queue.view().held is not None, "a hold", RUNS_WAIT)
     assert rig.queue.view().held.code == "held-stopped"
     assert rig.started == []
+
+
+@pytest.mark.parametrize("press", ["stop", "clear"])
+def test_the_set_point_stays_where_a_stop_or_a_clear_found_it(rig, press):
+    waits = rig.instruments.waits
+    channels = rig.instruments.live.channels
+    channels.set_channel_limit("cryo", "sample", "max_rate", "600")  # 10 K a step
+    waits.hold(waits.steps + 3)
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    at = channels.outs()["cryo:sample"]
+    getattr(rig.queue, press)()
+    until(lambda: not rig.queue.view().on, "the queue off", RUNS_WAIT)
+    waits.release()
+    until(lambda: not rig.instruments.live.walks.walking("cryo:sample"), "no walk")
+    assert channels.outs()["cryo:sample"] == at < 400
+    assert rig.started == []
+
+
+@pytest.mark.parametrize("why", ["refused", "zero"])
+def test_a_walk_that_ends_short_holds_the_queue_at_once(rig, monkeypatch, why):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    if why == "zero":
+        live.zeroing.zero()
+    else:
+        call = live.walks.call
+
+        def refuse(a, role, method, *args):
+            if method == "set_temperature":
+                raise OSError("interlock")
+            return call(a, role, method, *args)
+
+        monkeypatch.setattr(live.walks, "call", refuse)
+    waits.release()
+    assert rig.held().facts["problems"][""]["code"] == "temperature-set"
+    assert rig.started == []
+
+
+@pytest.mark.parametrize("press", ["stop", "clear"])
+def test_a_value_set_by_hand_during_the_wait_is_reached_after_all(rig, press):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    live.walks.set("cryo:sample", "310")
+    getattr(rig.queue, press)()
+    until(lambda: not rig.queue.view().on, "the queue off", RUNS_WAIT)
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] == 310
+
+
+@pytest.mark.parametrize(
+    "way", ["remove", "move, clear", "remove series", "take", "repeat"]
+)
+def test_the_walk_ends_with_the_step_it_was_for(rig, way):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    settle = {**FAST, "timeout": "1"}
+    request = Request(rig.read, {})
+    rig.queue.add_series(request, "temperature", "400; 390", settle=settle)
+    rig.queue.run()
+    assert rig.held().code == "held-failed"
+    assert live.walks.walking("cryo:sample")
+    first = rig.queue.view().entries[0]
+    if way == "remove":
+        rig.queue.remove(first.id)
+    elif way == "take":  # Edit
+        rig.queue.take(first.id)
+    elif way == "repeat":  # as a series over the step itself
+        rig.queue.repeat_series([first.id], "temperature", "390", settle=settle)
+    elif way == "remove series":
+        rig.queue.remove_series(first.request.series["id"])
+    else:
+        rig.queue.move(first.id, 1)
+        assert live.walks.walking("cryo:sample")  # still lined up
+        rig.queue.clear()
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] < 390
+
+
+def test_a_series_that_never_started_ends_no_walk(rig):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "310", settle=FAST)
+    waits.hold(waits.steps + 3)
+    live.walks.set("cryo:sample", "310")  # by hand, to the same value
+    rig.queue.clear()
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] == 310
+
+
+def test_a_clear_leaves_a_walk_set_by_hand_after_the_step_was_stopped(rig):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    rig.queue.stop()
+    assert rig.held().code == "held-stopped"
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "the step's walk over")
+    waits.hold(waits.steps + 3)
+    live.walks.set("cryo:sample", "400")  # by hand, to the same value
+    rig.queue.clear()
+    assert live.walks.walking("cryo:sample")
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] == 400
+
+
+def test_the_dwell_counts_once_the_set_point_has_arrived(rig):
+    """Within the tolerance but still on its way, the instruments would refuse the run."""
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    settle = {**FAST, "tolerance": "200"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    told = []  # ten looks at the temperature, the dwell long over
+    rig.queue._on_change = lambda: told.append(rig.queue.view().settling)
+    until(lambda: len(told) > 10, "the wait to look again")
+    assert rig.started == [] and rig.queue.view().held is None
+    waits.release()
+    rig.over()
+    assert rig.queue.view().held is None and len(rig.started) == 1
+    assert live.channels.outs()["cryo:sample"] == 400
+
+
+def test_a_clear_after_the_time_limit_ends_the_walk_too(rig):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    settle = {**FAST, "timeout": "1"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.run()
+    assert rig.held().code == "held-failed"
+    assert live.walks.walking("cryo:sample")  # Continue may still find it settled
+    at = live.channels.outs()["cryo:sample"]
+    rig.queue.clear()
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] == at < 400
+
+
+def test_every_run_of_a_step_is_measured_at_the_steps_temperature(rig):
+    """The first run of the second step is taken out: the other still goes to 200 K."""
+    at = []
+    given = rig.control.rc.start
+    rig.control.rc.start = lambda r: (
+        at.append(rig.instruments.live.channels.outs()["cryo:sample"]),
+        given(r),
+    )[1]
+    ids = [rig.queue.add(Request(rig.read, {})).id for _ in range(2)]
+    rig.queue.repeat_series(ids, "temperature", "100; 200", settle=FAST)
+    rig.queue.remove(rig.queue.view().entries[2].id)
+    rig.queue.run()
+    rig.over()
+    assert rig.queue.view().held is None
+    named = [r.series["value"]["set"] for r in rig.started]
+    assert named == [100, 100, 200] and at == named
+
+
+def test_continue_waits_again_while_the_set_point_is_still_on_its_way(rig):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    settle = {**FAST, "timeout": "1"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.run()
+    assert rig.held().code == "held-failed"
+    assert live.walks.walking("cryo:sample")
+    rig.queue.proceed(rig.queue.view().hold)
+    until(lambda: rig.queue.view().settling is not None, "the wait again")
+    assert rig.queue.view().held is None and rig.started == []
+    rig.queue.clear()
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+
+
+def timed_out(rig, runs=1):
+    """The step's time is over and its set point still walks."""
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    ids = [rig.queue.add(Request(rig.read, {})).id for _ in range(runs)]
+    settle = {**FAST, "timeout": "1"}
+    rig.queue.repeat_series(ids, "temperature", "400", settle=settle)
+    rig.queue.run()
+    assert rig.held().code == "held-failed"
+    assert live.walks.walking("cryo:sample")
+    return waits, live
+
+
+@pytest.mark.parametrize("value", ["310", "400"])
+def test_continue_does_not_take_over_a_set_point_walked_by_hand(rig, value):
+    waits, live = timed_out(rig)
+    live.walks.set("cryo:sample", value)
+    by_hand, hold = live.walks.asked("cryo:sample"), rig.queue.view().hold
+    rig.queue.proceed(hold)
+    until(lambda: rig.queue.view().hold != hold and rig.queue.view().held, "an answer")
+    assert rig.queue.view().held.code == "held-refused"
+    assert live.walks.asked("cryo:sample") == by_hand
+    rig.queue.clear()
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] == float(value)
+
+
+def test_continue_waits_again_with_another_run_of_the_step_first(rig):
+    waits, live = timed_out(rig, runs=2)
+    rig.queue.move(rig.queue.view().entries[0].id, 1)
+    rig.queue.proceed(rig.queue.view().hold)
+    until(lambda: rig.queue.view().settling is not None, "the wait again")
+    rig.queue.clear()
+    waits.release()
+
+
+@pytest.mark.parametrize("between", ["nothing", "set by hand", "connected again"])
+def test_a_later_run_of_a_step_dwells_again_only_if_something_came_between(
+    rig, monkeypatch, between
+):
+    """Away and back by hand at a hold point (another sample put in) is a new dwell."""
+    live, there = rig.instruments.live, []
+    real = rig.queue._hold_temperature
+    monkeypatch.setattr(
+        rig.queue,
+        "_hold_temperature",
+        lambda series, held: (there.append(held), real(series, held))[1],
+    )
+    if between != "connected again":  # as in the window: only the wait itself binds it
+        live.channels.bind_scope("", {}, ())
+    request = Request(rig.read, {}, roles={"controller": Pick("cryo:sample")})
+    ids = [rig.queue.add(request).id for _ in range(2)]
+    settle = {**FAST, "dwell": "2"}
+    rig.queue.repeat_series(ids, "temperature", "100", settle=settle)
+    rig.queue.add_hold(rig.queue.view().entries[1].id)
+    rig.queue.run()
+    assert rig.held().code == "held-point"
+    if between == "connected again":
+        live.connections.disconnect("cryo")
+        rig.instruments.wait_until(
+            lambda v: rig.instruments.role("controller").readings[0].value is None,
+            what="no reading",
+        )
+        live.connections.connect("cryo")
+        rig.instruments.connected("cryo")
+    for value in ("300", "100") if between == "set by hand" else ():
+        live.walks.set("cryo:sample", value)
+        until(lambda: not live.walks.walking("cryo:sample"), f"at {value}")
+    began = time.monotonic()
+    rig.queue.proceed(rig.queue.view().hold)
+    until(lambda: len(rig.started) == 2, "the second run", RUNS_WAIT)
+    assert (time.monotonic() - began >= 2) is (between != "nothing")
+    assert there == [False, between == "nothing"]
 
 
 def waits_still(rig):
@@ -230,3 +516,91 @@ def test_the_controller_cannot_be_disconnected_while_it_walks_to_the_step(
     finally:
         rig.queue.close()
         rig.control.rc.close()
+
+
+def test_a_set_point_typed_during_the_dwell_holds_the_queue(rig):
+    """Within the tolerance still, but on its way elsewhere: the run would carry a wrong label."""
+    settle = {"tolerance": "400", "dwell": "30", "timeout": "60"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.run()
+    walks = rig.instruments.live.walks
+    until(lambda: rig.queue.view().settling is not None, "the wait")
+    until(lambda: not walks.walking("cryo:sample"), "the set point there")
+    walks.set("cryo:sample", "300")
+    held = rig.held()
+    assert held.facts["problems"][""]["code"] == "temperature-set"
+    assert rig.started == [] and waits_still(rig)
+    until(lambda: not walks.walking("cryo:sample"), "the hand's walk over")
+    assert rig.instruments.live.channels.outs()["cryo:sample"] == 300
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_a_reading_that_is_no_number_never_starts_the_run(rig, monkeypatch, value):
+    """A sensor taken out: many controllers answer with a number that is none."""
+    walks = rig.instruments.live.walks
+    real = walks.call
+    monkeypatch.setattr(
+        walks,
+        "call",
+        lambda a, role, method, *more: (
+            value if method == "read_temperature" else real(a, role, method, *more)
+        ),
+    )
+    settle = {**FAST, "timeout": "2"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.run()
+    assert rig.held().code == "held-failed"
+    assert rig.started == [] and rig.level() is None
+
+
+def test_the_channels_own_stop_during_the_wait_holds_the_queue(rig):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    settle = {**FAST, "timeout": "600"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    live.walks.stop("cryo:sample")
+    waits.release()
+    held = rig.held()
+    assert held.facts["problems"][""]["code"] == "temperature-set"
+    assert rig.started == [] and waits_still(rig)
+
+
+@pytest.mark.parametrize("name", ["Cryo", "cold"])
+@pytest.mark.parametrize("when", ["waiting", "held"])
+def test_a_step_follows_its_controller_renamed(rig, name, when):
+    """As the roles do: the old name stays an alias."""
+    live = rig.instruments.live
+    settle = {**FAST, "tolerance": "0" if when == "held" else "1", "timeout": "1"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    if when == "held":
+        rig.queue.run()
+        assert rig.held().code == "held-failed"
+        until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    live.connections.rename_instrument("cryo", name)
+    rig.instruments.connected(name)
+    if when == "waiting":
+        rig.queue.run()
+        rig.over()
+        assert rig.queue.view().held is None, rig.queue.view().held
+        assert [x.state for x in rig.control.spy.given] == [RunState.DONE]
+    else:
+        hold = rig.queue.view().hold
+        rig.queue.proceed(hold)
+        until(lambda: rig.queue.view().hold != hold, "the wait again", RUNS_WAIT)
+        assert rig.held().code == "held-failed"  # it was set and read again
+
+
+def test_renaming_the_controller_in_the_dwell_is_not_setting_it(rig):
+    settle = {**FAST, "tolerance": "1", "dwell": "2", "timeout": "60"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.run()
+    live = rig.instruments.live
+    until(lambda: live.walks.asked("cryo:sample")[0], "the set point sent", RUNS_WAIT)
+    until(lambda: not live.walks.walking("cryo:sample"), "arrived", RUNS_WAIT)
+    live.connections.rename_instrument("cryo", "cold")
+    rig.over()
+    assert rig.queue.view().held is None, rig.queue.view().held
+    assert [x.state for x in rig.control.spy.given] == [RunState.DONE]

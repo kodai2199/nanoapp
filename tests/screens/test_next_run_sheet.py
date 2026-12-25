@@ -241,7 +241,7 @@ def test_a_run_added_in_the_sheet_while_one_goes_leaves_the_running_form_as_it_w
     assert page.run.locked
     before = dict(page.run.values)
     open_sheet(page)
-    assert page.run.nextOpen  # the running form is open for the copy
+    assert page.run._edit.held  # the running form is open for the copy
     setup = sheet(page).part("host.item")
     field = fields_of(setup.part("paramsCard"))[0].part("made.field")
     page.screen.focus_on(field)
@@ -253,7 +253,7 @@ def test_a_run_added_in_the_sheet_while_one_goes_leaves_the_running_form_as_it_w
     assert float(queue_calls(page, "add")[0][1].values["vds"]) == 0.7
     page.screen.shown.bridges.queue.done.emit("add", None)
     until(lambda: not is_open(page), what="the sheet closed")
-    until(lambda: not page.run.nextOpen, what="the form shut again")
+    until(lambda: not page.run._edit.held, what="the form shut again")
     assert dict(page.run.values) == before
 
 

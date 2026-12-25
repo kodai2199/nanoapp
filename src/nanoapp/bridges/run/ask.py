@@ -13,6 +13,7 @@ from nanoapp_core.export import EXPORT_KINDS
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges.run.parts import FINAL, drop_callbacks
+from nanoapp.bridges.runs.writing import exported_as
 
 log = logging.getLogger("nanoapp.run")
 
@@ -20,7 +21,7 @@ log = logging.getLogger("nanoapp.run")
 class RunAsk:
     """Holds no state of its own: each ask goes to the control the hub has now (`no-run` when
     there is none), the folder and result from the bridge's values through `get(name)`. What it
-    leaves outside, it is given: the data folder, `show_folder`, `write_export` and `copy` (the
+    leaves outside, it is given: the data folder, `show_folder`, `export(folder, kind, done)` and `copy` (the
     bridge looks them up at call time: tests replace them), `done(action, detail)` and the run
     on show for an export's result."""
 
@@ -29,22 +30,20 @@ class RunAsk:
         *,
         hub: Any,
         get: Callable[[str], Any],
-        launch: Callable[..., None],
         done: Callable[[str, str], None],
         data_folder: Callable[[], Path],
         show_folder: Callable[[Path, Path], bool | None],
-        write_export: Callable[[Path, str], list[str]],
+        export: Callable[..., None],
         copy: Callable[[str], None],
         view: Callable[[], Any],
         record: Callable[[list[str], Any], None],
     ) -> None:
         self._hub = hub
         self._get = get
-        self._launch = launch
         self._done = done
         self._data_folder = data_folder
         self._show_folder = show_folder
-        self._write_export = write_export
+        self._export = export
         self._copy = copy
         self._view = view
         self._record = record
@@ -107,14 +106,13 @@ class RunAsk:
         folder = self._folder()
         if self._get("view")["busy"]:
             raise Refused(Problem("in-run", {"name": str(folder)}))
-        self._launch("export", lambda: self._write_export(folder, kind), self.exported)
 
-    def exported(self, paths: list[str]) -> None:
-        self._record(paths, self._view())
-        shown = (
-            paths[0] if len(paths) == 1 else str(Path(paths[0]).parent) if paths else ""
-        )
-        self._done("export", shown)
+        def exported(paths: list[str]) -> None:
+            if self._get("view")["folder"] == str(folder):  # still the run on show
+                self._record(paths, self._view())
+            self._done("export", exported_as(paths))
+
+        self._export(folder, kind, exported)
 
     def copy_details(self) -> None:
         """Put the failure's details on the clipboard."""

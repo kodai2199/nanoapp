@@ -319,7 +319,8 @@ class Connections(Part):
                 return
             break
         with self._lock:  # counted like any disconnect: nothing is raised under it
-            if agent.want:
+            # a close that has begun zeroes it, says what it could not, then disconnects it
+            if agent.want or self._life.closing:
                 return
             self._walks.count_parting(agent)
         self._part(agent)

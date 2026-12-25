@@ -142,13 +142,19 @@ def seal(folder: Path, record: Mapping) -> list[str]:
 
 
 def read_points(folder: Path) -> pa.Table:
-    """The run's points: ``points.parquet``, else built from the journal (not yet sealed)."""
+    """The run's points: ``points.parquet``, else built from the journal (not yet sealed).
+    `points-missing` when the record counts points and neither file is there."""
     folder = Path(folder)
     path = folder / POINTS
     if path.exists():
         return pq.read_table(path)
+    record = read_json(folder / RUN_FILE)
+    if record.get("points") and not (folder / JOURNAL).exists():
+        raise ProblemValueError(
+            Problem("points-missing", {"file": f"{folder.name}/{POINTS}"})
+        )
     points, _ = read_journal(folder / JOURNAL)
-    return build_table(points, read_json(folder / RUN_FILE))[0]
+    return build_table(points, record)[0]
 
 
 def numbers(data: pa.Table, column: str, power: int = 0) -> list[float | None]:

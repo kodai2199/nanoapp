@@ -1628,6 +1628,10 @@ class FakeControl:
         self._do("abandon", *((reason, "force") if force else (reason,)))
         self.closed = True
         self.order.append("control abandoned")
+        # as the core's: the run it gave up is not busy before the answer is back
+        self.current = replace(self.current, busy=False, state="failed")
+        if "on_change" in self.kwargs:
+            self.kwargs["on_change"]()
         return True
 
     def left_behind(self) -> LeftBehind:

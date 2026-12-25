@@ -550,6 +550,7 @@ class RunControl:
         does a set point (at its `max_rate`, refused above its `max_temperature`). The
         channel is read from here to `leave_temperature`, whatever the experiments bind.
         What it returns is `asked` until anybody sets the controller again."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
         asked = self._live.walks.set(channel, repr(float(value)))
         role = RoleSpec("temperature", "TemperatureController")
         try:
@@ -561,6 +562,7 @@ class RunControl:
 
     def asked(self, channel: str) -> object:
         """The last set asked of the controller on `channel`, by the queue or by hand."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
         return self._live.walks.asked(channel)
 
     def leave_temperature(self) -> None:
@@ -571,21 +573,25 @@ class RunControl:
         """End the walk that `set_temperature` began on `channel`, if it still goes: the set
         point stays where it is, as with the channel's own Stop. A walk set by hand since goes
         on."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
         if self.walking(channel) and self.asked(channel) == asked:
             self._live.walks.stop(channel)
 
     def walking(self, channel: str) -> bool:
         """Whether a set point is still on its way on `channel`: no run can start meanwhile."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
         return self._live.walks.walking(channel)
 
     def unconnected(self, channel: str) -> str | None:
         """The instrument of `channel` when it can no longer be read there, else None."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
         name = channel.partition(":")[0]
         return name if self._live.walks.gone(name) else None
 
     def temperature(self, channel: str) -> tuple[float | None, float | None]:
         """The temperature the instruments read on `channel` and when (epoch seconds), None
         when they read none."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
         for role in self._live.view().roles:
             if role.channel == channel and role.readings:
                 return role.readings[0].value, role.readings[0].at

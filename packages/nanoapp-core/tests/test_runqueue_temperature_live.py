@@ -494,23 +494,6 @@ def test_the_controller_cannot_be_disconnected_while_it_walks_to_the_step(
         rig.control.rc.close()
 
 
-def test_continue_after_the_controller_was_renamed_says_it_is_gone(rig):
-    settle = {**FAST, "dwell": "30", "timeout": "1"}
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
-    rig.queue.run()
-    rig.held()
-    live = rig.instruments.live
-    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
-    live.connections.rename_instrument("cryo", "cold")
-    hold = rig.queue.view().hold
-    rig.queue.proceed(hold)
-    until(
-        lambda: rig.queue.view().hold != hold and rig.queue.view().held, "the refusal"
-    )
-    said = str(rig.queue.view().held)
-    assert "not-found" in said and "cryo" in said and "Error" not in said
-
-
 def test_a_set_point_typed_during_the_dwell_holds_the_queue(rig):
     """Within the tolerance still, but on its way elsewhere: the run would carry a wrong label."""
     settle = {"tolerance": "400", "dwell": "30", "timeout": "60"}
@@ -559,3 +542,28 @@ def test_the_channels_own_stop_during_the_wait_holds_the_queue(rig):
     held = rig.held()
     assert held.facts["problems"][""]["code"] == "temperature-set"
     assert rig.started == [] and waits_still(rig)
+
+
+@pytest.mark.parametrize("name", ["Cryo", "cold"])
+@pytest.mark.parametrize("when", ["waiting", "held"])
+def test_a_step_follows_its_controller_renamed(rig, name, when):
+    """As the roles do: the old name stays an alias."""
+    live = rig.instruments.live
+    settle = {**FAST, "tolerance": "0" if when == "held" else "1", "timeout": "1"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    if when == "held":
+        rig.queue.run()
+        assert rig.held().code == "held-failed"
+        until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    live.connections.rename_instrument("cryo", name)
+    rig.instruments.connected(name)
+    if when == "waiting":
+        rig.queue.run()
+        rig.over()
+        assert rig.queue.view().held is None, rig.queue.view().held
+        assert [x.state for x in rig.control.spy.given] == [RunState.DONE]
+    else:
+        hold = rig.queue.view().hold
+        rig.queue.proceed(hold)
+        until(lambda: rig.queue.view().hold != hold, "the wait again", RUNS_WAIT)
+        assert rig.held().code == "held-failed"  # it was set and read again

@@ -252,6 +252,7 @@ class RunLeave:
     def check(self) -> None:
         if (
             self._get("leaving") == "stopping"
+            and not self._abandoning  # its answer goes on: the control is closed for good
             and not self._get("view")["busy"]
             and not self._queue_starting()
         ):
@@ -381,10 +382,12 @@ class RunLeave:
         self, control: Any, outcome: Any, error: BaseException | None
     ) -> None:
         self._abandoning = False
+        gone = error is None and outcome is True
+        if gone:
+            self._hub.abandoned(control)
         if self._get("leaving") != "stopping":
             return
-        if error is None and outcome is True:
-            self._hub.abandoned(control)
+        if gone or not self._get("view")["busy"]:  # or it ended by itself meanwhile
             self._on_changed()
             self._hand_over()
             return

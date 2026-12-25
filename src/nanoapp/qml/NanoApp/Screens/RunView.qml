@@ -302,7 +302,7 @@ FocusScope {
                         unsaved: root.heldNotes?.refused ?? false
                         folderName: root.run.folderName ?? ""
                         saved: root.saved
-                        onNotesCommitted: (folder, text) => Runs.setNotes(folder, text)
+                        onNotesCommitted: (folder, text, over) => Runs.setNotes(folder, text, over)
                     }
                     RunSourceCard {
             id: sourceCard

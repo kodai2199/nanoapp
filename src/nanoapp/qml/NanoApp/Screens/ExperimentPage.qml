@@ -362,8 +362,6 @@ FocusScope {
             root.liveAt = at
             root.laidNow(false)
             root.followLive = true
-            // the form opened for the next run is the form again
-            Run.setNext(false)
             // decided once, while Pause and Stop are still shown
             const had = Tree.holds(header.goingRow, root.focused)
             root.showGoing = false
@@ -400,6 +398,9 @@ FocusScope {
         function onDone(action) {
             if (action === "edit")
                 Qt.callLater(root.focusMain)
+            // the copy for the next run is in the queue (the sheet's own closes by itself)
+            if (action === "add" && root.going && Run.nextOpen && !Run.sheetOpen)
+                Run.setNext(false)
         }
         function onRefusedProblem(action, problem) {
             root.refused = { queue: true, action: action, problem: problem }

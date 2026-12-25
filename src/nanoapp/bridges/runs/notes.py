@@ -38,7 +38,7 @@ def _write(
 ) -> None:
     """Write the notes of the run in `folder`, off the window's thread: through its writer when
     it is the one going in `control`, else in its record. `known` is what the record may say: what
-    it said at the first try (filled here) and each text tried since. Any other one is somebody
+    the box said before (else what the record says at the first try, filled here) and each text tried since. Any other one is somebody
     else's, and not replaced."""
     now = _notes_in(folder)
     if not known and now is not None:
@@ -110,11 +110,14 @@ class NotesKeeper:
         self._deadline.setSingleShot(True)
         self._deadline.timeout.connect(self._go_on)
 
-    def keep(self, folder: Path, text: str) -> None:
+    def keep(self, folder: Path, text: str, over: str | None = None) -> None:
         """Hold the notes of the run in `folder` and write them; a run nobody here can write yet
-        (another app records it, its record is closing) is written at a later `retry`."""
-        if folder not in self._held or folder in self._changed:
-            self._known[folder] = set()  # typed over what is there now
+        (another app records it, its record is closing) is written at a later `retry`. `over` is
+        what the person typed it over, when that is known."""
+        if folder in self._changed:
+            self._known[folder] = set()  # the person was told: over what is there now
+        elif folder not in self._held:
+            self._known[folder] = set() if over is None else {over}
         self._held[folder] = text
         self._refused.discard(folder)
         self._kept(folder, text)

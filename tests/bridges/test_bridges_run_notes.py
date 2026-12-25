@@ -337,6 +337,35 @@ def test_the_next_runs_form_has_its_own_notes(page):
     assert page.control.called("set_notes") == [] and page.written(one) == ""
 
 
+@pytest.mark.parametrize("sheet", [False, True])
+@pytest.mark.parametrize("typed", [False, True])
+@pytest.mark.parametrize("then", ["ends", "next", "another experiment's"])
+def test_the_pages_copy_becomes_the_form_when_its_run_is_over(page, then, typed, sheet):
+    """With what was typed in it; only Cancel puts the run's values back. A sheet opened over it
+    gives back what it found."""
+    one, two = page.folder("one"), page.folder("other two")
+    page.run.setSample("A")
+    page.start()
+    page.show(one, "of A")
+    page.run.setNext(True)
+    if typed:
+        page.run.setSample("B")
+    if sheet:
+        page.run.setSheet(True)
+        page.run.setSample("C")
+    if then == "ends":
+        page.show(one, "of A", state="done", busy=False)
+    else:
+        page.show(two, "x", experiment=REF if then == "next" else OTHER)
+    assert page.run.nextOpen == (then == "next")
+    if sheet:
+        assert page.run.sample == "C"
+        page.run.setSheet(False)
+    assert page.run.sample == ("B" if typed else "A")
+    page.run.setNext(False)
+    assert page.run.sample == ("B" if typed and then != "next" else "A")
+
+
 @pytest.mark.parametrize("theirs", [REF, OTHER])
 def test_a_run_that_starts_under_an_open_sheet_leaves_its_text_alone(page, theirs):
     """The sheet was opened with nothing going; a run of the queue starts, and ends."""
@@ -442,6 +471,19 @@ def test_notes_somebody_else_changed_are_not_written_over(page, monkeypatch):
     page.runs.reload()  # told once, tried again with nothing said
     assert page.written(one) == "discard" and len(said) == 1
     page.type("mine", "runs", one)  # the box left again: the person's choice
+    assert page.written(one) == "mine" and page.held == {}
+
+
+def test_notes_changed_since_the_box_was_filled_are_not_written_over(page):
+    """Another window saved its own while this one still showed the old text."""
+    one = page.folder("one", "old")
+    said = collect_refusals(page.runs.refusedProblem)
+    record = read_json(one / "run.json")
+    (one / "run.json").write_text(json.dumps({**record, "notes": "theirs"}))
+    page.runs.setNotes(str(one), "mine", "old")
+    assert page.written(one) == "theirs" and page.held == {"one": "mine"}
+    assert said[0][1] == "notes-held" and "changed" in said[0][2]["reason"]["en"]
+    page.runs.setNotes(str(one), "mine", "mine")  # the box left again
     assert page.written(one) == "mine" and page.held == {}
 
 

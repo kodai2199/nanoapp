@@ -165,7 +165,7 @@ ColumnLayout {
         folderName: Run.folderName
         onNameEdited: text => Run.setName(text)
         onSampleEdited: text => Run.setSample(text)
-        onNotesCommitted: (folder, text) => Run.setNotes(folder, text)
+        onNotesCommitted: (folder, text, over) => Run.setNotes(folder, text, over)
         onStartRequested: root.startRequested()
         onAddRequested: root.addRequested()
         Layout.fillWidth: true

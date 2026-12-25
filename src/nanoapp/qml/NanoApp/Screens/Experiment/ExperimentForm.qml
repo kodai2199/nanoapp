@@ -312,7 +312,7 @@ ColumnLayout {
         problems: root.problemTexts
         queueable: root.queueable
         Layout.fillWidth: true
-        onAddRequested: root.addNext()
+        onAddRequested: root.addToQueueRequested()
         onCancelRequested: root.closeNext()
     }
 
@@ -327,10 +327,6 @@ ColumnLayout {
     // the copy is shut: the bridge puts the run's form back
     function closeNext() {
         Run.setNext(false)
-    }
-    function addNext() {
-        root.addToQueueRequested()
-        root.closeNext()
     }
 
     ExperimentNoLimits {

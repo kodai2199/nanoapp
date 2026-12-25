@@ -61,9 +61,9 @@ class RunNotes:
             form.notes, form.follows = request.notes, True
         self._carried = request.notes
 
-    def typed(self, whose: str, text: str) -> None:
+    def typed(self, whose: str, text: str, over: str | None = None) -> None:
         """A box was left with `text`; `whose` it was while that was typed: `notesRun`,
-        `form:<experiment>` or `next:<experiment>`."""
+        `form:<experiment>` or `next:<experiment>`. `over` is what the box said before."""
         owner, _, ref = whose.partition(":")
         start = self._start
         if start is not None and whose == start.name:
@@ -76,7 +76,7 @@ class RunNotes:
         else:
             ref, folder = self._ended.get(whose, ("", whose))
             if folder:
-                self._keep(folder, text)
+                self._keep(folder, text, over)
             else:
                 self._edit.set_notes(text, ref)
 

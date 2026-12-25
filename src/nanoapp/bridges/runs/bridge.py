@@ -507,15 +507,16 @@ class Runs(Bridge):
         """The core writes the exports of the run in `folder` (None: of none)."""
         self._writes.exporting = folder
 
-    @action("setNotes", str, str)
-    def setNotes(self, folder: str, text: str) -> None:
+    @action("setNotes", str, str, str)
+    def setNotes(self, folder: str, text: str, over: str | None = None) -> None:
         """Write the notes of the run in `folder`, in a job (`done`/`refused` later). They are in
         `heldNotes` until they are on the disk: `notes-held` says a write was refused,
-        `notes-wait` that the run still goes (its notes are written once it ends)."""
+        `notes-wait` that the run still goes (its notes are written once it ends). `over` is what
+        the box said before: other notes on the disk are somebody else's."""
         if not folder:
             self._tell("setNotes", Problem("not-found", {"what": "thing"}))
             return
-        self.keeper.keep(Path(folder), text)
+        self.keeper.keep(Path(folder), text, over)
 
     def _notes_written(self, folder: Path, text: str) -> None:
         self._opened.with_notes(folder, text)

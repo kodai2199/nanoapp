@@ -538,6 +538,7 @@ Module {
             name: "setNotes"
             Parameter { name: "folder"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
+            Parameter { name: "over"; type: "QString" }
         }
         Method {
             name: "export"
@@ -719,8 +720,9 @@ Module {
         Property { name: "plan"; type: "QVariantMap"; notify: "planChanged"; index: 36; isReadonly: true }
         Property { name: "drawings"; type: "QVariantMap"; notify: "drawingsChanged"; index: 37; isReadonly: true }
         Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 38; isReadonly: true }
-        Property { name: "nextWas"; type: "QVariantMap"; notify: "nextWasChanged"; index: 39; isReadonly: true }
-        Property { name: "log"; type: "QObject"; isPointer: true; index: 40; isReadonly: true; isConstant: true }
+        Property { name: "sheetOpen"; type: "bool"; notify: "sheetOpenChanged"; index: 39; isReadonly: true }
+        Property { name: "nextWas"; type: "QVariantMap"; notify: "nextWasChanged"; index: 40; isReadonly: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 41; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -769,6 +771,7 @@ Module {
         Signal { name: "planChanged" }
         Signal { name: "drawingsChanged" }
         Signal { name: "nextOpenChanged" }
+        Signal { name: "sheetOpenChanged" }
         Signal { name: "nextWasChanged" }
         Method {
             name: "formLayout"
@@ -840,6 +843,7 @@ Module {
             name: "setNotes"
             Parameter { name: "folder"; type: "QString" }
             Parameter { name: "text"; type: "QString" }
+            Parameter { name: "over"; type: "QString" }
         }
         Method { name: "defaults" }
         Method {

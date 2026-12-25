@@ -145,6 +145,7 @@ class Run(Bridge):
     plan = state("QVariantMap", {})
     drawings = state("QVariantMap", {})
     nextOpen = state(bool, False)
+    sheetOpen = state(bool, False)
     nextWas = state("QVariantMap", {})  # the values when that copy opened
     log = Property(QObject, lambda s: s._log.model, constant=True)
 
@@ -200,7 +201,6 @@ class Run(Bridge):
             not_locked=self._not_locked,
             locked_for=self._locked_for,
             running=lambda ref: self.locked and self._is_run_of(ref),
-            page_notes=lambda: self.notes,
             next_notes=lambda: self.nextNotes,
             problems=lambda: self.problems,
             own_blocker=lambda: self.ownBlocker,
@@ -342,6 +342,7 @@ class Run(Bridge):
             starting=lambda: self._start.going,
         )
         self.viewChanged.connect(self._notes.follow)
+        self.viewChanged.connect(self._run_moved_on)
         hub = self._hub
         runs.keeper.control = lambda: hub.control
         runs.heldNotesChanged.connect(self._leave.refresh, queued)
@@ -587,7 +588,17 @@ class Run(Bridge):
     @action("setSheet", bool)
     def setSheet(self, on: bool) -> None:
         """The "Next run" sheet opened (`on`) or closed: as `setNext`, a run going or not."""
+        self.assign(sheetOpen=bool(on))
         self._set_up_next("sheet", on, self.runRef if self.locked else None)
+
+    def _run_moved_on(self) -> None:
+        """The run the page's copy was opened over is over, or another experiment's goes: the copy
+        is the form again, with what was typed in it."""
+        over = not self.view["busy"] or self._edit.outlived("page", self.runRef)
+        if self.nextOpen and over:
+            self.assign(nextOpen=False)
+            self._edit.let_go("page", keep=True)
+            self._set()
 
     def _set_up_next(self, who: str, on: bool, run_ref: str | None) -> None:
         if on:
@@ -611,11 +622,11 @@ class Run(Bridge):
     def setSample(self, text: str) -> None:
         self._edit.set_sample(text)
 
-    @action("setNotes", str, str)
-    def setNotes(self, folder: str, text: str) -> None:
+    @action("setNotes", str, str, str)
+    def setNotes(self, folder: str, text: str, over: str | None = None) -> None:
         """Set the notes typed in the box while it was that of `folder` (as `notesRun` said, or `form:` or `next:`
-        and the experiment)."""
-        self._notes.typed(folder, text)
+        and the experiment); `over` is what the box said before."""
+        self._notes.typed(folder, text, over)
 
     def _moved_in_runs(self, old: str, new: str) -> None:
         if self._hub.control is not None:

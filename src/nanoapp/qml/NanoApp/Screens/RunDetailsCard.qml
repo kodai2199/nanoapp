@@ -46,7 +46,8 @@ AppCard {
     readonly property alias folderNoteLine: folderNoteLabel
     signal nameEdited(string text)
     signal sampleEdited(string text)
-    signal notesCommitted(string folder, string text)
+    // `over` is what the box said before
+    signal notesCommitted(string folder, string text, string over)
     // Ctrl+Enter in Notes, after it committed (the page starts the run with it).
     signal startRequested
     // Ctrl+Shift+Enter in Notes, after it committed (the page adds the form to the queue).
@@ -81,8 +82,9 @@ AppCard {
             refill()
     }
     function say() {
+        const over = filledNotes
         filledNotes = notesArea.text
-        notesCommitted(filledKey.split("\n")[1] ?? "", notesArea.text)
+        notesCommitted(filledKey.split("\n")[1] ?? "", notesArea.text, over)
     }
     function refill() {
         const moved = runKey.split("\n")[0] === filledKey.split("\n")[0]

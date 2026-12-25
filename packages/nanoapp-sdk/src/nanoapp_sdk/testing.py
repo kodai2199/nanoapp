@@ -516,6 +516,12 @@ class DCMeter(_kinds.Kind):
     def call(cls, link, method, *args):
         if method in ("start_meter", "end_meter"):
             link.send("_meter_walker", cls.walker(link))
+            link.state["limited"] = method == "start_meter"  # by the meter's own limit
+        elif method == "set_voltage" and args and args[0] != cls.zero:
+            amps = link.limits.get("current_limit")
+            if amps is not None and not link.state.get("limited"):
+                link.send("set_current_limit", amps)
+                link.state["limited"] = True
         return super().call(link, method, *args)
 
     @classmethod

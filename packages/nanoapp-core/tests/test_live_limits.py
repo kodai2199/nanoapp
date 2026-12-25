@@ -278,7 +278,8 @@ def from_another_app(rig, **limits):
     """Save `limits` on m1, and a second instrument, as another app would."""
     path = rig.instruments_path
     items = instrument_files.load_instruments(path)
-    items["m1"] = replace(items["m1"], limits={}, channel_limits={"a": limits})
+    held = {**items["m1"].channel_limits, "a": limits}
+    items["m1"] = replace(items["m1"], limits={}, channel_limits=held)
     items["theirs"] = replace(items["m1"], name="theirs", address="elsewhere")
     instrument_files.save_instruments(path, items)
 
@@ -555,6 +556,29 @@ def test_a_close_after_a_slow_stop_goes_at_the_pace_held_here(
     # the slow wait under way is longer than the close may take
     assert rig.live.close(timeout=3.0) == ()
     assert volts(rig)[-1] == 0.0
+
+
+@pytest.mark.parametrize("then", ["stop", "zero", "close"])
+def test_a_delay_no_instrument_takes_does_not_leave_a_level_out_of_reach(
+    make_rig, tmp_path, then
+):
+    roles = project(gate=("m1:a", step_limits(1.0)), drain=("m1:b", step_limits(1.0)))
+    rig = instruments_on_m1(make_rig, tmp_path, roles=roles)
+    rig.live.walks.set("gate", "5")
+    finished(rig, "gate")
+    from_another_app(rig, max_voltage=10.0, max_step=1.0, step_delay=61.0)
+    rig.live.walks.set("drain", "1")  # reads the file again
+    finished(rig, "drain")
+    assert not rig.role("gate").can_set
+    if then == "stop":
+        rig.live.walks.stop("gate")
+        finished(rig, "gate")
+    elif then == "zero":
+        rig.live.zeroing.zero()
+        rig.wait_until(lambda v: rig.live.zeroing.idle.is_set(), what="zero")
+    else:
+        assert rig.live.close(timeout=10.0) == ()
+    assert [v for c, v in rig.voltages("m1") if c == "a"][-1] == 0.0
 
 
 @pytest.mark.parametrize("pressed", ["set", "stop"])

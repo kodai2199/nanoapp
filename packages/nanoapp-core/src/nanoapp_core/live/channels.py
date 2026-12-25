@@ -43,6 +43,8 @@ class Channels(Part):
         self._lost_why: dict[str, Problem] = {}  # role -> why, when not just "lost"
         # (instrument, channel) -> what a run left on there (M6.4 D6)
         self._kept: dict[tuple[str, str | None], _Kept] = {}
+        # role -> channel, kind and limits last given to the instruments
+        self._sent: dict[str, tuple[str | None, str, dict]] = {}
         self._known_as: dict[
             str, str
         ] = {}  # channel -> the kind of what is known of it
@@ -415,7 +417,12 @@ class Channels(Part):
                 if target.channel is not None:
                     limits = known_limits(kind, self.entry(role).limits)
                 if any(_limit_error(key, value) for key, value in limits.items()):
-                    continue  # a limit the instruments refuse: never sent to a driver
+                    # never sent to a driver; what was sent stays, or a channel away from
+                    # zero would be out of reach of Stop, Zero and the close
+                    channel, played, limits = self._sent.get(role, (None, None, {}))
+                    if (channel, played) != (target.channel, kind.name):
+                        continue
+                self._sent[role] = (target.channel, kind.name, limits)
                 found[role] = {
                     "name": role,
                     "channel": target.channel,
@@ -465,6 +472,7 @@ class Channels(Part):
         self._readings = carried(self._readings)
         self._warned = carried(self._warned)
         self._known_as = carried(self._known_as)
+        self._sent = carried(self._sent)
         self._accepted = {moves.get(key, key) for key in self._accepted}
         self._kept = {
             key: dataclasses.replace(h, role=moves.get(h.role, h.role))

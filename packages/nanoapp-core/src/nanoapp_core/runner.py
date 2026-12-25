@@ -1678,9 +1678,11 @@ class Runner:
             record.pop("error_facts", None)
             record.update(state="failed", error=run.save_error)
         assert run.folder is not None
-        ending = {k: record[k] for k in _ENDING if k in record}
-        with contextlib.suppress(OSError):
-            table.append_log(run.folder, [(run.save_error, table.UNENDED, ending)])
+        for keys in (_ENDING, ("state", "ended", "error")):  # a full disk: what fits
+            ending = {k: record[k] for k in keys if k in record}
+            with contextlib.suppress(OSError):
+                table.append_log(run.folder, [(run.save_error, table.UNENDED, ending)])
+                return
 
     def _save_problem(self, run: _Run) -> str | None:
         """The message of a failed write in `run`, if any (after every write emitted so far)."""

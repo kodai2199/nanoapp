@@ -128,6 +128,9 @@ class DCMeter(kinds.Kind):
     keeps the channel's steps: ``max_step`` and ``step_delay``. The kind walks, as
     ``SourceMeter`` does, and hands the driver the walk (``_meter_walker``) before the two
     calls that move the output in the middle of their own work.
+
+    ``current_limit`` goes to the driver (``set_current_limit(amps)``) before the first
+    ``set_voltage`` off zero, unless a meter is started: that has the limit it was given.
     """
 
     label = {"en": "DC meter", "it": "Misuratore DC"}
@@ -156,6 +159,12 @@ class DCMeter(kinds.Kind):
     def call(cls, link, method, *args):
         if method in ("start_meter", "end_meter"):
             link.send("_meter_walker", cls.walker(link))
+            link.state["limited"] = method == "start_meter"  # by the meter's own limit
+        elif method == "set_voltage" and args and args[0] != cls.zero:
+            amps = link.limits.get("current_limit")
+            if amps is not None and not link.state.get("limited"):
+                link.send("set_current_limit", amps)
+                link.state["limited"] = True
         return super().call(link, method, *args)
 
     @classmethod

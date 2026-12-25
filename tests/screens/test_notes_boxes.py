@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Q_ARG, Qt
+from PySide6.QtCore import Q_ARG, QMetaObject, Qt
 
 from tests.bridges_support import until
 from tests.harness.experiments import Make
@@ -189,6 +189,53 @@ def test_a_space_typed_as_the_queue_starts_a_run_stops_nothing(
     assert "pause" not in [call[0] for call in control.calls]
     if name == "runNotesInput":
         assert says(page, name, in_sheet=False) == "lifted at  so far"
+
+
+@pytest.mark.parametrize("next_run", [False, True])
+def test_a_key_for_show_starts_and_stops_nothing_as_a_run_ends_or_another_starts(
+    experiments_screen: Make, next_run: bool
+) -> None:
+    page = open_run(experiments_screen, "queue" if next_run else "running")
+    control = page.screen.seams.controls[-1]
+    first = control.scene.view
+    page.handle("form.setup.toggle").item().forceActiveFocus()
+    page.settle()
+    go(page, "done")
+    if next_run:
+        # the window finds a home for the focus of a button that went
+        QMetaObject.invokeMethod(page.screen.shown.window, "focusMain")
+        page.settle()
+        assert page.screen.shown.window.activeFocusItem().objectName() == "exportButton"
+        control.scene = replace(
+            control.scene,
+            view=replace(first, run="second", folder=first.folder.with_name("second")),
+        )
+        control.on_change()
+        until(lambda: page.run.view["run"] == "second", what="the next run")
+        page.settle()
+        at = page.screen.shown.window.activeFocusItem()
+        assert at is not None and at.objectName() == "sectionToggle"
+    page.screen.shown.type(" ")
+    page.settle()
+    assert not {"start", "stop"} & {call[0] for call in control.calls}
+
+
+def test_the_notes_being_typed_stay_in_sight_as_the_queue_starts_a_run(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue", size=(1280, 720))
+    control = page.screen.seams.controls[-1]
+    first = control.scene.view
+    go(page, "done")
+    type_in(page, "runNotesInput", "lifted", in_sheet=False)
+    control.scene = replace(control.scene, view=replace(first, run="second"))
+    control.on_change()
+    until(lambda: page.run.view["run"] == "second", what="the next run")
+    page.settle()
+    notes = box(page, "runNotesInput", False)
+    view = page.handle("body").item()
+    top = notes.mapToItem(view, notes.boundingRect().topLeft()).y()
+    assert 0 <= top < view.height()
 
 
 def test_a_start_pressed_in_the_notes_leaves_them(experiments_screen: Make) -> None:

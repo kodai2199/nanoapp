@@ -3,9 +3,11 @@ and goes to the queue to follow the run (Start itself waits for the run's end)."
 
 import threading
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
+from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
 from nanoapp.bridges.shell import Reopen
@@ -306,16 +308,19 @@ def test_the_lines_of_an_add_stay_up_as_the_going_run_ends(queue_set: QueueSet) 
 
     queue_set.rs.controls.setup = setup
     control = ready(queue_set)
-    going(control, queue_set.rs)
+    folder = Path("/data/u/g/r1")
+    going(control, queue_set.rs, folder=folder, request=Request(REF, {}))
     run, queue = queue_set.rs.run, queue_set.queue
     run.setNext(True)
     settle()
     queue.add()
     until(lambda: run.confirming and run.confirmation, what="the lines")
-    control.show(state="done", busy=False, safe=True, run="r1")
+    control.show(state="done", busy=False, safe=True, run="r1", folder=folder)
     until(lambda: not run.view["busy"], what="the end")
     settle()
     assert run.confirming and run.confirmation
+    run.cancelConfirm()
+    assert run.notesRun == str(folder)  # nothing was changed: the run's form again
 
 
 def test_nothing_starts_under_the_sheet_a_start_shows(queue_set: QueueSet) -> None:

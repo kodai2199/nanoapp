@@ -195,6 +195,62 @@ def test_a_value_set_by_hand_during_the_wait_is_reached_after_all(rig, press):
     assert live.channels.outs()["cryo:sample"] == 310
 
 
+@pytest.mark.parametrize("way", ["remove", "move, clear", "remove series"])
+def test_the_walk_ends_with_the_step_it_was_for(rig, way):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    settle = {**FAST, "timeout": "1"}
+    request = Request(rig.read, {})
+    rig.queue.add_series(request, "temperature", "400; 390", settle=settle)
+    rig.queue.run()
+    assert rig.held().code == "held-failed"
+    assert live.walks.heading("cryo:sample") == 400
+    first = rig.queue.view().entries[0]
+    if way == "remove":
+        rig.queue.remove(first.id)
+    elif way == "remove series":
+        rig.queue.remove_series(first.request.series["id"])
+    else:
+        rig.queue.move(first.id, 1)
+        assert live.walks.heading("cryo:sample") == 400  # still lined up
+        rig.queue.clear()
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] < 390
+
+
+def test_a_series_that_never_started_ends_no_walk(rig):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "310", settle=FAST)
+    waits.hold(waits.steps + 3)
+    live.walks.set("cryo:sample", "310")  # by hand, to the same value
+    rig.queue.clear()
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] == 310
+
+
+def test_the_dwell_counts_once_the_set_point_has_arrived(rig):
+    """Within the tolerance but still on its way, the instruments would refuse the run."""
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    settle = {**FAST, "tolerance": "200"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    told = []  # ten looks at the temperature, the dwell long over
+    rig.queue._on_change = lambda: told.append(rig.queue.view().settling)
+    until(lambda: len(told) > 10, "the wait to look again")
+    assert rig.started == [] and rig.queue.view().held is None
+    waits.release()
+    rig.over()
+    assert rig.queue.view().held is None and len(rig.started) == 1
+    assert live.channels.outs()["cryo:sample"] == 400
+
+
 def test_a_clear_after_the_time_limit_ends_the_walk_too(rig):
     waits, live = rig.instruments.waits, rig.instruments.live
     live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")

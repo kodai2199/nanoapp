@@ -233,6 +233,9 @@ Non occorre aspettare la fine di una misura per preparare la successiva. Ci sono
   la pagina in una finestra stretta). Ha la stessa impostazione, una casella per scegliere l’esperimento e **Aggiungi alla coda delle misure**{.ui}.
 - Nella pagina di un altro esperimento, mentre una misura è in corso, il pulsante principale diventa **Aggiungi alla coda delle misure**{.ui} al posto di Avvia.
 
+Una misura aggiunta così parte da sola quando quella in corso termina **Completata**. Aspetta invece **Esegui la coda**{.ui} se quella misura
+viene fermata o non riesce, o se altre misure erano già in attesa.
+
 ### Una voce per ogni valore {#series}
 
 **Ripeti come serie…**{.ui} misura la stessa cosa con più valori di un parametro. Il pulsante è spento se l’esperimento non ha parametri numerici.
@@ -289,7 +292,7 @@ serie ancora in attesa; una misura in corso non viene toccata.
 Con il parametro **Temperatura**, la finestra chiede anche che cosa aspetta ogni passo: la **Tolleranza (K)**{.ui} (in K, 0,1 di base),
 la **Permanenza (s)**{.ui} (in s, 60) e il **Tempo massimo (s)**{.ui} (in s, 1800, cioè 30 minuti). Appartengono alla serie.
 Ogni passo porta prima il controllore al valore del passo, alla **Velocità massima**{.ui} del suo canale e mai oltre la sua
-**Temperatura massima**{.ui}, e legge la temperatura circa una volta al secondo. Le misure del passo partono quando la temperatura
+**Temperatura massima**{.ui}, e legge la temperatura circa una volta al secondo. Le misure del passo partono quando la temperatura impostata è arrivata al valore e quella letta
 è rimasta entro la tolleranza dal valore per tutta la permanenza; se ne esce, il conteggio ricomincia. Mentre aspetta, la coda lo dice
 («Verso 80 K: ora 79,6 K»). Per l’attesa non si crea nessuna misura né cartella. Il controllore resta su quel valore durante le
 misure del passo, anche con una coda in attesa o fermata e dopo la serie, finché lo si cambia o lo si azzera dagli strumenti (si veda

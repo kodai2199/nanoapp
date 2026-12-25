@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from nanoapp_core.runstate import RunState
 from tests.bridges_support import settle, until
 from tests.run_support import RunSet
 from tests.bridges.test_bridges_run_run import going, ready
@@ -21,11 +22,11 @@ def test_a_chain_does_not_hide_the_ending_of_the_run_before(run_set: RunSet) -> 
     # (the fake tells the window at once, the window reads on its next turn)
     control.show(state="stopped", busy=False, run="rA", started=100.0)
     control.show(state="running", busy=True, run="rB", started=200.0)
-    control.end(SimpleNamespace(run="rA", state="stopped"))
+    control.end(SimpleNamespace(run="rA", state=RunState.STOPPED, safe=True))
     until(lambda: run_set.run.view["started"] == 200.0 and ended, what="the chain")
     assert ended == ["stopped"]
     control.show(state="done", busy=False, run="rB", started=200.0)
-    control.end(SimpleNamespace(run="rB", state="done"))
+    control.end(SimpleNamespace(run="rB", state=RunState.DONE, safe=True))
     until(lambda: len(ended) == 2, what="the second ending")
     settle()
     assert ended == ["stopped", "done"]

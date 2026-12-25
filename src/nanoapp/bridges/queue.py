@@ -486,51 +486,19 @@ class Queue(Bridge):
         }
         return said(problem, parameter=label)
 
-    def _follows(self) -> Callable[[], bool]:
-        """Whether what is lined up now goes on after the run that goes, asked again once it is
-        added: only from another experiment's form (Start waits for the run's end), and not once
-        Stop or Clear was pressed or the run went wrong (adding a series takes seconds)."""
-        bridge, control = self._run, self._hub.control
-        if control is None or not bridge.view["busy"] or bridge.runShown:
-            return _no
-        was, stops = control.view(), bridge.stops
-        # Start is still in its checks: the view is the run before's, and says nothing of this one
-        # (a run that ends says "failed" too, but it is still busy)
-        before = self._hub.starting is not None and not was.busy
-
-        def still() -> bool:
-            now = control.view()
-            if bridge.stops != stops:
-                return False
-            if before and (now.run, now.state) == (was.run, was.state):
-                return True
-            return (
-                (before or was.run is None or now.run == was.run)
-                and now.state not in ("stopping", "stopped", "failed")
-                and now.safe is not False
-            )
-
-        return still
-
-    def _unless_stopped(
-        self, call: Callable[[int], Any], seen: int
-    ) -> Callable[[], Any]:
-        """A job that does `call(seen)`, but not once Stop was pressed while it waited its turn."""
-        bridge, stops = self._run, self._run.stops
-        return lambda: call(seen) if bridge.stops == stops else None
-
-    @staticmethod
-    def _then_run(
-        queue: Any, follow: Callable[[], bool], add: Callable[[], Any]
-    ) -> Any:
-        """What `add` gives, and the queue on when `follow` still says so and it is not yet. A hold
-        point at the top stays: only a pressed Run or Continue takes it away."""
-        added = add()
-        view = queue.view()
-        waits = view.entries and view.entries[0].kind == "hold"
-        if not view.on and view.held is None and not waits and follow():
-            queue.run()
-        return added
+    def _follows(self, queue: Any) -> int | None:
+        """What is lined up now goes on after the run that goes: the queue's `epoch` it is asked
+        for under (the core drops it at a Stop, a Clear or a bad ending meanwhile), or None. Only
+        from another experiment's form: Start waits for the run's end."""
+        control = self._hub.control
+        if control is None or not self._run.view["busy"] or self._run.runShown:
+            return None
+        epoch = queue.epoch  # read first: a bad ending after it is a newer one
+        now = control.view()
+        if self._hub.starting is not None and not now.busy:
+            return self._hub.starting_epoch  # the view is still the run before's
+        over = now.state in ("stopping", "stopped", "failed") or now.safe is False
+        return None if over else epoch
 
     @action("add")
     def add(self) -> None:
@@ -543,12 +511,8 @@ class Queue(Bridge):
         request = self._request("add") if queue is not None else None
         if request is None or (not asked and self._run.ask_add(request)):
             return
-        follow = self._follows()
-        self._submit(
-            "add",
-            None,
-            lambda: self._then_run(queue, follow, lambda: queue.add(request)),
-        )
+        follow = self._follows(queue)
+        self._submit("add", None, lambda: queue.add(request, follow=follow))
 
     @action("addSeries", str, str, bool, "QVariantMap")
     def addSeries(
@@ -566,20 +530,17 @@ class Queue(Bridge):
         request = self._request("addSeries") if queue is not None else None
         if request is None:
             return
-        follow = self._follows()
+        follow = self._follows(queue)
         self._submit(
             "addSeries",
             target,
-            lambda: self._then_run(
-                queue,
-                follow,
-                lambda: queue.add_series(
-                    request,
-                    target,
-                    text,
-                    wait_between=bool(waitBetween),
-                    settle=settle,
-                ),
+            lambda: queue.add_series(
+                request,
+                target,
+                text,
+                wait_between=bool(waitBetween),
+                settle=settle,
+                follow=follow,
             ),
         )
 
@@ -850,7 +811,6 @@ class Queue(Bridge):
         if queue is None:
             self._refuse("clear", "closed")
             return
-        self._run.note_stop()  # for what is still being added too
         queue.clear()
         self.done.emit("clear", "")
 
@@ -861,7 +821,8 @@ class Queue(Bridge):
         seen = self._hold  # as pressed, as `proceed`'s
         queue = self._ready("run")
         if queue is not None and not self._changing("run"):
-            self._submit("run", None, self._unless_stopped(queue.run, seen))
+            epoch = queue.epoch
+            self._submit("run", None, lambda: queue.run(seen, epoch))
 
     @action("setHoldAfter", bool)
     def setHoldAfter(self, on: bool) -> None:
@@ -878,7 +839,8 @@ class Queue(Bridge):
         seen = self._hold  # as pressed: the job may wait its turn
         queue = self._ready("proceed")
         if queue is not None and not self._changing("proceed"):
-            self._submit("proceed", None, self._unless_stopped(queue.proceed, seen))
+            epoch = queue.epoch
+            self._submit("proceed", None, lambda: queue.proceed(seen, epoch))
 
     def _direct(
         self, action: str, entry_id: int | str, call: Callable[[Any], None]

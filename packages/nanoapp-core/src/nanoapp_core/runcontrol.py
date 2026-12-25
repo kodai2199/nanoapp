@@ -572,6 +572,10 @@ class RunControl:
         if self._live.walks.heading(channel) == value:
             self._live.walks.stop(channel)
 
+    def walking(self, channel: str) -> bool:
+        """Whether a set point is still on its way on `channel`: no run can start meanwhile."""
+        return self._live.walks.walking(channel)
+
     def unconnected(self, channel: str) -> str | None:
         """The instrument of `channel` when it can no longer be read there, else None."""
         name = channel.partition(":")[0]

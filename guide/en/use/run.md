@@ -232,6 +232,9 @@ You do not have to wait for a run to end to prepare the next one. There are thre
   the whole page on a narrow window). It has the same set-up, a box to choose the experiment, and **Add to runs queue**{.ui}.
 - On the page of any other experiment, while a run is going, the main button reads **Add to runs queue**{.ui} instead of Start.
 
+A run added this way starts by itself once the run that goes ends **Done**. It waits for **Run the queue**{.ui} when that run is
+stopped or fails, or when other runs were already waiting.
+
 ### One entry for each value {#series}
 
 **Repeat as a series…**{.ui} measures the same thing at several values of one parameter. The button is off when the experiment has no numeric parameter.
@@ -288,7 +291,7 @@ series that are still waiting; a run that is going is not touched.
 With the **Temperature** parameter, the dialog also asks what each step waits for: the **Tolerance (K)**{.ui} (in K, 0.1 at
 first), the **Dwell (s)**{.ui} (in s, 60) and the **Time limit (s)**{.ui} (in s, 1800, that is 30 minutes). They belong to the series.
 Each step first sets the controller to the step's value, at the **Maximum rate**{.ui} of its channel and never above its
-**Maximum temperature**{.ui}, and reads the temperature about once a second. The step's runs start once the temperature has
+**Maximum temperature**{.ui}, and reads the temperature about once a second. The step's runs start once the set point has arrived and the temperature has
 stayed within the tolerance of the value for the dwell; if it leaves, the count starts again. While it waits, the queue says so
 ("Reaching 80 K: 79.6 K now"). No run and no folder is made for the wait. The controller stays on that value through the
 step's runs, through a held or stopped queue and after the series, until you set it or zero it on the instruments (see

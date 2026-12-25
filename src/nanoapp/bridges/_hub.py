@@ -164,6 +164,7 @@ class RunHub:
         self._building: set[str] = set()  # plugins Experiments is preparing
         self.checking: Any = None  # the request of a form check in flight (Run bridge)
         self.starting: Any = None  # the request of a start the control has not taken up
+        self.starting_epoch: int | None = None  # the queue's `epoch` under that start
         self.lining_up = False  # a job of the Queue bridge goes or waits its turn
         self._retry = False  # a plugin folders change waits for the hub to go idle
         self._retrying = False  # that retry is scheduled

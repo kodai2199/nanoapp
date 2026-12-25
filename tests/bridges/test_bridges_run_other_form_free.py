@@ -84,7 +84,6 @@ def test_add_to_queue_queues_the_shown_form_to_follow_the_run(
     (request,) = queue_set.fake.called("add")[0]
     assert (request.experiment, request.name) == (OTHER, "next")
     assert request.values["vds"] == "0.7"
-    assert queue_set.fake.called("run") == [()]
     until(lambda: ("add", 1) in seen, what="the queue telling it added")
     assert queue.waiting == 1 and run.runRef == REF and run.view["busy"]
 
@@ -104,20 +103,13 @@ def held(owner: Any, name: str) -> threading.Event:
 @pytest.mark.parametrize("way", ["add", "addSeries"])
 @pytest.mark.parametrize(
     ("meanwhile", "goes_on"),
-    [
-        ("nothing", True),
-        ("done", True),
-        ("stop", False),
-        ("stop, saved as done", False),
-        ("failed", False),
-        ("not safe", False),
-        ("another run", False),
-    ],
+    [("nothing", True), ("stop", False), ("clear", False), ("start", False)],
 )
-def test_what_is_still_being_added_starts_only_if_the_run_went_well(
+def test_what_is_still_being_added_goes_on_after_the_run_it_was_added_under(
     queue_set: QueueSet, way: str, meanwhile: str, goes_on: bool
 ) -> None:
-    """Adding a series takes seconds: a Stop pressed meanwhile is for what it adds too."""
+    """Adding a series takes seconds: a Stop pressed meanwhile is for what it adds too. (The
+    core's part, with every way the run can end: `test_runqueue_follow.py`.)"""
     control = running(queue_set)
     queue, run, fake = queue_set.queue, queue_set.rs.run, queue_set.fake
     gate = held(fake, "add" if way == "add" else "add_series")
@@ -126,20 +118,20 @@ def test_what_is_still_being_added_starts_only_if_the_run_went_well(
     else:
         queue.addSeries("vds", "0.1, 0.2", False, {})
     assert queue.busy
-    if meanwhile.startswith("stop"):
+    if meanwhile == "stop":
         run.stop()
-    ended = {
-        "done": {"state": "done", "busy": False, "safe": True},
-        "stop, saved as done": {"state": "done", "busy": False, "safe": True},
-        "failed": {"state": "failed", "busy": False, "safe": True},
-        "not safe": {"state": "done", "busy": False, "safe": False},
-        "another run": {"run": "r2"},
-    }.get(meanwhile)
-    if ended:
-        control.show(**{"run": "r1", **ended})
+    elif meanwhile == "clear":
+        queue.clear()
+    elif meanwhile == "start":  # the run is over, and another is started by hand
+        control.show(run="r1", state="done", busy=False, safe=True)
+        control.blockers = ()
+        show(queue_set.rs, REF)
+        until(lambda: run.canStart, what="Start")
+        run.start()
+        until(lambda: not run._start.going, what="the start over")
     gate.set()
     until(lambda: not queue.busy and queue.waiting > 0, what="the runs lined up")
-    assert fake.called("run") == ([()] if goes_on else [])
+    assert fake.current.on == goes_on
 
 
 @pytest.mark.parametrize("button", ["proceed", "run"])
@@ -195,7 +187,7 @@ def test_what_is_added_while_a_run_starts_follows_it_unless_the_start_fails(
     until(lambda: not run._start.going, what="the start over")
     gate.set()
     until(lambda: not queue.busy, what="the run lined up")
-    assert fake.called("run") == ([] if fails else [()])
+    assert fake.current.on == (not fails)
 
 
 def test_the_run_before_says_nothing_of_the_one_that_starts(
@@ -206,7 +198,7 @@ def test_the_run_before_says_nothing_of_the_one_that_starts(
     queue = queue_set.queue
     queue.add()
     until(lambda: not queue.busy, what="the run lined up")
-    assert queue_set.fake.called("run") == [()]
+    assert queue_set.fake.current.on
     checks.set()
     until(lambda: not queue_set.rs.run._start.going, what="the start over")
 
@@ -222,20 +214,7 @@ def test_adding_to_follow_a_run_does_not_take_a_hold_point_away(
     assert [e.kind for e in fake.view().entries] == ["hold", "run"]
     queue.add()
     until(lambda: not queue.busy and queue.waiting == 2, what="the run lined up")
-    assert fake.called("run") == []
-
-
-def test_what_is_still_being_added_at_a_clear_does_not_start(
-    queue_set: QueueSet,
-) -> None:
-    running(queue_set)
-    queue, fake = queue_set.queue, queue_set.fake
-    gate = held(fake, "add")
-    queue.add()
-    queue.clear()
-    gate.set()
-    until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert fake.called("run") == []
+    assert not fake.current.on
 
 
 @pytest.mark.parametrize("state", ["stopped", "failed"])
@@ -253,20 +232,35 @@ def test_what_is_added_while_a_run_is_made_safe_does_not_start(
     control.current = replace(control.current, busy=False)
     gate.set()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert fake.called("run") == []
+    assert not fake.current.on
 
 
 def test_a_run_that_fails_before_its_start_is_told_is_not_followed(
     queue_set: QueueSet,
 ) -> None:
+    """Its bad ending was heard by the core only: the page still says that it starts."""
     control, checks = starting(queue_set, run="r0", state="done")
     queue, run, fake = queue_set.queue, queue_set.rs.run, queue_set.fake
-    control.current = replace(control.current, run="r1", state="failed", busy=True)
-    gate = held(fake, "add")
+    control.current = replace(control.current, run="r1", state="failed", busy=False)
+    fake.renew()  # as the core does at a bad ending
     queue.add()
-    control.current = replace(control.current, busy=False)
-    gate.set()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert fake.called("run") == []
+    assert not fake.current.on
     checks.set()
     until(lambda: not run._start.going, what="the start over")
+
+
+def test_leaving_is_a_stop_for_what_is_still_being_added(
+    queue_set: QueueSet, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    control = running(queue_set)
+    queue, run, fake = queue_set.queue, queue_set.rs.run, queue_set.fake
+    monkeypatch.setattr(queue_set.rs.base.instruments, "request", lambda *a: True)
+    gate = held(fake, "add")
+    queue.add()
+    control.current = replace(control.current, state="done", busy=False, safe=True)
+    assert run.gate(lambda: None)
+    run.leaveConfirm()
+    gate.set()
+    until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
+    assert not fake.current.on

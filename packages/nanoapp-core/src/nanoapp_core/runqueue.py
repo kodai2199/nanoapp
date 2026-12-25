@@ -46,6 +46,7 @@ from nanoapp_core.queuestate import (
     QProceed,
     QRemove,
     QRemoveSeries,
+    QRenew,
     QRun,
     QSettle,
     QStop,
@@ -176,6 +177,8 @@ class RunQueue:
         self._on_change = on_change
         self._series_ids: set[str] = set()  # the ids this queue gave, one per series
         self._settling: Problem | None = None  # a step waits for the temperature
+        # the step whose temperature was set and is not reached
+        self._heating: Item | None = None
         self._wake = threading.Event()  # a Stop, a clear or a close ends that wait now
         self._actor = Actor(
             QueueState(),
@@ -207,21 +210,40 @@ class RunQueue:
 
     # adding
 
-    def add(self, request: Request, *, back: bool = False) -> QueueEntry:
+    def renew(self) -> int:
+        """What was asked for until now (an add's `follow`, a Run's or a Continue's `epoch`) no
+        longer switches the queue on: a run is stopped, or started by hand. The new `epoch`."""
+        return self._ask(QRenew(), closed=0)
+
+    @property
+    def epoch(self) -> int:
+        """The number that a Stop, a Clear, a bad ending and `renew` move on."""
+        return self._actor.snapshot().epoch
+
+    def add(
+        self, request: Request, *, back: bool = False, follow: int | None = None
+    ) -> QueueEntry:
         """Line a request up at the end. RunRefused (with `problems`, or a blocker of
         `_accept`'s) when it could not run on whatever instruments; what the instruments lack
         does not refuse. `back`: an entry taken back returns, and is held at its turn
-        instead."""
+        instead. With `follow` (the `epoch` it was asked for under) the queue goes on with it
+        after the run that goes, unless the `epoch` moved on or other entries wait."""
         request = self._stamped(request)
         self._accept(request, back)
         request = replace(request, confirmation=self._confirm(request))
         last = self._control.view().request
-        item = self._ask(QAdd(request.experiment, request))
+        item = self._ask(QAdd(request.experiment, request, follow))
         if item is None:
             raise _closed()
         entries = self._entries([item], last)
-        self._changed()
+        self._followed(follow)
         return entries[0]
+
+    def _followed(self, follow: int | None) -> None:
+        """Entries were added: told, then the first is started if that switched the queue on."""
+        self._changed()
+        if follow is not None:
+            self._feed(self._ask(QSettle()))
 
     def series_values(
         self,
@@ -286,13 +308,17 @@ class RunQueue:
         *,
         wait_between: bool = False,
         settle: Mapping[str, object] | None = None,
+        follow: int | None = None,
     ) -> tuple[QueueEntry, ...]:
         """One entry per value, in order, each a copy of `request` with it, checked and
         confirmed on its own: all or none; the case of `repeat_series` with one run. With
-        `wait_between`, a hold point sits between each two runs. Returns the run entries only.
+        `wait_between`, a hold point sits between each two runs. `follow` as for `add`.
+        Returns the run entries only.
         RunRefused (`problems` names the parameter) for what `series_values` reports, or for
         the other values of the request."""
-        return self._series([request], (), parameter, text, wait_between, settle)
+        return self._series(
+            [request], (), parameter, text, wait_between, settle, follow
+        )
 
     def repeat_series(
         self,
@@ -377,6 +403,7 @@ class RunQueue:
         count = self._ask(QRemoveSeries(series), key=series)
         if count is None:
             raise KeyError(series)
+        self._drop_heating()
         self._changed()
         return count
 
@@ -397,6 +424,7 @@ class RunQueue:
         text: str,
         wait_between: bool,
         settle: Mapping[str, object] | None,
+        follow: int | None = None,
     ) -> tuple[QueueEntry, ...]:
         """Add `requests` once per value of `parameter` (a block each), where the waiting
         runs `replaced` were. Over the temperature, the first run of each step carries what
@@ -464,13 +492,15 @@ class RunQueue:
                 len(requests),
                 replaced,
                 series,
+                follow,
             ),
             key=replaced[0] if replaced else None,
         )
         if items is None:
             raise _closed()
         entries = self._entries([x for x in items if x.kind == "run"], last)
-        self._changed()
+        self._drop_heating()
+        self._followed(follow)
         return entries
 
     def _new_series_id(self) -> str:
@@ -605,6 +635,7 @@ class RunQueue:
         """Drop an entry. KeyError when it is not waiting (the caller's list is stale)."""
         if self._ask(QRemove(entry_id), key=entry_id) is None:
             raise KeyError(entry_id)
+        self._drop_heating()
         self._changed()
 
     def take(self, entry_id: int) -> Request:
@@ -613,6 +644,7 @@ class RunQueue:
         item = self._ask(QTake(entry_id), key=entry_id)
         if item is None:
             raise KeyError(entry_id)
+        self._drop_heating()
         self._changed()
         return replace(item.request, confirmation=())
 
@@ -621,24 +653,23 @@ class RunQueue:
         never touched; the queue switches itself off when it ends. An entry being checked or
         started at the moment is dropped too: it does not start (one that already did is
         stopped). A temperature step held as not settled may still be on its way: it ends too."""
-        first = next((i for i in self._actor.snapshot().items if i.kind == "run"), None)
         self._ask(QClear())
-        if first is not None and "settle" in (first.request.series or {}):
-            self._leave_temperature(first.request.series)
+        self._drop_heating()
         self._wake.set()
         self._changed()
 
     # going
 
-    def run(self, seen: int = 0) -> None:
+    def run(self, seen: int = 0, epoch: int | None = None) -> None:
         """Switch on: start the first entry now when nothing is going, else when the
         going run ends "done". After a hold, the same as `proceed`. When the queue is off, a
         hold point at the top goes first (pressing Run is Continue, on the hold `seen`); while it is on,
-        a hold at the top is "Hold after this run" and stays."""
+        a hold at the top is "Hold after this run" and stays. With `epoch`, nothing once that
+        moved on."""
         before = self._actor.snapshot()
         if before.held is not None:
-            return self.proceed(seen)
-        self._ask(QRun(settle=False))
+            return self.proceed(seen, epoch)
+        self._ask(QRun(settle=False, epoch=epoch))
         self._moved(before)
         self._feed(self._ask(QSettle()))
 
@@ -661,10 +692,11 @@ class RunQueue:
         self._ask(QHoldAfter(on))
         self._moved(before)
 
-    def proceed(self, seen: int) -> None:
+    def proceed(self, seen: int, epoch: int | None = None) -> None:
         """ "Continue" on the hold `seen` (`QueueView.hold`): clear it, remove the hold point
         at the top, and start the next entry if nothing is going. The instruments are looked at
-        again: not safe holds it again. Another hold than `seen` stays as it is."""
+        again: not safe holds it again. Another hold than `seen` stays as it is; `epoch` as
+        for `run`."""
         before = self._actor.snapshot()
         if before.held is None or seen != before.hold:
             return
@@ -674,7 +706,7 @@ class RunQueue:
             for item in before.items:
                 if item.id == key:
                     accepted = key, replace(item.request, confirmation=lines)
-        self._ask(QProceed(seen=seen, settle=False, accepted=accepted))
+        self._ask(QProceed(seen=seen, settle=False, accepted=accepted, epoch=epoch))
         self._moved(before)
         self._feed(self._ask(QSettle()))
 
@@ -777,7 +809,7 @@ class RunQueue:
 
     def _wait(self, item: Item) -> None:
         """A step's wait, on a thread of its own: read the temperature until it has stayed
-        within `tolerance` of the step's value for `dwell` seconds, then start the entry. The
+        within `tolerance` of the step's value for `dwell` seconds, the set point arrived, then start the entry. The
         queue holds when `timeout` passes first; a Stop, a clear or a close ends the wait
         (the start then answers for it)."""
         try:
@@ -791,7 +823,19 @@ class RunQueue:
             sentence = f"{type(error).__name__}: {error}"
             outcome = _refusal((), {"": Problem("error", {"detail": sentence})})
         self._settling = None
-        self._feed(self._answer(item, outcome))
+        gave = self._answer(item, outcome)
+        self._drop_heating()  # cleared as the time ran out
+        self._feed(gave)
+
+    def _drop_heating(self) -> None:
+        """The step the queue set a temperature for left the list before it was reached (its
+        wait had timed out): the temperature is given up with it."""
+        item, queue = self._heating, self._actor.snapshot()
+        if item is None or queue.feeding is not None:  # its wait answers for it
+            return
+        if all(i.id != item.id for i in queue.items):
+            self._heating = None
+            self._leave_temperature(item.request.series)
 
     def _leave_temperature(self, series: Mapping[str, Any]) -> None:
         """The step is given up: the set point goes no further (at its rate it may take many
@@ -811,7 +855,11 @@ class RunQueue:
         while True:
             reading = self._control.temperature(settle["channel"])
             now = time.monotonic()
-            if reading is None or abs(reading - target) > settle["tolerance"]:
+            if (
+                self._control.walking(settle["channel"])  # no run can start yet
+                or reading is None
+                or abs(reading - target) > settle["tolerance"]
+            ):
                 within = None
             elif within is None:
                 within = now
@@ -878,6 +926,7 @@ class RunQueue:
                 self._control.set_temperature(
                     request.series["settle"]["channel"], request.series["value"]["set"]
                 )
+                self._heating = item
                 threading.Thread(target=self._wait, args=(item,), daemon=True).start()
                 return _SETTLING
             self._changed()  # "Run n of m" is told before the run is: the window never shows a run first

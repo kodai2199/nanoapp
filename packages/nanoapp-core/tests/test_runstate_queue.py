@@ -110,7 +110,8 @@ def test_a_stop_in_the_gap_holds_the_queue_unless_nothing_waits():
     kept, answer, _ = step(last, qs.QStop())  # nothing waits: nothing to hold (PR #90)
     assert answer is True and kept.held is None and kept.on
     off, answer, _ = step(filled(2), qs.QStop())
-    assert answer is False and off == filled(2)
+    assert answer is False
+    assert off == dataclasses.replace(filled(2), epoch=1)  # an add on its way waits
 
 
 def test_a_stop_while_an_entry_is_in_hand_is_kept_for_its_answer():

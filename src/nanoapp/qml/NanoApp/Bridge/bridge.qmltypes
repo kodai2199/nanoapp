@@ -556,9 +556,7 @@ Module {
         Method {
             name: "editDetails"
             Parameter { name: "folder"; type: "QString" }
-            Parameter { name: "name"; type: "QString" }
-            Parameter { name: "sample"; type: "QString" }
-            Parameter { name: "notes"; type: "QString" }
+            Parameter { name: "changes"; type: "QVariantMap" }
         }
         Method {
             name: "move"

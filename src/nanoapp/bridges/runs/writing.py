@@ -13,6 +13,7 @@ from nanoapp_core.datafolder import (
 from nanoapp_core.record import (
     RecordFormatError,
 )
+from nanoapp_core.errors import ProblemError
 from nanoapp_core.problems import Problem
 from nanoapp_core.table import open_run
 
@@ -59,4 +60,6 @@ def _read_problem(error: BaseException) -> Problem:
         return Problem("record-format", {"found": error.found})
     if isinstance(error, FileNotFoundError):
         return Problem("not-found", {"what": "thing"})
+    if isinstance(error, ProblemError):
+        return error.problem
     return Problem("unreadable", {"reason": one_line(error)})

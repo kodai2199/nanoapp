@@ -36,7 +36,8 @@ A run that ended **NOT safe**{.ui} also has a banner naming the channels that ma
 can be opened, but **Analyse…**{.ui}, **Compare**{.ui}, **Edit details…**{.ui}, **Move to project…**{.ui} and
 **Move to the trash**{.ui} are off, and saving notes or exporting is refused until it ends.
 
-A run written by an older development version of NanoApp, or one whose record is damaged, does not open; see
+A run written by an older development version of NanoApp, or one whose record is damaged, is not in the list, though the project's
+number of runs counts it. A run whose data file is missing is listed but does not open; see
 [A run that cannot be read](problems.md#saving).
 
 ### Analyses and their inputs {#analysis-rows}

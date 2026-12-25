@@ -196,13 +196,14 @@ def trail(record: Mapping) -> list[dict]:
 def edit_run(
     run_folder: Path,
     *,
-    name: str,
-    sample: str,
-    notes: str,
+    name: str | None = None,
+    sample: str | None = None,
+    notes: str | None = None,
     active: Collection[Path] = (),
     now: Callable[[], datetime] = _now,
 ) -> Path:
-    """Change an ended run's name, sample and notes; return its folder (new when renamed).
+    """Change an ended run's name, sample and notes, those given (None: as the record has it);
+    return its folder (new when renamed).
 
     Name and sample are one line of at most ``NAME_LIMIT`` characters (``invalid-name``
     otherwise); leading and trailing spaces are dropped; any other character is allowed
@@ -219,9 +220,13 @@ def edit_run(
     if is_going(folder, {resolved(Path(one)) for one in active}):
         raise Refused("in-run", f"{folder} is a run going now.", folder)
     record = _read_record(folder)
-    name = _line(name, "name")
-    sample = _line(sample, "sample")
-    notes = str(notes)
+    new = {}
+    if name is not None:
+        new["name"] = _line(name, "name")
+    if sample is not None:
+        new["sample"] = _line(sample, "sample")
+    if notes is not None:
+        new["notes"] = str(notes)
     if record.get("state") == "running":  # not active, so left unfinished
         from nanoapp_core.table import open_run
 
@@ -233,7 +238,6 @@ def edit_run(
                 f"{folder}: the run cannot be completed ({error}).",
                 folder,
             ) from None
-    new = {"name": name, "sample": sample, "notes": notes}
     old = {key: str(record.get(key) or "") for key in new}
     before: dict = {}
     after: dict = {}
@@ -245,7 +249,7 @@ def edit_run(
     target = folder
     if "name" in after:
         try:
-            wanted = _folder_name_of(record, name)
+            wanted = _folder_name_of(record, new["name"])
         except (KeyError, TypeError, ValueError, OverflowError) as error:
             raise Refused(
                 "unreadable", f"{folder}: no usable start time ({error}).", folder

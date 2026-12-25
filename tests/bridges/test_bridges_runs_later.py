@@ -6,6 +6,8 @@ from __future__ import annotations
 import threading
 
 import pytest
+from nanoapp_core.table import open_run
+from nanoapp_core.tidy import edit_run
 from tests.bridges_support import settle, until
 from tests.runs_support import signals
 
@@ -73,13 +75,56 @@ def test_a_failing_notes_job_is_refused_later(rig) -> None:
     assert refused[0][:2] == ("setNotes", "unreadable")
 
 
-def test_a_project_left_meanwhile_drops_the_answer_of_a_held_job(rig, held) -> None:
+@pytest.mark.parametrize("fails", [False, True])
+def test_the_end_of_a_write_is_told_after_the_project_was_left(
+    rig, held, fails: bool
+) -> None:
+    """Notes that could not be saved must not be lost in silence."""
     project, folder = opened(rig)
     refused, done = signals(project.runs)
     one = held("_write_notes")
     project.runs.setNotes("late")
     assert one.started.wait(10)
     project.bridges.shell.leaveProject()
+    if fails:
+        (folder / "run.json").unlink()
     one.let_go()
-    settle(8)
-    assert done == [] and refused == []
+    until(lambda: refused or done, what="the answer")
+    assert [r[:2] for r in refused] == ([("setNotes", "unreadable")] if fails else [])
+    assert done == ([] if fails else [("setNotes", str(folder))])
+    assert project.runs.opened == {}
+
+
+def test_the_opened_run_is_read_again_when_its_record_changed(rig) -> None:
+    """Notes written on the experiment's page or in another window: shown, and nothing is said."""
+    project = rig()
+    folder = project.real("r", notes="old")
+    project.reload()
+    assert project.open(folder) == []
+    seen: list[dict] = []
+    project.runs.openedChanged.connect(lambda: seen.append(project.runs.opened))
+    refused, done = signals(project.runs)
+    plots = project.runs.plots
+    project.reload()
+    until(lambda: not project.runs.launching(), what="the same record read")
+    assert seen == []  # the same record: nothing to show
+    edit_run(folder, sample="chip 9", notes="theirs")
+    project.reload()
+    until(lambda: project.runs.opened["notes"] == "theirs", what="the new notes")
+    assert project.runs.opened["sample"] == "chip 9"
+    assert len(seen) == 1 and project.runs.plots == plots
+    assert refused == [] and done == []
+
+
+def test_a_run_opened_while_going_is_whole_once_it_has_ended(rig) -> None:
+    project = rig()
+    folder = project.real("r", state="running", ended=None)
+    project.active.add(folder)
+    project.reload()
+    assert project.open(folder) == []
+    assert project.runs.opened["outcome"] == "running"
+    open_run(folder)  # ended meanwhile
+    project.active.clear()
+    project.reload()
+    until(lambda: project.runs.opened["outcome"] == "interrupted", what="the end")
+    assert project.runs.opened["points"] == 5

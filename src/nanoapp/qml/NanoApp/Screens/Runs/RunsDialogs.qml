@@ -79,12 +79,13 @@ Item {
         moveSheet.ask(folders, own)
     }
 
-    // The sheet of a run's details: from a list row (`row`, its run is not opened) or from the opened run's page.
-    function askEdit(row) {
+    // The sheet of a run's details: from a list row (`row`, its run is not opened) or from the opened run's page
+    // (`notes`: its box, which may say more than what is saved yet).
+    function askEdit(row, notes) {
         if (row)
             editSheet.editRow(row)
         else
-            editSheet.edit(Runs.opened.folder, Runs.opened.name ?? "", Runs.opened.sample ?? "", Runs.opened.notes ?? "")
+            editSheet.edit(Runs.opened.folder, Runs.opened.name ?? "", Runs.opened.sample ?? "", notes)
     }
 
     // Whether any of the rows named is still being measured.

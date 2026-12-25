@@ -14,12 +14,16 @@ never a bridge, so a thread never drops the last reference to a QObject.
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import weakref
 from collections.abc import Callable, Collection, Mapping
+from errno import ENOENT
 from pathlib import Path
 from typing import Any
 
+from nanoapp_core.errors import Refused
+from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.runqueue import RunQueue
@@ -456,6 +460,9 @@ class RunHub:
         who = {"folder": user.folder.name, "name": user.settings.name}
 
         def save(request: Any) -> SaveTo:
+            if not project_folder.is_dir():  # renamed outside the app: not made again
+                gone = {"project": str(project_folder), "why": os.strerror(ENOENT)}
+                raise Refused(Problem("save-folder", gone))
             return SaveTo(
                 project_folder,
                 who,

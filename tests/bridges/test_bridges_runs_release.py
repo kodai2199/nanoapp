@@ -34,7 +34,7 @@ SLOTS = [
     ("openLinked", ("x",)),
     ("useParameters", ("x",)),
     ("useBlocked", ("x",)),
-    ("editDetails", ("x", "n", "s", "t")),
+    ("editDetails", ("x", {"name": "n"})),
     ("move", (["x"], "p")),
     ("moveToNew", (["x"], "p")),
     ("project_renamed", ("g", "h")),

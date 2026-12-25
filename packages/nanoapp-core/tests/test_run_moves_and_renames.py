@@ -476,3 +476,13 @@ def test_move_runs_refuses_when_the_target_cannot_be_checked(user, monkeypatch):
     with pytest.raises(Refused) as caught:
         move_runs([run], target)
     assert caught.value.code == "os"
+
+
+def test_an_edit_changes_what_it_is_given_and_leaves_the_rest_as_it_is(user):
+    """A window that shows old notes, or cuts a long name, must not write them back."""
+    long = "a long name " * 10
+    run = _run(user.folder / "P", "r", name=long, name_parts=_PARTS, notes="theirs")
+    assert edit_run(run, sample="chip 9") == run
+    record = read_json(run / RUN_FILE)
+    assert (record["name"], record["notes"]) == (long, "theirs")
+    assert record["sample"] == "chip 9" and record["name_parts"] == _PARTS

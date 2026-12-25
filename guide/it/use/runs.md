@@ -40,8 +40,9 @@ attivi. Una misura ancora in corso si può aprire, ma **Analizza…**{.ui}, **Co
 **Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} restano disattivati, e finché non termina vengono rifiutati sia il
 salvataggio delle note sia l’esportazione.
 
-Non si aprono invece le misure scritte da una vecchia versione di sviluppo di NanoApp, né quelle la cui registrazione è
-danneggiata: se ne parla in [Problemi con l’elenco delle misure](problems.md#saving).
+Le misure scritte da una vecchia versione di sviluppo di NanoApp, e quelle la cui registrazione è danneggiata, non compaiono
+nell’elenco, anche se il numero di misure del progetto le conta. Una misura a cui manca il file dei dati è nell’elenco ma non si apre:
+se ne parla in [Problemi con l’elenco delle misure](problems.md#saving).
 
 ### Analisi e misure in ingresso {#analysis-rows}
 

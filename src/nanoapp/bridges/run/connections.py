@@ -202,13 +202,9 @@ class ExperimentConnections(Bridge):
         user, project = self._shell.current_user(), self._shell.project
         if user is None or not project:
             return False
-        data = self._context.data_folder
         try:
-            return wiring.take_older_roles_note(
-                data.project_folder(user, project),
-                data.connections_path(user, project),
-                OLD_ROLES_FILE,
-            )
+            saved = self._context.data_folder.connections_path(user, project)
+            return wiring.take_older_roles_note(saved.parent, saved, OLD_ROLES_FILE)
         except (ValueError, OSError) as error:
             log.warning("Older roles note not read: %s", error)
             return False

@@ -19,6 +19,8 @@ AppCard {
     property string name
     property string sample
     property string notes
+    // Which run the card shows: another run's notes never stay in the box.
+    property string runKey
     property string folderName
     // Under the folder name: what that name is (the page where the run starts says it).
     property string folderNote
@@ -26,6 +28,8 @@ AppCard {
     property bool notesEditable: true
     property bool locked: false
     property bool saved: false
+    // The notes the box was last filled from: the box holds what was typed since when it says otherwise.
+    property string filledNotes
     readonly property alias notesField: notesArea
     readonly property alias runName: nameLabel
     readonly property alias runSample: sampleLabel
@@ -60,8 +64,18 @@ AppCard {
         if (notesEditable && notesArea.text !== notes)
             notesCommitted(notesArea.text)
     }
-
-
+    // Typing ends a binding of the text for good, so the box is filled by hand.
+    function fillNotes() {
+        filledNotes = notes
+        notesArea.text = notes
+    }
+    onRunKeyChanged: fillNotes()
+    onNotesChanged: {
+        if (notesArea.text === filledNotes)
+            fillNotes()
+        else
+            filledNotes = notes
+    }
 
     // The note ("· optional") sits right after the title; it goes under the title when the two do not fit on one line.
     GridLayout {
@@ -181,7 +195,6 @@ AppCard {
         labelRole: "muted" // lint-ok: a role name, not shown
         readOnly: !root.notesEditable
     lively: root.locked && root.notesEditable
-        text: root.notes
         field.objectName: "runNotesInput"
         field.onActiveFocusChanged: if (!field.activeFocus) root.commit()
         field.Keys.onPressed: event => { event.accepted = root.keys.handle(event) }

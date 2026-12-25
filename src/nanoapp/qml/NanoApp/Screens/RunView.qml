@@ -94,6 +94,10 @@ FocusScope {
     function commit() {
         detailsCard.commit()
     }
+    function openLinked(folder) {
+        root.commit()
+        Runs.openLinked(folder)
+    }
 
     // The body shows the focused control: the page scrolls to it.
     function reveal(item) {
@@ -291,6 +295,7 @@ FocusScope {
                         id: detailsCard
                         name: root.run.name ?? ""
                         sample: root.run.sample ?? ""
+                        runKey: root.run.folder ?? ""
                         notes: root.run.notes ?? ""
                         folderName: root.run.folderName ?? ""
                         saved: root.saved
@@ -301,12 +306,12 @@ FocusScope {
                         kind: root.run.kind ?? ""
                         roles: root.roles
                         inputs: root.run.inputs ?? []
-                        onInputOpened: folder => Runs.openLinked(folder)
+                        onInputOpened: folder => root.openLinked(folder)
                     }
                     RunAnalysesCard {
             id: analysesCard
                         analyses: root.run.analyses ?? []
-                        onOpenRequested: folder => Runs.openLinked(folder)
+                        onOpenRequested: folder => root.openLinked(folder)
                     }
                 }
                 ColumnLayout {

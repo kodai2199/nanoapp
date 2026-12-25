@@ -35,6 +35,7 @@ from nanoapp_core.record import is_going
 from nanoapp.bridges.runs.opened import OpenedRun
 from nanoapp.bridges.runs.reading import (
     _picks_of,
+    _read_changed,
     _read_opened,
     _read_to_use,
     _values_of,
@@ -224,7 +225,6 @@ class Runs(Bridge):
             "latest",
             "open",
             "useParameters",
-            *self._writes.keys("setNotes:", "trash:"),
         )
         if self._scope == "project":
             self._selection.reset()
@@ -292,6 +292,29 @@ class Runs(Bridge):
             return
         self._load()
         self._load_latest()
+        self._refresh_opened()
+
+    def _refresh_opened(self) -> None:
+        """The opened run again: notes written elsewhere, a run that has ended since. Nothing is
+        said, and nothing moves when it is the same."""
+        folder = self._opened.folder
+        if folder is None or self._opened.opening is not None:
+            return
+        seen, read = self._opened.record, self._reader(folder)
+        self._writes.launch(
+            "refresh",
+            lambda: _read_changed(folder, seen, read),
+            self._refreshed,
+            lambda error: log.info("The opened run was not read again: %s", error),
+        )
+
+    def _refreshed(self, found: Any) -> None:
+        if self._opened.folder != Path(found["folder"]):
+            return
+        if "opened" not in found:
+            self._opened.with_details(found["record"])
+        elif self._opened.opening is None:
+            self._opened.read(found)
 
     def _latest_read(self, outcome: tuple[int, list[RunSummary]]) -> None:
         count, summaries = outcome
@@ -412,16 +435,22 @@ class Runs(Bridge):
             return
         self._start_open(path)
 
-    def _start_open(self, path: Path) -> None:
+    def _reader(self, path: Path) -> Callable[[], dict[str, Any]]:
+        """What reads the run in `path`, in a job."""
         active = is_going(path, self._active())
         user = self._shell.current_user()
         within = user.folder if user is not None else None
         trash = core_analyses.system_trash()
-        self._opened.start_opening(path)
         plugins = plugin_folders_of(self._context)  # read here: a job holds no QObject
+        context = self._context
+        return lambda: _read_opened(path, active, within, trash, plugins, context)
+
+    def _start_open(self, path: Path) -> None:
+        read = self._reader(path)
+        self._opened.start_opening(path)
         self._writes.launch(
             "open",
-            lambda: _read_opened(path, active, within, trash, plugins, self._context),
+            read,
             self._open_read,
             self._open_failed,
         )
@@ -437,7 +466,7 @@ class Runs(Bridge):
         self._tell("open", _read_problem(error))
 
     def _clear_opened(self) -> None:
-        self.drop_launches("open")
+        self.drop_launches("open", "refresh")
         self._opened.clear()
 
     @Slot()
@@ -685,7 +714,7 @@ class Runs(Bridge):
             if old != new:
                 self.moved.emit(str(old), str(new))
         pending = self._opened.opening
-        self.drop_launches("open")
+        self.drop_launches("open", "refresh")
         self._list.follow(moves, **fields)
         self._selection.follow({str(old): str(new) for old, new in moves.items()})
         self._opened.follow(moves, fields)
@@ -693,12 +722,12 @@ class Runs(Bridge):
         if pending is not None:
             self._start_open(moves.get(pending, pending))
 
-    @action("edit", str, str, str, str)
-    def editDetails(self, folder: str, name: str, sample: str, notes: str) -> None:
-        """Change a run's name, sample and notes (the core's `edit_run`); a new name renames
-        its folder. ``done("edit", new folder)``; a run going: `in-run`, one being
+    @action("edit", str, "QVariantMap")
+    def editDetails(self, folder: str, changes: dict) -> None:
+        """Change what `changes` has of a run's `name`, `sample` and `notes` (the core's
+        `edit_run`), nothing else; a new name renames its folder. ``done("edit", new folder)``; a run going: `in-run`, one being
         written (an export, notes): `busy`."""
-        self._tidy.edit(folder, name, sample, notes)
+        self._tidy.edit(folder, changes)
 
     @action("move", "QVariantList", str)
     def move(self, folders: list, project: str) -> None:

@@ -86,7 +86,9 @@ def test_the_result_says_while_the_exports_are_being_written(
     assert run_set.run.view["exported"] == []
     refused, _ = signals(run_set.runs)
     for change in (
-        lambda: run_set.runs.editDetails(str(folder), "named", "", ""),
+        lambda: run_set.runs.editDetails(
+            str(folder), {"name": "named", "sample": "", "notes": ""}
+        ),
         lambda: run_set.runs.trash(str(folder)),
     ):  # its folder would come back under the old name with the exports in it
         change()
@@ -107,7 +109,7 @@ def test_the_result_says_while_the_exports_are_being_written(
     until(lambda: run_set.run.view["exported"], what="the exports")
     assert run_set.run.view["exporting"] is False
     assert run_set.run.view["exported"][0]["name"] == "points.csv"
-    run_set.runs.editDetails(str(folder), "named", "", "")
+    run_set.runs.editDetails(str(folder), {"name": "named", "sample": "", "notes": ""})
     assert refused == [] and not folder.exists()
 
 

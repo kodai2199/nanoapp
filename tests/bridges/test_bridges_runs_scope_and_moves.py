@@ -232,7 +232,9 @@ def test_editing_the_details_renames_the_folder_and_the_row_the_selection_and_th
     project.runs.noted.connect(lambda *told: noted.append(told))
     moved: list[tuple[str, str]] = []
     project.runs.moved.connect(lambda *told: moved.append(told))
-    project.runs.editDetails(str(old), " New name ", "chip 9", "fresh\nnotes")
+    project.runs.editDetails(
+        str(old), {"name": " New name ", "sample": "chip 9", "notes": "fresh\nnotes"}
+    )
     assert noted == [(str(old), "fresh\nnotes")]
     assert refused == [] and len(done) == 1 and done[0][0] == "edit"
     new = Path(done[0][1])
@@ -262,7 +264,7 @@ def test_a_run_removed_outside_leaves_the_list_when_an_edit_finds_it_gone(rig) -
     assert project.runs.total == 2
     shutil.rmtree(gone)
     refused, _ = signals(project.runs)
-    project.runs.editDetails(str(gone), "new", "", "")
+    project.runs.editDetails(str(gone), {"name": "new", "sample": "", "notes": ""})
     assert [item[:2] for item in refused] == [("edit", "not-found")]
     until(lambda: project.runs.total == 1, what="the list read again")
     assert names_of(project) == [stays.name]
@@ -274,9 +276,11 @@ def test_editing_a_run_that_is_going_or_unknown_is_refused(rig, tmp_path) -> Non
     project.active.add(going)
     project.reload()
     refused, done = signals(project.runs)
-    project.runs.editDetails(str(going), "new", "", "")
-    project.runs.editDetails(str(quick_run(tmp_path / "x")), "new", "", "")
-    project.runs.editDetails("", "new", "", "")
+    project.runs.editDetails(str(going), {"name": "new", "sample": "", "notes": ""})
+    project.runs.editDetails(
+        str(quick_run(tmp_path / "x")), {"name": "new", "sample": "", "notes": ""}
+    )
+    project.runs.editDetails("", {"name": "new", "sample": "", "notes": ""})
     assert [item[:2] for item in refused] == [
         ("edit", "in-run"),
         ("edit", "not-found"),
@@ -558,7 +562,9 @@ def test_a_list_job_in_flight_cannot_undo_an_edit(
     project.runs.reload()
     until(started.is_set, what="the list job")
     _, done = signals(project.runs)
-    project.runs.editDetails(str(folder), "newer", "chip 4", "")
+    project.runs.editDetails(
+        str(folder), {"name": "newer", "sample": "chip 4", "notes": ""}
+    )
     assert done and Path(done[0][1]).is_dir()
     gate.set()
     project.settle()
@@ -627,7 +633,7 @@ def test_a_run_being_written_cannot_be_edited_moved_or_trashed(
     until(gate.started.is_set, what="the write")
     refused, done = signals(project.runs)
     user = project.bridges.shell.current_user().folder
-    project.runs.editDetails(str(a), "renamed", "", "")
+    project.runs.editDetails(str(a), {"name": "renamed", "sample": "", "notes": ""})
     project.runs.move([str(a)], "wafer-b")
     project.runs.moveToNew([str(a)], "fresh")
     project.runs.trashMany([str(a)])
@@ -642,7 +648,7 @@ def test_a_run_being_written_cannot_be_edited_moved_or_trashed(
     gate.let_go()
     until(lambda: done, what="the write to end")
     refused.clear()
-    project.runs.editDetails(str(a), "renamed", "", "")
+    project.runs.editDetails(str(a), {"name": "renamed", "sample": "", "notes": ""})
     assert refused == [] and done[-1][0] == "edit"
 
 

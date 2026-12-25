@@ -377,7 +377,7 @@ FocusScope {
             Layout.fillHeight: true
             onBack: root.back()
             onEnterSidebar: root.enterSidebar()
-            onEditRequested: dialogs.askEdit()
+            onEditRequested: dialogs.askEdit(null, view.details.notesField.text)
             onMoveRequested: dialogs.askMove([Runs.opened.folder], [Runs.opened.project])
         onAnalyseRequested: dialogs.askAnalyse([Runs.opened.folder])
                 onTrashRequested: dialogs.trashOne(Runs.opened.folder, view.crumbName)

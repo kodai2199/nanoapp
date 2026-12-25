@@ -12,7 +12,7 @@ AppFormDialog {
     objectName: "editDetailsSheet"
 
     property string folder
-    // What the fields held when the sheet opened: nothing to save while they still do.
+    // What the fields held when the sheet opened: only what is changed here is saved, the rest stays as the run has it.
     property string firstName
     property string firstSample
     property string firstNotes
@@ -25,12 +25,13 @@ AppFormDialog {
 
     function edit(folder, name, sample, notes) {
         root.folder = folder
-        root.firstName = name
-        root.firstSample = sample
-        root.firstNotes = notes
         nameField.text = name
         sampleField.text = sample
         notesArea.text = notes
+        // read back: a field may hold less than it was given (its longest text)
+        root.firstName = nameField.text
+        root.firstSample = sampleField.text
+        root.firstNotes = notesArea.text
         root.error = ""
         root.open()
     }
@@ -53,7 +54,14 @@ AppFormDialog {
             return
         }
         root.error = ""
-        Runs.editDetails(root.folder, nameField.text, sampleField.text, notesArea.text)
+        const changes = {}
+        if (nameField.text !== root.firstName)
+            changes.name = nameField.text
+        if (sampleField.text !== root.firstSample)
+            changes.sample = sampleField.text
+        if (notesArea.text !== root.firstNotes)
+            changes.notes = notesArea.text
+        Runs.editDetails(root.folder, changes)
     }
 
     title: qsTr("Edit details")

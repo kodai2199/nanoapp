@@ -215,6 +215,7 @@ i permessi e lo spazio libero della cartella dei dati si veda [Cartella dei dati
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
     | "I dati della misura non si possono leggere." | Il file `run.json` della misura è danneggiato, manca, oppure viene da un’altra versione di sviluppo. NanoApp non lo ripara; i file dei dati restano. | Aprire la cartella con **Mostra nel gestore file**{.ui}. |
+    | "Manca il file dei dati della misura (points.parquet). …" | Il file `points.parquet` della misura è stato spostato o rimosso fuori da NanoApp: la misura non si apre e non si esporta. | Rimettere il file nella cartella della misura. |
     | "Il sistema ha risposto: %1" | Il salvataggio dei dettagli o lo spostamento delle misure non è riuscito, per il motivo %1 dato dal sistema. Le misure già spostate restano dove sono arrivate. | Eliminare la causa (permessi, spazio libero), poi ripetere. |
     | "La misura non è più nell’elenco." | La cartella è stata spostata o rimossa fuori da NanoApp; ora l’elenco è aggiornato. | Nulla. |
     | "Una misura è in corso: non si può modificare finché non termina." | Quella misura è in corso. | Attendere che finisca. |

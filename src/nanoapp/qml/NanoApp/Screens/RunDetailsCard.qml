@@ -58,17 +58,38 @@ AppCard {
     // a property keeps it.
     readonly property AppActions keys: AppActions {
         actions: [
-            { id: "add", key: "Ctrl+Shift+Return", silent: true, run: () => { root.commit(); root.addRequested() } }, // lint-ok: a key sequence, not shown
-            { id: "start", key: "Ctrl+Return", silent: true, run: () => { root.commit(); root.startRequested() } } // lint-ok: a key sequence, not shown
+            { id: "add", key: "Ctrl+Shift+Return", silent: true, run: () => { root.commit(true); root.addRequested() } }, // lint-ok: a key sequence, not shown
+            { id: "start", key: "Ctrl+Return", silent: true, run: () => { root.commit(true); root.startRequested() } } // lint-ok: a key sequence, not shown
         ]
     }
 
+    // The person came back to the box while its text was refused: leaving it again saves it, whatever the
+    // record says by then. A window that closes is not that.
+    property bool again: false
+
+    // The queue moved on in the middle of a sentence: it ends in the run it is about, and the box is the next
+    // run's once left.
+    property bool midSentence: false
+
     // The text of the notes field is what is kept: said once, when the field is left or Ctrl+Enter is pressed.
-    function commit() {
-        if (notesEditable && (notesArea.text !== filledNotes || unsaved)) {
-            filledNotes = notesArea.text
-            notesCommitted(filledKey.split("\n")[1] ?? "", notesArea.text)
-        }
+    function commit(leaving) {
+        const send = notesArea.text !== filledNotes || (leaving && again && unsaved)
+        again = false
+        if (notesEditable && send)
+            say()
+        if (filledKey !== runKey)
+            refill()
+    }
+    function say() {
+        filledNotes = notesArea.text
+        notesCommitted(filledKey.split("\n")[1] ?? "", notesArea.text)
+    }
+    function refill() {
+        const moved = runKey.split("\n")[0] === filledKey.split("\n")[0]
+        filledKey = runKey
+        midSentence = false
+        if (!moved)
+            fillNotes()
     }
     // Typing ends a binding of the text for good, so the box is filled by hand.
     function fillNotes() {
@@ -76,14 +97,18 @@ AppCard {
         notesArea.text = notes
     }
     onRunKeyChanged: {
-        const moved = runKey.split("\n")[0] === filledKey.split("\n")[0]
-        if (!moved && notesArea.text !== filledNotes)
-            commit()
-        filledKey = runKey
-        if (!moved)
-            fillNotes()
+        const other = runKey.split("\n")[0] !== filledKey.split("\n")[0]
+        const typed = notesArea.text !== filledNotes
+        if (other && editable && notesEditable && notesArea.field.activeFocus && (typed || midSentence)) {
+            midSentence = true
+            if (typed)
+                say() // what there is of it is safe now
+        } else if (other && typed)
+            commit(false)
+        else
+            refill()
     }
-    onNotesChanged: if (notesArea.text === filledNotes) fillNotes()
+    onNotesChanged: if (filledKey === runKey && notesArea.text === filledNotes) fillNotes()
 
     // The note ("· optional") sits right after the title; it goes under the title when the two do not fit on one line.
     GridLayout {
@@ -204,7 +229,7 @@ AppCard {
         readOnly: !root.notesEditable
     lively: root.locked && root.notesEditable
         field.objectName: "runNotesInput"
-        field.onActiveFocusChanged: if (!field.activeFocus) root.commit()
+        field.onActiveFocusChanged: field.activeFocus ? root.again = root.unsaved : root.commit(true)
         field.Keys.onPressed: event => { event.accepted = root.keys.handle(event) }
         Layout.fillWidth: true
         Layout.minimumWidth: 0

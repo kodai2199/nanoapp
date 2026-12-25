@@ -877,8 +877,9 @@ class RunQueue:
             new, counts = at != read, 0.0
             if new and read is not None:
                 # a read that hung, or a computer that slept, saw nothing meanwhile
-                usual = min(usual, now - fresh)
-                counts = min(now - fresh, max(_SEEN, 2 * usual))
+                gap = now - fresh
+                counts = min(gap, _SEEN if usual == math.inf else max(_SEEN, 2 * usual))
+                usual = min(usual, gap)
             if new:
                 read, fresh = at, now
             if reading is not None and abs(reading - target) > settle["tolerance"]:
@@ -1086,6 +1087,11 @@ def _read_settle(given: Mapping[str, object] | None) -> tuple[dict, Problem | No
             problem = Problem(
                 "settle-below-min", {"name": label, "min": low, "unit": unit}
             )
+    if problem is None and found["timeout"] < found["dwell"]:  # it could never be over
+        *_, unit, label = _SETTLE[2]
+        problem = Problem(
+            "settle-below-min", {"name": label, "min": found["dwell"], "unit": unit}
+        )
     return found, problem
 
 

@@ -117,6 +117,7 @@ class Run(Bridge):
     sample = state(str, "")
     notes = state(str, "")
     notesRun = state(str, "")
+    nextNotes = state(str, "")
     folderName = state(str, "")
     canStart = state(bool, False)
     unavailable = state(str, "")
@@ -199,7 +200,8 @@ class Run(Bridge):
             not_locked=self._not_locked,
             locked_for=self._locked_for,
             running=lambda ref: self.locked and self._is_run_of(ref),
-            notes=lambda: self.notes,
+            page_notes=lambda: self.notes,
+            next_notes=lambda: self.nextNotes,
             problems=lambda: self.problems,
             own_blocker=lambda: self.ownBlocker,
             refused=self._refuse,
@@ -279,7 +281,6 @@ class Run(Bridge):
             own_run=self._own_run,
             used_roles=self._used_roles,
             starting=lambda: self._start.going,
-            ran=self._edit.ran,
             ended=lambda state: self.ended.emit(state),
         )
         self._start = RunStart(
@@ -301,7 +302,7 @@ class Run(Bridge):
             sync_can_start=self._sync_can_start,
             on_changed=lambda: self._watch.on_changed(),
             own_run=self._own_run,
-            began=self._edit.began,
+            began=lambda request: self._notes.began(request),
             shown_started=lambda: self._watch.shown.started,
         )
         self.ask_add = self._start.ask_add  # the queue's Add: the sheet first
@@ -405,13 +406,14 @@ class Run(Bridge):
 
     def _folder_name(self) -> str:
         """The `folderName` shown: the run's own folder, fixed at its start, while the form is
-        the run's (going, or as the run left it: `since_run`, until typing); else the check's
+        the run's (going, or as the run left it: until it is edited); else the check's
         preview, which changes only when the form's inputs do (see `RunCheck`)."""
         start = getattr(self, "_start", None)
+        form = self._edit.page_form
         if (
             self.view["folder"]
             and self.runShown
-            and (self.locked or self._edit.since_run)
+            and (self.locked or (form is not None and form.of_run))
             and not (start is not None and start.going)
         ):
             return Path(self.view["folder"]).name
@@ -557,7 +559,7 @@ class Run(Bridge):
     def _locked_for(self, ref: str) -> bool:
         """A run goes and the form of `ref` is its own. Another experiment's form stays free, to
         set up the next measurement: editing a form touches no instrument."""
-        if not self.locked or self.nextOpen:
+        if not self.locked or self._edit.held:
             return False
         return self._is_run_of(ref)
 
@@ -577,14 +579,22 @@ class Run(Bridge):
 
     @action("setNext", bool)
     def setNext(self, on: bool) -> None:
-        """While a run goes, open its form for the next run (`on`) or shut it again: edits then
-        reach the form, never the run, which went with the request it started from."""
-        if on:
-            self._edit.open_copy(self.runRef)
+        """While a run goes, open its form for the next run on the page (`on`) or shut it again:
+        edits then reach the form, never the run, which went with the request it started from."""
         self.assign(nextOpen=bool(on))
-        if not on:
-            self._edit.close_copy()
-        self._set()  # the Notes box is the next run's, or the run's again
+        self._set_up_next("page", on, self.runRef)
+
+    @action("setSheet", bool)
+    def setSheet(self, on: bool) -> None:
+        """The "Next run" sheet opened (`on`) or closed: as `setNext`, a run going or not."""
+        self._set_up_next("sheet", on, self.runRef if self.locked else None)
+
+    def _set_up_next(self, who: str, on: bool, run_ref: str | None) -> None:
+        if on:
+            self._edit.hold(who, run_ref)
+        else:
+            self._edit.let_go(who)
+        self._set()  # what the next run's notes are
         if on and self.owed():  # an answer dropped while the form was locked
             self._check.schedule()
 
@@ -603,7 +613,8 @@ class Run(Bridge):
 
     @action("setNotes", str, str)
     def setNotes(self, folder: str, text: str) -> None:
-        """Set the notes typed in the box while it was that of `folder` (as `notesRun` said)."""
+        """Set the notes typed in the box while it was that of `folder` (as `notesRun` said, or `form:` or `next:`
+        and the experiment)."""
         self._notes.typed(folder, text)
 
     def _moved_in_runs(self, old: str, new: str) -> None:

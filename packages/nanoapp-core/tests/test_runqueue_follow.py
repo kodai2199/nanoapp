@@ -2,6 +2,8 @@
 between the press and its landing (a series takes seconds to add): every state of the queue at the
 press, with everything that can happen before the add lands."""
 
+from dataclasses import replace
+
 import pytest
 
 from core_support.queue_rig import FakeControl, sweep
@@ -32,6 +34,7 @@ AT_PRESS = {
     "held, its run removed": after(
         WAITING, qs.QRun(settle=False), ended(RunState.FAILED), qs.QRemove(1)
     ),
+    "held, nothing waiting": replace(EMPTY, held=Problem("held-failed")),
     "closed": after(EMPTY, qs.QClose()),
 }
 BETWEEN = {
@@ -65,7 +68,11 @@ def test_an_add_goes_on_after_the_run_only_when_nothing_came_between(
     events, may = BETWEEN[between]
     landed = after(queue, *events, ADDS[add](queue.epoch))
     # older runs, or a hold, wait for a person; one of a run that is gone is no hold
-    goes = may and press in ("empty", "held, its run removed")
+    goes = may and press in (
+        "empty",
+        "held, its run removed",
+        "held, nothing waiting",
+    )
     assert landed.on == goes and landed.awake == goes
     assert "new" in [item.ref for item in landed.items]  # never lost
     if goes:  # and a bad end from here on holds it as any queue

@@ -18,6 +18,8 @@ ColumnLayout {
     property string ref: root.experiment.ref ?? ""
     // The run of this form goes: values are read-only (the notes stay editable).
     property bool formLocked: false
+    // The set-up of the next run (the "Next run" sheet): its notes are its own, never a run's.
+    property bool nextRun: false
     // wrong field, in words
     readonly property var problemTexts: {
         const found = {}
@@ -157,9 +159,9 @@ ColumnLayout {
         color: Theme.clear
         name: Run.name
         sample: Run.sample
-        runKey: Run.notesRun === "" ? "" : (Run.notesRun.startsWith("starting:") ? Run.notesRun : Run.view.run) + "\n" + Run.notesRun // lint-ok: a key, not shown
-        notes: Run.notes
-        unsaved: Runs.heldNotes[Run.notesRun]?.refused ?? false
+        runKey: root.nextRun ? `next:${root.ref}\nnext:${root.ref}` : Run.notesRun === "" ? `form:${root.ref}\nform:${root.ref}` : (Run.notesRun.startsWith("starting:") ? Run.notesRun : Run.view.run) + "\n" + Run.notesRun // lint-ok: a key, not shown
+        notes: root.nextRun ? Run.nextNotes : Run.notes
+        unsaved: !root.nextRun && (Runs.heldNotes[Run.notesRun]?.refused ?? false)
         folderName: Run.folderName
         onNameEdited: text => Run.setName(text)
         onSampleEdited: text => Run.setSample(text)

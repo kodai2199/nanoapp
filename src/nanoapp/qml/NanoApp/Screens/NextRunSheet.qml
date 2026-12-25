@@ -11,8 +11,8 @@ import NanoApp.Bridge
 // the page. On a narrow window it covers the page. Esc closes it.
 //
 // The set-up is a component given to it: `setup`, by default the experiment page's own (`ExperimentSetup`: the same
-// headings, preview and fields). When a run goes, the form is its record: the sheet opens it as the page's copy for
-// the next run does, and the bridge puts it back once the sheet closes.
+// headings, preview and fields). Its notes are the next run's. When a run goes, the form is its record: the
+// bridge holds it aside, and puts it back once the sheet closes.
 Popup {
     id: root
     objectName: "nextRunSheet"
@@ -50,13 +50,15 @@ Popup {
     onAboutToShow: {
         root.error = ""
         focusReturn.save()
-        if (Run.locked)
-            Run.setNext(true)
+        Run.setSheet(true)
     }
     onOpened: experimentBox.forceActiveFocus(Qt.TabFocusReason)
-    onAboutToHide: focusReturn.closing()
+    onAboutToHide: {
+        (host.item as ExperimentSetup)?.detailsCard.commit(false) // before the form goes back
+        focusReturn.closing()
+    }
     onClosed: {
-        Run.setNext(false)
+        Run.setSheet(false)
         focusReturn.restore(Qt.TabFocusReason)
     }
 
@@ -174,6 +176,7 @@ Popup {
         id: experimentSetup
 
         ExperimentSetup {
+            nextRun: true
             onAddRequested: root.add()
         }
     }

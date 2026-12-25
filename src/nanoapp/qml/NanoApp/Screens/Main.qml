@@ -131,7 +131,7 @@ ApplicationWindow {
     // The window is asked to close: what is being typed in a Notes box is said first.
     function commitNotes() {
         shell?.runsScreen?.commitNotes()
-        shell?.experimentPage?.details?.commit()
+        shell?.experimentPage?.details?.commit(false)
     }
 
     // The run bar's Show: the run's page.
@@ -154,7 +154,7 @@ ApplicationWindow {
             return
         }
         if (step === "page")
-            shell.experimentPage.details.commit()
+            shell.experimentPage.details.commit(false)
         Navigator.goBack()
         win.changed()
     }

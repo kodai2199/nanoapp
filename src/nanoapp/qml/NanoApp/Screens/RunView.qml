@@ -94,7 +94,7 @@ FocusScope {
     readonly property var heldNotes: Runs.heldNotes[root.run.folder ?? ""]
     // The notes field keeps what was typed when it is left; the page closing says so first.
     function commit() {
-        detailsCard.commit()
+        detailsCard.commit(false)
     }
     function openLinked(folder) {
         root.commit()

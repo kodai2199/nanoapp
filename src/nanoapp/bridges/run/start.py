@@ -47,7 +47,7 @@ class RunStart:
         sync_can_start: Callable[[], None],
         on_changed: Callable[[], None],
         own_run: Callable[[str], None],
-        began: Callable[[Request | None], None],
+        began: Callable[[Request], None],
         shown_started: Callable[[], float | None],
     ) -> None:
         self._hub = hub
@@ -202,7 +202,6 @@ class RunStart:
         self._on_changed()  # the view is what says busy
         if error is None:
             return
-        self._began(None)
         if before is not None and self._shown_started() == before[0]:  # no run began
             self._log.restore(before[2])
             if not self._get("view")["busy"]:

@@ -35,7 +35,7 @@ The page shows what was asked and what came out:
 
 A run that ended **NOT safe**{.ui} also has a banner naming the channels that may still be live. A run that is still measuring
 can be opened, but **Analyse…**{.ui}, **Compare**{.ui}, **Edit details…**{.ui}, **Move to project…**{.ui} and
-**Move to the trash**{.ui} are off, and exporting is refused until it ends. Notes typed here meanwhile are saved at once; those of a run that another NanoApp is measuring are kept, and saved once it has ended.
+**Move to the trash**{.ui} are off, and exporting is refused until it ends. Notes typed here meanwhile are saved at once; those of a run that another NanoApp is measuring are kept, and saved once it has ended, unless somebody changed its notes there: NanoApp then says so, and replaces them only when you leave the box again.
 
 A run written by an older development version of NanoApp, or one whose record is damaged, is not in the list, though the project's
 number of runs counts it. A run whose data file is missing is listed but does not open; see

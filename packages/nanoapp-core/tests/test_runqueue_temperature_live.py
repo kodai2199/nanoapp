@@ -137,7 +137,7 @@ def test_a_step_reads_a_controller_that_no_experiment_has_bound(rig):
 
 
 def test_a_step_that_never_settles_holds_the_queue_and_the_run_waits(rig):
-    settle = {**FAST, "dwell": "30", "timeout": "1"}  # it cannot stay for the dwell
+    settle = {**FAST, "dwell": "1", "timeout": "1"}  # it cannot stay for the dwell
     rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
     rig.queue.run()
     until(lambda: rig.queue.view().held is not None, "a hold", RUNS_WAIT)

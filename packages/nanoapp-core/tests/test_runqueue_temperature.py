@@ -3,6 +3,7 @@ the controller and waits until the temperature holds, then starts its runs; no r
 for the wait. A wait that times out holds the queue with the sentence, and the step's run
 waits first; a Stop ends it. The cap of 200 counts the series' runs only."""
 
+import itertools
 import time
 from types import SimpleNamespace
 
@@ -166,6 +167,7 @@ def test_the_values_are_checked_against_the_targets_bounds(queue):
         ({"tolerance": "-1"}, (0, "K")),
         ({"dwell": "-1"}, (0, "s")),
         ({"timeout": "0.5"}, (1, "s")),
+        ({"dwell": "2400"}, (2400, "s")),  # over the time limit: it could never pass
     ],
 )
 def test_the_settle_settings_are_checked(queue, given, problem):
@@ -399,9 +401,12 @@ def test_continue_after_a_dwell_that_was_not_finished_dwells_again(
         "_hold_temperature",
         lambda series, held: (there.append(held), real(series, held))[1],
     )
-    settle = {**FAST, "dwell": "30", "timeout": "1"}
+    settle = {**FAST, "dwell": "1", "timeout": "1"}
     queue.add_series(sweep(), "temperature", "80", settle=settle)
-    heat.reading = 80.0
+    seen = itertools.cycle([80.0, 80.0, 300.0])  # it arrives and does not stay
+    monkeypatch.setattr(
+        heat, "temperature", lambda channel: (next(seen), time.monotonic())
+    )
     queue.run()
     until(lambda: queue.view().held is not None, "the hold")
     queue.proceed(queue.view().hold)
@@ -451,15 +456,16 @@ def test_continue_is_refused_while_another_channel_walks(heat, queue):
 
 
 @pytest.mark.parametrize("every", [1.0, 5.0])
+@pytest.mark.parametrize("steady", [1, 10])
 def test_time_with_no_new_reading_does_not_count_toward_the_dwell(
-    heat, queue, monkeypatch, every
+    heat, queue, monkeypatch, every, steady
 ):
     """A read that hangs, or a computer that sleeps, saw nothing. A slow controller is no gap."""
     now, seen = [0.0], [0.0]
     monkeypatch.setattr(
         runqueue, "time", SimpleNamespace(**{**vars(time), "monotonic": lambda: now[0]})
     )
-    reads = iter([every] * 10 + [700.0] + [every] * 1000)
+    reads = iter([every] * steady + [700.0] + [every] * 1000)
 
     def temperature(channel):
         now[0] += next(reads)  # the next reading, that much later

@@ -86,7 +86,7 @@ def test_sheet_closed_after_choosing_another_experiment(
     until(lambda: experiments.offer(other.ref) is not None, what="the second offer")
     before = run.values[name]
     open_sheet(page)
-    until(lambda: run.nextOpen, what="the running form open")
+    until(lambda: run._edit.held, what="the running form open")
     sheet(page).part("experimentBox").item().activated.emit(other.ref)
     until(lambda: run.experiment["ref"] == other.ref, what="the other experiment")
     screen.shown.settle()

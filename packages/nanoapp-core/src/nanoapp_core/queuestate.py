@@ -294,11 +294,12 @@ def _q_renew(queue: QueueState, event: QRenew) -> Out:
 
 def _added(old: QueueState, new: QueueState, follow: int | None) -> QueueState:
     """`new` switched on when what it adds to `old` goes on after the run that goes: asked for
-    under this `epoch`, and nothing waited before it (older runs were not asked to start)."""
-    idle = not (old.on or old.items or old.closed) and old.held is None
+    under this `epoch`, and nothing waited before it (older runs were not asked to start; a hold
+    that a run left with nothing waiting is not its: the run that goes was started since)."""
+    idle = not (old.on or old.items or old.closed)
     if follow is None or _stale(old, follow) or not idle:
         return new
-    return replace(new, on=True, started=0)
+    return replace(new, on=True, started=0, held=None)
 
 
 def _tidy(items: Sequence[Item]) -> tuple[Item, ...]:

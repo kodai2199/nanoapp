@@ -203,7 +203,7 @@ FocusScope {
         if (form.needsConfirm)
             return
         root.refused = null
-        form.detailsCard.commit()
+        form.detailsCard.commit(false)
         // one instruments: while another experiment runs, Start waits and the form goes to the queue
         if (pageInfo.elsewhere)
             Queue.add()
@@ -216,7 +216,7 @@ FocusScope {
     // One entry for each value of one parameter; the notes first, as for one entry.
     function addSeries(parameter, text, waitBetween, settle) {
         root.refused = null
-        form.detailsCard.commit()
+        form.detailsCard.commit(false)
         Queue.addSeries(parameter, text, waitBetween, settle)
     }
 
@@ -229,7 +229,7 @@ FocusScope {
         if (form.needsConfirm)
             return
         root.refused = null
-        form.detailsCard.commit()
+        form.detailsCard.commit(false)
         Queue.add()
     }
 

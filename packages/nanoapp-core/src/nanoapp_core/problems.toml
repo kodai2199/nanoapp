@@ -1558,8 +1558,8 @@ en = "“{path}” could not be opened. Check that it is still there."
 it = "“{path}” non si è potuto aprire. Controllare che ci sia ancora."
 
 [notes-changed]
-en = "They were changed meanwhile, in another NanoApp or outside it: saving yours replaces those."
-it = "Nel frattempo sono state modificate, in un altro NanoApp o all’esterno: salvare queste sostituisce quelle."
+en = "Somebody changed the notes of this run meanwhile, in another NanoApp or outside it, and saving these replaces that text."
+it = "Nel frattempo le note di questa misura sono state modificate altrove (un altro NanoApp, o all’esterno): salvare queste sostituisce quel testo."
 
 [notes-held]
 en = "The notes of {name} are not saved yet. {reason} They are kept here while NanoApp is open: leave the Notes box again to save them."

@@ -92,8 +92,8 @@ def _read_start(
 
 class RunForm:
     """Owns the forms (one per experiment, kept while the project is open), which one is on show
-    (`offer`, `form`), the `useParameters` wish that waits for the offers (`wanted`) and whether the
-    form is as the last run left it (`since_run`). It holds the picks (`picks`) and the file
+    (`offer`, `form`), the `useParameters` wish that waits for the offers (`wanted`) and, while a
+    surface sets up the next run (`hold`), the run's own forms aside. It holds the picks (`picks`) and the file
     fields (`files`) and shows the form through `publish`. It knows the bridge only through the
     callables it is given."""
 
@@ -115,7 +115,8 @@ class RunForm:
         not_locked: Callable[..., None],
         locked_for: Callable[[str], bool],
         running: Callable[[str], bool],
-        notes: Callable[[], str],
+        page_notes: Callable[[], str],
+        next_notes: Callable[[], str],
         problems: Callable[[], Mapping[str, Any]],
         own_blocker: Callable[[], Mapping[str, Any]],
         refused: Callable[[str, dict[str, Any]], None],
@@ -138,7 +139,7 @@ class RunForm:
         self._not_locked = not_locked
         self._locked_for = locked_for
         self._running = running
-        self._notes = notes
+        self._page_notes, self._next_notes = page_notes, next_notes
         self._refuse = refused
         self._launch = launch
         self._drop_launches = drop_launches
@@ -148,15 +149,11 @@ class RunForm:
         # why the form on show has no offer in the list any more: no Start until it has one
         self.unlisted: Problem | None = None
         self.wanted: tuple[str, Mapping] | None = None
-        self.since_run = (
-            False  # the form is as the last run left it: notes go to its record
-        )
-        self.begun = False  # a run started from the form has no folder yet
-        # the last run was started from the form: until the form is edited, both have its notes
-        self.follows = False
         self._reads: set[str] = set()  # launches a project move drops
-        # the run's form as it was when its copy for the next run opened (ref, form)
-        self._kept: tuple[str, _Form] | None = None
+        # who sets up the next run now (the page's copy, the sheet), and the run's forms as they
+        # were when it began to, by experiment: they come back when the last one lets go
+        self._holders: set[str] = set()
+        self._kept: dict[str, _Form] = {}
         self._was: dict[str, Any] = {}  # its values as the page says "was"
         self.picks = RunPicks(
             form=lambda: self.form,
@@ -205,56 +202,78 @@ class RunForm:
         self.forms.clear()
         self.offer = None
         self.wanted = None
-        self.since_run = self.begun = self.follows = False
-        self._kept = None
+        self._kept.clear()
 
-    def ran(self) -> None:
-        """A run ended: the form is as the last run left it, or the next one's already."""
-        self.since_run = self._kept is None
+    def run_form(self, ref: str) -> _Form | None:
+        """The form of `ref` as the page has it: not the one edited for the next run."""
+        return self._kept.get(ref) or self.forms.get(ref)
 
-    def began(self, request: Request | None) -> None:
-        """A run is starting from the form with `request`, or (None) it never began: the form is
-        its own again."""
-        if request is None and not self.begun:
-            return
-        form = self.forms.get(request.experiment) if request else None
+    @property
+    def page_form(self) -> _Form | None:
+        return self.run_form(self.offer.ref) if self.offer is not None else None
+
+    @property
+    def held(self) -> bool:
+        """The next run is being set up."""
+        return bool(self._holders)
+
+    def run_began(self, ref: str, wrote: list[str] | None = None) -> None:
+        """A run of `ref` is on show from now on: its form is that run's, and no other is. For
+        one of the queue, `wrote` is its name, sample and notes as it was added: a form that a
+        person has written something else in since stays theirs."""
+        for form in (*self.forms.values(), *self._kept.values()):
+            form.of_run = False
+        form = self.run_form(ref)
         if form is not None:
-            form.notes = request.notes  # the box said the last run's
-        self.since_run = self.begun = request is not None
-        self.follows = False
-
-    def _own_again(self, ref: str) -> None:
-        """The form of `ref` was changed: when it was the last run's, it is that no more."""
-        if self._get("runRef") in ("", ref):
-            self.since_run = False
+            mine = [form.name, form.sample, form.notes]
+            blank = not (form.touched or form.notes)
+            form.of_run = wrote is None or blank or mine == wrote
 
     def release(self) -> None:
         self.offer = None
         self.forms.clear()
         self.wanted = None
-        self._kept = None
+        self._kept.clear()
         self.files.release()
         self.picks.release()
         drop_callbacks(self)
 
-    def open_copy(self, run_ref: str) -> None:
-        """The run's form is about to be edited for the next run: keep it whole."""
-        ref = run_ref if run_ref in self.forms else self.offer and self.offer.ref
-        form = self.forms.get(ref or "")
-        if self._kept is not None or form is None:
+    def hold(self, who: str, run_ref: str | None) -> None:
+        """`who` begins to set up the next run. The form of the run that goes (`run_ref`, None when
+        none does) is kept whole."""
+        self._holders.add(who)
+        if run_ref is None:
             return
-        self._kept = ref, deepcopy(form)
+        if run_ref not in self.forms:
+            run_ref = self.offer.ref if self.offer else ""
+        said = self._page_notes()
+        form = self.form
+        if self._keep(run_ref) and form is not None and form is self.forms[run_ref]:
+            form.notes = said  # what the page's box says, to begin with
+
+    def _keep(self, ref: str) -> bool:
+        form = self.forms.get(ref)
+        if ref in self._kept or form is None:
+            return False
+        self._kept[ref] = deepcopy(form)
+        form.of_run = form.follows = False
         self._was = self.shaped({"values": form.values})["values"]
         self._set(nextWas=self._was)
+        return True
 
-    def close_copy(self) -> None:
+    def let_go(self, who: str) -> None:
+        """`who` is done with the next run; the last one gives the runs' forms back."""
+        self._holders.discard(who)
+        if self._holders or not self._kept:
+            return
+        kept, self._kept = self._kept, {}
+        self._set(nextWas={})
+        for ref, form in kept.items():
+            self._put_kept(ref, form)
+
+    def _put_kept(self, ref: str, kept: _Form) -> None:
         """The form goes back as it was, unless its plugin was replaced meanwhile (then it
         is made anew, like any form)."""
-        if self._kept is None:
-            return
-        (ref, kept), self._kept = self._kept, None
-        self.since_run = True
-        self._set(nextWas={})
         edited = self.forms.get(ref)
         if edited is None:  # its experiment went meanwhile
             return
@@ -276,7 +295,7 @@ class RunForm:
         declares now. The words typed stay."""
         where = resolved(Path(path))
         stale = set()
-        for ref, form in [*self.forms.items(), *([self._kept] if self._kept else [])]:
+        for ref, form in [*self.forms.items(), *self._kept.items()]:
             copy = copies.copy_of(form.folder) if form.folder else None
             if form.folder and resolved(copy.home if copy else form.folder) == where:
                 form.folder = None  # like no offer's: `_form_for` makes another
@@ -327,12 +346,16 @@ class RunForm:
         new = _Form(_defaults(offer), offer.parameters, decls, offer.folder)
         if form is not None:
             new.name, new.sample, new.notes = form.name, form.sample, form.notes
+            new.of_run, new.follows = form.of_run, form.follows
             self.files.stale(
                 offer.ref, *(s.name for s in form.specs if _kind(s) == "file")
             )
-            if self._kept is not None and self._kept[0] == offer.ref:
+            if offer.ref in self._kept:
                 self._was = {}
                 self._set(nextWas={})
+        elif offer.ref == self._get("runRef"):  # first opened with its run on show
+            view = self._get("view")
+            new.of_run = bool(view["busy"] or view["folder"])
         self.forms[offer.ref] = new
         return new, True
 
@@ -421,7 +444,7 @@ class RunForm:
         form = self.form
         if form is not None:
             form.touched = True
-            self._own_again(self.offer.ref)
+            form.of_run = False
 
     def set_value(self, name: str, value: Any) -> None:
         """Set a field of the form to what was typed (text, or a bool for a switch)."""
@@ -466,20 +489,18 @@ class RunForm:
         self._schedule()
 
     def set_notes(self, text: str, ref: str = "") -> None:
-        """Set the notes of the form, or of that of `ref`."""
-        form = self.forms.get(ref) if ref else self.form
+        """Set the notes of the form as the page has it (of `ref`, or on show)."""
+        form = self.run_form(ref) if ref else self.page_form
         if form is not None:
             form.notes = text
             self._set()
 
-    def noted(self, ref: str, text: str) -> None:
-        """The run started from the form of `ref` has new notes: the form's are the same."""
-        if self._kept is not None and self._kept[0] == ref:
-            form = self._kept[1]
-        else:
-            form = self.forms.get(ref)
-        if form is not None and self.follows:
-            form.notes = text
+    def set_next_notes(self, text: str, ref: str) -> None:
+        """Set the notes of the next run: the form is no longer as the last run left it."""
+        form = self.forms.get(ref)
+        if form is not None:
+            form.notes, form.of_run = text, False
+            self._set()
 
     def defaults(self) -> None:
         """Put the declared defaults in every field."""
@@ -553,7 +574,7 @@ class RunForm:
                 ):  # the old run left it out: so does this one
                     asked.setdefault(decl.name, ())
             self.picks.put_back(offer, form, asked)
-        self._own_again(offer.ref)
+        form.of_run = False
         self.show()
         self._shell.setSection("experiments")
 
@@ -631,7 +652,7 @@ class RunForm:
             values,
             form.name,
             form.sample,
-            self._notes(),  # what the box says
+            self._next_notes(),
             roles=self.picks.roles_of(form),
             confirmation=tuple(confirmation),
             described=Described(offer.name, form.specs, offer.in_name, form.decls),
@@ -687,7 +708,7 @@ class RunForm:
         self.offer, self.unlisted = offer, None
         then = {d.name: d.settings for d in (ran.roles if ran else ())}
         self.picks.put_back(offer, form, request.roles, then)
-        self._own_again(offer.ref)
+        form.of_run = False
         self.show()
         self._shell.setSection("experiments")
         return None

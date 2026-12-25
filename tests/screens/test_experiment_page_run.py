@@ -113,6 +113,9 @@ def test_a_note_not_left_when_a_queue_goes_on_is_said_for_the_run_before(
     until(lambda: page.run.view["folder"] == str(after), what="the next run")
     page.screen.settle()
     assert kept == [(str(run_fake.FOLDER), "first chip: bubble")]
+    page.screen.shown.key(Qt.Key.Key_Tab)  # the sentence is over
+    page.screen.settle()
+    assert len(kept) == 1
     assert page.visible(NOTES).property("text") == "chip B" == page.run.notes
 
 

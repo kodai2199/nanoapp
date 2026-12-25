@@ -1,0 +1,172 @@
+"""The two Notes boxes in the window: the page's is the run's while it goes and until its form is edited, the
+"Next run" sheet's is always the next run's. Whatever happens to the run meanwhile, each keeps its text."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+import pytest
+from PySide6.QtCore import Q_ARG, Qt
+
+from tests.bridges_support import until
+from tests.harness.experiments import Make
+from tests.harness.items import walk
+from tests.harness.page import PageScreen, go, open_run, unfold
+from tests.screens.test_experiment_page_next import open_copy
+from tests.screens.test_experiment_page_queue import queue_calls
+from tests.screens.test_next_run_sheet import is_open, open_sheet, sheet
+
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.harness.instruments",
+    "tests.harness.experiments",
+)
+
+
+def box(page: PageScreen, name: str, in_sheet: bool) -> Any:
+    window = page.screen.shown.window.contentItem()
+    root = sheet(page).item().property("contentItem") if in_sheet else window
+    inside = {id(i) for i in walk(sheet(page).item().property("contentItem"), name)}
+    return next(
+        i
+        for i in walk(root, name)
+        if i.objectName() == name
+        and i.isVisible()
+        and (in_sheet or id(i) not in inside)
+    )
+
+
+def type_in(page: PageScreen, name: str, text: str, in_sheet: bool = True) -> None:
+    box(page, name, in_sheet).forceActiveFocus()
+    page.screen.shown.settle()
+    page.screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    page.screen.shown.type(text)
+    page.screen.shown.settle()
+
+
+def says(page: PageScreen, name: str, in_sheet: bool = True) -> str:
+    return str(box(page, name, in_sheet).property("text"))
+
+
+def written(page: PageScreen) -> list[str]:
+    calls = page.screen.seams.controls[-1].calls
+    return [call[-1] for call in calls if call[0] == "set_notes"]
+
+
+@pytest.mark.parametrize("ends", ["before", "after", "never"])
+def test_what_is_typed_in_the_sheet_is_the_next_runs_whenever_the_run_ends(
+    experiments_screen: Make, ends: str
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    was, run = page.run.notes, page.run.notesRun
+    open_sheet(page)
+    if ends == "before":
+        go(page, "done")
+    type_in(page, "runSampleInput", "chip B")
+    type_in(page, "runNotesInput", "fresh tip")
+    if ends == "after":
+        go(page, "done")
+    page.screen.shown.settle()
+    assert (says(page, "runSampleInput"), says(page, "runNotesInput")) == (
+        "chip B",
+        "fresh tip",
+    )
+    page.screen.click(sheet(page).part("addButton"))
+    until(lambda: queue_calls(page, "add"), what="the add")
+    request = queue_calls(page, "add")[0][1]
+    assert (request.sample, request.notes) == ("chip B", "fresh tip")
+    page.screen.shown.bridges.queue.done.emit("add", None)
+    until(lambda: not is_open(page), what="the sheet closed")
+    assert (page.run.notesRun, page.run.notes) == (run, was)
+    assert written(page) == []
+
+
+def test_a_sheet_opened_after_a_run_never_writes_in_it(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    go(page, "done")
+    said = page.run.notes
+    open_sheet(page)
+    type_in(page, "runNotesInput", "fresh tip")
+    assert page.run.notes in (said, "fresh tip")
+    page.screen.shown.key(Qt.Key.Key_Escape)
+    until(lambda: not is_open(page), what="the sheet closed")
+    assert written(page) == []
+    assert (page.run.notesRun, page.run.notes) == ("", "fresh tip")  # the form's now
+
+
+def test_the_runs_own_box_stays_its_own_beside_the_copy_for_the_next_run(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    unfold(page)
+    open_copy(page)
+    type_in(page, "runNotesInput", "seen while it ran", in_sheet=False)
+    go(page, "done")
+    page.screen.shown.key(Qt.Key.Key_Tab)  # the box left only now
+    until(lambda: written(page), what="the notes written")
+    assert written(page)[-1] == "seen while it ran"
+    assert page.run.notes == "seen while it ran"
+
+
+def test_a_sentence_ends_in_the_run_it_is_about_though_the_queue_moves_on(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    unfold(page)
+    first = page.run.notesRun
+    type_in(page, "runNotesInput", "lifted at ", in_sheet=False)
+    control = page.screen.seams.controls[-1]
+    view = control.scene.view
+    request = replace(view.request, notes="plan B")
+    folder = view.folder.with_name("second")
+    later = replace(view, run="second", folder=folder, request=request)
+    control.scene = replace(control.scene, view=later)
+    control.on_change()
+    until(lambda: page.run.notesRun == str(folder), what="the next run")
+    assert ("set_notes", view.folder, "lifted at ") in control.calls  # safe already
+    page.screen.shown.type("12 V")
+    assert says(page, "runNotesInput", in_sheet=False) == "lifted at 12 V"
+    said: list[tuple[str, str]] = []
+    card = page.handle("form.detailsCard").item()
+    card.notesCommitted.connect(lambda folder, text: said.append((folder, text)))
+    page.screen.shown.key(Qt.Key.Key_Tab)
+    page.screen.shown.settle()
+    assert said == [(first, "lifted at 12 V")]
+    assert says(page, "runNotesInput", in_sheet=False) == "plan B"
+
+
+def test_a_window_that_closes_does_not_save_a_refused_text_again(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    card = page.handle("form.detailsCard").item()
+    said: list[str] = []
+    card.notesCommitted.connect(lambda folder, text: said.append(text))
+    unfold(page)
+    card.setProperty("unsaved", True)
+    card.metaObject().invokeMethod(card, "commit", Q_ARG("QVariant", False))
+    assert said == []
+    text = str(box(page, "runNotesInput", False).property("text"))
+    box(page, "runNotesInput", False).forceActiveFocus()
+    page.screen.shown.settle()
+    page.screen.shown.key(Qt.Key.Key_Tab)
+    page.screen.shown.settle()
+    assert said == [text]  # the person came back to it, and left
+
+
+def test_the_sheet_shows_the_next_runs_notes_beside_the_runs_own(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    own = page.run.notes
+    page.run.setNext(True)
+    page.run.setNotes(f"next:{page.run.runRef}", "use the new tip")
+    open_sheet(page)
+    assert says(page, "runNotesInput") == "use the new tip"
+    page.screen.shown.key(Qt.Key.Key_Escape)
+    until(lambda: not is_open(page), what="the sheet closed")
+    assert page.run.nextNotes == "use the new tip"  # the page's copy is still open
+    assert page.run.notes == own

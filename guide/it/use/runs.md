@@ -39,7 +39,7 @@ La pagina riporta sia ciò che era stato richiesto sia ciò che ne è risultato:
 Se una misura si è conclusa **NON in sicurezza**{.ui}, un avviso in alto indica anche i canali che potrebbero essere ancora
 attivi. Una misura ancora in corso si può aprire, ma **Analizza…**{.ui}, **Confronta**{.ui}, **Modifica dettagli…**{.ui},
 **Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} restano disattivati, e finché non termina l’esportazione
-viene rifiutata. Le note scritte qui nel frattempo vengono salvate subito; quelle di una misura in corso in un altro NanoApp restano, e vengono salvate quando è finita.
+viene rifiutata. Le note scritte qui nel frattempo vengono salvate subito; quelle di una misura in corso in un altro NanoApp restano, e vengono salvate quando è finita, a meno che lì qualcuno non ne abbia cambiato le note: in tal caso NanoApp lo dice e le sostituisce solo quando si esce di nuovo dal campo.
 
 Le misure scritte da una vecchia versione di sviluppo di NanoApp, e quelle la cui registrazione è danneggiata, non compaiono
 nell’elenco, anche se il numero di misure del progetto le conta. Una misura a cui manca il file dei dati è nell’elenco ma non si apre:

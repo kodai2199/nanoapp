@@ -187,9 +187,30 @@ def test_the_next_run_of_a_queue_neither_takes_nor_loses_notes(page):
         one
     ]  # refused: not its
     page.show(two, "chip B", state="done", busy=False)
-    assert page.run.notes == "chip B"
-    page.run.setValue("vds", "0.3")
-    assert page.run.notes == "the form's draft"
+    assert (page.run.notesRun, page.run.notes) == ("", "the form's draft")
+
+
+@pytest.mark.parametrize("typed", ["notes", "sample", "nothing"])
+def test_after_a_queued_run_the_form_is_the_persons_if_they_wrote_in_it(page, typed):
+    """Sample A was added to the queue; what is typed for B meanwhile stays, and B records it."""
+    one = page.folder("one")
+    page.run.setSample("A")
+    page.type("of A")
+    if typed != "nothing":
+        page.run.setSample("B")
+    if typed == "notes":
+        page.type("of B")
+    page.show(one, request=Request(REF, {}, sample="A", notes="of A"))
+    assert (page.run.notesRun, page.run.notes) == (str(one), "of A")
+    page.type("leaks")
+    done = Request(REF, {}, sample="A", notes="leaks")
+    page.show(one, request=done, state="done", busy=False)
+    says = {"notes": "of B", "sample": "of A", "nothing": "leaks"}[typed]
+    assert page.run.notes == says
+    assert page.run.notesRun == (str(one) if typed == "nothing" else "")
+    page.start()
+    [(request, *_)] = page.control.called("start")
+    assert (request.sample, request.notes) == (page.run.sample, says)
 
 
 def test_the_pages_box_says_what_is_held_and_leaving_it_again_writes(page, monkeypatch):
@@ -220,8 +241,7 @@ MOMENTS = ("starting", "going", "ended", "next starting", "next going", "next en
     [(t, at) for i, t in enumerate(MOMENTS[:3]) for at in MOMENTS[i:]],
 )
 def test_a_text_lands_on_the_run_it_was_typed_for(page, by, typed, left, ends):
-    """Whenever the box is left. The next run comes from the queue; the draft in the form is
-    neither's when the queue runs both."""
+    """Whenever the box is left. The next run comes from the queue, with notes of its own."""
     one, two = page.folder("one", "first"), page.folder("other two", "second")
     taken: dict[Path, str] = {}
 
@@ -231,7 +251,7 @@ def test_a_text_lands_on_the_run_it_was_typed_for(page, by, typed, left, ends):
         taken[folder] = text
 
     page.control.set_notes = take
-    page.type("first" if by == "page" else "draft")
+    page.type("first")  # and by "queue": added with it
     whose = ""
     for moment in MOMENTS:
         run, said = (two, "second") if "next" in moment else (one, "first")
@@ -246,6 +266,8 @@ def test_a_text_lands_on_the_run_it_was_typed_for(page, by, typed, left, ends):
         page.settled()
         if moment not in (typed, left):  # what the box says, all along
             changed = MOMENTS.index(moment) > MOMENTS.index(left) and run == one
+            if moment == "next ended":  # the form says something else than that run
+                said = "typed" if by == "page" and "next" not in left else "first"
             assert page.run.notes == ("typed" if changed else said)
         if moment == typed:
             whose = page.run.notesRun
@@ -259,23 +281,24 @@ def test_a_text_lands_on_the_run_it_was_typed_for(page, by, typed, left, ends):
     }
     page.run.setValue("vds", "0.3")  # the form's own again
     mine = "first" if "next" in left else "typed"
-    assert page.run.notes == (mine if by == "page" else "draft")
+    assert page.run.notes == (mine if by == "page" else "first")
 
 
 @pytest.mark.parametrize("draft", ["", "for later"])
 def test_a_start_records_what_the_box_says(page, draft):
-    """After a run of the queue the box says that run's notes, not the form's older ones."""
+    """After a run of the queue the box says that run's notes, unless the form has its own."""
     one, two = page.folder("one"), page.folder("two!")
     page.type(draft)
     page.show(one, "chip B")
     page.show(one, "chip B", state="done", busy=False)
-    assert page.run.notes == "chip B"
+    says = draft or "chip B"
+    assert page.run.notes == says
     page.start()
     [(request, *_)] = page.control.called("start")
-    assert request.notes == "chip B" == page.run.notes
-    page.show(two, "chip B")
+    assert request.notes == says == page.run.notes
+    page.show(two, says)
     page.settled()
-    assert page.run.notes == "chip B" and page.control.called("set_notes") == []
+    assert page.run.notes == says and page.control.called("set_notes") == []
 
 
 def test_a_start_that_never_began_gives_its_text_to_its_own_form(page):
@@ -302,16 +325,89 @@ def test_the_next_runs_form_has_its_own_notes(page):
     one = page.folder("one")
     page.start()
     page.show(one, "A")
-    page.run.setNext(True)
-    assert page.run.notesRun == ""
-    page.type("queued entry")
-    assert page.run.notes == "queued entry"
+    page.run.setSheet(True)
+    assert (page.run.notesRun, page.run.nextNotes) == (str(one), "A")
+    page.run.setNotes(f"next:{REF}", "queued entry")
     page.show(one, "A", state="done", busy=False)  # it ends with the sheet open
-    assert page.run.notes == "queued entry"
-    page.run.setNext(False)
+    page.run.setNext(False)  # as the page does; the sheet still holds the form
+    assert (page.run.notes, page.run.nextNotes) == ("A", "queued entry")
+    page.run.setSheet(False)
     assert (page.run.notesRun, page.run.notes) == (str(one), "A")
     page.settled()
     assert page.control.called("set_notes") == [] and page.written(one) == ""
+
+
+@pytest.mark.parametrize("theirs", [REF, OTHER])
+def test_a_run_that_starts_under_an_open_sheet_leaves_its_text_alone(page, theirs):
+    """The sheet was opened with nothing going; a run of the queue starts, and ends."""
+    one = page.folder("one")
+    page.run.setSheet(True)
+    page.run.setSample("chip B")
+    page.run.setNotes(f"next:{REF}", "fresh tip")
+    page.show(one, "of the queue", experiment=theirs)
+    for ended in ({}, {"state": "done", "busy": False}):
+        page.show(one, "of the queue", experiment=theirs, **ended)
+        assert (page.run.sample, page.run.nextNotes) == ("chip B", "fresh tip")
+        page.run.setNext(False)
+    page.run.setNotes(f"next:{REF}", "newer tip")
+    assert page.run.nextNotes == "newer tip"
+    page.run.setSheet(
+        False
+    )  # nothing going as it was opened: the form is the page's own
+    page.show(two := page.folder("other two"), "of the queue")
+    page.run.setSheet(True)
+    page.run.setSample("chip C")
+    page.run.setSheet(False)  # this one was opened over a run: its form goes back
+    assert (page.run.sample, page.run.notesRun) == ("chip B", str(two))
+    page.show(two, "of the queue", state="done", busy=False)
+    assert (page.run.sample, page.run.notes) == ("chip B", "newer tip")
+    page.settled()
+    assert page.control.called("set_notes") == [] and page.written(one) == ""
+
+
+@pytest.mark.parametrize("sheet", [False, True])
+def test_a_refused_start_gives_the_note_back_also_under_the_sheet(page, sheet):
+    page.show(page.folder("one", "old"), "old", state="done", busy=False)
+    go, begin = threading.Event(), page.control.start
+    said = collect_refusals(page.run.refusedProblem)
+    page.control.refuse["start"] = Refused("no")
+    page.control.start = lambda request: (go.wait(20), begin(request))[1]
+    page.run.start()
+    settle()
+    page.type("tip replaced")
+    page.run.setSheet(sheet)
+    go.set()
+    until(lambda: said, what="the refusal")
+    settle()
+    page.run.setSheet(False)
+    assert (page.run.notesRun, page.run.notes) == ("", "tip replaced")
+
+
+def test_a_run_whose_experiment_is_gone_takes_no_other_forms_notes(page):
+    one = page.folder("one", "first")
+    page.start()
+    page.show(one, "first")
+    page.show(one, "first", state="done", busy=False)
+    page.control.offer_list = [make_offer(entry="mod:other")]
+    page.rs.experiments.refresh()
+    until(lambda: len(page.rs.experiments.offers) == 1, what="it gone")
+    page.rs.experiments.open(OTHER)
+    settle()
+    page.run.setValue("vds", "0.3")
+    page.type("of the other experiment")
+    assert page.run.notesRun == "" and page.written(one) == "first"
+
+
+def test_a_run_of_an_experiment_nobody_offers_does_not_take_an_older_runs_form(page):
+    one, two = page.folder("one", "first"), page.folder("other two", "theirs")
+    page.start()
+    page.show(one, "first")
+    page.show(one, "first", state="done", busy=False)
+    page.show(two, "theirs", experiment="plug:mod:gone")
+    page.show(two, "theirs", experiment="plug:mod:gone", state="done", busy=False)
+    page.type("for chip B")
+    assert page.written(two) == "theirs"
+    assert (page.run.notesRun, page.run.notes) == ("", "for chip B")
 
 
 def test_editing_another_form_leaves_the_last_runs_box_alone(page):
@@ -347,6 +443,58 @@ def test_notes_somebody_else_changed_are_not_written_over(page, monkeypatch):
     assert page.written(one) == "discard" and len(said) == 1
     page.type("mine", "runs", one)  # the box left again: the person's choice
     assert page.written(one) == "mine" and page.held == {}
+
+
+def test_a_box_left_again_while_a_retry_flies_is_the_persons_choice(page, monkeypatch):
+    one, waits = page.folder("one", "old"), [True]
+    monkeypatch.setattr(notes_module, "is_going", lambda folder, active: waits[0])
+    page.type("mine", "runs", one)
+    page.settled()
+    record = read_json(one / "run.json")
+    (one / "run.json").write_text(json.dumps({**record, "notes": "theirs"}))
+    waits[0] = False
+    page.runs.reload()
+    page.settled()
+    assert page.held == {"one": "mine"}  # and the person was told
+    go, real = threading.Event(), notes_module._notes_in
+    monkeypatch.setattr(notes_module, "_notes_in", lambda f: (go.wait(20), real(f))[1])
+    page.runs.reload()  # tries again, and will find it as changed
+    page.type("mine", "runs", one)
+    go.set()
+    assert page.written(one) == "mine" and page.held == {}
+
+
+def test_a_text_of_ours_written_late_by_its_run_is_no_change(page, monkeypatch):
+    """The run's writer kept the first text while its disk failed, and wrote it at the end."""
+    one = page.folder("one", "old")
+    active = [notes_module.resolved(one)]
+    monkeypatch.setattr(page.runs.keeper, "_active", lambda: list(active))
+    page.control.refuse["set_notes"] = Refused("notes-not-written")
+    for text in ("t1", "t1 and more"):
+        page.type(text, "runs", one)
+        page.settled()
+    record = read_json(one / "run.json")
+    (one / "run.json").write_text(json.dumps({**record, "notes": "t1"}))
+    active.clear()
+    page.runs.reload()
+    assert page.written(one) == "t1 and more" and page.held == {}
+
+
+def test_a_way_out_waits_for_a_record_that_is_closing(page, monkeypatch):
+    one, out = page.folder("one"), Quit(page)
+    active = [notes_module.resolved(one)]
+    monkeypatch.setattr(page.runs.keeper, "_active", lambda: list(active))
+    page.control.refuse["set_notes"] = Refused("record closed")
+    page.type("closing", "runs", one)
+    page.settled()
+    assert page.runs.keeper.wait(out.change, False)
+    page.runs.reload()  # refused once more: it still waits
+    page.settled()
+    assert out.made == 0
+    active.clear()
+    page.runs.reload()
+    until(lambda: out.made == 1, what="the way out")
+    assert page.written(one) == "closing"
 
 
 def test_what_we_wrote_ourselves_is_no_change_by_somebody_else(page, monkeypatch):
@@ -530,6 +678,25 @@ def test_a_write_that_hangs_holds_a_way_out_only_for_a_while(page, monkeypatch):
     assert out.names == ["one"] and out.made == 0
     go.set()
     until(lambda: not page.runs.launching(), what="the write")
+
+
+def test_a_second_way_out_takes_the_place_of_the_one_asked_about(page, monkeypatch):
+    """At once: it does not wait again for the write that hangs."""
+    one, go = page.folder("one"), threading.Event()
+    first, second = Quit(page), Quit(page)
+    monkeypatch.setattr(notes_module, "SETTLE_MS", 50)
+    monkeypatch.setattr(notes_module, "set_notes", lambda *_, **__: go.wait(20))
+    page.type("slow", "runs", one)
+    first.ask()
+    until(lambda: page.run.leaving == "asking", what="the question")
+    monkeypatch.setattr(notes_module, "SETTLE_MS", 60_000)
+    second.ask()
+    page.run.leaveConfirm()
+    settle()
+    go.set()
+    until(lambda: first.made or second.made, what="a way out")
+    assert (first.made, second.made) == (0, 1)
+    page.settled()
 
 
 def test_the_question_goes_once_the_notes_are_written(page, monkeypatch):

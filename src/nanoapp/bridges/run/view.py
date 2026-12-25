@@ -108,7 +108,6 @@ class RunView:
         own_run: Callable[[str], None],
         used_roles: Callable[[], list[str]],
         starting: Callable[[], bool],
-        ran: Callable[[], None],
         ended: Callable[[str], None],
     ) -> None:
         self._hub = hub
@@ -123,7 +122,6 @@ class RunView:
         self._own_run = own_run
         self._used_roles = used_roles
         self._starting = starting
-        self._ran = ran
         self._clock = face.clock
         self._ended = ended
         self._is_shut = face.is_shut
@@ -277,7 +275,6 @@ class RunView:
             # the core let the run go (its exports may go on, the form is free): the form is as
             # the run left it, told once; an edit after this is the user's, not the run's
             shown.ran = True
-            self._ran()
         self._publish(
             view=self._shape(view, state, busy, exporting),
             locked=busy,
@@ -323,6 +320,7 @@ class RunView:
             outcome=state if state in FINAL else "",
             name=request.name if request is not None else "",
             notes=request.notes if request is not None else None,
+            wrote=[request.name, request.sample, request.notes] if request else [],
             errorDetail=_detail_text(view.error_detail),
             errorFacts=_detail_facts(view.error_detail),
             exported=[

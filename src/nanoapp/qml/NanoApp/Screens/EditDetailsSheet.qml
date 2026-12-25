@@ -16,12 +16,14 @@ AppFormDialog {
     property string firstName
     property string firstSample
     property string firstNotes
+    // The box began with notes that are not on the disk: what it says is saved, whatever it is.
+    property bool unsaved: false
 
     readonly property alias nameField: nameField
     readonly property alias sampleField: sampleField
     readonly property alias notesField: notesArea
     readonly property bool changed: nameField.text.trim() !== root.firstName.trim()
-        || sampleField.text.trim() !== root.firstSample.trim() || notesArea.text !== root.firstNotes
+        || sampleField.text.trim() !== root.firstSample.trim() || notesArea.text !== root.firstNotes || root.unsaved
 
     // `notes` may say more than the run's own (`saved`): what the sheet shows is saved with it.
     function edit(folder, name, sample, notes, saved) {
@@ -34,7 +36,8 @@ AppFormDialog {
         notesArea.text = notes
         root.firstName = nameField.text
         root.firstSample = sampleField.text
-        root.firstNotes = notes === saved ? notesArea.text : saved
+        root.firstNotes = notesArea.text
+        root.unsaved = notes !== saved
         root.error = ""
         root.open()
     }
@@ -63,7 +66,7 @@ AppFormDialog {
             changes.name = nameField.text
         if (sampleField.text.trim() !== root.firstSample.trim())
             changes.sample = sampleField.text
-        if (notesArea.text !== root.firstNotes)
+        if (notesArea.text !== root.firstNotes || root.unsaved)
             changes.notes = notesArea.text
         Runs.editDetails(root.folder, changes)
     }

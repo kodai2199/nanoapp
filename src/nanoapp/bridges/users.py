@@ -8,7 +8,7 @@ from pathlib import Path
 
 from nanoapp_core.record import recording_in
 from nanoapp_core.datafolder import RunStats
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, Signal
 
 from nanoapp.bridges import trash
 from nanoapp.bridges.base import Bridge, action, refuse, state
@@ -58,6 +58,8 @@ def show_folder(folder: Path, data_folder: Path) -> bool | None:
 class Users(Bridge):
     """One dict per user: ``folder``, ``name``, ``initials``, ``runs``, ``lastRun``,
     ``language``, ``last``."""
+
+    trashed = Signal(str)  # the folder of a user that went to the trash
 
     users = state("QVariantList", [])
 
@@ -160,6 +162,7 @@ class Users(Bridge):
         moved, why = trash.move_to_trash(user.folder)
         if not moved:
             refuse("no-trash", reason=why)
+        self.trashed.emit(str(user.folder))
         if self._shell.user == folder:
             self._shell.leaveUser()
         if self._context.settings.last_user == folder:

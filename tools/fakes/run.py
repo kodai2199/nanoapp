@@ -1601,8 +1601,10 @@ class FakeControl:
         self.order.append("control stop")
         return True
 
-    def set_notes(self, notes: str) -> None:
-        self._do("set_notes", notes)
+    def set_notes(self, folder: Path, notes: str) -> None:
+        self._do("set_notes", folder, notes)
+        if not self.current.busy or self.current.folder != folder:
+            raise RunRefused("no run goes there")
 
     def follow(self, old: Path, new: Path) -> None:
         self._do("follow", old, new)

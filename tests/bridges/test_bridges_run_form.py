@@ -135,7 +135,7 @@ def test_every_change_reaches_the_control_check_with_the_request(
     run.setValue("fast", True)
     run.setName("curve")
     run.setSample("S1")
-    run.setNotes("n1")
+    run.setNotes(run.notesRun, "n1")
     until(lambda: run.folderName == "run-curve", what="the check")
     assert last_request(run_set) == Request(
         REF,
@@ -319,7 +319,7 @@ def _ran(run_set: RunSet, **typed: str) -> Request:
         run_set.run.setValue(name, value)
     run_set.run.setName("go")
     run_set.run.setSample("S")
-    run_set.run.setNotes("N")
+    run_set.run.setNotes(run_set.run.notesRun, "N")
     until(lambda: run_set.run.folderName == "run-go", what="the check")
     run_set.run.start()
     until(lambda: control.called("start"), what="the start")
@@ -351,9 +351,7 @@ def test_after_a_run_the_form_shows_the_values_that_ran_and_start_runs_them_agai
     assert control.called("start")[1][0] == request
 
 
-def test_a_going_run_locks_the_form_and_notes_go_to_the_record(
-    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_going_run_locks_the_form(run_set: RunSet) -> None:
     form(run_set)
     control = run_set.controls.control
     control.show(
@@ -371,45 +369,6 @@ def test_a_going_run_locks_the_form_and_notes_go_to_the_record(
         ("setSample", "locked"),
         ("defaults", "locked"),
     ]
-    run_set.run.setNotes("during")
-    assert (
-        control.called("set_notes") == [("during",)] and run_set.run.notes == "during"
-    )
-    over = {
-        "state": "done",
-        "run": "r1",
-        "experiment": "Transfer curve",
-        "folder": Path("/r1"),
-    }
-    control.show(**over, busy=False, started=5.0, exporting=True)
-    until(lambda: not run_set.run.locked, what="the unlock")
-    kept = []
-    monkeypatch.setattr(run_set.runs.keeper, "keep", lambda *told: kept.append(told))
-    run_set.run.setNotes("its exports still being written")
-    assert kept == [(Path("/r1"), "its exports still being written")]
-    control.show(**over, busy=False, started=5.0)
-    until(lambda: not run_set.run.view["exporting"], what="the exports")
-    run_set.run.setNotes("after")
-    assert kept[-1] == (Path("/r1"), "after") and len(control.called("set_notes")) == 1
-    run_set.run.setValue("vds", "0.3")
-    run_set.run.setNotes("form only")
-    assert len(kept) == 2 and run_set.run.notes == "form only"
-
-
-def test_notes_typed_before_the_run_has_a_folder_or_after_its_record_closed_are_kept(
-    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    form(run_set)
-    control, kept = run_set.controls.control, []
-    monkeypatch.setattr(run_set.runs.keeper, "keep", lambda *told: kept.append(told))
-    control.refuse["set_notes"] = Refused("no run has begun")
-    control.show(state="starting", busy=True, started=5.0)
-    until(lambda: run_set.run.locked, what="the lock")
-    run_set.run.setNotes("typed early")
-    assert kept == []
-    control.show(state="running", busy=True, run="r1", started=5.0, folder=Path("/r1"))
-    until(lambda: kept, what="the folder")
-    assert kept == [(Path("/r1"), "typed early")]
 
 
 @pytest.mark.parametrize("name", ["pause", "resume"])

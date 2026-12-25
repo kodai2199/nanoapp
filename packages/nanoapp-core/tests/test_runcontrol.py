@@ -285,7 +285,9 @@ def test_notes_are_changed_during_a_run_only(control):
     b.rc.start(request)
     b.voltage()
     folder = b.rc.view().folder
-    b.rc.set_notes("while it ran")
+    with pytest.raises(Refused, match="no run is active"):  # another run's
+        b.rc.set_notes(folder.with_name("before"), "not this one's")
+    b.rc.set_notes(folder, "while it ran")
     assert read_json(folder / "run.json")["notes"] == "while it ran"
     assert b.rc.view().request.notes == "while it ran"
     assert b.rc.stop()
@@ -293,7 +295,7 @@ def test_notes_are_changed_during_a_run_only(control):
     b.settled()
     assert read_json(folder / "run.json")["notes"] == "while it ran"
     with pytest.raises(Refused, match="no run is active"):  # its record is on the disk
-        b.rc.set_notes("after")
+        b.rc.set_notes(folder, "after")
     assert b.rc.view().request.notes == "while it ran"
 
 

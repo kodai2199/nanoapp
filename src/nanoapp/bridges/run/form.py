@@ -115,7 +115,7 @@ class RunForm:
         not_locked: Callable[..., None],
         locked_for: Callable[[str], bool],
         running: Callable[[str], bool],
-        record_notes: Callable[[str], None],
+        notes: Callable[[], str],
         problems: Callable[[], Mapping[str, Any]],
         own_blocker: Callable[[], Mapping[str, Any]],
         refused: Callable[[str, dict[str, Any]], None],
@@ -137,7 +137,7 @@ class RunForm:
         self._not_locked = not_locked
         self._locked_for = locked_for
         self._running = running
-        self._record_notes = record_notes
+        self._notes = notes
         self._refuse = refused
         self._launch = launch
         self._drop_launches = drop_launches
@@ -150,6 +150,10 @@ class RunForm:
         self.since_run = (
             False  # the form is as the last run left it: notes go to its record
         )
+        # the page started a run from the form, and it has no folder yet
+        self.begun = False
+        # the last run was started from the form: until the form is edited, both have its notes
+        self.follows = False
         self._reads: set[str] = set()  # launches a project move drops
         # the run's form as it was when its copy for the next run opened (ref, form)
         self._kept: tuple[str, _Form] | None = None
@@ -201,12 +205,17 @@ class RunForm:
         self.forms.clear()
         self.offer = None
         self.wanted = None
-        self.since_run = False
+        self.since_run = self.begun = self.follows = False
         self._kept = None
 
     def ran(self) -> None:
-        """A run began, or ended: the form is as the last run left it."""
+        """A run ended: the form is as the last run left it."""
         self.since_run = True
+
+    def began(self, on: bool) -> None:
+        """A run is starting from the form (`on`), or was refused: the form is its own again."""
+        self.since_run = self.begun = on
+        self.follows = False
 
     def release(self) -> None:
         self.offer = None
@@ -448,24 +457,16 @@ class RunForm:
         self._schedule()
 
     def set_notes(self, text: str) -> None:
-        """Set the notes: of the form, and, while a run goes or when the form is as the last run left
-        it, of that run's record (through the control)."""
-        form = self.form
-        if form is None:
-            return
-        form.notes = text
-        self._set(notes=text)
-        self._record_notes(text)
+        """Set the notes of the form."""
+        if self.form is not None:
+            self.form.notes = text
+            self._set()
 
     def noted(self, ref: str, text: str) -> None:
-        """The notes of the last run (of the experiment `ref`) were written in Runs: a form still
-        as that run left it takes them, or the next note typed here would write the old ones back."""
+        """The run started from the form of `ref` has new notes: the form's are the same."""
         form = self.forms.get(ref)
-        if form is None or not self.since_run:
-            return
-        form.notes = text
-        if form is self.form:
-            self._set(notes=text)
+        if form is not None and self.follows:
+            form.notes = text
 
     def defaults(self) -> None:
         """Put the declared defaults in every field."""
@@ -617,7 +618,7 @@ class RunForm:
             values,
             form.name,
             form.sample,
-            form.notes,
+            self._notes(),  # what the box says
             roles=self.picks.roles_of(form),
             confirmation=tuple(confirmation),
             described=Described(offer.name, form.specs, offer.in_name, form.decls),

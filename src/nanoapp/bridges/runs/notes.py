@@ -9,6 +9,7 @@ from typing import Any
 from nanoapp_core.datafolder import set_notes
 from nanoapp_core.problems import Problem, words
 from nanoapp_core.record import is_going
+from nanoapp_core.store import resolved
 from PySide6.QtCore import QTimer
 
 from nanoapp.bridges.base import problem_of
@@ -19,6 +20,11 @@ from nanoapp.bridges.runs.writes import Writes
 SETTLE_MS = 3000  # longest the window's close waits for a write before it asks
 
 
+def _not_taken(folder: Path, text: str) -> bool:
+    """No run of ours goes."""
+    return False
+
+
 def _problem(error: BaseException) -> Problem:
     """Why a write failed; a record that cannot be read or is gone raises ValueError itself."""
     if type(error) is ValueError:
@@ -27,11 +33,13 @@ def _problem(error: BaseException) -> Problem:
 
 
 class NotesKeeper:
-    """Owns the notes not on the disk yet, by run folder. `keep` holds a text before its write
-    starts and lets it go once that very text is written: a refused one stays, and `retry` tries
-    it again. One write at a time for a run, so an older text is never the last. It publishes
-    `{folder: {"text", "refused"}}` through `publish`, says a refusal through `refuse` and a
-    text written through `written(folder, text)`."""
+    """Owns the notes not on the disk yet, by run folder; every note of a run goes through it.
+    `keep` holds a text before its write starts and lets it go once that very text is written: a
+    refused one stays, and `retry` tries it again. The writer of our own going run takes its
+    notes (`take(folder, text)`, set by the Run bridge: False when it does not); for any other
+    run one write at a time goes to its record, so an older text is never the last. It publishes
+    `{folder: {"text", "refused"}}` through `publish`, says a refusal through `refuse`, a new
+    text through `kept(folder, text)` and one written through `written(folder, text)`."""
 
     def __init__(
         self,
@@ -39,24 +47,31 @@ class NotesKeeper:
         active: Callable[[], Collection[Path]],
         publish: Callable[[dict[str, Any]], None],
         refuse: Callable[[str, Problem], None],
+        kept: Callable[[Path, str], None],
         written: Callable[[Path, str], None],
     ) -> None:
         self._writes = writes
         self._active = active
         self._publish = publish
         self._refuse = refuse
+        self._kept = kept
         self._written = written
+        self.take: Callable[[Path, str], bool] = _not_taken
         self._held: dict[Path, str] = {}
         self._refused: set[Path] = set()
         self._flying: set[Path] = set()
-        self._after: Callable[[], None] | None = None  # the close that waits
-        self._waited = False  # it waited: when it comes back it is let through
+        self._agreed: dict[Path, str] = {}  # texts the person quits without
+        self._after: Callable[[], None] | None = None  # the way out that waits
+        self._deadline = QTimer()
+        self._deadline.setSingleShot(True)
+        self._deadline.timeout.connect(self._go_on)
 
     def keep(self, folder: Path, text: str) -> None:
-        """Hold the notes of the run in `folder` and write them; those of a run still going are
-        written once it is let go (`retry`)."""
+        """Hold the notes of the run in `folder` and write them; a run nobody here can write yet
+        (another app records it, its record is closing) is written at a later `retry`."""
         self._held[folder] = text
         self._refused.discard(folder)
+        self._kept(folder, text)
         self._write(folder, told=True)
         self._show()
 
@@ -66,10 +81,12 @@ class NotesKeeper:
             self._write(folder, told=False)
 
     def drop(self, folders: Collection[Path]) -> None:
-        """The runs in `folders` went to the trash, or their notes were written by another way."""
-        for folder in folders:
-            self._held.pop(folder, None)
-            self._refused.discard(folder)
+        """What is in `folders` (runs, or what holds them) went to the trash, or the notes were
+        written by another way."""
+        for at in list(self._held):
+            if any(at.is_relative_to(folder) for folder in folders):
+                del self._held[at]
+                self._refused.discard(at)
         self._show()
 
     def follow(self, moves: Mapping[Path, Path]) -> None:
@@ -79,46 +96,66 @@ class NotesKeeper:
         self._show()
 
     def project_renamed(self, old: Path, new: Path) -> None:
-        self.follow({at: new / at.name for at in self._held if at.parent == old})
+        self.follow(
+            {
+                at: new / at.relative_to(old)
+                for at in self._held
+                if at.is_relative_to(old)
+            }
+        )
 
-    def unsaved(self) -> list[str]:
-        """The folder names of the runs whose notes are held (a run going has time yet)."""
-        active = self._active()
-        return [at.name for at in self._held if not is_going(at, active)]
+    def unsaved(self, going: bool) -> dict[Path, str]:
+        """The notes that quitting would lose, but for those agreed to. While a run of ours is
+        `going` its own are left out: its end writes them."""
+        active = self._active() if going else ()
+        return {
+            at: text
+            for at, text in self._held.items()
+            if self._agreed.get(at) != text and not (going and resolved(at) in active)
+        }
 
-    def wait(self, change: Callable[[], None]) -> bool:
-        """The window closes: a last try for what is held. True while notes are being written:
-        `change` is made once they are, or have had `SETTLE_MS`. False: nothing to wait for
-        (any more)."""
-        if self._waited:
-            self._waited = False
-            return False
+    def agree(self, lost: Mapping[Path, str]) -> None:
+        """The person quits without these; they stay held, and are lost only as the app ends."""
+        self._agreed.update(lost)
+
+    def stayed(self) -> None:
+        """The way out was given up after all: the next one asks again."""
+        self._agreed.clear()
+
+    def wait(self, change: Callable[[], None], going: bool) -> bool:
+        """A way out that quits: a last try for what is held. True while notes are being
+        written (or, once no run of ours is `going`, its record is closing): `change` is made
+        when they are, or have had `SETTLE_MS`; one asked meanwhile takes its place."""
         self.retry()
-        if not self._flying:
+        unsaved = self.unsaved(going)
+        active = () if going else self._active()
+        if not any(at in self._flying or resolved(at) in active for at in unsaved):
             return False
         if self._after is None:
-            QTimer.singleShot(SETTLE_MS, self._go_on)
+            self._deadline.start(SETTLE_MS)
         self._after = change
         return True
 
-    def give_up(self) -> None:
-        """The person leaves without them."""
-        self.drop(list(self._held))
-
     def release(self) -> None:
+        self._deadline.stop()
+        self._deadline.timeout.disconnect(self._go_on)
         self._held, self._flying, self._after = {}, set(), None
         self._active = tuple
-        self._publish = self._refuse = self._written = _nothing
+        self.take = _not_taken
+        self._publish = self._refuse = self._kept = self._written = _nothing
 
     def _write(self, folder: Path, told: bool) -> None:
         if folder in self._flying:  # its landing writes the newer text
+            return
+        text = self._held[folder]
+        if self.take(folder, text):
+            self._landed(folder, text, None, told)
             return
         active = self._active()
         if is_going(folder, active):
             if told:
                 self._refuse("setNotes", Problem("notes-wait", {"name": folder.name}))
             return
-        text = self._held[folder]
         self._flying.add(folder)
         self._writes.launch(
             f"setNotes:{folder}",
@@ -133,26 +170,26 @@ class NotesKeeper:
     ) -> None:
         self._flying.discard(folder)
         held = self._held.get(folder)
-        if error is None:
-            if held == text:
-                del self._held[folder]
-                self._refused.discard(folder)
-            self._written(folder, text)
-        elif held == text:
+        if held is not None and held != text:  # typed since: before anything retries it
+            self._write(folder, told=True)
+        elif error is None:
+            self._held.pop(folder, None)
+            self._refused.discard(folder)
+        elif held is not None:
             self._refused.add(folder)
             if told:
                 facts = {"name": folder.name, "reason": words(_problem(error))}
                 self._refuse("setNotes", Problem("notes-held", facts))
+        if error is None:
+            self._written(folder, text)
         self._show()
-        if held is not None and held != text:  # typed since
-            self._write(folder, told=True)
         if not self._flying:
             self._go_on()
 
     def _go_on(self) -> None:
+        self._deadline.stop()
         after, self._after = self._after, None
         if after is not None:
-            self._waited = True
             after()
 
     def _show(self) -> None:

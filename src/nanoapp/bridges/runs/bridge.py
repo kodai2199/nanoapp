@@ -82,7 +82,7 @@ class Runs(Bridge):
     filterChanged = Signal()
     scopeChanged = Signal()
     done = Signal(str, str)  # action, detail
-    noted = Signal(str, str)  # the folder of a run, its new notes
+    noted = Signal(str, str)  # the folder of a run, its notes as typed just now
     moved = Signal(str, str)  # the folder a run had, the one it has now
     trashed = Signal(str)  # the folder of a run that went to the trash
     # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
@@ -141,6 +141,7 @@ class Runs(Bridge):
             self._active,
             lambda held: self.assign(heldNotes=held),
             self._tell,
+            lambda folder, text: self.noted.emit(str(folder), text),
             self._notes_written,
         )
         self._tidy = Tidy(
@@ -521,7 +522,6 @@ class Runs(Bridge):
         if self._opened.opening == folder:  # read before they were there
             self._start_open(folder)
         self.reload()  # a list job in flight read the old notes
-        self.noted.emit(str(folder), text)
         self.done.emit("setNotes", str(folder))
 
     @action("export", str, str)
@@ -539,7 +539,7 @@ class Runs(Bridge):
             self._tell("export", Problem("in-run"))
             return
         self._writes.launch(
-            f"export:{path}",
+            f"export:{path}:{kind}",
             lambda: _write_export(path, kind),
             lambda paths: self._exported(path, paths),
             self._writes.told("export"),
@@ -754,6 +754,10 @@ class Runs(Bridge):
         user = self._shell.current_user()
         if user is not None:
             self.keeper.project_renamed(user.folder / old, user.folder / new)
+
+    def folder_trashed(self, folder: str) -> None:
+        """A project or a user, with every run below it, went to the trash."""
+        self.keeper.drop([Path(folder)])
 
     # The end.
 

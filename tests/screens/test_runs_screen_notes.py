@@ -154,6 +154,41 @@ def test_a_note_whose_write_was_refused_is_saved_by_the_sheet(
     assert record["notes"] == "probe 3 was lifted" == box_text(screen)
 
 
+@pytest.mark.parametrize("text", ["of b", "wrong"], ids=["put back", "as they are"])
+def test_the_sheet_saves_what_it_shows_over_refused_notes(
+    runs_screen: Make, monkeypatch, text: str
+) -> None:
+    """By its own write: the one of the held notes goes on being refused."""
+    screen = runs_screen(two_runs)
+    screen.open_run("b")
+    disk = Disk(monkeypatch)
+    disk.full = True
+    disk.go.set()
+    write_notes(screen, "wrong")
+    screen.key(Qt.Key.Key_Escape)
+    screen.wait(lambda: screen.runs.heldNotes, "the refusal")
+    sheet = screen.handle("editSheet")
+    sheet.edit(str(screen.project / "b"), "B", "", "wrong", "of b")
+    screen.wait(lambda: sheet.property("opened"), "the sheet")
+    assert sheet.property("changed")  # as it is, too: Save writes them
+    screen.handle("editSheet.notesField").setProperty("text", text)
+    sheet.save()
+    screen.wait(lambda: not sheet.property("opened"), "saved")
+    screen.settle()
+    assert screen.runs.heldNotes == {} and notes_of(screen, "b") == text
+
+
+def test_an_export_shows_its_run_after_a_new_name(runs_screen: Make) -> None:
+    screen = runs_screen(two_runs)
+    screen.runs.export(str(screen.project / "a"), "csv")
+    root = screen.one("runsScreen")
+    screen.wait(lambda: root.property("messageFolder"), "exported")
+    screen.runs.editDetails(str(screen.project / "a"), {"name": "device A"})
+    screen.wait(lambda: not (screen.project / "a").exists(), "the new name")
+    screen.settle()
+    assert Path(root.property("messageFolder")).is_dir()
+
+
 def test_a_box_cleared_while_its_text_is_being_saved_is_saved_empty(
     runs_screen: Make, monkeypatch
 ) -> None:

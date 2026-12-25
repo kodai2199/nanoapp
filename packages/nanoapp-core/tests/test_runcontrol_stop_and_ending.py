@@ -13,7 +13,7 @@ import pytest
 
 from nanoapp_core import record, runcontrol, table
 from nanoapp_core.runcontrol import Guard, Request, RunControl
-from nanoapp_core.errors import RunRefused, StoppedBeforeStart
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.runstate import RunState
 from nanoapp_core.store import Store
 from nanoapp_core.runner import Runner
@@ -325,6 +325,22 @@ def test_a_finishing_thread_that_cannot_start_is_replaced_by_the_caller(
     assert result is not None and result.state is RunState.STOPPED
     b.settled()
     assert b.spy.given == [result]
+
+
+def test_notes_the_disk_refuses_during_a_run_are_refused(control, monkeypatch):
+    b = control()
+    b.rc.start(Request(exp("sweep"), {"stop": 5.0, "step": 0.001}))
+    until(lambda: b.rc.view().folder and b.rc.view().points, "the run going")
+
+    def refuse(self, data):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Store, "write", refuse)
+        with pytest.raises(Refused, match="could not be written"):
+            b.rc.set_notes(b.rc.view().folder, "gate leaks")
+        assert b.rc.view().request.notes == ""
+    b.rc.wait(WAIT)
 
 
 @pytest.mark.parametrize("full", [False, True], ids=["held", "full disk"])

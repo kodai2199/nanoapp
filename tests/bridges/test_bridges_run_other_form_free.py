@@ -45,7 +45,7 @@ def test_the_form_of_another_experiment_takes_edits_and_checks_them(
     run.setValue("vds", "0.7")
     run.setName("next")
     run.setSample("S2")
-    run.setNotes("for later")
+    run.setNotes(run.notesRun, "for later")
     assert (run.values["vds"], run.name, run.sample, run.notes) == (
         "0.7",
         "next",

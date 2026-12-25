@@ -1184,14 +1184,15 @@ class RunControl:
             raise Refused(Problem("no-run", {"action": action}))
         return runner
 
-    def set_notes(self, notes: str) -> None:
-        """Change the notes of the going run, through its record. Refused (`no-run`) when none
-        goes: the notes of a run that ended are `datafolder.set_notes`'s."""
-        self._runner("change the notes").set_notes(notes)
-        go = self._shown_go()
-        if go is not None:
-            self._annotate(go, notes=notes)
-            self._changed()
+    def set_notes(self, folder: Path, notes: str) -> None:
+        """Change the notes of the run going in `folder`, through its record. Refused (`no-run`)
+        when that run does not go: the notes of one that ended are `datafolder.set_notes`'s."""
+        go = self._go
+        if go is None or go.runner is None or self._folder(go) != folder:
+            raise Refused(Problem("no-run", {"action": "change the notes"}))
+        go.runner.set_notes(notes)
+        self._annotate(go, notes=notes)
+        self._changed()
 
     def follow(self, old: Path, new: Path) -> None:
         """A run folder was renamed or moved: the last run, when it is the one, is there now."""

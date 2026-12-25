@@ -68,8 +68,11 @@ class Refused(ValueError):
     line break or control character, longer than ``NAME_LIMIT``, a slash in a project
     name), ``name-taken`` (a project of that name exists, ignoring case), ``project-open``,
     ``not-a-project``, ``same-project``, ``os`` (the system refused; ``message`` holds its
-    reason). ``path`` is the run or project concerned, when there is one.
+    reason). ``path`` is the run or project concerned, when there is one. ``moved`` are the new
+    folders of the runs that ``move_runs`` had moved before, the first ones asked.
     """
+
+    moved: tuple[Path, ...] = ()
 
     def __init__(self, code: str, message: str, path: Path | None = None) -> None:
         super().__init__(message)
@@ -352,11 +355,13 @@ def move_runs(
                 _restore(run, record)
                 raise
         except Refused as error:
-            raise Refused(
+            failed = Refused(
                 "os",
                 f"{len(moved)} of {len(runs)} runs moved; {error}",
                 run,
-            ) from None
+            )
+            failed.moved = tuple(moved)
+            raise failed from None
         moved.append(new)
     return moved
 

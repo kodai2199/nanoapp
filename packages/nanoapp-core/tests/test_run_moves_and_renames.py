@@ -465,6 +465,7 @@ def test_a_move_that_fails_writing_a_record_says_how_many_moved(user, monkeypatc
     assert caught.value.code == "os"
     assert caught.value.path == runs[2]
     assert "2 of 3" in str(caught.value)
+    assert caught.value.moved == (target / "r1", target / "r2")
     assert (target / "r1").exists() and (target / "r2").exists() and runs[2].exists()
 
 

@@ -116,6 +116,7 @@ class Run(Bridge):
     name = state(str, "")
     sample = state(str, "")
     notes = state(str, "")
+    notesRun = state(str, "")
     folderName = state(str, "")
     canStart = state(bool, False)
     unavailable = state(str, "")
@@ -198,7 +199,7 @@ class Run(Bridge):
             not_locked=self._not_locked,
             locked_for=self._locked_for,
             running=lambda ref: self.locked and self._is_run_of(ref),
-            record_notes=self._record_notes,
+            notes=lambda: self.notes,
             problems=lambda: self.problems,
             own_blocker=lambda: self.ownBlocker,
             refused=self._refuse,
@@ -300,7 +301,7 @@ class Run(Bridge):
             sync_can_start=self._sync_can_start,
             on_changed=lambda: self._watch.on_changed(),
             own_run=self._own_run,
-            ran=self._edit.ran,
+            began=self._edit.began,
             shown_started=lambda: self._watch.shown.started,
         )
         self.ask_add = self._start.ask_add  # the queue's Add: the sheet first
@@ -334,13 +335,17 @@ class Run(Bridge):
         experiments.offersChanged.connect(self._edit.offers_changed)
         experiments.loadingChanged.connect(self._edit.offers_changed)
         runs.parametersWanted.connect(self.useParameters)
-        self._early_notes: str | None = None  # typed while the run was starting
-        self.viewChanged.connect(self._follow_start)
+        self._notes_of = ""  # the run whose notes are known, and them
+        self._run_notes: str | None = None
+        self.viewChanged.connect(self._follow_run)
+        runs.keeper.take = self._take_notes
+        runs.heldNotesChanged.connect(self._leave.refresh, queued)
         runs.noted.connect(self._noted_in_runs)
         runs.moved.connect(self._moved_in_runs)
         runs.trashed.connect(self._watch.trashed)
         self._hub.subscribe(self._watch.control_moved)
         self._hub.on_changing = self._leave.refresh
+        self._hub.on_stay = runs.keeper.stayed
         closing = getattr(instruments, "closingChanged", None)
         if closing is not None:  # the instruments zeroing or closing: nothing may start
             closing.connect(self._sync_can_start)
@@ -381,10 +386,14 @@ class Run(Bridge):
 
     def _set(self, **changes: Any) -> None:
         """Change what differs and tell it (see `assign`; the form shapes its own fields).
-        `folderName` is never taken as given: the check's is a preview, kept for `_folder_name`."""
+        `folderName` is never taken as given: the check's is a preview, kept for `_folder_name`;
+        nor are `notes` (see `_box`)."""
         if "folderName" in changes:
             self._preview = changes.pop("folderName")
-        self.assign(**self._edit.shaped(changes), folderName=self._folder_name())
+        changes.pop("notes", None)
+        self.assign(
+            **self._edit.shaped(changes), **self._box(), folderName=self._folder_name()
+        )
         if "canStart" not in changes:
             self._sync_can_start()
 
@@ -585,42 +594,63 @@ class Run(Bridge):
     def setSample(self, text: str) -> None:
         self._edit.set_sample(text)
 
-    @action("setNotes", str)
-    def setNotes(self, text: str) -> None:
-        """Set the notes: of the form, and, while a run goes or the form is as the last run left
-        it, of the run's record (through the control)."""
-        self._edit.set_notes(text)
-
-    def _record_notes(self, text: str) -> None:
-        control, folder = self._hub.control, self.view["folder"]
-        if not self.runShown:
-            return
-        if self.locked and control is not None:
-            try:
-                control.set_notes(text)
-                if folder:
-                    self._runs.keeper.drop([Path(folder)])
+    @action("setNotes", str, str)
+    def setNotes(self, folder: str, text: str) -> None:
+        """Set the notes typed in the box while it was the run's in `folder` (`notesRun`), or the
+        form's (""). Those typed while the form's run was starting are that run's."""
+        if not folder:
+            self._edit.set_notes(text)
+            if not self._edit.follows:
                 return
-            except Refused:
-                pass  # its record is closed, or not made: below
-            if not folder:  # still starting: once it has a folder
-                self._early_notes = text
-                return
-        if folder and (self.locked or self._edit.since_run):
-            self._runs.keeper.keep(Path(folder), text)
+            folder = self.notesRun
+        if folder:
+            self._runs.setNotes(folder, text)
 
-    def _follow_start(self) -> None:
-        """A run that was starting has its folder now (or began not at all): the notes typed
-        meanwhile go to it."""
-        early = self._early_notes
-        if early is not None and (self.view["folder"] or not self.view["busy"]):
-            self._early_notes = None
-            if self.view["folder"]:
-                self._record_notes(early)
+    def _take_notes(self, folder: Path, text: str) -> bool:
+        """Give the notes of the run in `folder` to its writer; False when it does not go."""
+        control = self._hub.control
+        if control is None:
+            return False
+        try:
+            control.set_notes(folder, text)
+        except Refused:  # not that run (any more)
+            return False
+        return True
+
+    def _follow_run(self) -> None:
+        """A run has its folder now: its notes are on show. What was typed in the form while it
+        was starting from it is its own."""
+        run, folder = self.view["run"], self.view["folder"]
+        if folder and run != self._notes_of:
+            edit = self._edit
+            self._notes_of, self._run_notes = run, self.view["notes"]
+            edit.follows, edit.begun = edit.begun, False
+            form = edit.forms.get(self.runRef)
+            if (
+                edit.follows
+                and form is not None
+                and form.notes != (self._run_notes or "")
+            ):
+                self._runs.setNotes(folder, form.notes)
+        self._set()
+
+    def _box(self) -> dict[str, str]:
+        """The Notes box: whose it is (`notesRun`: the run on show, while the form is that run's;
+        else "", the form's) and what it says."""
+        shown = self.runShown and (self.locked or self._edit.since_run)
+        folder = (self.view["folder"] if shown else "") or ""
+        form = self._edit.form
+        own = form.notes if form is not None else ""
+        if not folder or self._run_notes is None:
+            return {"notesRun": folder, "notes": own}
+        return {"notesRun": folder, "notes": self._run_notes}
 
     def _noted_in_runs(self, folder: str, text: str) -> None:
         if folder == self.view["folder"]:
-            self._edit.noted(self.runRef, text)
+            self._run_notes = text
+            if self.locked or self._edit.since_run:
+                self._edit.noted(self.runRef, text)
+            self._set()
 
     def _moved_in_runs(self, old: str, new: str) -> None:
         if self._hub.control is not None:
@@ -862,6 +892,7 @@ class Run(Bridge):
         cut(self._experiments.loadingChanged, self._edit.offers_changed)
         cut(self._runs.parametersWanted, self.useParameters)
         cut(self._runs.noted, self._noted_in_runs)
+        cut(self._runs.heldNotesChanged, self._leave.refresh)
         cut(self._runs.moved, self._moved_in_runs)
         cut(self._runs.trashed, self._watch.trashed)
         if self._connections is not None:

@@ -206,6 +206,7 @@ class Tidy:
         except tidy.Refused as error:
             self._refuse("move", error)
             if error.code == "os":  # some moved: read again
+                self._desk.follow_rows(dict(zip(dict.fromkeys(paths), error.moved)))
                 opened = self._opened.folder
                 if opened is not None and not opened.exists():
                     self._desk.clear_opened()

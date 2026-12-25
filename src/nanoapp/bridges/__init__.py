@@ -182,6 +182,7 @@ _NAMES = (
 
 def _follow_tidying(
     projects: Projects,
+    users: Users,
     runs: Runs,
     experiments: Experiments,
     finder: Finder,
@@ -192,6 +193,8 @@ def _follow_tidying(
     renamed = getattr(runs, "project_renamed", None)
     if renamed is not None:
         runs.listen(projects.renamed, renamed)
+        runs.listen(projects.trashed, runs.folder_trashed)
+        runs.listen(users.trashed, runs.folder_trashed)
     projects.renamed.connect(lambda *_: finder.refresh())
 
     def done(action: str, *_: str) -> None:
@@ -251,7 +254,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     )
     navigator.screenChanged.connect(hub.idle)
     health.gate = run.gate  # the update leaves through the same question as any way out
-    _follow_tidying(projects, runs, experiments, finder, language)
+    _follow_tidying(projects, users, runs, experiments, finder, language)
     analyses.finished.connect(
         lambda *_: runs.reload()
     )  # the result is a record in the list

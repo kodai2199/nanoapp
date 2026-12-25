@@ -229,6 +229,10 @@ FocusScope {
             root.message = Messages.refusal(action, problem)
             root.messageIsDone = false
         }
+        function onMoved(old, folder) {
+            if (root.messageFolder === old)
+                root.messageFolder = folder
+        }
         function onDone(action, detail) {
             if (action === "export" || action === "exportList") {
                 root.message = RunWords.done(action, detail)

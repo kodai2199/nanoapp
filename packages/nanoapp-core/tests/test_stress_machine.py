@@ -462,7 +462,7 @@ class ControlIteration:
         elif op == "resume":
             control.resume()
         elif op == "notes":
-            control.set_notes(f"notes {rng.randrange(1000)}")
+            control.set_notes(control.view().folder, f"notes {rng.randrange(1000)}")
         elif op == "exports":
             self.kinds = rng.choice([[], ["csv"], ["csv", "nothing-like-it"]])
         elif op == "crash":

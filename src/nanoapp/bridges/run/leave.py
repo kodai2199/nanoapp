@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from nanoapp_core.errors import Refused
@@ -61,6 +62,7 @@ class RunLeave:
         self._on_changed = on_changed
         self._is_shut = face.is_shut
         self._kept: tuple[Callable[[], None], bool] | None = None  # the way out asked
+        self._lost: dict[Path, str] = {}  # the notes the question names
         self._leave_since = 0.0
         self._abandoning = False
         self.timer = QTimer(parent)
@@ -110,10 +112,17 @@ class RunLeave:
         made later; False: nothing open, the caller makes it."""
         if self._is_shut():
             return False
-        if hold and self._notes.wait(change):
-            return True  # asked again once the notes being written are on the disk
+        if hold and self._notes.wait(
+            lambda: self._ask(change, hold) or change(), self._get("view")["busy"]
+        ):
+            return True  # asked once the notes being written are on the disk
+        return self._ask(change, hold)
+
+    def _ask(self, change: Callable[[], None], hold: bool) -> bool:
+        if self._is_shut():
+            return False
         if self._instruments() is None and not (
-            hold and (self._hub.changing_names() or self._notes.unsaved())
+            hold and (self._hub.changing_names() or self._notes.unsaved(False))
         ):
             return False  # nothing open to leave; a quit still asks about a plugin job
         if self._get("leaving"):
@@ -142,8 +151,8 @@ class RunLeave:
         counted while a way out goes through the instruments: it was answered for."""
         control = self._hub.control
         changing = self._hub.changing_names() if quitting else []
-        notes = self._notes.unsaved() if quitting else []
-        if control is None and not changing and not notes:
+        self._lost = self._notes.unsaved(False) if quitting else {}
+        if control is None and not changing and not self._lost:
             return None
         running, title, waiting = (
             bool(self._get("view")["busy"]),
@@ -165,6 +174,9 @@ class RunLeave:
             Exception
         ):  # defensive, the question is asked with what could be read: logged, go on
             log.exception("The run was not read for leaving")
+        if running and quitting:
+            self._lost = self._notes.unsaved(True)
+        notes = [at.name for at in self._lost]
         kept = self._kept_channels()
         if not (running or waiting or queue_on or kept or changing or notes):
             return None
@@ -207,8 +219,8 @@ class RunLeave:
         if self._get("leaving") != "asking":
             raise Refused(Problem("impossible-state"))
         kept = self._kept
-        if kept and kept[1] and self._get("leaveFacts").get("notes"):
-            self._notes.give_up()
+        if kept and kept[1]:
+            self._notes.agree(self._lost)  # as the question named them
         if kept and isinstance(kept[0], Reopen) and self._hub.queue_has_work():
             self._hand_over()  # an Undo put runs back: the instruments refuse, none is lost
             return
@@ -274,11 +286,24 @@ class RunLeave:
         return kept
 
     def _hand_over(self) -> None:
-        """Nothing is busy any more: the way out goes through the instruments (M5's zero and close)."""
-        kept = self._leave_ended()
-        if kept is None:
+        """Nothing is busy any more: what the run that ended left to write of its notes, then the
+        way out goes on."""
+        if self._kept and self._kept[1] and self._notes.wait(self._hand_on, False):
+            self._publish(leaving="stopping")
             return
-        change, hold = kept
+        self._hand_on()
+
+    def _hand_on(self) -> None:
+        """The way out goes through the instruments (M5's zero and close), unless notes that
+        nobody was asked about would be lost."""
+        if self._is_shut() or self._kept is None:
+            return
+        if self._kept[1] and self._notes.unsaved(False):
+            self.timer.stop()
+            facts = self.facts(True) or {}
+            self._publish(leaving="asking", leaveFacts=facts, leaveCanForce=False)
+            return
+        change, hold = self._leave_ended()
         try:
             if self._instruments() is None or not self._instruments().request(
                 change, hold

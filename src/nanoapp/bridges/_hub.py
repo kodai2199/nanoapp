@@ -165,6 +165,7 @@ class RunHub:
         self._changing: set[str] = set()  # plugins a Plugins job is changing
         # Run's: told when that set changes, so a quit question open can follow it.
         self.on_changing: Callable[[], None] | None = None
+        self.on_stay: Callable[[], None] | None = None  # Run's: a way out was given up
         self._building: set[str] = set()  # plugins Experiments is preparing
         self.checking: Any = None  # the request of a form check in flight (Run bridge)
         self.starting: Any = None  # the request of a start the control has not taken up
@@ -185,7 +186,7 @@ class RunHub:
     def release(self) -> None:
         """Cut what the hub keeps to itself: the listeners and the shell (see `Instruments.release`)."""
         self._listeners.clear()
-        self.on_changing = None
+        self.on_changing = self.on_stay = None
         self.on_result = lambda: False
         self._shell = None
 
@@ -224,6 +225,8 @@ class RunHub:
         abandoned the control: that one is closed for good, so, with the queue first, it is
         closed and another control and queue are made on the same live instruments (never two at
         once). Nothing happens for a control that was not abandoned."""
+        if self.on_stay is not None:
+            self.on_stay()
         before = self._control
         if before is None or before is not self._abandoned or self._live is None:
             return

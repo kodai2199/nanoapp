@@ -28,7 +28,6 @@ from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, blocker_said
 from nanoapp.bridges.run import Run
-from nanoapp.bridges.run.parts import FINAL
 from nanoapp.bridges.run.fields import (
     _parameter,
     _role_map,
@@ -496,7 +495,8 @@ class Queue(Bridge):
             return _no
         was, stops = control.view(), bridge.stops
         # Start is still in its checks: the view is the run before's, and says nothing of this one
-        before = was.state in ("idle", *FINAL)
+        # (a run that ends says "failed" too, but it is still busy)
+        before = self._hub.starting is not None and not was.busy
 
         def still() -> bool:
             now = control.view()

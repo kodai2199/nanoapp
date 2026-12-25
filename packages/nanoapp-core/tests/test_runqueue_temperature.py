@@ -36,8 +36,8 @@ class HeatControl(FakeControl):
             raise self.refuses
         self.heard.append((channel, value))
 
-    def stop_temperature(self, channel):
-        self.stopped.append(channel)
+    def stop_temperature(self, channel, value):
+        self.stopped.append((channel, value))
         if self.refuses is not None:
             raise self.refuses
 

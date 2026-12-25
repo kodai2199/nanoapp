@@ -164,6 +164,38 @@ def test_the_set_point_stays_where_a_stop_or_a_clear_found_it(rig, press):
     assert rig.started == []
 
 
+@pytest.mark.parametrize("press", ["stop", "clear"])
+def test_a_value_set_by_hand_during_the_wait_is_reached_after_all(rig, press):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    live.walks.set("cryo:sample", "310")
+    getattr(rig.queue, press)()
+    until(lambda: not rig.queue.view().on, "the queue off", RUNS_WAIT)
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] == 310
+
+
+def test_a_clear_after_the_time_limit_ends_the_walk_too(rig):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    settle = {**FAST, "timeout": "1"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.run()
+    assert rig.held().code == "held-failed"
+    assert live.walks.walking("cryo:sample")  # Continue may still find it settled
+    at = live.channels.outs()["cryo:sample"]
+    rig.queue.clear()
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] == at < 400
+
+
 def waits_still(rig):
     return [e.request.series["step"] for e in rig.queue.view().entries] == [1]
 

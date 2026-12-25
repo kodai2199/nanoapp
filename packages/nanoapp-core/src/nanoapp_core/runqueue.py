@@ -620,8 +620,11 @@ class RunQueue:
         """Drop what waits (and the hold, as there is nothing left to hold). A going run is
         never touched; the queue switches itself off when it ends. An entry being checked or
         started at the moment is dropped too: it does not start (one that already did is
-        stopped)."""
+        stopped). A temperature step held as not settled may still be on its way: it ends too."""
+        first = next((i for i in self._actor.snapshot().items if i.kind == "run"), None)
         self._ask(QClear())
+        if first is not None and "settle" in (first.request.series or {}):
+            self._leave_temperature(first.request.series)
         self._wake.set()
         self._changed()
 
@@ -787,6 +790,16 @@ class RunQueue:
         self._settling = None
         self._feed(self._answer(item, outcome))
 
+    def _leave_temperature(self, series: Mapping[str, Any]) -> None:
+        """The step is given up: the set point goes no further (at its rate it may take many
+        minutes more)."""
+        try:
+            self._control.stop_temperature(
+                series["settle"]["channel"], series["value"]["set"]
+            )
+        except Refused:  # the instruments close, or go to zero
+            pass
+
     def _hold_temperature(self, series: Mapping[str, Any]) -> Problem | None:
         """None once the temperature has held (or the wait was ended); else the hold of a
         timeout."""
@@ -806,13 +819,8 @@ class RunQueue:
             queue = self._actor.snapshot()
             if queue.closed:
                 return None
-            if (
-                queue.stop_asked or queue.dropped
-            ):  # at its rate it may take many minutes more
-                try:
-                    self._control.stop_temperature(settle["channel"])
-                except Refused:  # the instruments close, or go to zero
-                    pass
+            if queue.stop_asked or queue.dropped:
+                self._leave_temperature(series)
                 return None
             gone = self._control.unconnected(settle["channel"])
             if gone is not None:  # before the dwell: a last reading could finish it

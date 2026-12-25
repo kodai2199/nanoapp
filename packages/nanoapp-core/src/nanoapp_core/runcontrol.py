@@ -551,10 +551,11 @@ class RunControl:
         does a set point (at its `max_rate`, refused above its `max_temperature`)."""
         self._live.walks.set(channel, repr(float(value)))
 
-    def stop_temperature(self, channel: str) -> None:
-        """End the walk of the controller on `channel`, if one goes: the set point stays where
-        it is, as with the channel's own Stop."""
-        if self._live.walks.walking(channel):
+    def stop_temperature(self, channel: str, value: float) -> None:
+        """End the walk of the controller on `channel` to `value`, if it goes: the set point
+        stays where it is, as with the channel's own Stop. A walk to another value was set by
+        hand since, and goes on."""
+        if self._live.walks.heading(channel) == value:
             self._live.walks.stop(channel)
 
     def unconnected(self, channel: str) -> str | None:

@@ -2,6 +2,7 @@
 and goes to the queue to follow the run (Start itself waits for the run's end)."""
 
 import threading
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -235,3 +236,37 @@ def test_what_is_still_being_added_at_a_clear_does_not_start(
     gate.set()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
     assert fake.called("run") == []
+
+
+@pytest.mark.parametrize("state", ["stopped", "failed"])
+@pytest.mark.parametrize("busy", [True, False])
+def test_what_is_added_while_a_run_is_made_safe_does_not_start(
+    queue_set: QueueSet, state: str, busy: bool
+) -> None:
+    """The run's end is known already at the press; `busy` false: the page has not heard yet."""
+    control = running(queue_set)
+    queue, fake = queue_set.queue, queue_set.fake
+    control.current = replace(control.current, state=state, busy=busy)
+    gate = held(fake, "add")
+    queue.add()
+    assert queue.busy
+    control.current = replace(control.current, busy=False)
+    gate.set()
+    until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
+    assert fake.called("run") == []
+
+
+def test_a_run_that_fails_before_its_start_is_told_is_not_followed(
+    queue_set: QueueSet,
+) -> None:
+    control, checks = starting(queue_set, run="r0", state="done")
+    queue, run, fake = queue_set.queue, queue_set.rs.run, queue_set.fake
+    control.current = replace(control.current, run="r1", state="failed", busy=True)
+    gate = held(fake, "add")
+    queue.add()
+    control.current = replace(control.current, busy=False)
+    gate.set()
+    until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
+    assert fake.called("run") == []
+    checks.set()
+    until(lambda: not run._start.going, what="the start over")

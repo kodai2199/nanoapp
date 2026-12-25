@@ -565,6 +565,16 @@ class Walks(Part):
             self._channels.set_readings(role, values)
         self._notify.mark("readings")
 
+    def heading(self, role: str) -> float | None:
+        """The value the role's walk goes to, None when none goes."""
+        target = self._channels.target(role)
+        agent = self.agents.get(target.instrument) if target else None
+        if agent is None:
+            return None
+        with agent.plock:
+            walk = agent.walks.get(role)
+            return None if walk is None else walk.target
+
     def walking(self, role: str) -> bool:
         """The role has a walk (by hand, stopping or zeroing) in progress."""
         target = self._channels.target(role)

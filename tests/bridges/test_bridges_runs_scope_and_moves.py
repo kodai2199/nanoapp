@@ -230,10 +230,13 @@ def test_editing_the_details_renames_the_folder_and_the_row_the_selection_and_th
     refused, done = signals(project.runs)
     noted: list[tuple[str, str]] = []
     project.runs.noted.connect(lambda *told: noted.append(told))
+    moved: list[tuple[str, str]] = []
+    project.runs.moved.connect(lambda *told: moved.append(told))
     project.runs.editDetails(str(old), " New name ", "chip 9", "fresh\nnotes")
     assert noted == [(str(old), "fresh\nnotes")]
     assert refused == [] and len(done) == 1 and done[0][0] == "edit"
     new = Path(done[0][1])
+    assert moved == [(str(old), str(new))]
     assert new.parent == project.project and new != old and new.is_dir()
     assert not old.exists() and "New name" in new.name
     (row,) = [row for row in project.runs.rows if row["folder"] == str(new)]

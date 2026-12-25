@@ -6,6 +6,7 @@ import pytest
 from nanoapp_sdk.problem import Problem
 from tests.bridges_support import until
 from tests.run_support import RunSet, open_project, project_folder, record_run
+from tests.runs_support import quick_run
 from tools.fakes.run import make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -94,3 +95,22 @@ def test_an_unknown_order_is_refused(listed: RunSet) -> None:
     listed.experiments.setOrder("size")
     assert refused == ["invalid-value"]
     assert listed.experiments.order == "last-used"
+
+
+def test_of_two_experiments_with_one_name_the_one_that_ran_is_the_last_used(
+    run_set: RunSet,
+) -> None:
+    offers = [make_offer("Transfer curve", plugin, "m:t") for plugin in ("a", "mine")]
+    run_set.controls.setup = lambda control: setattr(control, "offer_list", offers)
+    open_project(run_set)
+    folder = project_folder(run_set)
+    quick_run(folder / "r", experiment="Transfer curve", entry="mine:m:t")
+    experiments = run_set.experiments
+    experiments.reload()
+    until(lambda: experiments.lastUsed == "mine:m:t", what="the last used")
+    assert [item["ref"] for item in experiments.latest] == ["mine:m:t"]
+    assert [offer["ref"] for offer in experiments.shown] == ["mine:m:t", "a:m:t"]
+    # a plugin that is not there any more: its name is all there is to go by
+    quick_run(folder / "r", experiment="Transfer curve", entry="gone:m:t")
+    experiments.reload()
+    until(lambda: experiments.lastUsed == "a:m:t", what="the first of that name")

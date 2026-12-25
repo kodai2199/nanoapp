@@ -439,8 +439,6 @@ class Channels(Part):
     def rename_instrument(self, known: set[str], text: str) -> None:
         """Every channel written with one of the names in `known` (lower case) is written with
         `text`: the scopes' bindings and what the instruments know of each channel follow."""
-        for role in self.roles_on_names(known):
-            self._walks.check_still(role)
         moves = {
             info.name: self.moved_channel(info.name, known, text) for info in self.roles
         }

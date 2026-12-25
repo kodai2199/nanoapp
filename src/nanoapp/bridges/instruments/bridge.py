@@ -401,11 +401,11 @@ class Instruments(Bridge):
             on,
         )
 
-    @action("setChannelLimit", str, str, str, str)
+    @action("setChannelLimit", str, str, str, str, result=bool, nothing=False)
     def setChannelLimit(
         self, instrument: str, channel: str, limit: str, text: str
-    ) -> None:
-        """Set one limit of a channel; empty clears it. A refusal stays in the field (as
+    ) -> bool:
+        """Set one limit of a channel; empty clears it: whether it was taken. A refusal stays in the field (as
         `discardLimit` forgets it), not in the banner."""
         key = f"{instrument}:{channel}"
         failure = self._calls.attempt(
@@ -421,6 +421,7 @@ class Instruments(Bridge):
         else:
             self._typed.limit_refused(key, limit, text, failure)
         self._refresh()
+        return failure is None
 
     def _shown_step(self, instrument: str, channel: str, limit: str) -> int:
         """The power of ten the limit's field is showing, from the view the screen has."""

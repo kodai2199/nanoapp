@@ -82,6 +82,7 @@ class Runs(Bridge):
     scopeChanged = Signal()
     done = Signal(str, str)  # action, detail
     noted = Signal(str, str)  # the folder of a run, its new notes
+    moved = Signal(str, str)  # the folder a run had, the one it has now
     # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
     # atEnd}] ({} for a record without any), and {units, code}: the unit of each value and the
     # code that ran
@@ -665,6 +666,9 @@ class Runs(Bridge):
         if "notes" in fields:
             for old in moves:
                 self.noted.emit(str(old), fields["notes"])
+        for old, new in moves.items():
+            if old != new:
+                self.moved.emit(str(old), str(new))
         pending = self._opened.opening
         self.drop_launches("open")
         self._list.follow(moves, **fields)

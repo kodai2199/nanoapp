@@ -193,14 +193,11 @@ class Connections(Part):
                 aliases += (name,)
             item = dataclasses.replace(old, name=text, aliases=aliases)
             known = {name.casefold(), *(a.casefold() for a in old.aliases)}
-            before_file = self.put(item, replacing=name)
-            try:
-                self._channels.rename_instrument(known, text)
-            except Refused:
-                self.restore(before_file)
-                with contextlib.suppress(Refused):  # the file too, when it can be
-                    self.put(old, replacing=text)
-                raise
+            # before the file: once it holds the new name, nothing seems to walk
+            for role in self._channels.roles_on_names(known):
+                self._walks.check_still(role)
+            self.put(item, replacing=name)
+            self._channels.rename_instrument(known, text)
             self._channels.rename_kept(name, text)  # what runs left on follows it
             agent = self._walks.rename_agent(name, text)
             if name in self.status:
@@ -651,10 +648,6 @@ class Connections(Part):
         del self._file[name]
         disk.pop(name, None)
         self._save(disk, before)
-
-    def restore(self, before: dict[str, Instrument]) -> None:
-        """Put the file back as `put` returned it (the file on disk is not rewritten)."""
-        self._file = before
 
     def hidden(self, instrument: Instrument) -> bool:
         """A simulated instrument, while the simulated ones are off."""

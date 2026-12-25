@@ -16,7 +16,6 @@ from core_support.live import instruments_on_m1, finished, volts, step_limits
 import tomllib
 from core_support.live import FULL, WAIT
 from nanoapp_core import instrument_files, store
-from nanoapp_core.errors import Refused
 from nanoapp_core.store import lock_file, unlock
 from nanoapp_sdk.kinds import pace
 from nanoapp_sdk.problem import Problem
@@ -340,20 +339,6 @@ def test_an_instrument_another_app_took_away_is_neither_brought_back_nor_used(
     assert files(rig) == before
 
 
-def test_a_rename_refused_here_leaves_the_file_with_one_instrument(
-    make_rig, tmp_path, monkeypatch
-):
-    rig = instruments_on_m1(make_rig, tmp_path)
-
-    def refuse(*args):
-        raise Refused(Problem("not-saved", {"detail": "the roles"}))
-
-    monkeypatch.setattr(rig.live.channels, "rename_instrument", refuse)
-    refused(rig.live.connections.rename_instrument, "m1", "smu")
-    rig.live.connections.set_wired_to("m1", "b", "drain pad")
-    assert list(instrument_files.load_instruments(rig.instruments_path)) == ["m1"]
-
-
 def moved_elsewhere(rig, key):
     """Another app gives m1 another address or driver, and the limits of that device."""
     path = rig.instruments_path
@@ -542,6 +527,49 @@ def test_the_pace_of_another_device_is_not_taken_by_a_stop(make_rig, tmp_path):
     items["m1"] = replace(items["m1"], channel_limits={"a": {"max_step": 0.25}})
     instrument_files.save_instruments(path, items)
     assert rig.live.connections.tightened("m1", "a", held) == held
+
+
+def test_a_second_stop_keeps_the_pace_held_here_for_the_close(make_rig, tmp_path):
+    rig = instruments_on_m1(
+        make_rig,
+        tmp_path,
+        roles=project(gate=("m1:a", step_limits(1.0))),
+        wait=threading.Event.wait,
+        clock=time.monotonic,
+    )
+    rig.live.walks.set("gate", "5")
+    finished(rig, "gate")
+    from_another_app(rig, max_voltage=10.0, max_step=0.25, step_delay=4.0)
+    for level in (4.75, 4.5):
+        rig.live.walks.stop("gate")
+        rig.wait_until(lambda v: volts(rig)[-1] <= level, what="a slow step")
+    # the slow wait under way is longer than the close may take
+    assert rig.live.close(timeout=3.0) == ()
+    assert volts(rig)[-1] == 0.0
+
+
+@pytest.mark.parametrize("pressed", ["set", "stop"])
+def test_a_rename_during_a_walk_is_refused_and_the_walk_goes_on(
+    make_rig, tmp_path, pressed
+):
+    rig = instruments_on_m1(
+        make_rig,
+        tmp_path,
+        roles=project(gate=("m1:a", step_limits(1.0, 0.05))),
+        wait=threading.Event.wait,
+        clock=time.monotonic,
+    )
+    rig.live.walks.set("gate", "8")
+    if pressed == "stop":
+        finished(rig, "gate")
+        rig.live.walks.stop("gate")
+    before, sent = files(rig), len(volts(rig))
+    rig.wait_until(lambda v: len(volts(rig)) > sent, what="a step")
+    assert refused(rig.live.connections.rename_instrument, "m1", "m2").code == "busy"
+    assert files(rig) == before
+    finished(rig, "gate")
+    assert volts(rig)[-1] == (8.0 if pressed == "set" else 0.0)
+    rig.live.connections.rename_instrument("m1", "m2")  # still: it may be renamed
 
 
 @pytest.mark.parametrize("first", [None, "stop", "zero", "stopped"])

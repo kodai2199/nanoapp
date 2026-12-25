@@ -1169,10 +1169,17 @@ class RunControl:
             else:
                 self._noted(go, notes)
                 return
-        if folder is None:
-            raise ValueError("The run was not saved: there is no record for notes.")
+        if folder is None or not datafolder.is_run(folder):
+            raise ValueError("The run was not saved, or its folder is gone.")
         self._noted(go, notes)
         self._io.put(lambda: self._write_notes(go, folder, notes, previous))
+
+    def follow(self, old: Path, new: Path) -> None:
+        """A run folder was renamed or moved: the last run, when it is the one, is there now."""
+        go = self._shown_go()
+        if go is not None and self._folder(go) == old:
+            self._annotate(go, {"ended": True}, moved=new)
+            self._changed()
 
     def _shown_go(self) -> "_Go | None":
         """The run the view tells: found by its key along `_go` and what it fell back

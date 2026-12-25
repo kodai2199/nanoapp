@@ -300,6 +300,25 @@ def test_notes_are_changed_during_a_run_and_after_it(control):
     assert read_json(folder / "run.json")["state"] == "stopped"
 
 
+def test_the_last_run_is_followed_to_the_folder_it_was_moved_to(control, tmp_path):
+    b = control()
+    b.rc.start(tagged())
+    b.rc.wait(WAIT)
+    b.settled()
+    old = b.rc.view().folder
+    new = old.with_name("named-in-runs")
+    b.rc.follow(tmp_path / "another-run", tmp_path / "elsewhere")
+    assert b.rc.view().folder == old
+    old.rename(new)
+    with pytest.raises(ValueError, match="gone"):
+        b.rc.set_notes("lost")
+    assert b.rc.view().request.notes != "lost"
+    b.rc.follow(old, new)
+    assert b.rc.view().folder == new
+    b.rc.set_notes("leaky")
+    until(lambda: read_json(new / "run.json")["notes"] == "leaky", "the notes on disk")
+
+
 # 6. check is what start enforces
 
 

@@ -822,7 +822,9 @@ class Walks(Part):
                     acted = True
                 elif current is not None:
                     agent.walks[role] = _Walk(
-                        self._channels.zero_of(role), "stopping", current.limits
+                        self._channels.zero_of(role),
+                        "stopping",
+                        current.held or current.limits,
                     )
                     acted = True
                 else:

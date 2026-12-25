@@ -305,6 +305,14 @@ AppSidebar {
                 id: settingsRow
                 objectName: "settingsRow"
                 KeyNavigation.backtab: root.beforeFoot
+                // Qt ties Tab of that item to this row too, and leaves it so once another is the last one
+                property Item tied
+                readonly property Item last: root.beforeFoot
+                onLastChanged: {
+                    if (tied && tied !== last && tied.KeyNavigation.tab === settingsRow)
+                        tied.KeyNavigation.tab = null
+                    tied = last
+                }
                 folded: root.folded
                 small: true
                 title: qsTr("Settings")

@@ -460,3 +460,9 @@ def test_a_start_that_was_stopped_says_so_in_both_languages(run_set: RunSet) -> 
     ((action, said),) = seen
     assert (action, said["code"]) == ("start", "run-not-begun")
     assert "stopped" in said["words"]["en"] and "fermata" in said["words"]["it"]
+
+
+def test_a_run_moved_in_runs_is_told_to_the_control(run_set: RunSet) -> None:
+    _ran(run_set)
+    run_set.runs.moved.emit("/data/r0", "/data/named")
+    assert run_set.control_calls("follow") == [(Path("/data/r0"), Path("/data/named"))]

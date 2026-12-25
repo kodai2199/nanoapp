@@ -55,7 +55,10 @@ AppNumberField {
     function send(): void {
         if (text !== sentText && (text !== saved || Messages.has(error))) {
             sentText = text
-            Instruments.setChannelLimit(instrument, channel, limit, text)
+            // the limit it had, typed another way ("30,50" for 30.5): no new `saved` comes
+            if (Instruments.setChannelLimit(instrument, channel, limit, text) && saved !== ""
+                    && Number(text.replace(",", ".")) === Number(saved))
+                text = saved
         }
     }
 }

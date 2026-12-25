@@ -179,3 +179,25 @@ def test_a_result_saved_in_another_project_opens_and_closes_a_comparison_under_i
     screen.wait(lambda: screen.is_opened(), "the result opened")
     assert screen.runs.opened["folder"] == str(other)
     assert not comparing(screen)
+
+
+def test_tab_in_the_comparison_reaches_the_exports_and_the_plot(
+    runs_screen: Make, lab: None
+) -> None:
+    screen = runs_screen(world)
+    two_chosen(screen)
+    screen.key(Qt.Key.Key_C)
+    compare = screen.shown.bridges.compare
+    screen.wait(lambda: compare.count == 2 and not compare.loading, "two runs read")
+    screen.focus_on(screen.handle("compareView.exportPng").item())
+    names = []
+    while screen.focus_name() != "settingsRow" and len(names) < 20:
+        screen.key(Qt.Key.Key_Tab)
+        item = screen.shown.window.activeFocusItem()
+        names.append(item.property("text") or screen.focus_name())
+    assert names[:2] == ["Export CSV", "Logarithmic scale"]
+    assert names[-1] == "settingsRow"
+    last = names[-2]
+    screen.key(Qt.Key.Key_Backtab)  # and back
+    item = screen.shown.window.activeFocusItem()
+    assert (item.property("text") or screen.focus_name()) == last

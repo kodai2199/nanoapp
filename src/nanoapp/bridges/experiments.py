@@ -149,25 +149,37 @@ def _haystack(offer: Mapping[str, Any]) -> list[str]:
 
 def _read(
     control: Any, project_folder: Path | None, data_folder: Any, picks: Any = None
-) -> tuple[list, str, dict[str, Mapping], list[tuple[Any, str]]]:
-    """The offers, the experiment of the project's newest run, as a name ("" when none), the
+) -> tuple[list, str, dict[str, Mapping], list[tuple[str, Any, str]]]:
+    """The offers, the experiment of the project's newest run, as a ref ("" when not offered), the
     manifest block of each experiment that can be read (the form's roles, settings and headings)
-    and the experiments of the newest runs, distinct, newest first, as (name as recorded, start)."""
+    and the experiments of the newest runs, distinct, newest first, as (ref, name as recorded, start)."""
     offers = list(control.offers() if picks is None else control.offers(picks))
     newest = ""
-    recent: list[tuple[Any, str]] = []
+    recent: list[tuple[str, Any, str]] = []
     seen: set[str] = set()
+    offered = {offer.ref for offer in offers}
+    # the first offer of each name, one that can run before a damaged one
+    named = {
+        plain_text(offer.name): offer.ref
+        for offer in sorted(reversed(offers), key=lambda offer: not offer.problem)
+    }
+
+    def ref_of(run: Any) -> str:
+        """What the record names; its name only when that is not offered (two plugins may offer
+        experiments of one name)."""
+        name = plain_text(run.experiment)
+        return run.entry if run.entry in offered else named.get(name, "")
+
     if project_folder is not None:
         runs = data_folder.runs(project_folder, below=False)
         for run in runs:  # newest first
-            name = plain_text(run.experiment)
-            if run.kind == "experiment" and name not in seen:
-                seen.add(name)
-                recent.append((run.experiment, run.started))
+            ref = ref_of(run)
+            key = ref or plain_text(run.experiment)
+            if run.kind == "experiment" and key not in seen:
+                seen.add(key)
+                recent.append((ref, run.experiment, run.started))
         if runs:
-            newest = plain_text(
-                max(runs, key=lambda run: (run.started, run.folder.name)).experiment
-            )
+            newest = ref_of(max(runs, key=lambda run: (run.started, run.folder.name)))
     specs: dict[str, ExperimentSpec] = {}
     ask = getattr(control, "spec", None)
     for offer in offers if ask is not None else ():
@@ -226,7 +238,7 @@ class Experiments(Bridge):
         self._filter = ""
         self._found: dict[str, Offer] = {}
         self._specs: dict[str, ExperimentSpec] = {}
-        self._recent: list[tuple[Any, str]] = []
+        self._recent: list[tuple[str, Any, str]] = []
         self._preparing: dict[str, float] = {}
         self._stops: dict[str, threading.Event] = {}
         self._again = False  # the offers changed again meanwhile
@@ -305,13 +317,12 @@ class Experiments(Bridge):
         ]
         shown.sort(key=lambda offer: fold(offer["name"]))
         if self.order == "last-used":
-            used = {plain_text(name): i for i, (name, _) in enumerate(self._recent)}
+            used = {ref: i for i, (ref, _, _) in enumerate(self._recent)}
 
             def place(offer: Mapping[str, Any]) -> int:
                 if offer["file"]:  # damaged
                     return len(used) + 1
-                name = plain_text(self._found[offer["ref"]].name)
-                return used.get(name, len(used))
+                return used.get(offer["ref"], len(used))
 
             shown.sort(key=place)
         self.shown = shown
@@ -396,7 +407,7 @@ class Experiments(Bridge):
             else offer
             for ref, offer in self._found.items()
         }
-        self._set_offers(list(found.values()), self._preparing, self._last_used_name())
+        self._set_offers(list(found.values()), self._preparing, self.lastUsed)
         self.refresh()
 
     @action("reload")
@@ -481,9 +492,7 @@ class Experiments(Bridge):
 
     def relabel(self) -> None:
         """The app's language changed: the offers again, their texts in it."""
-        self._set_offers(
-            list(self._found.values()), self._preparing, self._last_used_name()
-        )
+        self._set_offers(list(self._found.values()), self._preparing, self.lastUsed)
 
     def _set_offers(
         self,
@@ -504,18 +513,15 @@ class Experiments(Bridge):
             if forced:
                 self.offersChanged.emit()
         self._list()  # a run may have moved the order alone
-        last = next(
-            (o.ref for o in found if plain_text(o.name) == newest and not o.problem), ""
-        )
-        self.lastUsed = last
-        refs = {plain_text(o.name): o.ref for o in reversed(found)}
+        last = fresh.get(newest)
+        self.lastUsed = newest if last is not None and not last.problem else ""
         self.latest = [
             {
-                "ref": refs.get(plain_text(name), ""),
+                "ref": ref if ref in fresh else "",
                 "name": say(name, self._context.language),
                 "when": when,
             }
-            for name, when in self._recent[:LATEST]
+            for ref, name, when in self._recent[:LATEST]
         ]
 
     def _read_done(self, outcome: Any, number: int = 0) -> None:
@@ -607,9 +613,7 @@ class Experiments(Bridge):
         self._stops[plugin] = stop
         self._hub.set_building(plugin, True)
         self._preparing[plugin] = self.clock()
-        self._set_offers(
-            list(self._found.values()), self._preparing, self._last_used_name()
-        )
+        self._set_offers(list(self._found.values()), self._preparing, self.lastUsed)
         self.launch(
             f"prepare:{plugin}",  # one key a plugin: builds of other plugins run side by side
             lambda: environments.ensure(
@@ -622,10 +626,6 @@ class Experiments(Bridge):
     def on_progress(self, key: str, event: Any) -> None:
         if key in self._preparing:  # not a late word of a build that is over
             self.prepareProgress = {**self.prepareProgress, key: progress_map(event)}
-
-    def _last_used_name(self) -> str:
-        found = self._found.get(self.lastUsed)
-        return plain_text(found.name) if found is not None else ""
 
     @action("cancelPrepare", str)
     def cancelPrepare(self, ref: str) -> None:
@@ -652,9 +652,7 @@ class Experiments(Bridge):
             self.prepareFailed.emit(plugin, said(problem_of(error)))
         else:
             self.refusedProblem.emit("prepare", said(problem_of(error, (), "prepare")))
-        self._set_offers(
-            list(self._found.values()), self._preparing, self._last_used_name()
-        )
+        self._set_offers(list(self._found.values()), self._preparing, self.lastUsed)
         self._recompute()
 
     # The end.

@@ -263,10 +263,13 @@ def test_a_run_that_is_going_is_opened_as_it_is(rig) -> None:
 
 def test_notes_are_written_to_the_record_and_read_back(rig) -> None:
     project, folder = opened_rig(rig, notes="first")
+    noted: list[tuple[str, str]] = []
+    project.runs.noted.connect(lambda *told: noted.append(told))
     refused, done = signals(project.runs)
     project.runs.setNotes("second line\nsmudge")
     until(lambda: refused or done, what="the notes")  # a job: the answer comes later
     assert refused == [] and done == [("setNotes", str(folder))]
+    assert noted == [(str(folder), "second line\nsmudge")]
     assert project.runs.opened["notes"] == "second line\nsmudge"
     assert read_json(folder / "run.json")["notes"] == "second line\nsmudge"
     assert project.runs.rows[0]["notes"] == "second line"

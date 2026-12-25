@@ -11,6 +11,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from PySide6.QtCore import Qt
 
 from tests.screens.test_controls import (
     LONG,
@@ -147,12 +148,37 @@ NUMBER = """
 """
 
 
+@pytest.mark.parametrize(
+    ("typed", "step", "up"),
+    [
+        ("5e-7", "1e-7", 6e-7),
+        ("0.00000001", "1e-9", 1.1e-8),
+        ("1.5e-7", "1e-3", 0.00100015),
+        ("1e-25", "1e-25", 2e-25),
+        ("0.1", "0.2", 0.3),
+        ("25", "1", 26.0),
+        ("1e21", "1e21", 2e21),
+    ],
+)
+def test_an_arrow_adds_one_step_whatever_the_size_of_the_numbers(
+    show_window: Callable[..., Any], typed: str, step: str, up: float
+) -> None:
+    shown = show_window(
+        f'''AppNumberField {{
+            objectName: "number"; width: 240; text: "{typed}"; step: {step}
+            onStepped: text => this.text = text
+        }}'''
+    )
+    number = shown.find("number")
+    shown.tab()
+    shown.key(Qt.Key.Key_Up)
+    assert float(number.property("text")) == up
+
+
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_number_field_accepts_on_enter_and_edits_only_when_the_text_changed(
     show_window: Callable[..., Any], scheme: str
 ) -> None:
-    from PySide6.QtCore import Qt
-
     shown = show_window(NUMBER, scheme=scheme)
     number = shown.find("number")
     shown.tab()

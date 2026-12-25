@@ -35,8 +35,10 @@ ColumnLayout {
     signal edited
     signal stepped(string text)
 
+    // a number under 1e-6 is written with an exponent ("1.5e-7" has 8 decimals)
     function decimals(number: real): int {
-        return (String(number).split(".")[1] ?? "").length
+        const [digits, exponent] = String(number).split("e") // lint-ok: a number's notation, not shown
+        return Math.max(0, (digits.split(".")[1] ?? "").length - Number(exponent ?? 0))
     }
     // asks for the value one step up (1) or down (-1) from the one typed, rounded to the digits of either
     function stepBy(direction: int): bool {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import threading
 from pathlib import Path
 
@@ -227,7 +228,10 @@ def test_editing_the_details_renames_the_folder_and_the_row_the_selection_and_th
     assert project.open(old) == []
     project.runs.select(str(old))
     refused, done = signals(project.runs)
+    noted: list[tuple[str, str]] = []
+    project.runs.noted.connect(lambda *told: noted.append(told))
     project.runs.editDetails(str(old), " New name ", "chip 9", "fresh\nnotes")
+    assert noted == [(str(old), "fresh\nnotes")]
     assert refused == [] and len(done) == 1 and done[0][0] == "edit"
     new = Path(done[0][1])
     assert new.parent == project.project and new != old and new.is_dir()
@@ -246,6 +250,19 @@ def test_editing_the_details_renames_the_folder_and_the_row_the_selection_and_th
     assert tidy.trail(record)[-1]["what"] == "details"
     project.runs.filter = "chip 9"  # the filter reads the new details
     assert names_of(project) == [new.name]
+
+
+def test_a_run_removed_outside_leaves_the_list_when_an_edit_finds_it_gone(rig) -> None:
+    project = rig()
+    gone, stays = project.real("gone"), project.real("stays")
+    project.reload()
+    assert project.runs.total == 2
+    shutil.rmtree(gone)
+    refused, _ = signals(project.runs)
+    project.runs.editDetails(str(gone), "new", "", "")
+    assert [item[:2] for item in refused] == [("edit", "not-found")]
+    until(lambda: project.runs.total == 1, what="the list read again")
+    assert names_of(project) == [stays.name]
 
 
 def test_editing_a_run_that_is_going_or_unknown_is_refused(rig, tmp_path) -> None:

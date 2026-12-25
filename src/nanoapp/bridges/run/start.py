@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from nanoapp_core.errors import Refused, RunRefused
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import Request
 
@@ -202,6 +202,8 @@ class RunStart:
     def refusal(self, error: BaseException) -> dict[str, Any]:
         """A refused start as the page says it (`said`): the first blocker, else the first wrong
         field, else the refusal as it came (a sentence, or `internal`)."""
+        if isinstance(error, StoppedBeforeStart):
+            return said(Problem("run-not-begun"))
         if isinstance(error, RunRefused) and error.blockers:
             labels = self._offer().kind_labels if self._offer() else None
             return blocker_said(error.blockers[0], labels)

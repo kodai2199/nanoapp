@@ -80,6 +80,10 @@ AppContentHeader {
                 Layout.minimumWidth: implicitWidth
                 onClicked: root.openInRunsRequested()
             }
+            Timer {
+                id: justStarted
+                interval: Application.styleHints.mouseDoubleClickInterval
+            }
             AppButton {
                 id: startButton
                 objectName: "startButton"
@@ -92,7 +96,10 @@ AppContentHeader {
                 Layout.minimumWidth: implicitWidth
                 onEnabledChanged: root.startReadyRequested()
                 onVisibleChanged: root.startReadyRequested()
-                onClicked: root.startRequested()
+                onClicked: {
+                    justStarted.restart()
+                    root.startRequested()
+                }
             }
         }
         // Another experiment runs: Start waits for its end, and this is the way on.
@@ -190,7 +197,8 @@ AppContentHeader {
                     large: true
                     keys: [KeyLabels.ctrlPeriod]
                     Layout.minimumWidth: implicitWidth
-                    onClicked: Run.stop()
+                    // Stop takes the place of Start again: the second press of a double click is not a Stop
+                    onClicked: if (!justStarted.running) Run.stop()
                 }
             }
         }

@@ -457,6 +457,16 @@ class RunForm:
         self._set(notes=text)
         self._record_notes(text)
 
+    def noted(self, ref: str, text: str) -> None:
+        """The notes of the last run (of the experiment `ref`) were written in Runs: a form still
+        as that run left it takes them, or the next note typed here would write the old ones back."""
+        form = self.forms.get(ref)
+        if form is None or not self.since_run:
+            return
+        form.notes = text
+        if form is self.form:
+            self._set(notes=text)
+
     def defaults(self) -> None:
         """Put the declared defaults in every field."""
         form, offer = self.form, self.offer

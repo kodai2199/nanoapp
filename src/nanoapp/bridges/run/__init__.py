@@ -334,6 +334,7 @@ class Run(Bridge):
         experiments.offersChanged.connect(self._edit.offers_changed)
         experiments.loadingChanged.connect(self._edit.offers_changed)
         runs.parametersWanted.connect(self.useParameters)
+        runs.noted.connect(self._noted_in_runs)
         self._hub.subscribe(self._watch.control_moved)
         self._hub.on_changing = self._leave.refresh
         closing = getattr(instruments, "closingChanged", None)
@@ -598,6 +599,10 @@ class Run(Bridge):
         except ValueError as error:
             raise Refused(Problem("not-saved", {"detail": one_line(error)})) from error
 
+    def _noted_in_runs(self, folder: str, text: str) -> None:
+        if folder == self.view["folder"]:
+            self._edit.noted(self.runRef, text)
+
     @action("defaults")
     def defaults(self) -> None:
         """Put the declared defaults in the fields."""
@@ -830,6 +835,7 @@ class Run(Bridge):
         cut(self._experiments.offersChanged, self._edit.offers_changed)
         cut(self._experiments.loadingChanged, self._edit.offers_changed)
         cut(self._runs.parametersWanted, self.useParameters)
+        cut(self._runs.noted, self._noted_in_runs)
         if self._connections is not None:
             cut(self._connections.rolesChanged, self._check.instruments_moved)
             cut(self.experimentChanged, self._follow_experiment)

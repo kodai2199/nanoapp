@@ -81,6 +81,7 @@ class Runs(Bridge):
     filterChanged = Signal()
     scopeChanged = Signal()
     done = Signal(str, str)  # action, detail
+    noted = Signal(str, str)  # the folder of a run, its new notes
     # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
     # atEnd}] ({} for a record without any), and {units, code}: the unit of each value and the
     # code that ran
@@ -309,6 +310,8 @@ class Runs(Bridge):
     def _tell(self, action: str, problem: Problem) -> None:
         """Say that `action` did not work: `refusedProblem(action, said)`."""
         self.refusedProblem.emit(action, said(problem))
+        if problem.code == "not-found" and action != "reload":
+            self.reload()  # its words say the list is up to date now
 
     def _list_failed(self, error: BaseException) -> None:
         self.loading = False
@@ -488,6 +491,7 @@ class Runs(Bridge):
         self._opened.with_notes(folder, text)
         self._list.with_notes(folder, text)
         self.reload()  # a list job in flight read the old notes
+        self.noted.emit(str(folder), text)
         self.done.emit("setNotes", str(folder))
 
     @action("export", str)
@@ -658,6 +662,9 @@ class Runs(Bridge):
         """Runs went to new folders (and `fields` changed): the rows, the selection and the
         opened run follow, in place. An open job in flight is dropped and the run it was
         opening opened again, in its new folder if it moved."""
+        if "notes" in fields:
+            for old in moves:
+                self.noted.emit(str(old), fields["notes"])
         pending = self._opened.opening
         self.drop_launches("open")
         self._list.follow(moves, **fields)

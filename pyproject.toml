@@ -1,6 +1,6 @@
 [project]
 name = "nanoapp"
-version = "0.3.1"
+version = "0.4.0"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 description = "NanoApp: a desktop app for lab work, built around instrument, experiment and analysis plugins"

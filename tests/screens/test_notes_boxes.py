@@ -138,7 +138,7 @@ def test_a_sentence_ends_in_the_run_it_is_about_though_the_queue_moves_on(
     assert says(page, "runNotesInput", in_sheet=False) == "plan B"
 
 
-@pytest.mark.parametrize("name", ["runNotesInput", "runSampleInput"])
+@pytest.mark.parametrize("name", ["runNotesInput", "runSampleInput", "a choice"])
 def test_a_space_typed_as_the_queue_starts_a_run_stops_nothing(
     experiments_screen: Make, name: str
 ) -> None:
@@ -153,18 +153,55 @@ def test_a_space_typed_as_the_queue_starts_a_run_stops_nothing(
     go(page, "done")
     if name == "runSampleInput":
         type_in(page, name, "my", in_sheet=False)
+    elif name == "a choice":
+        stack = [page.handle("form.wires").item()]
+        for item in stack:
+            stack += item.childItems()
+        choice = next(
+            i
+            for i in stack
+            if "ComboBox" in i.metaObject().className() and i.isVisible()
+        )
+        choice.forceActiveFocus()
+        page.settle()
     folder = first.folder.with_name("second")
     later = replace(first, run="second", folder=folder)
     control.scene = replace(control.scene, view=later)
     control.on_change()
     until(lambda: page.run.view["run"] == "second", what="the next run")
     page.settle()
-    page.screen.shown.type("so far on")
+    page.screen.shown.type(" so far")
     page.settle()
     assert "stop" not in [call[0] for call in control.calls]
     assert "pause" not in [call[0] for call in control.calls]
     if name == "runNotesInput":
-        assert says(page, name, in_sheet=False) == "lifted at so far on"
+        assert says(page, name, in_sheet=False) == "lifted at  so far"
+
+
+def test_a_start_pressed_in_the_notes_leaves_them(experiments_screen: Make) -> None:
+    page = open_run(experiments_screen, "form")
+    type_in(page, "runNotesInput", "abc", in_sheet=False)
+    page.screen.shown.key(Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+    go(page, "running")
+    assert page.handle("form.setup").property("open") is False
+    at = page.screen.shown.window.activeFocusItem()
+    assert at is not None and at.objectName() == "stopButton"
+
+
+def test_esc_out_of_a_box_come_back_to_saves_its_text_again(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    unfold(page)
+    card = page.handle("form.detailsCard").item()
+    said: list[str] = []
+    card.notesCommitted.connect(lambda folder, text: said.append(text))
+    card.setProperty("unsaved", True)
+    box(page, "runNotesInput", False).forceActiveFocus()
+    page.screen.shown.settle()
+    page.screen.shown.key(Qt.Key.Key_Escape)
+    page.screen.shown.settle()
+    assert len(said) == 1
 
 
 def test_a_window_that_closes_does_not_save_a_refused_text_again(

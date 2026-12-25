@@ -436,3 +436,33 @@ def test_a_kept_reference_stays_kept_when_the_channel_is_bound_as_a_lock_in(
     assert channels.role_info("lockin1:ref").kind == "LockIn"
     assert channels.kept_for("lockin1:ref").value == 100.0
     assert channels.out_of("lockin1:ref") == 100.0
+
+
+def test_a_sine_output_whose_set_failed_is_still_brought_to_its_lowest(
+    make_rig, tmp_path, monkeypatch
+):
+    """Kept at a run's end, and yet a zero walks it (to its floor): it is lost, like any output."""
+    rig = probe_rig(make_rig, tmp_path, {})
+    channels, walks, key = rig.live.channels, rig.live.walks, "probe:floor"
+    spec = RoleSpec("floored", "FloorSource")
+    channels.bind_scope("page", {"floored": key}, (spec,))
+    channels.set_channel_limit("probe", "floor", "max_step", "1")
+    channels.set_channel_limit("probe", "floor", "step_delay", "0")
+    walks.set(key, "0.5")
+    rig.wait_until(lambda v: channels.out_of(key) == 0.5, what="up")
+    call = walks.call
+
+    def refuse(a, role, method, *args):
+        if method != "_look" and args == (1.0,):
+            raise OSError("no reply")
+        return call(a, role, method, *args)
+
+    monkeypatch.setattr(walks, "call", refuse)
+    walks.set(key, "1.0")
+    rig.wait_until(
+        lambda v: any(p.code == "set-failed" for p in v.problems), what="the failure"
+    )
+    channels.unbind_scope("page")  # another experiment is opened
+    channels.release_settled()
+    assert rig.live.close(timeout=10.0) == ()
+    assert [v for c, _, v in sent(tmp_path) if c == "floor"][-1] == 0.004

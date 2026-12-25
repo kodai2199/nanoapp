@@ -32,9 +32,9 @@ Rectangle {
     property string tone: root.ready ? "success" : "accent"
     // the person opened a row folded by a run
     property bool opened: false
-    // somebody types in it: a run that starts folds it only when they shut it, never under their hands
+    // somebody types in it: a run the queue starts does not fold it under their hands
     property bool typing: false
-    readonly property bool open: !root.folded || root.opened || root.typing
+    readonly property bool open: !root.folded || root.opened
     readonly property alias head: head
     readonly property alias numberLabel: numberLabel
     readonly property alias titleLabel: titleLabel

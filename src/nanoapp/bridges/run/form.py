@@ -285,9 +285,10 @@ class RunForm:
             self._set(nextWas=self._was)
         copy.wrote = _wrote(form)
 
-    def let_go(self, who: str, keep: bool = False) -> None:
+    def let_go(self, who: str, keep: bool = False, asking: bool = False) -> None:
         """`who` is done with the next run: the form goes back as it was before; with `keep` only
-        when nothing was changed in it (nobody dropped what is typed there)."""
+        when nothing was changed in it (nobody dropped what is typed there), and not while its Add
+        is `asking` first."""
         opened = list(self._copies)
         copy = self._copies.pop(who, None)
         if copy is None:
@@ -298,7 +299,7 @@ class RunForm:
         later = [self._copies[w] for w in opened[opened.index(who) + 1 :]]
         over = next((c for c in later if c is not None and c.ref == copy.ref), None)
         now = self.forms.get(copy.ref) if over is None else over.kept
-        if keep and now is not None and _wrote(now) != copy.wrote:
+        if asking or (keep and now is not None and _wrote(now) != copy.wrote):
             return
         if over is not None:
             over.kept = copy.kept

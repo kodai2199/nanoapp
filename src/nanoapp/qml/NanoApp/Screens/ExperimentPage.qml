@@ -186,13 +186,13 @@ FocusScope {
 
     // Start was pressed and went with the run, or the focus sat in the form that is locked now:
     // it is on the page itself or on something dead (where Tab does not move), so it goes to Stop, the
-    // button a run always has. Off a field it goes to the folded row's button instead: a space still being typed
-    // must not stop a run of the queue.
+    // button a run always has. From the form, when the queue started it, to the folded row's button instead: a space
+    // meant for a field or a switch must not stop the run.
     function keepFocusInRun(atStart) {
         if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
-            (root.wasInField ? form.setup.toggle : header.stopButton).forceActiveFocus(Qt.TabFocusReason)
+            root.focusStill(root.wasInForm && Queue.on ? form.setup.toggle : header.stopButton)
     }
-    property bool wasInField: false
+    property bool wasInForm: false
 
     // this run's page in Runs: the record is read there
     function openInRuns() {
@@ -330,8 +330,8 @@ FocusScope {
         }
     }
     onFocusedChanged: {
-        if (root.focused && root.focused !== root && root.focused.activeFocusOnTab)
-            root.wasInField = root.focused.cursorPosition !== undefined
+        if (root.focused && root.focused !== root)
+            root.wasInForm = [form.paramsCard, form.wires, form.detailsCard].some(card => Tree.holds(card, root.focused))
         root.reveal(root.focused)
     }
     // a row that grows under the focus (a queue row shows its keys line) is shown whole again
@@ -369,7 +369,7 @@ FocusScope {
             root.laidNow(false)
             root.followLive = true
             // decided once, while Pause and Stop are still shown
-            const had = Tree.holds(header.goingRow, root.focused)
+            const had = Tree.holds(header.goingRow, root.focused) || root.focused === form.setup.toggle
             root.showGoing = false
             if (had) {
                 root.focusPending = true

@@ -597,7 +597,7 @@ class Run(Bridge):
         over = not self.view["busy"] or self._edit.outlived("page", self.runRef)
         if self.nextOpen and over:
             self.assign(nextOpen=False)
-            self._edit.let_go("page", keep=True)
+            self._edit.let_go("page", keep=True, asking=self.confirming)
             self._set()
 
     def _set_up_next(self, who: str, on: bool, run_ref: str | None) -> None:

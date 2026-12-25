@@ -111,7 +111,7 @@ class RunNotes:
         self._edit.run_began(ref, wrote if carried is None else None)
         form = self._edit.run_form(ref)
         if form is not None:
-            form.follows = carried is not None and form.notes == carried
+            form.follows = carried is not None
 
     def noted(self, folder: str, text: str) -> None:
         """The run in `folder` has new notes, typed here or in Runs."""

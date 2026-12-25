@@ -299,6 +299,25 @@ def test_another_run_of_the_experiment_that_goes_waits_for_a_person(
     assert not queue_set.fake.current.on
 
 
+def test_the_lines_of_an_add_stay_up_as_the_going_run_ends(queue_set: QueueSet) -> None:
+    def setup(control: FakeControl) -> None:
+        control.offer_list = [make_offer()]
+        control.specs[REF] = replace(transfer_spec(), confirm=True)
+
+    queue_set.rs.controls.setup = setup
+    control = ready(queue_set)
+    going(control, queue_set.rs)
+    run, queue = queue_set.rs.run, queue_set.queue
+    run.setNext(True)
+    settle()
+    queue.add()
+    until(lambda: run.confirming and run.confirmation, what="the lines")
+    control.show(state="done", busy=False, safe=True, run="r1")
+    until(lambda: not run.view["busy"], what="the end")
+    settle()
+    assert run.confirming and run.confirmation
+
+
 def test_nothing_starts_under_the_sheet_a_start_shows(queue_set: QueueSet) -> None:
     control = running(queue_set)
     queue, run, fake = queue_set.queue, queue_set.rs.run, queue_set.fake

@@ -215,7 +215,7 @@ ColumnLayout {
         held: root.confirmed ? "" : ExperimentWords.confirmFirst()
         reason: root.setupReason
         folded: root.going
-        typing: setupBody.detailsCard.notesField.field.activeFocus
+        typing: Queue.on && setupBody.detailsCard.notesField.field.activeFocus // a Start pressed there leaves it
         Layout.alignment: Qt.AlignTop
         actions: AppButton {
             id: resetButton

@@ -1127,3 +1127,33 @@ def test_no_level_is_written_while_the_current_limit_is_refused(connect, model):
         with pytest.raises(Exception, match="refused the setup"):
             meter.set_voltage(channel, volts)
     assert fake.level[channel] == 8.0
+
+
+def test_a_stop_walks_down_a_level_the_current_limit_does_not_go_with(connect):
+    """100 V with 0.5 A is outside the 2400: the limit goes with the next level set."""
+    meter, fake = connect("2400")
+    fake.preset("out", on=True, level=100.0)
+    limits = {"current_limit": 0.5, "max_step": 20.0, "max_voltage": 200.0}
+    failed, _ = press(meter, "out", stop=True, **limits)
+    assert failed is None and fake.level["out"] == 0.0
+    failed, _ = press(meter, "out", target=100.0, **limits)
+    assert "envelope" in failed and fake.level["out"] < 100.0
+    assert fake.limit["out"] == 0.5
+
+
+def test_a_meter_that_did_not_start_leaves_the_limit_to_be_sent(connect):
+    meter, fake = connect("2400")
+    fake.preset("out", on=False)
+    fake.limit["out"] = 1.0
+    seen = []
+
+    @experiment(name="Poke", columns={"v": "V"})
+    def poke(run, meter: DCMeter):
+        with pytest.raises(LimitError):
+            meter.start_meter("voltmeter", 1e6)
+        meter.set_voltage(0.1)
+        seen.append(fake.limit["out"])
+
+    limits = {"meter": {"current_limit": 1e-6}}
+    result = testing.start(poke, roles={"meter": (meter, "out")}, limits=limits).wait()
+    assert result.state == "done" and seen == [1e-6], result.error

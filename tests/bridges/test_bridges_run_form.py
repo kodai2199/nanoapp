@@ -1,9 +1,10 @@
 """The Run bridge's form: what is typed, kept and checked (M6 step 8a)."""
 
 import threading
+from pathlib import Path
 
 import pytest
-from nanoapp_core.errors import Refused, RunRefused
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import until
@@ -326,10 +327,11 @@ def _ran(run_set: RunSet, **typed: str) -> Request:
     control.show(
         state="done",
         run="r0",
-        experiment="Transfer curve",
+        experiment=REF,
         request=request,
         started=1.0,
         busy=False,
+        folder=Path("/data/r0"),
     )
     until(lambda: run_set.run.view["state"] == "done", what="the view")
     until(lambda: not run_set.run.locked, what="the unlock")
@@ -432,3 +434,35 @@ def test_stop_reaches_the_control_and_says_when_there_was_nothing_to_stop(
     run_set.run.pause()
     assert seen[1:] == [("stop", "no-run", {}), ("pause", "no-run", {})]
     _ = make_view
+
+
+def test_notes_written_in_runs_reach_the_form_the_last_run_left(
+    run_set: RunSet,
+) -> None:
+    _ran(run_set)
+    run, folder = run_set.run, run_set.run.view["folder"]
+    run_set.runs.noted.emit("/another/run", "not this one")
+    assert run.notes == "N"
+    run_set.runs.noted.emit(folder, "N, leaky gate")
+    assert run.notes == "N, leaky gate"
+    run.setValue("vds", "0.3")  # the form of the next run now: its notes are its own
+    run_set.runs.noted.emit(folder, "changed again")
+    assert run.notes == "N, leaky gate"
+
+
+def test_a_start_that_was_stopped_says_so_in_both_languages(run_set: RunSet) -> None:
+    form(run_set)
+    seen: list = []
+    run_set.run.refusedProblem.connect(lambda action, said: seen.append((action, said)))
+    run_set.controls.control.refuse["start"] = StoppedBeforeStart("Stopped.")
+    run_set.run.start()
+    until(lambda: seen, what="the refusal")
+    ((action, said),) = seen
+    assert (action, said["code"]) == ("start", "run-not-begun")
+    assert "stopped" in said["words"]["en"] and "fermata" in said["words"]["it"]
+
+
+def test_a_run_moved_in_runs_is_told_to_the_control(run_set: RunSet) -> None:
+    _ran(run_set)
+    run_set.runs.moved.emit("/data/r0", "/data/named")
+    assert run_set.control_calls("follow") == [(Path("/data/r0"), Path("/data/named"))]

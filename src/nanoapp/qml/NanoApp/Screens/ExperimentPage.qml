@@ -194,7 +194,7 @@ FocusScope {
 
     // this run's page in Runs: the record is read there
     function openInRuns() {
-        Runs.open(Run.view.folder)
+        Runs.openLinked(Run.view.folder) // it may have been moved to another project since
         root.goTo("runs") // lint-ok: code, not shown
     }
 
@@ -417,7 +417,7 @@ FocusScope {
         actions: [
             { id: "queue", key: "Ctrl+Shift+Return", label: qsTr("add to queue"), run: () => root.addToQueue() }, // lint-ok: keys and ids, not shown: Ctrl+Shift+Return, queue
             { id: "start", key: "Ctrl+Return", label: qsTr("start"), run: () => root.start() }, // lint-ok: keys and ids, not shown: Ctrl+Return, start
-            { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: pageInfo.afterRun, run: () => dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height)) }, // lint-ok: keys and ids, not shown: Ctrl+E, export
+            { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: pageInfo.afterRun && pageInfo.kept, run: () => dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height)) }, // lint-ok: keys and ids, not shown: Ctrl+E, export
             { id: "stop", key: "Ctrl+.", label: qsTr("stop"), enabled: root.going, run: () => Run.stop() }, // lint-ok: keys and ids, not shown: Ctrl+., stop
             { id: "pause", key: "Space", label: Run.view.state === "paused" ? qsTr("resume") : qsTr("pause"), enabled: root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
             { id: "hold", key: "Ctrl+H", label: pageInfo.holdAfterShown ? qsTr("hold after") : qsTr("undo hold"), global: true, enabled: root.visible && (pageInfo.holdAfterShown || pageInfo.holdsAfterShown), run: () => Queue.setHoldAfter(pageInfo.holdAfterShown) } // lint-ok: keys and ids, not shown: Ctrl+H, hold

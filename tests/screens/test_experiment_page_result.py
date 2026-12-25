@@ -15,7 +15,7 @@ from PySide6.QtCore import Qt
 from tools.fakes import run as run_fake
 from nanoapp.bridges import run as run_module
 from tests.bridges_support import until
-from tests.harness.page import open_run, PageScreen, press
+from tests.harness.page import go, open_run, PageScreen, press
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page import inside_window, type_over
 
@@ -406,3 +406,29 @@ def test_done_shows_the_chip_start_again_and_open_in_runs_and_start_again_starts
     until(lambda: page.run.canStart, what="the form checked")
     page.screen.click(again)
     until(lambda: calls(page, "start") == 1, what="the start")
+
+
+def test_a_double_click_on_start_again_does_not_stop_the_run_it_started(
+    experiments_screen: Make, qapp: Any
+) -> None:
+    hints = qapp.styleHints()
+    usual = hints.mouseDoubleClickInterval()
+    page = open_run(experiments_screen, "done")
+    calls = page.run._hub.control.called
+    try:
+        hints.setMouseDoubleClickInterval(60_000)  # however slow this machine is
+        page.screen.click(page.visible("header.startButton"))
+        until(lambda: calls("start"), what="the start")
+        go(page, "running")
+        page.screen.click(page.visible("header.stopButton"))
+        page.screen.settle()
+        assert not calls("stop")
+        hints.setMouseDoubleClickInterval(1)
+        until(
+            lambda: (
+                page.screen.click(page.visible("header.stopButton")) or calls("stop")
+            ),
+            what="a Stop after the double click's time",
+        )
+    finally:
+        hints.setMouseDoubleClickInterval(usual)

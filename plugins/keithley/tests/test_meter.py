@@ -350,6 +350,23 @@ def test_a_level_set_with_no_meter_started_ends_at_zero(connect, model):
 
 
 @pytest.mark.parametrize("model", ["2420", "2612"])
+def test_a_level_goes_on_under_the_channels_current_limit(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False)
+    fake.limit[channel] = 1.0  # as an earlier use left it
+    seen = []
+
+    @experiment(name="Poke", columns={"v": "V"})
+    def poke(run, meter: DCMeter):
+        meter.set_voltage(0.1)
+        seen.append((fake.output[channel], fake.limit[channel]))
+
+    run(meter, channel, poke, limits={"meter": {"current_limit": 1e-6}})
+    assert seen == [(True, 1e-6)]
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
 def test_a_meter_start_that_fails_mid_walk_still_ends_at_zero(connect, model):
     meter, fake = connect(model)
     channel = CHANNEL[model]

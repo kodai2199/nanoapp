@@ -129,6 +129,9 @@ FocusScope {
 
             AppButton {
                 id: pngButton
+                // the last item while there is no plot: Settings (whose backtab it is then) would keep
+                // its own Tab link on it for good
+                KeyNavigation.tab: cards.count > 0 ? null : root.nextItem
                 text: qsTr("Export PNG")
                 iconName: "external-link"
                 small: true

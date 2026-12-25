@@ -4,6 +4,8 @@ Connect once disconnected; the title line holds the three buttons; limits read w
 
 from __future__ import annotations
 
+import time
+
 import pytest
 from PySide6.QtCore import Qt
 from tools.fakes import instruments as instruments_fake
@@ -197,6 +199,27 @@ def test_every_state_says_what_it_is_and_has_its_next_action(
         lambda: screen.live.called(call) == [("smu1",)],
         what=f"the core asked to {call}",
     )
+
+
+def test_the_second_press_of_a_double_click_on_connect_is_not_a_cancel(
+    instruments_screen: Make,
+) -> None:
+    screen = ready(instruments_screen, lost("disconnected"))
+    pressed = time.monotonic()
+    screen.shown.click(screen.instrument("smu1").part("actionButton"))
+    until(lambda: screen.live.called("connect") == [("smu1",)], what="connect")
+    screen.show(lost("connecting"))
+    cancel = screen.instrument("smu1").part("actionButton")
+    assert cancel.property("text") == "Cancel"
+    screen.shown.click(cancel)
+    if time.monotonic() - pressed < 0.3:  # else the double click was over
+        assert screen.live.called("disconnect") == []
+
+    def cancelled() -> bool:  # a later press is one
+        screen.shown.click(cancel)
+        return screen.live.called("disconnect") != []
+
+    until(cancelled, what="the instrument cancelled")
 
 
 def test_a_failure_gives_its_reason_in_words(instruments_screen: Make) -> None:

@@ -195,6 +195,7 @@ class Shown:
     kept: tuple[tuple[str, str, float | None, str], ...] = ()
     keep_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
     notes: str = ""
+    moved: Path | None = None  # where the run's folder went since (renamed, moved)
     key: int = 0  # whose facts these are: a late writer of an older run is dropped
     request: object = None  # the control's `Request`
     run: str | None = None

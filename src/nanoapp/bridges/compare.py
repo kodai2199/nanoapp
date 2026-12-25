@@ -402,6 +402,9 @@ class Compare(Bridge):
             refuse("nothing-compared")
         if self.launching(name):
             refuse("being-written")
+        # renamed or removed outside the app: its folder must not come back with only this in it
+        if not target.parent.is_dir():
+            refuse("not-found", what="folder", name=target.parent.name)
 
         def done(paths: list[str]) -> None:
             self._exported = target

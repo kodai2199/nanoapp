@@ -30,6 +30,8 @@ from PySide6.QtTest import QTest
 
 from tools import shots
 
+pytest_plugins = ("tests.bridges_support",)
+
 VIEWS = sorted(
     name for name, view in shots.VIEWS.items() if isinstance(view, shots.AppView)
 )
@@ -608,6 +610,7 @@ def test_every_button_of_the_view_does_something(
     qapp: Any,
     tmp_path: Path,
     opened_addresses: list[str],
+    trashed: list[Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("NANOAPP_SHOTS_TIMEOUT", "30")

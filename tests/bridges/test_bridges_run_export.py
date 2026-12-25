@@ -18,7 +18,7 @@ from tests.run_support import (
     open_project,
 )
 from tools.fakes.run import FakeControl
-from tests.runs_support import make_record_run
+from tests.runs_support import make_record_run, signals
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -84,6 +84,13 @@ def test_the_result_says_while_the_exports_are_being_written(
     control, folder = finished(run_set, exporting=True)
     assert run_set.run.view["exporting"] is True
     assert run_set.run.view["exported"] == []
+    refused, _ = signals(run_set.runs)
+    for change in (
+        lambda: run_set.runs.editDetails(str(folder), "named", "", ""),
+        lambda: run_set.runs.trash(str(folder)),
+    ):  # its folder would come back under the old name with the exports in it
+        change()
+        assert refused.pop()[1] == "being-written" and folder.is_dir()
     written = folder / "exports" / "points.csv"
     written.parent.mkdir()
     written.write_text("x\n")
@@ -100,6 +107,8 @@ def test_the_result_says_while_the_exports_are_being_written(
     until(lambda: run_set.run.view["exported"], what="the exports")
     assert run_set.run.view["exporting"] is False
     assert run_set.run.view["exported"][0]["name"] == "points.csv"
+    run_set.runs.editDetails(str(folder), "named", "", "")
+    assert refused == [] and not folder.exists()
 
 
 def test_the_ending_is_told_once_the_exports_are_written(run_set: RunSet) -> None:
@@ -118,3 +127,20 @@ def test_the_ending_is_told_once_the_exports_are_written(run_set: RunSet) -> Non
     )
     until(lambda: ended, what="the ending")
     assert ended == ["done"] and run_set.run.view["exporting"] is False
+
+
+@pytest.mark.parametrize("many", [False, True])
+def test_a_run_trashed_in_runs_has_no_folder_on_the_page(
+    run_set: RunSet, trashed: list[Path], many: bool
+) -> None:
+    control, folder = finished(run_set)
+    assert run_set.run.view["folder"] == str(folder)
+    if many:
+        run_set.runs.trashMany([str(folder)])
+    else:
+        run_set.runs.trash(str(folder))
+    until(lambda: run_set.run.view["folder"] == "", what="the page without it")
+    assert len(trashed) == 1 and run_set.run.view["state"] == "done"
+    control.show(state="done", run="r1", started=100.0, folder=folder, points=3)
+    until(lambda: run_set.run.view["points"] == 3, what="the next reading")
+    assert run_set.run.view["folder"] == "", "the next reading brings it back"

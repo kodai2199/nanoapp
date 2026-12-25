@@ -353,8 +353,9 @@ def test_a_finishing_thread_that_cannot_start_is_replaced_by_the_caller(
     assert b.spy.given == [result]
 
 
+@pytest.mark.parametrize("full", [False, True], ids=["held", "full disk"])
 def test_a_run_whose_last_record_write_is_refused_is_failed_and_keeps_its_points(
-    control, monkeypatch
+    control, monkeypatch, full
 ):
     """A full quota or a held file at the very end: never DONE with nothing said."""
     write = Store.write
@@ -364,8 +365,17 @@ def test_a_run_whose_last_record_write_is_refused_is_failed_and_keeps_its_points
             raise PermissionError(errno.EACCES, "Access is denied", str(self.path))
         write(self, data)
 
+    append = table.append_log
+
+    def crowded(folder, messages):  # only a short line still fits
+        if len(str(messages)) > 600:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        append(folder, messages)
+
     with monkeypatch.context() as patch:
         patch.setattr(Store, "write", refuse)
+        if full:
+            patch.setattr(table, "append_log", crowded)
         b = control()
         b.rc.start(Request(exp("sweep"), {"stop": 2.0, "step": 0.1}))
         result = b.rc.wait(WAIT)
@@ -377,4 +387,5 @@ def test_a_run_whose_last_record_write_is_refused_is_failed_and_keeps_its_points
         line["message"] for line in record.read_log(view.folder / record.LOG)
     ]
     done = table.open_run(view.folder)
+    assert done.record["state"] == "failed"
     assert done.table().num_rows == done.record["points"] == 21

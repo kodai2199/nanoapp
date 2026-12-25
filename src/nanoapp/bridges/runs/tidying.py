@@ -54,6 +54,7 @@ class Desk:
     drop_rows: Callable[[Collection[Path]], None]
     reload: Callable[[], None]
     clear_opened: Callable[[], None]
+    trashed: Callable[[Collection[Path]], None]  # these went to the trash
     in_project_scope: Callable[[], bool]  # whether the list holds the open project only
 
 
@@ -90,6 +91,7 @@ class Tidy:
             drop_rows=_nothing,
             reload=_nothing,
             clear_opened=_nothing,
+            trashed=_nothing,
             in_project_scope=lambda: False,
         )
         self._active = lambda: ()
@@ -256,8 +258,7 @@ class Tidy:
 
     def _many_trashed(self, tried: list[tuple[Path, bool, str]], total: int) -> None:
         gone = [path for path, moved, _ in tried if moved]
-        if self._opened.folder in gone:
-            self._desk.clear_opened()
+        self._desk.trashed(gone)
         if gone:
             self._desk.reload()
         failed = [why for _, moved, why in tried if not moved]

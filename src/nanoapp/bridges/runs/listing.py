@@ -18,7 +18,7 @@ from nanoapp_core.plotmodel import say
 from nanoapp_core.store import resolved
 from nanoapp.bridges._text import analysis_name, every_text
 from nanoapp.bridges.finder import fold_words
-from nanoapp.bridges.runs.common import _WORD, outcome_of
+from nanoapp.bridges.runs.common import _WORD, dotted, outcome_of
 from nanoapp_core.record import is_going
 from nanoapp.bridges.runs.wording import (
     Choices,
@@ -131,7 +131,8 @@ def _haystack(
             _shown(value, unit, summary.by_sample.get(name)),
             *_choice_texts(words.get(name), value),
         ]
-    return tuple(dict.fromkeys(fold_words("\n".join(texts), _WORD)))
+    text = "\n".join(texts)
+    return tuple(dict.fromkeys(fold_words(f"{text}\n{dotted(text)}", _WORD)))
 
 
 def _read_list(

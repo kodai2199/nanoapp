@@ -1604,6 +1604,9 @@ class FakeControl:
     def set_notes(self, notes: str) -> None:
         self._do("set_notes", notes)
 
+    def follow(self, old: Path, new: Path) -> None:
+        self._do("follow", old, new)
+
     def view(self) -> RunSnapshot:
         return self.current
 

@@ -402,6 +402,7 @@ Module {
         }
         Method {
             name: "setChannelLimit"
+            type: "bool"
             Parameter { name: "instrument"; type: "QString" }
             Parameter { name: "channel"; type: "QString" }
             Parameter { name: "limit"; type: "QString" }
@@ -464,6 +465,20 @@ Module {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
+        }
+        Signal {
+            name: "noted"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+        }
+        Signal {
+            name: "moved"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+        }
+        Signal {
+            name: "trashed"
+            Parameter { name: "arg1"; type: "QString" }
         }
         Signal {
             name: "parametersWanted"

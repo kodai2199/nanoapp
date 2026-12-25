@@ -56,6 +56,8 @@ AppDialog {
 
             text: root.cancelText
             onClicked: {
+                if (root.decided) // a double click: the dialog is fading out
+                    return
                 root.decided = true
                 root.cancelled()
                 root.close()
@@ -68,6 +70,8 @@ AppDialog {
             text: root.alternateText
             variant: "quiet"
             onClicked: {
+                if (root.decided)
+                    return
                 root.decided = true
                 root.alternate()
                 root.close()
@@ -90,7 +94,7 @@ AppDialog {
                     cancelButton.forceActiveFocus(Qt.TabFocusReason)
             }
             onClicked: {
-                if (!root.confirmEnabled)
+                if (root.decided || !root.confirmEnabled)
                     return
                 root.decided = true
                 root.confirmed()

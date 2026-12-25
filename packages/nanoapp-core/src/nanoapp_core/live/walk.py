@@ -750,7 +750,7 @@ class Walks(Part):
         a.last_set[role] = value
         delay = pace(limits)[1]
         a.due[role] = self.clock() + delay
-        a.slower[role] = delay - pace(walk.held)[1] if walk.held else 0.0
+        a.slower[role] = delay - pace(walk.held)[1] if walk.held is not None else 0.0
         self._channels.set_out(role, value)
         if walk.takes_over or (
             not plan.left and walk.target == self._channels.zero_of(role)
@@ -822,7 +822,9 @@ class Walks(Part):
                     acted = True
                 elif current is not None:
                     agent.walks[role] = _Walk(
-                        self._channels.zero_of(role), "stopping", current.limits
+                        self._channels.zero_of(role),
+                        "stopping",
+                        current.limits if current.held is None else current.held,
                     )
                     acted = True
                 else:
@@ -840,10 +842,13 @@ class Walks(Part):
                     raise Refused(
                         Problem("not-connected", {"instrument": target.instrument})
                     )
-                limits = (self._channels.entry(role) or _Entry()).limits
+                # as the instruments have them: the file may hold one they refuse
+                given = self._channels.bindings(agent.name).get(role, {})
                 with agent.plock:
                     agent.walks[role] = _Walk(
-                        self._channels.zero_of(role), "stopping", limits
+                        self._channels.zero_of(role),
+                        "stopping",
+                        given.get("limits", {}),
                     )
         agent.wake.set()
         self._notify.mark("roles")

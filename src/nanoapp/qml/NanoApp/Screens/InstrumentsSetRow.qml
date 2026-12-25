@@ -101,14 +101,20 @@ RowLayout {
         Layout.alignment: Qt.AlignTop
         Layout.topMargin: Theme.space1 / 2
         Accessible.description: root.why
+        // Stop takes the place of Set: the second press of a double click is not a Stop
         onClicked: {
-            if (root.walking) {
+            if (!root.walking) {
+                justSet.restart()
+                root.apply()
+            } else if (!justSet.running) {
                 Instruments.stop(root.channel)
                 root.emptySet()
-            } else {
-                root.apply()
             }
         }
+    }
+    Timer {
+        id: justSet
+        interval: Math.min(Application.styleHints.mouseDoubleClickInterval, 500)
     }
 
     // Where it is going, or where it was left by hand.

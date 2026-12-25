@@ -25,6 +25,8 @@ QtObject {
     readonly property string outcome: root.mine ? Run.view.outcome : ""
     readonly property bool ended: root.outcome !== ""
     readonly property bool afterRun: root.ended && !root.going
+    // Its folder is there: not one that never came to be, nor one put in the trash from Runs.
+    readonly property bool kept: (Run.view.folder ?? "") !== ""
     readonly property bool failed: root.outcome === "failed"
     readonly property bool notSafe: root.ended && (Run.view.safe === false || Run.view.notSafe.length > 0)
     // Pause stops a run at its next checkpoint: only one that runs, or one that is paused (Resume).

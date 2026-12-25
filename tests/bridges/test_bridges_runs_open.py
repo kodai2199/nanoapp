@@ -263,10 +263,13 @@ def test_a_run_that_is_going_is_opened_as_it_is(rig) -> None:
 
 def test_notes_are_written_to_the_record_and_read_back(rig) -> None:
     project, folder = opened_rig(rig, notes="first")
+    noted: list[tuple[str, str]] = []
+    project.runs.noted.connect(lambda *told: noted.append(told))
     refused, done = signals(project.runs)
     project.runs.setNotes("second line\nsmudge")
     until(lambda: refused or done, what="the notes")  # a job: the answer comes later
     assert refused == [] and done == [("setNotes", str(folder))]
+    assert noted == [(str(folder), "second line\nsmudge")]
     assert project.runs.opened["notes"] == "second line\nsmudge"
     assert read_json(folder / "run.json")["notes"] == "second line\nsmudge"
     assert project.runs.rows[0]["notes"] == "second line"
@@ -341,6 +344,41 @@ def test_an_export_that_cannot_be_made_is_refused(rig) -> None:
         ("export", "unknown-format"),
     ]
     assert done == []
+
+
+def test_the_list_of_a_project_renamed_outside_is_not_written(rig) -> None:
+    project = rig()
+    project.run("r0")
+    project.reload()
+    refused, done = signals(project.runs)
+    project.project.rename(project.project.with_name("renamed by hand"))
+    project.runs.exportList("csv")
+    until(lambda: refused or done, what="the answer")
+    assert done == [] and refused[0][:2] == ("exportList", "not-found")
+    assert not project.project.exists()
+
+
+def test_a_decimal_comma_in_the_filter_finds_the_number(rig) -> None:
+    project = rig()
+    project.run("half", name="half", notes="step 0.5")
+    project.run("comma", name="comma", notes="step 0,5")
+    project.run("other", name="other", notes="from 0 to 5")
+    project.reload()
+    for typed in ("0,5", "0.5"):
+        project.runs.filter = typed
+        assert sorted(row["name"] for row in project.runs.rows) == ["comma", "half"]
+    project.runs.filter = "0, 5"
+    assert "other" in [row["name"] for row in project.runs.rows]
+
+
+def test_a_list_typed_tight_in_the_filter_finds_the_list(rig) -> None:
+    project = rig()
+    project.run("gates", name="gates", notes="gates 0, 5, 10, 15")
+    project.run("other", name="other", notes="step 0.5")
+    project.reload()
+    for typed in ("0,5,10", "0,5,10,15"):
+        project.runs.filter = typed
+        assert [row["name"] for row in project.runs.rows] == ["gates"]
 
 
 def test_the_run_list_is_exported_into_the_project_with_a_free_name(rig) -> None:

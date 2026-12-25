@@ -81,6 +81,9 @@ class Runs(Bridge):
     filterChanged = Signal()
     scopeChanged = Signal()
     done = Signal(str, str)  # action, detail
+    noted = Signal(str, str)  # the folder of a run, its new notes
+    moved = Signal(str, str)  # the folder a run had, the one it has now
+    trashed = Signal(str)  # the folder of a run that went to the trash
     # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
     # atEnd}] ({} for a record without any), and {units, code}: the unit of each value and the
     # code that ran
@@ -140,6 +143,7 @@ class Runs(Bridge):
                 drop_rows=self._list.drop,
                 reload=self.reload,
                 clear_opened=self._clear_opened,
+                trashed=self._gone_to_trash,
                 in_project_scope=lambda: self._scope == "project",
             ),
             context,
@@ -309,6 +313,8 @@ class Runs(Bridge):
     def _tell(self, action: str, problem: Problem) -> None:
         """Say that `action` did not work: `refusedProblem(action, said)`."""
         self.refusedProblem.emit(action, said(problem))
+        if problem.code == "not-found" and action != "reload":
+            self.reload()  # its words say the list is up to date now
 
     def _list_failed(self, error: BaseException) -> None:
         self.loading = False
@@ -456,6 +462,10 @@ class Runs(Bridge):
 
     # What is written.
 
+    def run_exporting(self, folder: Path | None) -> None:
+        """The core writes the exports of the run in `folder` (None: of none)."""
+        self._writes.exporting = folder
+
     @action("setNotes", str)
     def setNotes(self, text: str) -> None:
         """Write the notes of the opened run, in a job (`done`/`refused` later); a run
@@ -488,6 +498,7 @@ class Runs(Bridge):
         self._opened.with_notes(folder, text)
         self._list.with_notes(folder, text)
         self.reload()  # a list job in flight read the old notes
+        self.noted.emit(str(folder), text)
         self.done.emit("setNotes", str(folder))
 
     @action("export", str)
@@ -530,6 +541,10 @@ class Runs(Bridge):
             return
         if project is None:
             self._tell("exportList", Problem("not-found", {"what": "thing"}))
+            return
+        if not project.is_dir():  # renamed outside the app: it must not come back
+            facts = {"what": "folder", "name": project.name}
+            self._tell("exportList", Problem("not-found", facts))
             return
         shown = self._list.shown_summaries()
         rows = [summary.row(relative_to=self._list_base(project)) for summary in shown]
@@ -585,10 +600,15 @@ class Runs(Bridge):
         if not moved:
             self._tell("trash", Problem("no-trash", {"reason": why}))
             return
-        if self._opened.folder == path:
-            self._clear_opened()
+        self._gone_to_trash([path])
         self.reload()
         self.done.emit("trash", folder)
+
+    def _gone_to_trash(self, paths: Collection[Path]) -> None:
+        if self._opened.folder in paths:
+            self._clear_opened()
+        for path in paths:
+            self.trashed.emit(str(path))
 
     # Using a run's parameters.
 
@@ -658,6 +678,12 @@ class Runs(Bridge):
         """Runs went to new folders (and `fields` changed): the rows, the selection and the
         opened run follow, in place. An open job in flight is dropped and the run it was
         opening opened again, in its new folder if it moved."""
+        if "notes" in fields:
+            for old in moves:
+                self.noted.emit(str(old), fields["notes"])
+        for old, new in moves.items():
+            if old != new:
+                self.moved.emit(str(old), str(new))
         pending = self._opened.opening
         self.drop_launches("open")
         self._list.follow(moves, **fields)

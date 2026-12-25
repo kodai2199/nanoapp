@@ -1,9 +1,15 @@
 from pathlib import Path
 
+import pytest
 from nanoapp_sdk import testing
 from nanoapp_sdk.manifest import Manifest
 
-from fet_sweeps import check_gate_voltages, output_curve, parse_gate_voltages
+from fet_sweeps import (
+    GateListError,
+    check_gate_voltages,
+    output_curve,
+    parse_gate_voltages,
+)
 
 
 def sim_roles():
@@ -24,7 +30,31 @@ def test_three_gate_voltages_give_three_drain_sweeps_in_order():
 
 
 def test_the_gate_list_is_read_with_spaces_signs_and_decimals():
-    assert parse_gate_voltages("-5,0 , 2.5,  10") == [-5.0, 0.0, 2.5, 10.0]
+    assert parse_gate_voltages("-5, 0 , 2.5,  10") == [-5.0, 0.0, 2.5, 10.0]
+    assert parse_gate_voltages("0,5,10") == [0.0, 5.0, 10.0]
+    assert parse_gate_voltages("0.5,1.5") == [0.5, 1.5]
+    assert parse_gate_voltages("0,5; 1,5") == [0.5, 1.5]
+
+
+@pytest.mark.parametrize("text", ["0,5", "-0,5", "0,5, 1", "0,5, 1,5", "1,000,000"])
+def test_a_comma_that_may_be_the_decimal_one_is_never_guessed(text):
+    with pytest.raises(GateListError, match="two ways") as raised:
+        parse_gate_voltages(text)
+    assert "due modi" in raised.value.it
+
+
+def test_the_two_readings_said_are_the_ones_of_the_text():
+    with pytest.raises(GateListError) as raised:
+        parse_gate_voltages("10,20")
+    for said in (str(raised.value), raised.value.it):
+        assert "10.20" in said and "10; 20" in said
+
+
+@pytest.mark.parametrize("text", ["-10,-20", "0,-5", ".5,5", "1.5,2", "1,000,000"])
+def test_what_the_refusal_says_to_write_for_one_voltage_is_a_number(text):
+    with pytest.raises(GateListError) as raised:
+        parse_gate_voltages(text)
+    assert "write 0.5 for one voltage" in str(raised.value)
 
 
 def test_a_bad_gate_list_is_refused_readably_before_any_instrument_is_touched():

@@ -253,6 +253,8 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
             SLOW,
         )
         flow.wait(lambda: not flow.run.view["busy"], "the run over")
+        # it is not moved before its exports are written
+        flow.wait(lambda: not flow.run.view["exporting"], "its exports", SLOW)
         real = Path(flow.run.view["folder"])
         assert real.parent == anna / GRAPHENE
         flow.track()

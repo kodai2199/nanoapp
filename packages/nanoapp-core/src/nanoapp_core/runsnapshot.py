@@ -156,7 +156,9 @@ def snapshot(slot: Slot, now: float) -> RunSnapshot:
         snap,
         # the record's last write can fail after the model said how the run ended
         state=(run if result is None else result).state.value,
-        folder=run.view.folder or (None if result is None else result.folder),
+        folder=shown.moved
+        or run.view.folder
+        or (None if result is None else result.folder),
         points=points,
         done=run.view.done,
         total=run.view.total,

@@ -278,6 +278,10 @@ it = "La misura precedente viene ancora portata allo stato sicuro: una misura al
 en = "The entry could not be put back into the queue and is lost"
 it = "La voce non si è potuta rimettere in coda ed è andata persa"
 
+[entry-temperature-step]
+en = "This run is a step of a series over the temperature, and the form does not hold a temperature. Remove it and add the series again."
+it = "Questa misura è un passo di una serie sulla temperatura, e il modulo non tiene una temperatura. Rimuoverla e aggiungere di nuovo la serie."
+
 [environment]
 by = "cause,detail"
 

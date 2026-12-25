@@ -794,6 +794,9 @@ class Queue(Bridge):
         if entry.kind == "hold":
             self._refuse("edit", "internal", detail="a hold point has nothing to edit")
             return
+        if "settle" in (entry.request.series or {}):  # the form would lose it
+            self._refuse("edit", "entry-temperature-step")
+            return
         ref = entry.request.experiment
         # a plugin that cannot be read now gives no form: its values stay in the queue
         if broken := self._hub.control.problem(ref):

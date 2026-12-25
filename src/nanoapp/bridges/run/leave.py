@@ -149,7 +149,7 @@ class RunLeave:
                 queue = self._hub.queue
                 if queue is not None and not self._instruments_way_out():
                     queue_view = queue.view()
-                    waiting, queue_on = len(queue_view.entries), bool(queue_view.on)
+                    waiting, queue_on = queue_view.waiting, bool(queue_view.on)
         except (
             Exception
         ):  # defensive, the question is asked with what could be read: logged, go on

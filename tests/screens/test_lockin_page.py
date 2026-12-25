@@ -69,6 +69,14 @@ def test_every_role_and_heading_shown(
     assert [h.property("roleName") for h in roles.all()] == ROLES
     found = [g.part("heading") for g in keys.handle("paramsCard.headingViews").all()]
     assert [str(h.property("text")) for h in found if h.shown()] == HEADINGS
+    # the lists that may stay empty do: a lock-in alone is enough
+    assert [len(keys.run.picks[role]) for role in ROLES] == [1, 1, 0, 0, 0, 0, 0]
+    keys.wait(
+        lambda: keys.reading("form.confirmButton", "enabled"), "Confirm connections"
+    )
+    form = keys.handle("form")
+    form.item().metaObject().invokeMethod(form.item(), "confirm")
+    keys.wait(lambda: form.property("wiresReady"), "the connections kept")
     until(lambda: instruments.hub.control._forms.pids(), what="the form's worker")
     pids = set(instruments._life.live.pids()) | set(
         instruments.hub.control._forms.pids()

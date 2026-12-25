@@ -10,7 +10,7 @@ import pytest
 from nanoapp_core import instrument_files, environments, plugins, runcontrol, runqueue
 from nanoapp_core import runner as runner_module
 from nanoapp_core.errors import Refused
-from nanoapp_core.runcontrol import Request
+from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
 
@@ -116,6 +116,21 @@ def test_each_step_sets_the_controller_and_runs_only_its_run(rig):
     assert [r.experiment for r in rig.started] == [rig.read] * 2  # no run for the wait
     assert [x.state for x in rig.control.spy.given] == [RunState.DONE] * 2
     assert rig.kept() == (200, "K")  # kept through the step and after the series
+
+
+def test_a_step_reads_a_controller_that_no_experiment_has_bound(rig):
+    """The form of the experiment on show may use no temperature at all."""
+    live = rig.instruments.live
+    live.channels.bind_scope("", {}, ())  # the rig's own binding
+    assert rig.control.rc.temperature("cryo:sample") is None
+    picks = {"controller": Pick("cryo:sample")}
+    request = Request(rig.read, {}, roles=picks)
+    rig.queue.add_series(request, "temperature", "100; 200", settle=FAST)
+    rig.queue.run()
+    rig.over()
+    assert rig.queue.view().held is None
+    assert [x.state for x in rig.control.spy.given] == [RunState.DONE] * 2
+    assert live.channels.scope_of("queue#temperature") == {}  # let go
 
 
 def test_a_step_that_never_settles_holds_the_queue_and_the_run_waits(rig):

@@ -213,7 +213,7 @@ pulsanti per spostarla e rimuoverla. <kbd>Esc</kbd> la chiude. La lista ha anche
 
 Dopo ogni misura terminata **Completata**, parte la voce successiva («Misura 2 di 5»). Si possono aggiungere voci anche mentre la coda è attiva.
 <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> spostano una voce, <kbd>Canc</kbd> la elimina, <kbd>↵</kbd> (o **Modifica**{.ui}) la riporta
-nell’impostazione per cambiarla e aggiungerla di nuovo. Mentre una misura è in corso l’impostazione è bloccata, quindi la voce resta dov’è. Se l’impostazione rifiuta una voce, non sempre si può rimetterla a posto: «La voce non si è potuta rimettere
+nell’impostazione per cambiarla e aggiungerla di nuovo. Mentre una misura è in corso l’impostazione è bloccata, quindi la voce resta dov’è. Un passo di una serie sulla temperatura non si può modificare, perché l’impostazione non contiene una temperatura: rimuoverlo e aggiungere di nuovo la serie. Se l’impostazione rifiuta una voce, non sempre si può rimetterla a posto: «La voce non si è potuta rimettere
 in coda ed è andata persa» significa che è sparita e va aggiunta di nuovo dalla pagina.
 
 Il [riepilogo](experiments.md#before-run) di un esperimento viene fatto quando si aggiunge la voce, quindi la coda non si ferma a

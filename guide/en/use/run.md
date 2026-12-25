@@ -212,7 +212,7 @@ buttons to move it and to remove it. <kbd>Esc</kbd> closes it. The list also has
 
 After each run ends **Done**, the next entry starts ("Run 2 of 5"). Entries can still be added while the queue is on.
 <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move an entry, <kbd>Del</kbd> removes it, <kbd>↵</kbd> (or **Edit**{.ui}) takes it back
-into the set-up to change and add again. While a run goes the set-up is locked, so the entry stays where it is. If the set-up refuses an entry, it cannot always be put back: "The entry could not be put back
+into the set-up to change and add again. While a run goes the set-up is locked, so the entry stays where it is. A step of a series over the temperature cannot be edited, as the set-up holds no temperature: remove it and add the series again. If the set-up refuses an entry, it cannot always be put back: "The entry could not be put back
 into the queue and is lost" means it is gone and has to be added again from the page.
 
 An experiment's [summary](experiments.md#before-run) is made when the entry is added, so the queue does not stop to

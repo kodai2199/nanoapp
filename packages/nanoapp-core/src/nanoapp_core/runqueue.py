@@ -781,7 +781,10 @@ class RunQueue:
         queue holds when `timeout` passes first; a Stop, a clear or a close ends the wait
         (the start then answers for it)."""
         try:
-            outcome = self._hold_temperature(item.request.series)
+            try:
+                outcome = self._hold_temperature(item.request.series)
+            finally:
+                self._control.leave_temperature()
             if outcome is None:
                 outcome = self._try(item, settled=True)
         except Exception as error:

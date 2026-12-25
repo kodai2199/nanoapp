@@ -104,6 +104,9 @@ _HOLDER_WAIT = (
 _FORCE_WAIT = 2.0  # longest a forced `abandon` waits for the start, and for the kill
 
 
+_STEP = "queue#temperature"  # the scope of the channel a temperature step waits for
+
+
 @dataclass(frozen=True)
 class Request:
     """What to run: an `Offer.ref`, the form's parameters (as typed or converted), and the
@@ -548,8 +551,19 @@ class RunControl:
 
     def set_temperature(self, channel: str, value: float) -> None:
         """Walk the temperature controller on `channel` to `value`, as the Instruments page
-        does a set point (at its `max_rate`, refused above its `max_temperature`)."""
+        does a set point (at its `max_rate`, refused above its `max_temperature`). The
+        channel is read from here to `leave_temperature`, whatever the experiments bind."""
         self._live.walks.set(channel, repr(float(value)))
+        role = RoleSpec("temperature", "TemperatureController")
+        try:
+            self._live.channels.bind_scope(_STEP, {role.name: channel}, (role,))
+        except BaseException:  # nobody would wait for it
+            self.stop_temperature(channel, float(value))
+            raise
+
+    def leave_temperature(self) -> None:
+        """The wait for a set temperature is over: its channel is read no more for it."""
+        self._live.channels.release_scope(_STEP)
 
     def stop_temperature(self, channel: str, value: float) -> None:
         """End the walk of the controller on `channel` to `value`, if it goes: the set point

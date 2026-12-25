@@ -804,7 +804,15 @@ class RunQueue:
             )
             self._changed()
             queue = self._actor.snapshot()
-            if queue.stop_asked or queue.dropped or queue.closed:
+            if queue.closed:
+                return None
+            if (
+                queue.stop_asked or queue.dropped
+            ):  # at its rate it may take many minutes more
+                try:
+                    self._control.stop_temperature(settle["channel"])
+                except Refused:  # the instruments close, or go to zero
+                    pass
                 return None
             gone = self._control.unconnected(settle["channel"])
             if gone is not None:  # before the dwell: a last reading could finish it

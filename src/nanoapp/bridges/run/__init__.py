@@ -146,7 +146,7 @@ class Run(Bridge):
     nextOpen = state(bool, False)
     nextWas = state("QVariantMap", {})  # the values when that copy opened
     log = Property(QObject, lambda s: s._log.model, constant=True)
-    # how often Stop was pressed, or a start failed: what is being added then does not start by itself
+    # how often Stop or Clear was pressed, or a start failed: what is being added then does not start by itself
     stops = 0
 
     def __init__(
@@ -304,7 +304,7 @@ class Run(Bridge):
             own_run=self._own_run,
             ran=self._edit.ran,
             shown_started=lambda: self._watch.shown.started,
-            failed=self._note_stop,
+            failed=self.note_stop,
         )
         self.ask_add = self._start.ask_add  # the queue's Add: the sheet first
         self.owed = self._check.owed  # and its wait for a file's hook
@@ -760,10 +760,10 @@ class Run(Bridge):
     @action("stop")
     def stop(self) -> None:
         """Ask the run to stop (never lost, even while it starts)."""
-        self._note_stop()
+        self.note_stop()
         self._asks.stop()
 
-    def _note_stop(self) -> None:
+    def note_stop(self) -> None:
         self.stops += 1
 
     @action("showFolder")

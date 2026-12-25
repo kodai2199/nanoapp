@@ -295,7 +295,8 @@ Ogni passo porta prima il controllore al valore del passo, alla **Velocità mass
 misure del passo, anche con una coda in attesa o fermata e dopo la serie, finché lo si cambia o lo si azzera dagli strumenti (si veda
 [Un canale lasciato acceso](instruments.md#kept)).
 
-**Ferma**{.ui} funziona anche durante l’attesa e mette la coda in attesa, con la prima misura del passo ancora in coda; **Attendi dopo questa misura**{.ui} fa aspettare la coda quando quella misura è finita.
+**Ferma**{.ui} funziona anche durante l’attesa: la temperatura impostata resta dov’è, anche a metà strada, e la coda va in attesa con la prima misura del passo ancora in coda
+(anche **Svuota la coda**{.ui} lascia la temperatura impostata dov’è); **Attendi dopo questa misura**{.ui} fa aspettare la coda quando quella misura è finita.
 Se la temperatura non si stabilizza entro il tempo massimo, la coda aspetta come per una misura fallita (si veda [Quando la coda aspetta](#hold))
 e dice «79,2 K, non entro 0,1 K da 80 K dopo 30 min»; le misure di quel passo restano in coda.
 **Continua**{.ui} imposta di nuovo il controllore e riaspetta; **Rimuovi**{.ui} sulla prima misura del passo la toglie dalla coda.

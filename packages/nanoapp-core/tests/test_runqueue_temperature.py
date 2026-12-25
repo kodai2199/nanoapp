@@ -24,6 +24,7 @@ class HeatControl(FakeControl):
         super().__init__()
         self.channels = channels
         self.heard = []  # the set points sent, in order
+        self.stopped = []  # the channels whose walk was ended
         self.reading = 300.0
         self.refuses = None
 
@@ -34,6 +35,11 @@ class HeatControl(FakeControl):
         if self.refuses is not None:
             raise self.refuses
         self.heard.append((channel, value))
+
+    def stop_temperature(self, channel):
+        self.stopped.append(channel)
+        if self.refuses is not None:
+            raise self.refuses
 
     def temperature(self, channel):
         return self.reading

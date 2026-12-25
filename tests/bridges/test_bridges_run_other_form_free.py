@@ -208,3 +208,30 @@ def test_the_run_before_says_nothing_of_the_one_that_starts(
     assert queue_set.fake.called("run") == [()]
     checks.set()
     until(lambda: not queue_set.rs.run._start.going, what="the start over")
+
+
+def test_adding_to_follow_a_run_does_not_take_a_hold_point_away(
+    queue_set: QueueSet,
+) -> None:
+    """Only a pressed Run or Continue goes past one: the first run waits for a person."""
+    running(queue_set)
+    queue, fake = queue_set.queue, queue_set.fake
+    fake.add(queue_set.rs.run.present_request())
+    queue.addHold(fake.view().entries[0].id)
+    assert [e.kind for e in fake.view().entries] == ["hold", "run"]
+    queue.add()
+    until(lambda: not queue.busy and queue.waiting == 2, what="the run lined up")
+    assert fake.called("run") == []
+
+
+def test_what_is_still_being_added_at_a_clear_does_not_start(
+    queue_set: QueueSet,
+) -> None:
+    running(queue_set)
+    queue, fake = queue_set.queue, queue_set.fake
+    gate = held(fake, "add")
+    queue.add()
+    queue.clear()
+    gate.set()
+    until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
+    assert fake.called("run") == []

@@ -146,6 +146,24 @@ def test_a_stop_during_the_wait_holds_the_queue_and_starts_nothing(rig):
     assert rig.started == []
 
 
+@pytest.mark.parametrize("press", ["stop", "clear"])
+def test_the_set_point_stays_where_a_stop_or_a_clear_found_it(rig, press):
+    waits = rig.instruments.waits
+    channels = rig.instruments.live.channels
+    channels.set_channel_limit("cryo", "sample", "max_rate", "600")  # 10 K a step
+    waits.hold(waits.steps + 3)
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    at = channels.outs()["cryo:sample"]
+    getattr(rig.queue, press)()
+    until(lambda: not rig.queue.view().on, "the queue off", RUNS_WAIT)
+    waits.release()
+    until(lambda: not rig.instruments.live.walks.walking("cryo:sample"), "no walk")
+    assert channels.outs()["cryo:sample"] == at < 400
+    assert rig.started == []
+
+
 def waits_still(rig):
     return [e.request.series["step"] for e in rig.queue.view().entries] == [1]
 

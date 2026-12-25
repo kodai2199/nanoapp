@@ -294,7 +294,8 @@ stayed within the tolerance of the value for the dwell; if it leaves, the count 
 step's runs, through a held or stopped queue and after the series, until you set it or zero it on the instruments (see
 [A channel kept on](instruments.md#kept)).
 
-**Stop**{.ui} works during the wait and holds the queue with the step's first run still waiting; **Hold after this run**{.ui} makes the queue wait once that run has ended.
+**Stop**{.ui} works during the wait: the set point stays where it is, even half way there, and the queue is held with the step's first run still waiting
+(**Clear the queue**{.ui} leaves the set point where it is too); **Hold after this run**{.ui} makes the queue wait once that run has ended.
 If the temperature does not settle within the time limit, the queue waits as for a failed run (see [When the queue waits](#hold))
 and says "79.2 K, not within 0.1 K of 80 K after 30 min"; the runs of that step stay in the queue.
 **Continue**{.ui} sets the controller and waits again; **Remove**{.ui} on the first run of the step takes it out of the queue.

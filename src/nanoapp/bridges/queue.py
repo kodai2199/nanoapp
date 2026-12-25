@@ -490,7 +490,7 @@ class Queue(Bridge):
     def _follows(self) -> Callable[[], bool]:
         """Whether what is lined up now goes on after the run that goes, asked again once it is
         added: only from another experiment's form (Start waits for the run's end), and not once
-        Stop was pressed or the run went wrong (adding a series takes seconds)."""
+        Stop or Clear was pressed or the run went wrong (adding a series takes seconds)."""
         bridge, control = self._run, self._hub.control
         if control is None or not bridge.view["busy"] or bridge.runShown:
             return _no
@@ -523,10 +523,12 @@ class Queue(Bridge):
     def _then_run(
         queue: Any, follow: Callable[[], bool], add: Callable[[], Any]
     ) -> Any:
-        """What `add` gives, and the queue on when `follow` still says so and it is not yet."""
+        """What `add` gives, and the queue on when `follow` still says so and it is not yet. A hold
+        point at the top stays: only a pressed Run or Continue takes it away."""
         added = add()
         view = queue.view()
-        if not view.on and view.held is None and follow():
+        waits = view.entries and view.entries[0].kind == "hold"
+        if not view.on and view.held is None and not waits and follow():
             queue.run()
         return added
 
@@ -845,6 +847,7 @@ class Queue(Bridge):
         if queue is None:
             self._refuse("clear", "closed")
             return
+        self._run.note_stop()  # for what is still being added too
         queue.clear()
         self.done.emit("clear", "")
 

@@ -88,6 +88,18 @@ def test_add_to_queue_queues_the_shown_form_to_follow_the_run(
     assert queue.waiting == 1 and run.runRef == REF and run.view["busy"]
 
 
+def held(owner: Any, name: str) -> threading.Event:
+    """`owner.name(...)` waits for the event given back."""
+    gate, real = threading.Event(), getattr(owner, name)
+
+    def slow(*args: Any, **kwargs: Any) -> Any:
+        assert gate.wait(30)
+        return real(*args, **kwargs)
+
+    setattr(owner, name, slow)
+    return gate
+
+
 @pytest.mark.parametrize("way", ["add", "addSeries"])
 @pytest.mark.parametrize(
     ("meanwhile", "goes_on"),
@@ -107,14 +119,7 @@ def test_what_is_still_being_added_starts_only_if_the_run_went_well(
     """Adding a series takes seconds: a Stop pressed meanwhile is for what it adds too."""
     control = running(queue_set)
     queue, run, fake = queue_set.queue, queue_set.rs.run, queue_set.fake
-    core = "add" if way == "add" else "add_series"
-    gate, real = threading.Event(), getattr(fake, core)
-
-    def slow(*args: Any, **kwargs: Any) -> Any:
-        assert gate.wait(30)
-        return real(*args, **kwargs)
-
-    setattr(fake, core, slow)
+    gate = held(fake, "add" if way == "add" else "add_series")
     if way == "add":
         queue.add()
     else:
@@ -134,3 +139,72 @@ def test_what_is_still_being_added_starts_only_if_the_run_went_well(
     gate.set()
     until(lambda: not queue.busy and queue.waiting > 0, what="the runs lined up")
     assert fake.called("run") == ([()] if goes_on else [])
+
+
+@pytest.mark.parametrize("button", ["proceed", "run"])
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_continue_waiting_behind_an_add_does_nothing_after_a_stop(
+    queue_set: QueueSet, button: str, stopped: bool
+) -> None:
+    running(queue_set)
+    queue, fake = queue_set.queue, queue_set.fake
+    fake.show(held=Problem("held-stopped"))  # so the add itself does not go on
+    until(lambda: queue.held, what="the hold")
+    gate = held(fake, "add")
+    queue.add()
+    getattr(queue, button)()
+    if stopped:
+        queue_set.rs.run.stop()
+    gate.set()
+    until(lambda: not queue.busy, what="the jobs")
+    assert len(fake.called(button)) == (0 if stopped else 1)
+
+
+def starting(queue_set: QueueSet, **last: Any) -> tuple[FakeControl, threading.Event]:
+    """Start pressed after the run `last`, its checks held; the form shown is B's."""
+    control = running(queue_set)
+    run = queue_set.rs.run
+    control.show(**last)
+    until(lambda: not run.view["busy"], what="the last run over")
+    control.blockers = ()
+    show(queue_set.rs, REF)
+    until(lambda: run.canStart, what="Start")
+    checks = held(control, "start")
+    run.start()
+    show(queue_set.rs, OTHER)
+    until(lambda: not run.owed(), what="the other form's check")
+    return control, checks
+
+
+@pytest.mark.parametrize("last", [{}, {"run": "r0", "state": "done"}])
+@pytest.mark.parametrize("fails", [False, True])
+def test_what_is_added_while_a_run_starts_follows_it_unless_the_start_fails(
+    queue_set: QueueSet, last: dict[str, Any], fails: bool
+) -> None:
+    control, checks = starting(queue_set, **last)
+    queue, run, fake = queue_set.queue, queue_set.rs.run, queue_set.fake
+    gate = held(fake, "add")
+    queue.add()
+    assert queue.busy
+    if fails:
+        control.refuse["start"] = OSError("full")
+    else:
+        control.show(run="r1", state="running", busy=True, experiment=REF)
+    checks.set()
+    until(lambda: not run._start.going, what="the start over")
+    gate.set()
+    until(lambda: not queue.busy, what="the run lined up")
+    assert fake.called("run") == ([] if fails else [()])
+
+
+def test_the_run_before_says_nothing_of_the_one_that_starts(
+    queue_set: QueueSet,
+) -> None:
+    """Until the start is through its checks the view is still the run before's, here a failed one."""
+    _, checks = starting(queue_set, run="r0", state="failed", safe=False)
+    queue = queue_set.queue
+    queue.add()
+    until(lambda: not queue.busy, what="the run lined up")
+    assert queue_set.fake.called("run") == [()]
+    checks.set()
+    until(lambda: not queue_set.rs.run._start.going, what="the start over")

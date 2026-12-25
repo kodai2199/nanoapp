@@ -13,7 +13,6 @@ import re
 import weakref
 from collections import deque
 from collections.abc import Callable, Mapping
-from functools import partial
 from typing import Any
 
 from nanoapp_core.errors import RunRefused
@@ -29,6 +28,7 @@ from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, blocker_said
 from nanoapp.bridges.run import Run
+from nanoapp.bridges.run.parts import FINAL
 from nanoapp.bridges.run.fields import (
     _parameter,
     _role_map,
@@ -494,18 +494,30 @@ class Queue(Bridge):
         bridge, control = self._run, self._hub.control
         if control is None or not bridge.view["busy"] or bridge.runShown:
             return _no
-        run, stops = control.view().run, bridge.stops
+        was, stops = control.view(), bridge.stops
+        # Start is still in its checks: the view is the run before's, and says nothing of this one
+        before = was.state in ("idle", *FINAL)
 
         def still() -> bool:
             now = control.view()
+            if bridge.stops != stops:
+                return False
+            if before and (now.run, now.state) == (was.run, was.state):
+                return True
             return (
-                bridge.stops == stops
-                and (run is None or now.run == run)  # none yet: it was starting
+                (before or was.run is None or now.run == was.run)
                 and now.state not in ("stopping", "stopped", "failed")
                 and now.safe is not False
             )
 
         return still
+
+    def _unless_stopped(
+        self, call: Callable[[int], Any], seen: int
+    ) -> Callable[[], Any]:
+        """A job that does `call(seen)`, but not once Stop was pressed while it waited its turn."""
+        bridge, stops = self._run, self._run.stops
+        return lambda: call(seen) if bridge.stops == stops else None
 
     @staticmethod
     def _then_run(
@@ -843,7 +855,7 @@ class Queue(Bridge):
         seen = self._hold  # as pressed, as `proceed`'s
         queue = self._ready("run")
         if queue is not None and not self._changing("run"):
-            self._submit("run", None, partial(queue.run, seen))
+            self._submit("run", None, self._unless_stopped(queue.run, seen))
 
     @action("setHoldAfter", bool)
     def setHoldAfter(self, on: bool) -> None:
@@ -860,7 +872,7 @@ class Queue(Bridge):
         seen = self._hold  # as pressed: the job may wait its turn
         queue = self._ready("proceed")
         if queue is not None and not self._changing("proceed"):
-            self._submit("proceed", None, partial(queue.proceed, seen))
+            self._submit("proceed", None, self._unless_stopped(queue.proceed, seen))
 
     def _direct(
         self, action: str, entry_id: int | str, call: Callable[[Any], None]

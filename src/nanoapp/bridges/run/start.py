@@ -24,7 +24,8 @@ class RunStart:
     experiment the run was of before it and what it replaced (the run shown, its state, result and
     log), to put back if the start is refused. It publishes through `publish`, and knows the
     form as `request()`, the Before-run sheet as `confirm`, the run shown only as the callables it
-    is given: `shown_started()`, `own_run(ref)` and `ran()`."""
+    is given: `shown_started()`, `own_run(ref)` and `ran()`. `failed()` is called on the job's
+    thread when no run began."""
 
     def __init__(
         self,
@@ -49,6 +50,7 @@ class RunStart:
         own_run: Callable[[str], None],
         ran: Callable[[], None],
         shown_started: Callable[[], float | None],
+        failed: Callable[[], None],
     ) -> None:
         self._hub = hub
         self._confirm = confirm
@@ -72,6 +74,7 @@ class RunStart:
         self._own_run = own_run
         self._ran = ran
         self._shown_started = shown_started
+        self._failed = failed
         self.going = False
         self._ran_before = ""  # the run's experiment before a start under way
         # what a start in hand replaced, to put back if it is refused: the run shown, its state,
@@ -172,9 +175,17 @@ class RunStart:
         self._own_run(request.experiment)
         self._ran()
         self._publish(view={**IDLE, "busy": True, "state": "starting"}, locked=True)
+
+        def job() -> Any:
+            try:
+                return control.start(request)
+            except BaseException:  # said here, before a job of the queue looks
+                self._failed()
+                raise
+
         self._launch(
             "start",
-            lambda: control.start(request),
+            job,
             lambda outcome: self.ended(None),
             self.ended,
         )

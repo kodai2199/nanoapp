@@ -1161,7 +1161,7 @@ def _draw_steps(
             if view.runs:
                 _after_runs_step(window, running, view, step)
             if seams is not None:
-                _after_run_step(window, running, view, seams, step)
+                _after_run_step(window, running, view, seams, step, work)
             if (
                 instruments_name and step == "enter" and not entered
             ):  # the project opens
@@ -1479,7 +1479,9 @@ def _draw_plots(run) -> None:  # noqa: ANN001
             feed.flush()
 
 
-def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  # noqa: ANN001
+def _after_run_step(
+    window, running, view: AppView, seams, step: str, work: Path
+) -> None:  # noqa: ANN001
     """Wait for what a step of a run view starts: the section and its offers, the page (the
     experiment open and the fake's run, points, log and queue told), the leaving question,
     the series dialog and its preview."""
@@ -1562,11 +1564,10 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
         from tools.fakes import run as run_fake
 
         name = step[5:]
-        with tempfile.TemporaryDirectory(prefix="nanoapp-shots-") as folder:
-            chosen = Path(folder) / "pulses.csv"
-            chosen.write_bytes(run_fake.PULSE_CSV)
-            run.chooseFile(name, str(chosen))
-            _wait(lambda: run.files.get(name) is not None, "the file was not read")
+        chosen = work / "pulses.csv"  # it stays: the form looks at it again
+        chosen.write_bytes(run_fake.PULSE_CSV)
+        run.chooseFile(name, str(chosen))
+        _wait(lambda: run.files.get(name) is not None, "the file was not read")
         _wait(
             lambda: run.values.get("column") == "Vg", "the file's fields did not come"
         )

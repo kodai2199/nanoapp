@@ -632,3 +632,21 @@ def test_every_button_of_the_view_does_something(
     assert not unreached, f"{name}: never reachable by a click: " + ", ".join(
         f"{c.name}#{c.key[1]} {c.text!r}" for c in unreached
     )
+
+
+def test_a_file_chosen_for_a_view_is_still_there(qapp: Any, tmp_path: Path) -> None:
+    """The form looks at its files every two seconds: one that is gone is said to have changed."""
+    kept: list[bool] = []
+
+    def look(_window: Any, running: Any, _recorded: Any) -> None:
+        kept.extend(
+            Path(f["path"]).is_file() for f in running.bridges.run.files.values()
+        )
+
+    problems: list[str] = []
+    name = "run-pulses-confirm"
+    shots._draw_app(
+        shots.VIEWS[name], "light", "en", tmp_path, problems, name, inspect=look
+    )
+    assert not problems
+    assert kept and all(kept)

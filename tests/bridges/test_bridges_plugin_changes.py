@@ -308,10 +308,12 @@ def test_the_leftovers_of_a_cut_short_add_are_removed_when_the_bridge_starts(
 
 
 def test_a_linked_incoming_folder_is_not_followed(
-    plugins_set: PluginsSet, tmp_path: Path
+    plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from nanoapp.bridges import plugins
     from nanoapp.bridges.plugins import clear_incoming
 
+    monkeypatch.setattr(plugins, "INCOMING_KEPT", -1.0)  # everything there is old
     ps = plugins_set
     outside = tmp_path / "precious"
     outside.mkdir()
@@ -326,7 +328,7 @@ def test_a_linked_incoming_folder_is_not_followed(
     inside = ps.settings / "plugins" / ".incoming" / "tmpabc"
     inside.parent.mkdir()
     inside.symlink_to(outside, target_is_directory=True)
-    os.utime(inside, times=(0, 0), follow_symlinks=False)
     outside.chmod(0o755)
+    mode = outside.stat().st_mode  # Windows knows only read-only
     clear_incoming(ps.settings)
-    assert (outside / "file").is_file() and outside.stat().st_mode & 0o777 == 0o755
+    assert (outside / "file").is_file() and outside.stat().st_mode == mode

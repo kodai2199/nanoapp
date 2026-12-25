@@ -490,9 +490,13 @@ def test_shift_tab_from_the_top_of_the_side_bar_goes_to_its_bottom(
     top = "userProjectCard"
     if where == "users":
         shown.bridges.shell.leaveProject()
-        zeroing = shown.window.findChild(QObject, "zeroingSheet")
         screen.wait(
-            lambda: not shown.bridges.shell.project and not zeroing.property("visible"),
+            lambda: (
+                not shown.bridges.shell.project
+                and not shown.window.findChild(QObject, "zeroingSheet").property(
+                    "visible"
+                )
+            ),
             "the project left",
         )
         top = "newUserPlus"

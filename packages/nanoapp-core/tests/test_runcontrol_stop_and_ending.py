@@ -358,7 +358,7 @@ def test_a_run_whose_last_record_write_is_refused_is_failed_and_keeps_its_points
     append = table.append_log
 
     def crowded(folder, messages):  # only a short line still fits
-        if len(str(messages)) > 600:
+        if len(messages[0][2]) > 3:  # not its length: the folder's path is in it
             raise OSError(errno.ENOSPC, "No space left on device")
         append(folder, messages)
 

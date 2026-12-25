@@ -137,7 +137,10 @@ def test_a_step_reads_a_controller_that_no_experiment_has_bound(rig):
 
 
 def test_a_step_that_never_settles_holds_the_queue_and_the_run_waits(rig):
-    settle = {**FAST, "dwell": "0.99", "timeout": "1"}  # it cannot stay for the dwell
+    settle = {**FAST, "timeout": "1"}
+    rig.instruments.live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits = rig.instruments.waits
+    waits.hold(waits.steps + 3)  # on its way for as long as the queue waits
     rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
     rig.queue.run()
     until(lambda: rig.queue.view().held is not None, "a hold", RUNS_WAIT)
@@ -147,7 +150,8 @@ def test_a_step_that_never_settles_holds_the_queue_and_the_run_waits(rig):
     assert held.facts["error"]["it"].endswith(" K, non entro 1 K da 100 K dopo 1 s")
     assert rig.started == []  # the step's run waits
     assert [e.request.series["step"] for e in rig.queue.view().entries] == [1]
-    # a held queue leaves the controller where it is: no safe state walks it away
+    waits.release()
+    # a held queue leaves the controller to its set point: no safe state walks it away
     rig.instruments.wait_until(
         lambda v: round(rig.level()) == 100,
         what="the controller to stay at its set point",

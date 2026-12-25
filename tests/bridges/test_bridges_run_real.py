@@ -106,7 +106,8 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
         and run.view["points"] == 3
         and run.view["safe"] is True
     )
-    assert [e["kind"] for e in run.view["exported"]] == ["csv"]  # png is off
+    exported = [e["kind"] for e in run.view["exported"]]
+    assert exported == ["csv"], run.log  # png is off
     assert (
         run.view["points"] == 3
         and run.view["simulated"]

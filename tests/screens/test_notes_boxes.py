@@ -139,7 +139,8 @@ def test_a_sentence_ends_in_the_run_it_is_about_though_the_queue_moves_on(
     control.scene = replace(control.scene, view=later)
     control.on_change()
     until(lambda: page.run.notesRun == str(folder), what="the next run")
-    assert ("set_notes", view.folder, "lifted at ") in control.calls  # safe already
+    saved = ("set_notes", view.folder, "lifted at ")
+    until(lambda: saved in control.calls, what="what was typed safe already")
     page.screen.shown.type("12 V")
     assert says(page, "runNotesInput", in_sheet=False) == "lifted at 12 V"
     said: list[tuple[str, str]] = []

@@ -229,10 +229,11 @@ def test_set_is_refused_with_incomplete_limits_until_they_are_accepted(
 
 
 def snapshot(root):
+    """What the app wrote (the pretend meter in `m1` writes what it is told, when it is told)."""
     return {
         str(p.relative_to(root)): p.read_bytes()
         for p in sorted(root.rglob("*"))
-        if p.is_file()
+        if p.is_file() and p.parent != root / "m1"
     }
 
 

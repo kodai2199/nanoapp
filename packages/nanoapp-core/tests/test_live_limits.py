@@ -529,18 +529,27 @@ def test_the_pace_of_another_device_is_not_taken_by_a_stop(make_rig, tmp_path):
     assert rig.live.connections.tightened("m1", "a", held) == held
 
 
-def test_a_second_stop_keeps_the_pace_held_here_for_the_close(make_rig, tmp_path):
+@pytest.mark.parametrize("presses", [1, 2])
+@pytest.mark.parametrize("held", [step_limits(1.0), {}], ids=["limits", "none"])
+def test_a_close_after_a_slow_stop_goes_at_the_pace_held_here(
+    make_rig, tmp_path, held, presses
+):
+    later = [0.0]
     rig = instruments_on_m1(
         make_rig,
         tmp_path,
-        roles=project(gate=("m1:a", step_limits(1.0))),
+        roles=project(gate=("m1:a", held)),
         wait=threading.Event.wait,
-        clock=time.monotonic,
+        clock=lambda: time.monotonic() + later[0],
     )
+    if not held:  # working without limits, accepted
+        rig.live.channels.warn("gate")
+        later[0] = 10.0
+        rig.live.channels.accept("gate")
     rig.live.walks.set("gate", "5")
     finished(rig, "gate")
     from_another_app(rig, max_voltage=10.0, max_step=0.25, step_delay=4.0)
-    for level in (4.75, 4.5):
+    for level in (4.75, 4.5)[:presses]:
         rig.live.walks.stop("gate")
         rig.wait_until(lambda v: volts(rig)[-1] <= level, what="a slow step")
     # the slow wait under way is longer than the close may take
@@ -555,7 +564,7 @@ def test_a_rename_during_a_walk_is_refused_and_the_walk_goes_on(
     rig = instruments_on_m1(
         make_rig,
         tmp_path,
-        roles=project(gate=("m1:a", step_limits(1.0, 0.05))),
+        roles=project(gate=("m1:a", step_limits(1.0, 0.3))),
         wait=threading.Event.wait,
         clock=time.monotonic,
     )

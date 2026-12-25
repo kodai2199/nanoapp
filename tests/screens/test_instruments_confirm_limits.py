@@ -84,8 +84,9 @@ def test_the_same_limit_typed_another_way_reads_as_it_was_and_the_button_goes(
     screen = ready(instruments_screen)
     row, field = screen.row("smu1:a"), screen.limits("smu1:a")[0]
     _instruments_takes(screen, "a", "max_voltage", 30.5)
-    screen.type_into(field, "30,50")
-    assert _shown(row) == 1
-    screen.key(Qt.Key.Key_Return)
-    until(lambda: _shown(row) == 0, what="the button gone")
-    assert screen.limits("smu1:a")[0].property("text") == "30.5"
+    for _ in range(2):
+        screen.type_into(field, "30,50")
+        assert _shown(row) == 1
+        screen.key(Qt.Key.Key_Return)
+        until(lambda: _shown(row) == 0, what="the button gone")
+        assert screen.limits("smu1:a")[0].property("text") == "30.5"

@@ -275,6 +275,7 @@ class RunView:
         if running != self.tick_timer.isActive():
             self.tick_timer.start() if running else self.tick_timer.stop()
         exporting = bool(view.exporting) if exporting is None else exporting
+        self._runs.run_exporting(view.folder if exporting else None)
         working = busy or exporting  # the run is over once its exports are
         if view.started is not None and not busy and not shown.ran:
             # the core let the run go (its exports may go on, the form is free): the form is as

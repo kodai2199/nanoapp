@@ -18,7 +18,7 @@ from tests.run_support import (
     open_project,
 )
 from tools.fakes.run import FakeControl
-from tests.runs_support import make_record_run
+from tests.runs_support import make_record_run, signals
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -84,6 +84,13 @@ def test_the_result_says_while_the_exports_are_being_written(
     control, folder = finished(run_set, exporting=True)
     assert run_set.run.view["exporting"] is True
     assert run_set.run.view["exported"] == []
+    refused, _ = signals(run_set.runs)
+    for change in (
+        lambda: run_set.runs.editDetails(str(folder), "named", "", ""),
+        lambda: run_set.runs.trash(str(folder)),
+    ):  # its folder would come back under the old name with the exports in it
+        change()
+        assert refused.pop()[1] == "being-written" and folder.is_dir()
     written = folder / "exports" / "points.csv"
     written.parent.mkdir()
     written.write_text("x\n")
@@ -100,6 +107,8 @@ def test_the_result_says_while_the_exports_are_being_written(
     until(lambda: run_set.run.view["exported"], what="the exports")
     assert run_set.run.view["exporting"] is False
     assert run_set.run.view["exported"][0]["name"] == "points.csv"
+    run_set.runs.editDetails(str(folder), "named", "", "")
+    assert refused == [] and not folder.exists()
 
 
 def test_the_ending_is_told_once_the_exports_are_written(run_set: RunSet) -> None:

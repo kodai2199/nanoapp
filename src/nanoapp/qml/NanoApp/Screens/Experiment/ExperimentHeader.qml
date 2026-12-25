@@ -82,7 +82,8 @@ AppContentHeader {
             }
             Timer {
                 id: justStarted
-                interval: Application.styleHints.mouseDoubleClickInterval
+                // some set it to seconds: a Stop meant as one must not wait for that
+                interval: Math.min(Application.styleHints.mouseDoubleClickInterval, 500)
             }
             AppButton {
                 id: startButton

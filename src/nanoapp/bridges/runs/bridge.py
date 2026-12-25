@@ -460,6 +460,10 @@ class Runs(Bridge):
 
     # What is written.
 
+    def run_exporting(self, folder: Path | None) -> None:
+        """The core writes the exports of the run in `folder` (None: of none)."""
+        self._writes.exporting = folder
+
     @action("setNotes", str)
     def setNotes(self, text: str) -> None:
         """Write the notes of the opened run, in a job (`done`/`refused` later); a run

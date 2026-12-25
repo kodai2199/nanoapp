@@ -750,7 +750,7 @@ class Walks(Part):
         a.last_set[role] = value
         delay = pace(limits)[1]
         a.due[role] = self.clock() + delay
-        a.slower[role] = delay - pace(walk.held)[1] if walk.held else 0.0
+        a.slower[role] = delay - pace(walk.held)[1] if walk.held is not None else 0.0
         self._channels.set_out(role, value)
         if walk.takes_over or (
             not plan.left and walk.target == self._channels.zero_of(role)
@@ -824,7 +824,7 @@ class Walks(Part):
                     agent.walks[role] = _Walk(
                         self._channels.zero_of(role),
                         "stopping",
-                        current.held or current.limits,
+                        current.limits if current.held is None else current.held,
                     )
                     acted = True
                 else:

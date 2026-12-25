@@ -319,10 +319,12 @@ class Experiments(Bridge):
         if self.order == "last-used":
             used = {ref: i for i, (ref, _, _) in enumerate(self._recent)}
 
+            never = len(self._recent)  # after every place, those of removed ones too
+
             def place(offer: Mapping[str, Any]) -> int:
                 if offer["file"]:  # damaged
-                    return len(used) + 1
-                return used.get(offer["ref"], len(used))
+                    return never + 1
+                return used.get(offer["ref"], never)
 
             shown.sort(key=place)
         self.shown = shown

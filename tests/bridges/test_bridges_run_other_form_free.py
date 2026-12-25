@@ -1,6 +1,11 @@
 """While a run goes, another experiment's form is free: the next measurement is set up there,
 and goes to the queue to follow the run (Start itself waits for the run's end)."""
 
+import threading
+from typing import Any
+
+import pytest
+
 from tests.bridges_support import until
 from tests.queue_support import QueueSet, ready
 from tests.run_support import collect_refusals
@@ -81,3 +86,51 @@ def test_add_to_queue_queues_the_shown_form_to_follow_the_run(
     assert queue_set.fake.called("run") == [()]
     until(lambda: ("add", 1) in seen, what="the queue telling it added")
     assert queue.waiting == 1 and run.runRef == REF and run.view["busy"]
+
+
+@pytest.mark.parametrize("way", ["add", "addSeries"])
+@pytest.mark.parametrize(
+    ("meanwhile", "goes_on"),
+    [
+        ("nothing", True),
+        ("done", True),
+        ("stop", False),
+        ("stop, saved as done", False),
+        ("failed", False),
+        ("not safe", False),
+        ("another run", False),
+    ],
+)
+def test_what_is_still_being_added_starts_only_if_the_run_went_well(
+    queue_set: QueueSet, way: str, meanwhile: str, goes_on: bool
+) -> None:
+    """Adding a series takes seconds: a Stop pressed meanwhile is for what it adds too."""
+    control = running(queue_set)
+    queue, run, fake = queue_set.queue, queue_set.rs.run, queue_set.fake
+    core = "add" if way == "add" else "add_series"
+    gate, real = threading.Event(), getattr(fake, core)
+
+    def slow(*args: Any, **kwargs: Any) -> Any:
+        assert gate.wait(30)
+        return real(*args, **kwargs)
+
+    setattr(fake, core, slow)
+    if way == "add":
+        queue.add()
+    else:
+        queue.addSeries("vds", "0.1, 0.2", False, {})
+    assert queue.busy
+    if meanwhile.startswith("stop"):
+        run.stop()
+    ended = {
+        "done": {"state": "done", "busy": False, "safe": True},
+        "stop, saved as done": {"state": "done", "busy": False, "safe": True},
+        "failed": {"state": "failed", "busy": False, "safe": True},
+        "not safe": {"state": "done", "busy": False, "safe": False},
+        "another run": {"run": "r2"},
+    }.get(meanwhile)
+    if ended:
+        control.show(**{"run": "r1", **ended})
+    gate.set()
+    until(lambda: not queue.busy and queue.waiting > 0, what="the runs lined up")
+    assert fake.called("run") == ([()] if goes_on else [])

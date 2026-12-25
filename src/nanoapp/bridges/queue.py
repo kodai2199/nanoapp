@@ -487,16 +487,34 @@ class Queue(Bridge):
         }
         return said(problem, parameter=label)
 
-    def _follows(self) -> bool:
-        """The form is another experiment's than the run that goes: Start waits for the run's
-        end, so what is lined up from here goes on after it."""
-        return self._run.view["busy"] and not self._run.runShown
+    def _follows(self) -> Callable[[], bool]:
+        """Whether what is lined up now goes on after the run that goes, asked again once it is
+        added: only from another experiment's form (Start waits for the run's end), and not once
+        Stop was pressed or the run went wrong (adding a series takes seconds)."""
+        bridge, control = self._run, self._hub.control
+        if control is None or not bridge.view["busy"] or bridge.runShown:
+            return _no
+        run, stops = control.view().run, bridge.stops
+
+        def still() -> bool:
+            now = control.view()
+            return (
+                bridge.stops == stops
+                and (run is None or now.run == run)  # none yet: it was starting
+                and now.state not in ("stopping", "stopped", "failed")
+                and now.safe is not False
+            )
+
+        return still
 
     @staticmethod
-    def _then_run(queue: Any, follow: bool, added: Any) -> Any:
-        """`added` (what the core gave), and the queue on when `follow` and it is not yet."""
+    def _then_run(
+        queue: Any, follow: Callable[[], bool], add: Callable[[], Any]
+    ) -> Any:
+        """What `add` gives, and the queue on when `follow` still says so and it is not yet."""
+        added = add()
         view = queue.view()
-        if follow and not view.on and view.held is None:
+        if not view.on and view.held is None and follow():
             queue.run()
         return added
 
@@ -513,7 +531,9 @@ class Queue(Bridge):
             return
         follow = self._follows()
         self._submit(
-            "add", None, lambda: self._then_run(queue, follow, queue.add(request))
+            "add",
+            None,
+            lambda: self._then_run(queue, follow, lambda: queue.add(request)),
         )
 
     @action("addSeries", str, str, bool, "QVariantMap")
@@ -539,7 +559,7 @@ class Queue(Bridge):
             lambda: self._then_run(
                 queue,
                 follow,
-                queue.add_series(
+                lambda: queue.add_series(
                     request,
                     target,
                     text,

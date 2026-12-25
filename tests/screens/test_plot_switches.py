@@ -106,6 +106,11 @@ def test_the_number_of_last_points_is_the_views_to_change(
     shown.built.flush()
     shown.settle()
     assert feed.lastN == 6 and feed.drawn == 6 and shown.built.curves.options.last == 3
+    for typed in ("2,5", "10 000", "4 V", "1", ""):
+        item(shown, "lastField").setProperty("text", typed)
+        QMetaObject.invokeMethod(item(shown, "lastField"), "apply")
+        assert feed.lastN == 6, typed
+        assert item(shown, "lastField").property("text") == "6", typed
 
 
 def test_fit_to_data_and_back(qapp: Any, show_window: Callable[..., Any]) -> None:

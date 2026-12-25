@@ -55,6 +55,8 @@ def test_the_last_used_come_first_the_rest_by_name_and_the_damaged_last(
     ran(listed, "Transfer curve", 1)
     ran(listed, "Output curve", 2)
     ran(listed, "Transfer curve", 3)
+    for day in (4, 5, 6, 7):  # used last, and removed since
+        ran(listed, f"Removed {day}", day)
     listed.experiments.reload()  # only the runs changed, not the offers
     wanted = ["Transfer curve", "Output curve", "\u00c9cho", "noise", "a-broken"]
     until(lambda: names(listed) == wanted, what="the last used first")

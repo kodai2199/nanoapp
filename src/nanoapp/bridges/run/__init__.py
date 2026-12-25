@@ -146,6 +146,7 @@ class Run(Bridge):
     nextOpen = state(bool, False)
     nextWas = state("QVariantMap", {})  # the values when that copy opened
     log = Property(QObject, lambda s: s._log.model, constant=True)
+    stops = 0  # how often Stop was pressed: what is being added then does not start by itself
 
     def __init__(
         self,
@@ -757,6 +758,7 @@ class Run(Bridge):
     @action("stop")
     def stop(self) -> None:
         """Ask the run to stop (never lost, even while it starts)."""
+        self.stops += 1
         self._asks.stop()
 
     @action("showFolder")

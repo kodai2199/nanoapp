@@ -3,7 +3,7 @@
 ``test_kind_copies_agree`` keep them true). Nothing is imported from the drivers' plugins.
 """
 
-from nanoapp_sdk import kinds
+from nanoapp_sdk import LimitError, kinds
 from nanoapp_sdk.kinds import (
     SourceMeter,
 )  # the SDK's own: any Keithley channel plays it
@@ -159,13 +159,27 @@ class DCMeter(kinds.Kind):
     def call(cls, link, method, *args):
         if method in ("start_meter", "end_meter"):
             link.send("_meter_walker", cls.walker(link))
-            link.state["limited"] = method == "start_meter"  # by the meter's own limit
+            link.state["limited"] = False
         elif method == "set_voltage" and args and args[0] != cls.zero:
-            amps = link.limits.get("current_limit")
-            if amps is not None and not link.state.get("limited"):
-                link.send("set_current_limit", amps)
-                link.state["limited"] = True
-        return super().call(link, method, *args)
+            cls._limit(link, args[0])
+        value = super().call(link, method, *args)
+        if method == "start_meter":  # by the meter's own limit
+            link.state["limited"] = True
+        return value
+
+    @classmethod
+    def _limit(cls, link, level):
+        """The channel's current limit, sent once before a level off zero."""
+        amps = link.limits.get("current_limit")
+        if amps is None or link.state.get("limited"):
+            return
+        try:
+            link.send("set_current_limit", amps)
+            link.state["limited"] = True
+        except LimitError:  # not at the level it is at: nearer zero is safer without
+            held = link.state.get(cls.setting[0])
+            if not isinstance(held, float) or abs(level) >= abs(held):
+                raise
 
     @classmethod
     def make_safe(cls, link):

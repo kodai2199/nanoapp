@@ -13,9 +13,9 @@ from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import (
-    _MAX_STEP_DELAY,
     _below_output,
     _Invalid,
+    _MAX_STEP_DELAY,
     _limit_error,
     _parse_limit,
 )
@@ -43,8 +43,7 @@ class Channels(Part):
         self._lost_why: dict[str, Problem] = {}  # role -> why, when not just "lost"
         # (instrument, channel) -> what a run left on there (M6.4 D6)
         self._kept: dict[tuple[str, str | None], _Kept] = {}
-        # role -> channel, kind and limits last given to the instruments
-        self._sent: dict[str, tuple[str | None, str, dict]] = {}
+        self._delays: dict[str, float] = {}  # role -> the step delay last given
         self._known_as: dict[
             str, str
         ] = {}  # channel -> the kind of what is known of it
@@ -416,13 +415,11 @@ class Channels(Part):
                 limits = {}
                 if target.channel is not None:
                     limits = known_limits(kind, self.entry(role).limits)
-                if any(_limit_error(key, value) for key, value in limits.items()):
-                    # never sent to a driver; what was sent stays, or a channel away from
-                    # zero would be out of reach of Stop, Zero and the close
-                    channel, played, limits = self._sent.get(role, (None, None, {}))
-                    if (channel, played) != (target.channel, kind.name):
-                        continue
-                self._sent[role] = (target.channel, kind.name, limits)
+                # a delay no driver takes: the last good one, or the longest. A channel left out
+                # would be out of reach of Stop, Zero and the close
+                if _limit_error("step_delay", limits.get("step_delay")):
+                    limits["step_delay"] = self._delays.get(role, _MAX_STEP_DELAY)
+                self._delays[role] = limits.get("step_delay", 0.0)
                 found[role] = {
                     "name": role,
                     "channel": target.channel,
@@ -472,7 +469,7 @@ class Channels(Part):
         self._readings = carried(self._readings)
         self._warned = carried(self._warned)
         self._known_as = carried(self._known_as)
-        self._sent = carried(self._sent)
+        self._delays = carried(self._delays)
         self._accepted = {moves.get(key, key) for key in self._accepted}
         self._kept = {
             key: dataclasses.replace(h, role=moves.get(h.role, h.role))
@@ -861,6 +858,7 @@ class Channels(Part):
             self._readings.pop(role, None)
             self._out.pop(role, None)
             self._known_as.pop(role, None)
+            self._delays.pop(role, None)
             for key in [k for k, h in self._kept.items() if h.role == role]:
                 del self._kept[key]
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import json
 import threading
 import time
 from dataclasses import replace
@@ -104,8 +105,8 @@ def test_a_larger_delay_is_never_sent_to_a_driver(make_rig, tmp_path):
         what="the drain channel is followed",
     )
     bindings = rig.live.channels.bindings("m1")  # what the driver is told
-    assert set(bindings) == {"m1:b"}
-    assert rig.role("gate").readings[0].value is None  # no run for it, no readings
+    assert set(bindings) == {"m1:a", "m1:b"}  # or Zero could not reach it
+    assert bindings["m1:a"]["limits"]["step_delay"] == 60.0  # the longest it takes
 
 
 def test_correcting_the_delay_frees_the_role(make_rig, tmp_path):
@@ -579,6 +580,37 @@ def test_a_delay_no_instrument_takes_does_not_leave_a_level_out_of_reach(
     else:
         assert rig.live.close(timeout=10.0) == ()
     assert [v for c, v in rig.voltages("m1") if c == "a"][-1] == 0.0
+
+
+def test_a_stop_keeps_the_last_good_delay_and_the_rest_of_what_was_typed(
+    make_rig, tmp_path
+):
+    roles = project(gate=("m1:a", step_limits(1.0)), drain=("m1:b", step_limits(1.0)))
+    rig = instruments_on_m1(
+        make_rig, tmp_path, roles=roles, wait=threading.Event.wait, clock=time.monotonic
+    )
+    rig.live.walks.set("gate", "5")
+    finished(rig, "gate")
+    from_another_app(rig, max_voltage=10.0, max_step=0.5, step_delay=61.0)
+    rig.live.walks.set("drain", "1")  # reads the file again
+    finished(rig, "drain")
+    given = rig.live.channels.bindings("m1")[rig.role("gate").channel]["limits"]
+    assert (given["step_delay"], given["max_step"]) == (0.0, 0.5)
+    rig.live.walks.stop("gate")
+    finished(rig, "gate")  # not one step a minute
+    assert [v for c, v in rig.voltages("m1") if c == "a"][-2:] == [0.5, 0.0]
+
+
+def test_a_level_found_on_is_named_when_its_delay_was_never_good(make_rig, tmp_path):
+    (tmp_path / "m1").mkdir()
+    left = {"channel": "a", "volts": 8.0}  # by the last use of the instrument
+    (tmp_path / "m1" / "voltages.jsonl").write_text(json.dumps(left) + "\n")
+    roles = project(gate=("m1:a", step_limits(1.0, 61.0)))
+    rig = instruments_on_m1(
+        make_rig, tmp_path, roles=roles, wait=threading.Event.wait, clock=time.monotonic
+    )
+    (said,) = rig.live.close(timeout=2.0)
+    assert volts(rig)[-1] > 0.0 and "m1:a" in str(said)
 
 
 @pytest.mark.parametrize("pressed", ["set", "stop"])

@@ -842,10 +842,13 @@ class Walks(Part):
                     raise Refused(
                         Problem("not-connected", {"instrument": target.instrument})
                     )
-                limits = (self._channels.entry(role) or _Entry()).limits
+                # as the instruments have them: the file may hold one they refuse
+                given = self._channels.bindings(agent.name).get(role, {})
                 with agent.plock:
                     agent.walks[role] = _Walk(
-                        self._channels.zero_of(role), "stopping", limits
+                        self._channels.zero_of(role),
+                        "stopping",
+                        given.get("limits", {}),
                     )
         agent.wake.set()
         self._notify.mark("roles")

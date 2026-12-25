@@ -178,8 +178,10 @@ def _read(
             if run.kind == "experiment" and key not in seen:
                 seen.add(key)
                 recent.append((ref, run.experiment, run.started))
-        if runs:
-            newest = ref_of(max(runs, key=lambda run: (run.started, run.folder.name)))
+        measured = [run for run in runs if run.kind == "experiment"]
+        if measured:
+            last = max(measured, key=lambda run: (run.started, run.folder.name))
+            newest = ref_of(last)
     specs: dict[str, ExperimentSpec] = {}
     ask = getattr(control, "spec", None)
     for offer in offers if ask is not None else ():

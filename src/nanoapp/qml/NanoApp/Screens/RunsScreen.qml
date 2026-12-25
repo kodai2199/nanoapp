@@ -150,6 +150,7 @@ FocusScope {
             return true
         }
         if (root.opened) {
+            root.leaving = true // until it is left, or its notes are refused
             view.commit()
             Runs.close()
             return true
@@ -172,7 +173,12 @@ FocusScope {
         Qt.callLater(root.focusMain)
     }
 
-    onOpenedChanged: root.leftOpened()
+    onOpenedChanged: {
+        root.leaving = false
+        root.leftOpened()
+    }
+    // Esc was pressed while the notes were on their way: what was typed meanwhile is saved too, then the run is left.
+    property bool leaving: false
     // C: the selected runs side by side; the view is left by its own back.
     function askCompare() {
         if (Runs.selection.length < 2 || dialogs.refuseGoing(Runs.selection))
@@ -181,6 +187,12 @@ FocusScope {
         Qt.callLater(root.focusMain)
     }
     onComparingChanged: if (!root.comparing) root.leftOpened()
+    Connections {
+        target: Shell
+        function onProjectChanged() {
+            root.compareIds = [] // the runs of the project that was left
+        }
+    }
     // A list that arrives (or empties) while nothing of this screen holds the focus: the screen takes it.
     function keepFocus() {
         const item = Window.window ? Window.window.activeFocusItem : null
@@ -213,6 +225,7 @@ FocusScope {
         function onFilterChanged() { if (toolbar.find.text !== Runs.filter) toolbar.find.text = Runs.filter }
         function onRefusedProblem(action, problem) {
             root.pendingExport = ""
+            root.leaving = false
             // the sheets of a change say their refusals themselves
             if ((action === "edit" && dialogs.editSheet.opened) || (action === "move" && dialogs.moveSheet.opened))
                 return
@@ -220,7 +233,11 @@ FocusScope {
             root.messageIsDone = false
         }
         function onDone(action, detail) {
-            if (action === "open" && root.pendingExport !== "") {
+            if (action === "open")
+                root.leaving = false
+            if (action === "setNotes" && root.leaving && root.opened && detail === Runs.opened.folder) {
+                root.back()
+            } else if (action === "open" && root.pendingExport !== "") {
                 const kind = root.pendingExport
                 root.pendingExport = ""
                 root.exported = true

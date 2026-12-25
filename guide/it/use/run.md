@@ -305,6 +305,7 @@ Se la temperatura non si stabilizza entro il tempo massimo, la coda aspetta come
 e dice «79,2 K, non entro 0,1 K da 80 K dopo 30 min»; le misure di quel passo restano in coda.
 **Continua**{.ui} imposta di nuovo il controllore e riaspetta; **Rimuovi**{.ui} toglie una misura dalla coda, e
 le altre misure dello stesso passo aspettano comunque la sua temperatura. La permanenza si ripete solo se la temperatura se ne è allontanata, o se qualcuno ha impostato il controllore nel frattempo.
+Se qualcuno lo imposta mentre la coda aspetta, la coda va in attesa.
 
 In [Misure](runs.md) una misura di una serie indica il suo posto nell’etichetta, «Serie, passo 3 di 30, 80 K». Selezionandole e
 premendo <kbd>C</kbd> si [confrontano](analyse.md#compare): una curva per ogni passo, colorata secondo il valore del passo.

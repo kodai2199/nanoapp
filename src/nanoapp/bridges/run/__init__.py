@@ -593,7 +593,10 @@ class Run(Bridge):
         control = self._hub.control
         if control is None or not (
             self.runShown
-            and (self.locked or (self._edit.since_run and self._watch.shown.ended))
+            and (
+                self.locked
+                or (self._edit.since_run and self._watch.shown.started is not None)
+            )
         ):
             return
         try:

@@ -71,6 +71,10 @@ AppCard {
         heldNotes = notes
         notesArea.text = notes
     }
+    // A write was refused: the text in the box is on no disk, and what the disk says never takes its place.
+    function notesRefused() {
+        heldNotes = notes
+    }
     onRunKeyChanged: fillNotes()
     onNotesChanged: {
         if (notesArea.text === heldNotes)
@@ -156,7 +160,6 @@ AppCard {
                 enabled: !root.locked
                 text: root.name
                 field.objectName: "runNameInput"
-                field.maximumLength: Math.max(80, root.name.length)
                 field.onTextEdited: root.nameEdited(text)
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -186,7 +189,6 @@ AppCard {
                 enabled: !root.locked
                 text: root.sample
                 field.objectName: "runSampleInput"
-                field.maximumLength: Math.max(80, root.sample.length)
                 field.onTextEdited: root.sampleEdited(text)
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0

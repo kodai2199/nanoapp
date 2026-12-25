@@ -373,10 +373,13 @@ def test_a_going_run_locks_the_form_and_notes_go_to_the_record(run_set: RunSet) 
     assert (
         control.called("set_notes") == [("during",)] and run_set.run.notes == "during"
     )
-    control.show(
-        state="done", busy=False, run="r1", experiment="Transfer curve", started=5.0
-    )
+    over = {"state": "done", "run": "r1", "experiment": "Transfer curve"}
+    control.show(**over, busy=False, started=5.0, exporting=True)
     until(lambda: not run_set.run.locked, what="the unlock")
+    run_set.run.setNotes("its exports still being written")
+    assert control.called("set_notes")[-1] == ("its exports still being written",)
+    control.show(**over, busy=False, started=5.0)
+    until(lambda: not run_set.run.view["exporting"], what="the exports")
     run_set.run.setNotes("after")
     assert control.called("set_notes")[-1] == ("after",)
     run_set.run.setValue("vds", "0.3")

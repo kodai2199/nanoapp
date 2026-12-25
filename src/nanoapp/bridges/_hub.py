@@ -170,6 +170,8 @@ class RunHub:
         self.starting: Any = None  # the request of a start the control has not taken up
         self.starting_epoch: int | None = None  # the queue's `epoch` under that start
         self.lining_up = False  # a job of the Queue bridge goes or waits its turn
+        # The window's: the page of a run that ended is open, its notes maybe being typed.
+        self.on_result: Callable[[], bool] = lambda: False
         self._retry = False  # a plugin folders change waits for the hub to go idle
         self._retrying = False  # that retry is scheduled
 
@@ -184,6 +186,7 @@ class RunHub:
         """Cut what the hub keeps to itself: the listeners and the shell (see `Instruments.release`)."""
         self._listeners.clear()
         self.on_changing = None
+        self.on_result = lambda: False
         self._shell = None
 
     def _set(self, control: Any) -> None:
@@ -230,7 +233,8 @@ class RunHub:
         """The plugin folders changed (a folder added or forgotten, the first Git plugin): the
         control, which looks in the folders it was made with, is replaced by one made for the
         present list, on the same live instruments. Only while nothing goes, nothing waits in the
-        queue and no check is out (the form stays; the queue would be lost). True when it was
+        queue, no check is out (the form stays; the queue would be lost) and no ended run's page
+        is open (it would empty under the hands, and its notes be nobody's). True when it was
         replaced; when it was not for that reason, `idle()` tries again once the hub is idle.
         A plugin that changed inside a folder already listed needs nothing: the core reads it
         again each time."""
@@ -240,7 +244,7 @@ class RunHub:
         if self._plugin_folders() == self._folders:
             self._retry = False
             return False
-        if self.has_work():
+        if self.has_work() or self.on_result():
             self._retry = True
             return False
         self._retry = False
@@ -248,13 +252,14 @@ class RunHub:
         return True
 
     def idle(self) -> None:
-        """A bridge saw the run or the queue change (GUI thread): a plugin folders change that had
-        to wait is made now when nothing goes, waits or is being checked any more."""
+        """The run, the queue or the page shown changed (GUI thread): a plugin folders change that
+        had to wait is made now when nothing holds it any more (see `reread_plugins`)."""
         if (
             self._retry
             and not self._retrying
             and not self._shut
             and not self.has_work()
+            and not self.on_result()
         ):
             self._retrying = True
             QTimer.singleShot(0, self._reread_later)

@@ -368,9 +368,9 @@ def test_continue_waits_again_with_another_run_of_the_step_first(rig):
     waits.release()
 
 
-@pytest.mark.parametrize("by_hand", [False, True])
-def test_a_later_run_of_a_step_dwells_again_only_if_someone_set_the_controller(
-    rig, monkeypatch, by_hand
+@pytest.mark.parametrize("between", ["nothing", "set by hand", "connected again"])
+def test_a_later_run_of_a_step_dwells_again_only_if_something_came_between(
+    rig, monkeypatch, between
 ):
     """Away and back by hand at a hold point (another sample put in) is a new dwell."""
     live, there = rig.instruments.live, []
@@ -380,20 +380,31 @@ def test_a_later_run_of_a_step_dwells_again_only_if_someone_set_the_controller(
         "_hold_temperature",
         lambda series, held: (there.append(held), real(series, held))[1],
     )
-    ids = [rig.queue.add(Request(rig.read, {})).id for _ in range(2)]
+    if between != "connected again":  # as in the window: only the wait itself binds it
+        live.channels.bind_scope("", {}, ())
+    request = Request(rig.read, {}, roles={"controller": Pick("cryo:sample")})
+    ids = [rig.queue.add(request).id for _ in range(2)]
     settle = {**FAST, "dwell": "2"}
     rig.queue.repeat_series(ids, "temperature", "100", settle=settle)
     rig.queue.add_hold(rig.queue.view().entries[1].id)
     rig.queue.run()
     assert rig.held().code == "held-point"
-    for value in ("300", "100") if by_hand else ():
+    if between == "connected again":
+        live.connections.disconnect("cryo")
+        rig.instruments.wait_until(
+            lambda v: rig.instruments.role("controller").readings[0].value is None,
+            what="no reading",
+        )
+        live.connections.connect("cryo")
+        rig.instruments.connected("cryo")
+    for value in ("300", "100") if between == "set by hand" else ():
         live.walks.set("cryo:sample", value)
         until(lambda: not live.walks.walking("cryo:sample"), f"at {value}")
     began = time.monotonic()
     rig.queue.proceed(rig.queue.view().hold)
     until(lambda: len(rig.started) == 2, "the second run", RUNS_WAIT)
-    assert (time.monotonic() - began >= 2) is by_hand
-    assert there == [False, not by_hand]
+    assert (time.monotonic() - began >= 2) is (between != "nothing")
+    assert there == [False, between == "nothing"]
 
 
 def waits_still(rig):
@@ -497,3 +508,19 @@ def test_continue_after_the_controller_was_renamed_says_it_is_gone(rig):
     )
     said = str(rig.queue.view().held)
     assert "not-found" in said and "cryo" in said and "Error" not in said
+
+
+def test_a_set_point_typed_during_the_dwell_holds_the_queue(rig):
+    """Within the tolerance still, but on its way elsewhere: the run would carry a wrong label."""
+    settle = {"tolerance": "400", "dwell": "30", "timeout": "60"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.run()
+    walks = rig.instruments.live.walks
+    until(lambda: rig.queue.view().settling is not None, "the wait")
+    until(lambda: not walks.walking("cryo:sample"), "the set point there")
+    walks.set("cryo:sample", "300")
+    held = rig.held()
+    assert held.facts["problems"][""]["code"] == "temperature-set"
+    assert rig.started == [] and waits_still(rig)
+    until(lambda: not walks.walking("cryo:sample"), "the hand's walk over")
+    assert rig.instruments.live.channels.outs()["cryo:sample"] == 300

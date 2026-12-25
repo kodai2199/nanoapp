@@ -891,6 +891,9 @@ class RunQueue:
             if gone is not None:  # before the dwell: a last reading could finish it
                 lost = Problem("temperature-lost", {"instrument": gone})
                 return _refusal((), {"": lost})
+            if not self._is_set(series):  # set by hand: the reading may not show it yet
+                other = Problem("temperature-set", {"target": target})
+                return _refusal((), {"": other})
             if within is not None and (there or now - within >= settle["dwell"]):
                 self._dwelt = True
                 return None
@@ -912,7 +915,8 @@ class RunQueue:
             _, problems, blockers = self._control.check(request)
             heats = not settled and "settle" in (request.series or {})
             ours = heats and self._is_set(request.series)
-            if ours:  # its own walk after a time-out: Continue waits for it again
+            if ours and self._control.walking(request.series["settle"]["channel"]):
+                # its own walk, after a time-out: Continue waits for it again
                 blockers = [b for b in blockers if b.code != "instruments-busy"]
             if any(b.code == "run-active" for b in blockers) and not problems:
                 return "busy"

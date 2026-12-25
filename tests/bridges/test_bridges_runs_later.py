@@ -199,3 +199,18 @@ def test_an_opened_run_is_edited_where_it_was_moved_to(rig) -> None:
     assert (
         open_run(folder.parent.parent / "elsewhere" / "r").record["sample"] == "chip 9"
     )
+
+
+def test_notes_refused_at_once_keep_the_run_open_until_it_is_left_again(rig) -> None:
+    """A run still going takes no notes: the refusal is told, the text must not go with the page."""
+    project = rig()
+    folder = project.real("r")
+    project.reload()
+    project.open(folder)
+    project.runs._active = lambda: {folder}
+    refused, _ = signals(project.runs)
+    for times in (1, 2):
+        project.runs.setNotes("gate leaks")
+        project.runs.close()
+        assert refused[-1][:2] == ("setNotes", "in-run") and len(refused) == times
+        assert bool(project.runs.opened) is (times == 1)

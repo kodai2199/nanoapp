@@ -181,7 +181,11 @@ _NAMES = (
 
 
 def _follow_tidying(
-    projects: Projects, runs: Runs, finder: Finder, language: Language
+    projects: Projects,
+    runs: Runs,
+    experiments: Experiments,
+    finder: Finder,
+    language: Language,
 ) -> None:
     """What a change of a run or a project does to the other bridges."""
     # The runs bridge learns of a rename of a project it shows (once it knows how).
@@ -192,8 +196,12 @@ def _follow_tidying(
 
     def done(action: str, *_: str) -> None:
         finder.refresh()
-        if action in ("move", "trash"):  # the run counts of the projects change
+        if action in (
+            "move",
+            "trash",
+        ):  # the projects' run counts, the last experiments
             projects.refresh()
+            experiments.refresh()
 
     runs.done.connect(done)
     language.languageChanged.connect(finder.refresh)  # the runs' experiment names
@@ -236,8 +244,13 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     navigator = Navigator(
         context, shell, users, settings, instruments, run, experiments, runs
     )
+    hub = instruments.hub
+    hub.on_result = lambda: bool(
+        navigator.screen == "experiment" and run.runShown and run.view["folder"]
+    )
+    navigator.screenChanged.connect(hub.idle)
     health.gate = run.gate  # the update leaves through the same question as any way out
-    _follow_tidying(projects, runs, finder, language)
+    _follow_tidying(projects, runs, experiments, finder, language)
     analyses.finished.connect(
         lambda *_: runs.reload()
     )  # the result is a record in the list

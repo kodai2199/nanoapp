@@ -1403,6 +1403,10 @@ it = "Si sta lasciando il progetto"
 en = "The temperature can no longer be read: {instrument} was disconnected, and keeps the last temperature it was given. Check that it is connected, then press Continue."
 it = "Non si legge più la temperatura: {instrument} si è scollegato e mantiene l’ultima temperatura impostata. Controllare che sia collegato, poi premere Continua."
 
+[temperature-set]
+en = "Somebody set the temperature controller while the queue waited for {target:short} K. Press Continue to set {target:short} K again."
+it = "Qualcuno ha impostato il controllore di temperatura mentre la coda aspettava {target:short} K. Premere Continua per impostare di nuovo {target:short} K."
+
 [runs-waiting]
 en = "Runs are waiting in the queue, and refreshing the instruments would lose them. Run them or clear the queue first."
 it = "Ci sono misure in coda, e aggiornando gli strumenti andrebbero perse. Prima eseguirle o svuotare la coda."

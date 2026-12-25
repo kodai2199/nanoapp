@@ -162,6 +162,29 @@ def test_a_folder_added_during_a_check_is_read_when_the_check_ends(
         queue.shutdown()
 
 
+def test_a_folder_added_waits_until_the_page_of_an_ended_run_is_left(
+    plugins_set: PluginsSet, tmp_path: Path
+) -> None:
+    """Notes may be being typed there: a new control would not know whose they are."""
+    ps = plugins_set
+    queue, _ = ready(ps)
+    try:
+        hub, first = ps.rs.base.instruments.hub, ps.rs.controls.control
+        shown = [True]
+        hub.on_result = lambda: shown[0]
+        make_plugin(tmp_path / "extra", "extra")
+        ps.plugins.addFolder(str(tmp_path / "extra"))
+        hub.idle()
+        ps.settle()
+        assert ps.rs.controls.control is first
+        shown[0] = False
+        hub.idle()
+        until(lambda: ps.rs.controls.control is not first, what="the control replaced")
+        assert str(tmp_path / "extra") in [str(f) for f in hub._folders]
+    finally:
+        queue.shutdown()
+
+
 def test_a_plugin_whose_driver_the_instruments_runs_is_in_use(
     plugins_set: PluginsSet,
 ) -> None:

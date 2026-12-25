@@ -206,3 +206,100 @@ def test_a_link_followed_from_the_notes_box_saves_them_first(runs_screen: Make) 
     screen.wait(lambda: screen.runs.opened.get("name") == "B", "the other run")
     screen.wait(lambda: notes_of(screen, "a") == "seen in b", "a's notes")
     assert box_text(screen) == "of b"
+
+
+def test_a_refused_note_stays_when_the_notes_on_the_disk_change(
+    runs_screen: Make, monkeypatch
+) -> None:
+    screen = runs_screen(two_runs)
+    screen.open_run("a")
+    refused = []
+
+    def full(*args):
+        refused.append(args)
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(bridge, "_write_notes", full)
+    write_notes(screen, "typed and refused")
+    screen.key(Qt.Key.Key_Tab, None)
+    screen.wait(lambda: refused and not screen.runs.launching(), "the refusal")
+    edit_run(screen.project / "a", notes="theirs")
+    screen.runs.reload()
+    screen.wait(lambda: screen.runs.opened["notes"] == "theirs", "read again")
+    assert box_text(screen) == "typed and refused"
+
+
+def test_what_is_typed_after_esc_while_the_notes_are_saved_is_saved_too(
+    runs_screen: Make, monkeypatch
+) -> None:
+    screen = runs_screen(two_runs)
+    screen.open_run("a")
+    real, begun, go = bridge._write_notes, threading.Event(), threading.Event()
+
+    def slow(*args):
+        begun.set()
+        assert go.wait(20)
+        return real(*args)
+
+    monkeypatch.setattr(bridge, "_write_notes", slow)
+    write_notes(screen, "vg swept")
+    screen.key(Qt.Key.Key_Escape)
+    screen.wait(begun.is_set, "the write")
+    assert screen.is_opened()
+    screen.key(Qt.Key.Key_End)
+    screen.shown.type(", probe 3 lifted")
+    go.set()
+    screen.wait(lambda: not screen.is_opened(), "the run left")
+    assert notes_of(screen, "a") == "vg swept, probe 3 lifted"
+
+
+def test_a_later_save_does_not_close_a_run_whose_notes_were_refused_on_leaving(
+    runs_screen: Make, monkeypatch
+) -> None:
+    screen = runs_screen(two_runs)
+    screen.open_run("a")
+    going = {screen.project / "a"}
+    monkeypatch.setattr(screen.runs, "_active", lambda: going)
+    write_notes(screen, "typed while it goes")
+    screen.key(Qt.Key.Key_Escape)
+    screen.settle()
+    assert screen.is_opened() and box_text(screen) == "typed while it goes"
+    going.clear()  # the run ends
+    screen.focus_on(screen.handle("view.details.notesField.field"))
+    screen.key(Qt.Key.Key_Tab, None)
+    screen.wait(lambda: notes_of(screen, "a") == "typed while it goes", "saved")
+    screen.settle_list()
+    assert screen.is_opened()
+
+
+def test_a_run_trashed_while_it_is_being_read_does_not_open(
+    runs_screen: Make, monkeypatch
+) -> None:
+    screen = runs_screen(two_runs)
+    monkeypatch.setattr("nanoapp.bridges.trash.move_to_trash", lambda path: (True, ""))
+    asked = []
+    experiments = screen.shown.bridges.experiments
+    monkeypatch.setattr(experiments, "refresh", lambda: asked.append(True))
+    real, read, go = screen.runs._reader, threading.Event(), threading.Event()
+
+    def held(path):
+        work = real(path)
+
+        def later():
+            found = work()
+            read.set()
+            assert go.wait(20)
+            return found
+
+        return later
+
+    monkeypatch.setattr(screen.runs, "_reader", held)
+    folder = str(screen.project / "a")
+    screen.runs.open(folder)
+    screen.wait(read.is_set, "the record read")
+    screen.runs.trashMany([folder])
+    screen.wait(lambda: asked, "the last experiments asked again")
+    go.set()
+    screen.wait(lambda: not screen.runs.launching(), "all jobs")
+    screen.settle()
+    assert not screen.is_opened()

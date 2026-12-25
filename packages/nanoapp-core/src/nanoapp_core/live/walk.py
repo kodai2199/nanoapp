@@ -569,10 +569,10 @@ class Walks(Part):
         self._notify.mark("readings")
 
     def asked(self, role: str) -> object:
-        """The last set asked of the role, as `set` gave it: another one once anybody sets the
-        role again, or the instrument connects again."""
-        target = self._channels.target(role)
-        agent = self.agents.get(target.instrument) if target else None
+        """The last set asked of the channel `role`, as `set` gave it: another one once anybody
+        sets it again, or the instrument connects again. No scope needs to bind it."""
+        name = self._connections.names().get(role.partition(":")[0].casefold())
+        agent = self.agents.get(name) if name else None
         if agent is None:
             return None
         with agent.plock:

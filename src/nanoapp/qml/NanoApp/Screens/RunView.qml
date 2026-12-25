@@ -141,6 +141,7 @@ FocusScope {
         target: Runs
         function onOpenedChanged() { root.saved = false }
         function onDone(action) { if (action === "setNotes") root.saved = true }
+        function onRefusedProblem(action) { if (action === "setNotes") detailsCard.notesRefused() }
     }
     // The keys of the open run are the screen's (`RunsScreen` declares them); these are what they ask for.
     readonly property bool hasFocus: root.focused !== null && Tree.holds(root, root.focused)

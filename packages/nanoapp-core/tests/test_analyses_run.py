@@ -90,7 +90,8 @@ def test_the_analysis_runs_and_leaves_a_record_whose_source_is_the_runs(
         )
     )
     states = [e.data["state"] for e in r.events if e.kind == "run"]
-    assert "running" in states and states[-1] == "done"
+    # a body this short may end before its start is answered: then "running" is never told
+    assert states[0] == "starting" and states[-1] == "done"
 
 
 def test_one_run_names_the_result_after_the_run_and_a_name_can_be_given(rig, runs):
@@ -234,7 +235,7 @@ def test_the_sample_fields_and_the_columns_are_remembered_and_filled_next_time(
     user = data / "giulio"
     r = rig()
     run_to_the_end(r, MEAN, list(runs), {"length": 2e-5}, user_folder=user)
-    assert samples.remembered(user, "chip 4") == {"length": 2e-5}
+    assert samples.remembered(user, "chip 4", {"length": "m"}) == {"length": 2e-5}
     exp = "fet-sweeps:fet_sweeps:transfer_curve"
     assert samples.last_mapping(user, exp, MEAN) == {"vg": "vg", "ids": "ids"}
 
@@ -247,7 +248,7 @@ def test_the_sample_fields_and_the_columns_are_remembered_and_filled_next_time(
     # a field given again replaces what was kept
     r3 = rig()
     run_to_the_end(r3, MEAN, [runs[0]], {"length": 3e-5}, user_folder=user)
-    assert samples.remembered(user, "chip 4") == {"length": 3e-5}
+    assert samples.remembered(user, "chip 4", {"length": "m"}) == {"length": 3e-5}
 
 
 LENGTHS = "means:means:lengths"
@@ -274,8 +275,8 @@ def test_each_run_is_analysed_with_the_field_of_its_own_sample(rig, project, dat
         "Run 3": 2e-5,
         "Run 2": 3e-5,
     }
-    assert samples.remembered(user, "chip 4") == {"length": 2e-5}
-    assert samples.remembered(user, "chip 5") == {"length": 3e-5}
+    assert samples.remembered(user, "chip 4", {"length": "m"}) == {"length": 2e-5}
+    assert samples.remembered(user, "chip 5", {"length": "m"}) == {"length": 3e-5}
     record = read_record(result.folder).raw
     (row,) = [p for p in record["parameters"] if p["name"] == "length"]
     assert row["value"] is None  # the samples differ: no one value to show
@@ -309,7 +310,7 @@ def test_samples_that_agree_record_one_value_and_none_no_per_sample_values(
 def test_a_sample_without_a_value_takes_what_it_remembers(rig, project, data):
     runs = two_samples(project)
     user = data / "giulio"
-    samples.remember(user, "chip 5", {"length": 7e-5})
+    samples.remember(user, "chip 5", {"length": 7e-5}, {"length": "m"})
     r = rig()
     run_to_the_end(r, LENGTHS, runs, user_folder=user)
     assert {p["run"]: p["length"] for p in r.points()} == {

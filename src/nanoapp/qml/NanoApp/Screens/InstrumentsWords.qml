@@ -215,8 +215,13 @@ QtObject {
 
     // The reason a connect failed, in words, on a line of its own ("" when it did not fail or none is known).
     function instrumentReason(item) {
-        const failed = item.state === "not reachable" || item.state === "not responding"
+        const failed = item.state === "not reachable" || item.state === "not responding" || waitsForPlugin(item)
         return failed && !Messages.has(item.problem) && Messages.has(item.reason) ? Messages.said(item.reason) : ""
+    }
+
+    // Left not connected by the open because Settings was changing its driver's plugin.
+    function waitsForPlugin(item) {
+        return item.reason?.code === "plugin-changing"
     }
 
     // The next step on the card: stop a connect in progress, try a failed one again, or connect
@@ -263,7 +268,7 @@ QtObject {
         case "not responding":
             return Messages.has(item.reason) ? qsTr("Not responding: %1").arg(said(item.reason)) : qsTr("Not responding")
         default:
-            return qsTr("Not connected")
+            return !short && waitsForPlugin(item) ? said(item.reason) : qsTr("Not connected")
         }
     }
 
@@ -356,7 +361,7 @@ QtObject {
     }
 
     function isBack(item) {
-        return item.problem.code === "lost-at" && item.back
+        return ["lost-at", "lost-unknown"].includes(item.problem.code) && item.back // lint-ok: problem codes, not shown
     }
 
     // The not-safe banner: what is wrong, and for the instruments that came back, what to do.

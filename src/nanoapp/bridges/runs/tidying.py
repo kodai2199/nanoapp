@@ -11,10 +11,10 @@ from nanoapp_core import tidy
 from nanoapp_core.problems import Problem
 from nanoapp_core.names import folder_name
 
-from nanoapp.bridges._text import analysis_name
 from nanoapp.bridges.base import one_line
 from nanoapp.bridges.context import AnyFolder, AppContext
-from nanoapp.bridges.runs.common import _is_active, _nothing
+from nanoapp.bridges.runs.common import _nothing
+from nanoapp_core.record import is_going
 from nanoapp.bridges.runs.opened import OpenedRun
 from nanoapp.bridges.runs.rowlist import RunList
 from nanoapp.bridges.runs.writes import Writes
@@ -53,6 +53,7 @@ class Desk:
     drop_rows: Callable[[Collection[Path]], None]
     reload: Callable[[], None]
     clear_opened: Callable[[], None]
+    trashed: Callable[[Collection[Path]], None]  # these went to the trash
     in_project_scope: Callable[[], bool]  # whether the list holds the open project only
 
 
@@ -89,6 +90,7 @@ class Tidy:
             drop_rows=_nothing,
             reload=_nothing,
             clear_opened=_nothing,
+            trashed=_nothing,
             in_project_scope=lambda: False,
         )
         self._active = lambda: ()
@@ -102,9 +104,9 @@ class Tidy:
         self._desk.follow_rows(moves, **fields)
         self._desk.reload()
 
-    def edit(self, folder: str, name: str, sample: str, notes: str) -> None:
-        """Change a run's name, sample and notes (the core's `edit_run`); a new name renames
-        its folder. `done("edit", new folder)`; a run going: `in-run`, one being
+    def edit(self, folder: str, changes: Mapping[str, object]) -> None:
+        """Change what `changes` has of a run's name, sample and notes (the core's `edit_run`);
+        a new name renames its folder. `done("edit", new folder)`; a run going: `in-run`, one being
         written (an export, notes): `busy`."""
         path = self._desk.run_folder(folder)
         if path is None:
@@ -112,27 +114,21 @@ class Tidy:
             return
         if self._writes.refuse_busy("edit", [path]):
             return
-        # the name the app showed for an analysis result is not a new name: the record keeps its own
-        shown = self._list.summary_of(path)
-        fields: dict[str, Any] = {"name": name.strip()}
-        if (
-            shown is not None
-            and shown.name_parts
-            and name.strip()
-            == analysis_name(shown.name, shown.name_parts, self._context.language)
-        ):
-            name = fields["name"] = shown.name
-        elif shown is not None and name.strip() != shown.name:
-            fields["name_parts"] = {}  # a name typed: the core drops the parts
+        typed = {
+            key: str(changes[key]) if key == "notes" else str(changes[key]).strip()
+            for key in ("name", "sample", "notes")
+            if key in changes
+        }
         try:
-            new = tidy.edit_run(
-                path, name=name, sample=sample, notes=notes, active=self._active()
-            )
+            new = tidy.edit_run(path, **typed, active=self._active())
         except tidy.Refused as error:
             self._refuse("edit", error)
             return
+        fields: dict[str, Any] = dict(typed)
+        if "name" in typed:
+            fields["name_parts"] = {}  # a name typed: the core drops the parts
         # a run left running is completed by the core: the list is read again anyway
-        self._follow({path: new}, sample=sample.strip(), notes=notes, **fields)
+        self._follow({path: new}, **fields)
         self._desk.done("edit", str(new))
 
     def move(self, folders: list, project: str) -> None:
@@ -162,6 +158,9 @@ class Tidy:
             return
         if "/" in name or "\\" in name:
             self._desk.refuse("move", Problem("separator"))
+            return
+        if not any(char.isalnum() for char in name):
+            self._desk.refuse("move", Problem("invalid-value", {"value": name}))
             return
         data_folder = self._context.data_folder
         wanted = folder_name(name).casefold()
@@ -193,7 +192,7 @@ class Tidy:
             return None
         active = self._active()
         for path in paths:
-            if _is_active(path, active) or isinstance(active, AnyFolder):
+            if is_going(path, active) or isinstance(active, AnyFolder):
                 self._desk.refuse("move", Problem("in-run"))
                 return None
         if self._writes.refuse_busy("move", paths):
@@ -207,6 +206,7 @@ class Tidy:
         except tidy.Refused as error:
             self._refuse("move", error)
             if error.code == "os":  # some moved: read again
+                self._desk.follow_rows(dict(zip(dict.fromkeys(paths), error.moved)))
                 opened = self._opened.folder
                 if opened is not None and not opened.exists():
                     self._desk.clear_opened()
@@ -235,7 +235,7 @@ class Tidy:
             return
         active = self._active()
         for path in paths:
-            if _is_active(path, active):
+            if is_going(path, active):
                 self._desk.refuse("trash", Problem("in-run"))
                 return
         if self._writes.refuse_busy("trash", paths):
@@ -255,8 +255,7 @@ class Tidy:
 
     def _many_trashed(self, tried: list[tuple[Path, bool, str]], total: int) -> None:
         gone = [path for path, moved, _ in tried if moved]
-        if self._opened.folder in gone:
-            self._desk.clear_opened()
+        self._desk.trashed(gone)
         if gone:
             self._desk.reload()
         failed = [why for _, moved, why in tried if not moved]

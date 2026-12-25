@@ -226,7 +226,9 @@ def test_the_interpreter_exits_cleanly_with_live_engines_and_bridges() -> None:
 
 
 def test_the_bridge_names_are_the_documented_ones() -> None:
-    assert [f for f in Bridges.__dataclass_fields__] == [n.lower() for n in NAMES]
+    # `authors` follows them: the bridges' own, no singleton of the QML
+    fields = [n.lower() for n in NAMES] + ["authors"]
+    assert [f for f in Bridges.__dataclass_fields__] == fields
     assert bridges_package.register is register
 
 
@@ -358,7 +360,7 @@ ALLOWED: dict[tuple[str, str], set[str]] = {
     # What the app itself made and nobody recorded: the half-made clone in plugins/.incoming
     # (only that folder) and the temporary folder of an update that was cancelled or replaced.
     ("bridges/plugins.py", ""): {"shutil"},
-    ("bridges/plugins.py", "clear_incoming"): {"rmtree"},
+    ("bridges/plugins.py", "clear_incoming"): {"rmtree", "rmdir"},
     ("bridges/health.py", ""): {"shutil"},
     ("bridges/health.py", "_discard_work"): {"rmtree"},
     # the self-test writes its instruments into a temporary folder it removes itself.

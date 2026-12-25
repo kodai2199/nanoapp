@@ -99,6 +99,9 @@ def test_env_states(tmp_path):
         ]
         assert (found.state, found.code) == expected
         assert found.details == ("why",)
+    gone = plugin(env_state="to-prepare", env_cause="not-prepared")
+    found = by_id(checks(tmp_path, [gone]))["env:alpha"]
+    assert (found.state, found.code) == ("warning", "env-not-prepared")
 
 
 def test_system_declared_and_not_declared(tmp_path):

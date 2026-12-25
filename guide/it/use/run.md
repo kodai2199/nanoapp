@@ -213,7 +213,7 @@ pulsanti per spostarla e rimuoverla. <kbd>Esc</kbd> la chiude. La lista ha anche
 
 Dopo ogni misura terminata **Completata**, parte la voce successiva («Misura 2 di 5»). Si possono aggiungere voci anche mentre la coda è attiva.
 <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> spostano una voce, <kbd>Canc</kbd> la elimina, <kbd>↵</kbd> (o **Modifica**{.ui}) la riporta
-nell’impostazione per cambiarla e aggiungerla di nuovo. Mentre una misura è in corso l’impostazione è bloccata, quindi la voce resta dov’è. Se l’impostazione rifiuta una voce, non sempre si può rimetterla a posto: «La voce non si è potuta rimettere
+nell’impostazione per cambiarla e aggiungerla di nuovo. Mentre una misura è in corso l’impostazione è bloccata, quindi la voce resta dov’è. Un passo di una serie sulla temperatura non si può modificare, perché l’impostazione non contiene una temperatura: rimuoverlo e aggiungere di nuovo la serie. Se l’impostazione rifiuta una voce, non sempre si può rimetterla a posto: «La voce non si è potuta rimettere
 in coda ed è andata persa» significa che è sparita e va aggiunta di nuovo dalla pagina.
 
 Il [riepilogo](experiments.md#before-run) di un esperimento viene fatto quando si aggiunge la voce, quindi la coda non si ferma a
@@ -232,6 +232,10 @@ Non occorre aspettare la fine di una misura per preparare la successiva. Ci sono
 - **Aggiungi un'altra misura…**{.ui} nella lista della coda, da qualsiasi pagina, apre un pannello laterale, «Prossima misura · Curva di trasferimento», sulla metà destra della finestra (su tutta
   la pagina in una finestra stretta). Ha la stessa impostazione, una casella per scegliere l’esperimento e **Aggiungi alla coda delle misure**{.ui}.
 - Nella pagina di un altro esperimento, mentre una misura è in corso, il pulsante principale diventa **Aggiungi alla coda delle misure**{.ui} al posto di Avvia.
+
+La misura di un altro esperimento, aggiunta mentre una misura è in corso, parte da sola quando questa termina **Completata**. Aspetta invece
+**Esegui la coda**{.ui} se quella in corso viene fermata o non riesce, o se altre misure erano già in attesa. Un’altra misura dell’esperimento
+in corso aspetta sempre **Esegui la coda**{.ui}.
 
 ### Una voce per ogni valore {#series}
 
@@ -287,18 +291,21 @@ serie ancora in attesa; una misura in corso non viene toccata.
 ### Una serie sulla temperatura {#series-temperature}
 
 Con il parametro **Temperatura**, la finestra chiede anche che cosa aspetta ogni passo: la **Tolleranza (K)**{.ui} (in K, 0,1 di base),
-la **Permanenza (s)**{.ui} (in s, 60) e il **Tempo massimo (s)**{.ui} (in s, 1800, cioè 30 minuti). Appartengono alla serie.
+la **Permanenza (s)**{.ui} (in s, 60) e il **Tempo massimo (s)**{.ui} (in s, 1800, cioè 30 minuti), che deve superare la permanenza. Appartengono alla serie.
 Ogni passo porta prima il controllore al valore del passo, alla **Velocità massima**{.ui} del suo canale e mai oltre la sua
-**Temperatura massima**{.ui}, e legge la temperatura circa una volta al secondo. Le misure del passo partono quando la temperatura
+**Temperatura massima**{.ui}, e legge la temperatura circa una volta al secondo. Le misure del passo partono quando la temperatura impostata è arrivata al valore e quella letta
 è rimasta entro la tolleranza dal valore per tutta la permanenza; se ne esce, il conteggio ricomincia. Mentre aspetta, la coda lo dice
 («Verso 80 K: ora 79,6 K»). Per l’attesa non si crea nessuna misura né cartella. Il controllore resta su quel valore durante le
 misure del passo, anche con una coda in attesa o fermata e dopo la serie, finché lo si cambia o lo si azzera dagli strumenti (si veda
 [Un canale lasciato acceso](instruments.md#kept)).
 
-**Ferma**{.ui} funziona anche durante l’attesa e mette la coda in attesa, con la prima misura del passo ancora in coda; **Attendi dopo questa misura**{.ui} fa aspettare la coda quando quella misura è finita.
+**Ferma**{.ui} funziona anche durante l’attesa: la temperatura impostata resta dov’è, anche a metà strada, e la coda va in attesa con la prima misura del passo ancora in coda
+(anche **Svuota la coda**{.ui} lascia la temperatura impostata dov’è); **Attendi dopo questa misura**{.ui} fa aspettare la coda quando quella misura è finita.
 Se la temperatura non si stabilizza entro il tempo massimo, la coda aspetta come per una misura fallita (si veda [Quando la coda aspetta](#hold))
 e dice «79,2 K, non entro 0,1 K da 80 K dopo 30 min»; le misure di quel passo restano in coda.
-**Continua**{.ui} imposta di nuovo il controllore e riaspetta; **Rimuovi**{.ui} sulla prima misura del passo la toglie dalla coda.
+**Continua**{.ui} imposta di nuovo il controllore e riaspetta; **Rimuovi**{.ui} toglie una misura dalla coda, e
+le altre misure dello stesso passo aspettano comunque la sua temperatura. La permanenza si ripete solo se la temperatura se ne è allontanata, o se qualcuno ha impostato il controllore nel frattempo.
+Se qualcuno lo imposta, lo ferma o lo ricollega mentre la coda aspetta la temperatura, se rifiuta un valore, o se si preme **Tutte le uscite a 0 V**{.ui}, la coda va in attesa.
 
 In [Misure](runs.md) una misura di una serie indica il suo posto nell’etichetta, «Serie, passo 3 di 30, 80 K». Selezionandole e
 premendo <kbd>C</kbd> si [confrontano](analyse.md#compare): una curva per ogni passo, colorata secondo il valore del passo.
@@ -323,8 +330,8 @@ La coda aspetta, e ne dice il motivo in ambra o in rosso, dopo una misura fermat
 riepilogo è diverso da quello conservato (**Quello che verrebbe eseguito è cambiato da quando è in coda**, con le righe «Prima: …» e «Ora: …»).
 
 Non viene scartato nulla. Mentre la coda aspetta, la lista offre **Continua**{.ui} e **Svuota la coda**{.ui}. **Continua**{.ui}
-controlla di nuovo gli strumenti e fa partire la voce successiva; se il riepilogo è ancora diverso, si riprende la voce con **Modifica**{.ui} e la si aggiunge
-di nuovo. **Svuota la coda**{.ui} scarta le misure in attesa e i punti di attesa. Quando in attesa c’è più di una misura chiede prima conferma («2 misure
+controlla di nuovo gli strumenti e fa partire la voce successiva. Se aspettava perché il riepilogo è diverso, **Continua**{.ui} accetta anche
+le righe mostrate: la misura parte con quelle, che finiscono nel suo record. Se cambiano ancora, la coda aspetta di nuovo. **Svuota la coda**{.ui} scarta le misure in attesa e i punti di attesa. Quando in attesa c’è più di una misura chiede prima conferma («2 misure
 in attesa verranno scartate»; **Tienila**{.ui} annulla); una sola viene tolta subito. Una misura in corso non viene toccata, e la
 coda si spegne quando finisce. Uscire dal progetto spegne la coda e ne scarta le voci.
 
@@ -343,6 +350,7 @@ che toglie anche il punto di attesa.
 ??? note "Dettagli: i punti di attesa"
     Un punto di attesa si sposta e si toglie come una voce (<kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd>, <kbd>Canc</kbd> o il suo **×**). Non è una
     misura, quindi **3 in attesa** non lo conta. Due non stanno mai affiancati, e spariscono quando nessuna misura aspetta.
+    Una misura spostata si scambia di posto con quella vicina; i punti di attesa restano dove sono.
 
 ### Sapere quando la coda aspetta mentre si è lontani {#queue-tells}
 

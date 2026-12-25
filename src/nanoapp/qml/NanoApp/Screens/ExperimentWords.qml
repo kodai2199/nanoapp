@@ -32,8 +32,9 @@ QtObject {
 
     // How many experiments the list holds and how many plugins could not be read.
     function count(offers) {
-        const faulty = offers.filter(offer => Messages.has(offer.problem))
-        const found = offers.length - faulty.length
+        const found = offers.filter(offer => !Messages.has(offer.problem)).length
+        // being read is no fault, and no experiment yet
+        const faulty = offers.filter(offer => Messages.has(offer.problem) && offer.problem.code !== "plugin-reading")
         const line = qsTr("%n experiment(s) found", "", found)
         // by cause: a duplicate or a manifest not synced is not an unreadable one
         const count = code => faulty.filter(offer => offer.problem.code === code).length
@@ -92,6 +93,10 @@ QtObject {
             return ended ? "" : "run" // lint-ok: a code, not shown (a run that is over has nowhere to go to)
         case "preparing":
             return "prepare" // lint-ok: a code, not shown
+        case "driver-replaced":  // not "instruments": the whole sentence stays under Start
+            return "refresh" // lint-ok: a code, not shown
+        case "form-outdated":
+            return "open" // lint-ok: a code, not shown
         default:
             return ""
         }
@@ -106,6 +111,7 @@ QtObject {
     function actionText(action) {
         switch (action) {
         case "instruments":
+        case "refresh":
             return qsTr("Go to the instruments")
         case "run":
             return qsTr("Go to the run")
@@ -158,6 +164,8 @@ QtObject {
     // is the clock in seconds, as `offer.since` is. `progress` says how the build goes (`Experiments.prepareProgress`
     // of the offer's plugin), when it is known.
     function status(offer, now, ended, progress) {
+        if (offer.problem?.code === "plugin-reading")
+            return { tone: "busy", text: qsTr("Reading…"), action: "" }
         if (Messages.has(offer.problem))
             return { tone: "bad", text: qsTr("Not listed as an experiment"), action: "" }
         if (offer.preparing)
@@ -398,7 +406,7 @@ QtObject {
 
     // The problems of a series (`Queue.seriesPreview().problem.code`, or a refusal of `addSeries`).
     readonly property var seriesCodes: [
-        "series-empty", "series-not-a-number", "bad-range", "step-zero", "step-away", "series-too-many", // lint-ok: codes, not shown
+        "series-empty", "series-not-a-number", "series-ambiguous", "bad-range", "step-zero", "step-away", "series-too-many", // lint-ok: codes, not shown
         "series-not-an-integer", "series-below-min", "series-above-max", "series-not-a-choice", "not-numeric", // lint-ok: codes, not shown
         "series-unknown-parameter", "series-invalid" // lint-ok: codes, not shown
     ]
@@ -489,26 +497,35 @@ QtObject {
         return say(Messages.said(held))
     }
 
-    // The lines a `confirm-changed` hold differs by, to tell it in full: "Was: <line>" and "Now: <line>" for the
-    // lines only one of the two summaries has, in pairs, at most 6, then "and %n more". `held` is `Queue.held`;
+    // The lines a `confirm-changed` hold differs by, to tell it in full: the two summaries read place by place
+    // (a line moved or said once more is a change), "Was: <line>" and "Now: <line>" where they differ. Lines that
+    // read the same in this language all the same are listed as they are now. `held` is `Queue.held`;
     // nothing for any other hold.
     function changedLines(held) {
         const detail = held.changed ?? []
         if (detail.length < 2)
             return []
-        const was = detail[0].filter(line => !detail[1].includes(line))
-        const now = detail[1].filter(line => !detail[0].includes(line))
+        const was = detail[0]
+        const now = detail[1]
         const all = []
         for (let i = 0; i < Math.max(was.length, now.length); i++) {
+            if (was[i] === now[i])
+                continue
             if (i < was.length)
                 all.push(qsTr("Was: %1").arg(was[i]))
             if (i < now.length)
                 all.push(qsTr("Now: %1").arg(now[i]))
         }
-        const shown = all.slice(0, 6)
-        if (all.length > shown.length)
-            shown.push(qsTr("and %n more", "", all.length - shown.length))
-        return shown
+        return all.length > 0 ? all : now.map(line => qsTr("Now: %1").arg(line))
+    }
+
+    // As many of them as a notification holds.
+    function toldLines(held) {
+        const all = changedLines(held)
+        const told = all.slice(0, 6)
+        if (all.length > told.length)
+            told.push(qsTr("and %n more", "", all.length - told.length))
+        return told
     }
 
     // Leaving the project while a run goes or entries wait (`Run.leaveFacts`, `Run.leaveReason`).
@@ -525,8 +542,10 @@ QtObject {
     }
 
     // Channels a run left on (`Run.leaveFacts.kept`): leaving closes the instruments, which brings every output to zero.
-    function leaveKept(count) {
-        return qsTr("%n channel(s) are kept on by a run. Leaving brings them to zero.", "", count)
+    // `refresh`: the instruments are asked to open again, the project stays (`Run.leaveFacts.refresh`).
+    function leaveKept(count, refresh) {
+        return refresh ? qsTr("%n channel(s) are kept on by a run. Refreshing brings them to zero.", "", count)
+            : qsTr("%n channel(s) are kept on by a run. Leaving brings them to zero.", "", count)
     }
 
     // One of them, as the instruments words it: "gate kept on at 1.200 V" (`item` from `Instruments.kept`, its value already text).
@@ -551,7 +570,13 @@ QtObject {
     function leaveChanging(plugin) {
         return qsTr("A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.").arg(plugin)
     }
-    function leaveConfirm(running, changing) {
+    // Notes that could not be saved while the window is being closed (`Run.leaveFacts.notes`: the runs' folder names).
+    function leaveNotes(runs) {
+        return qsTr("These runs’ notes are not saved, and are lost if you quit: %1.").arg(runs.join(", "))
+    }
+    function leaveConfirm(running, changing, refresh) {
+        if (refresh)  // never asked while a run goes
+            return qsTr("Refresh")
         return running ? qsTr("Stop and leave") : changing ? qsTr("Quit anyway") : qsTr("Leave")
     }
 

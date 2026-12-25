@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from nanoapp_core.errors import Refused
@@ -15,11 +16,18 @@ from PySide6.QtCore import QObject, QTimer
 from nanoapp.bridges.base import said
 
 from nanoapp.bridges.run.parts import Face, drop_callbacks
+from nanoapp.bridges.shell import Reopen
 
 log = logging.getLogger("nanoapp.run")
 
 LEAVE_FORCE_AFTER = 10.0  # seconds in "stopping" before "Leave anyway" is offered
 ABANDON_REASON = "The project was left while the run was still going: it was abandoned."
+
+
+def _worded(facts: dict[str, Any], change: Callable[[], None]) -> dict[str, Any]:
+    """`facts`, with `refresh` when the sheet asks about a refresh and not a way out."""
+    facts = {name: value for name, value in facts.items() if name != "refresh"}
+    return {**facts, "refresh": True} if isinstance(change, Reopen) else facts
 
 
 class RunLeave:
@@ -38,6 +46,7 @@ class RunLeave:
         face: Face,
         launch: Callable[..., None],
         refused: Callable[[str, dict[str, Any]], None],
+        notes: Any,
         apply: Callable[[Any], None],
         on_changed: Callable[[], None],
     ) -> None:
@@ -47,11 +56,13 @@ class RunLeave:
         self._get = face.get
         self._launch = launch
         self._refused = refused
+        self._notes = notes  # the runs' `NotesKeeper`
         self._clock = face.clock
         self._apply = apply
         self._on_changed = on_changed
         self._is_shut = face.is_shut
         self._kept: tuple[Callable[[], None], bool] | None = None  # the way out asked
+        self._lost: dict[Path, str] = {}  # the notes the question names
         self._leave_since = 0.0
         self._abandoning = False
         self.timer = QTimer(parent)
@@ -82,6 +93,9 @@ class RunLeave:
         holds a change): no run starts, the queue refuses a feed."""
         if self._get("leaving"):
             return True
+        return self._instruments_way_out()
+
+    def _instruments_way_out(self) -> bool:
         way_out = getattr(self._instruments(), "way_out", None)
         try:
             return bool(way_out is not None and way_out())
@@ -98,27 +112,51 @@ class RunLeave:
         made later; False: nothing open, the caller makes it."""
         if self._is_shut():
             return False
-        if self._instruments() is None and not (hold and self._hub.changing_names()):
+        if (
+            hold
+            and not self._get("leaving")
+            and self._notes.wait(
+                lambda: self._ask(change, hold) or change(), self._get("view")["busy"]
+            )
+        ):
+            return True  # asked once the notes being written are on the disk
+        return self._ask(change, hold)
+
+    def _ask(self, change: Callable[[], None], hold: bool) -> bool:
+        if self._is_shut():
+            return False
+        if self._instruments() is None and not (
+            hold and (self._hub.changing_names() or self._notes.unsaved(False))
+        ):
             return False  # nothing open to leave; a quit still asks about a plugin job
         if self._get("leaving"):
             self._kept = (change, hold)
+            if self._get("leaving") == "asking":  # the words follow what is asked now
+                self._publish(leaveFacts=_worded(self._get("leaveFacts"), change))
             return True
         facts = self.facts(hold)
         if facts is None:
+            if self._hub.queue is not None and not isinstance(change, Reopen):
+                self._hub.queue.renew()  # what is still being added starts nothing
             return bool(self._instruments().request(change, hold))
         self._kept = (change, hold)
         self._publish(
-            leaveFacts=facts, leaving="asking", leaveCanForce=False, leaveReason={}
+            leaveFacts=_worded(facts, change),
+            leaving="asking",
+            leaveCanForce=False,
+            leaveReason={},
         )
         return True
 
     def facts(self, quitting: bool = False) -> dict[str, Any] | None:
-        """`{running, title, waiting, queueOn}` (and `kept`, the instruments' kept channels, only
-        while some are), or None when nothing goes, nothing waits, nothing is kept and the
-        queue is off (on between two runs it still feeds: it is asked about)."""
+        """`{running, title, waiting, queueOn}` (and, only while there are some, `kept`: the instruments' kept channels, `notes`:
+        the runs whose notes are not saved), or None when nothing goes, nothing waits, nothing is kept and the
+        queue is off (on between two runs it still feeds: it is asked about). The queue is not
+        counted while a way out goes through the instruments: it was answered for."""
         control = self._hub.control
         changing = self._hub.changing_names() if quitting else []
-        if control is None and not changing:
+        self._lost = self._notes.unsaved(False) if quitting else {}
+        if control is None and not changing and not self._lost:
             return None
         running, title, waiting = (
             bool(self._get("view")["busy"]),
@@ -131,15 +169,20 @@ class RunLeave:
                 view = control.view()
                 running, title = running or bool(view.busy), title or view.title or ""
                 queue = self._hub.queue
-                if queue is not None:
+                if queue is not None and not self._instruments_way_out():
                     queue_view = queue.view()
-                    waiting, queue_on = len(queue_view.entries), bool(queue_view.on)
+                    waiting, queue_on = queue_view.waiting, bool(queue_view.on)
+                    if queue_view.settling is not None:  # the run its step waits for
+                        waiting += 1
         except (
             Exception
         ):  # defensive, the question is asked with what could be read: logged, go on
             log.exception("The run was not read for leaving")
+        if running and quitting:
+            self._lost = self._notes.unsaved(True)
+        notes = [at.name for at in self._lost]
         kept = self._kept_channels()
-        if not running and not waiting and not queue_on and not kept and not changing:
+        if not (running or waiting or queue_on or kept or changing or notes):
             return None
         facts: dict[str, Any] = {
             "running": running,
@@ -149,6 +192,8 @@ class RunLeave:
         }
         if kept:
             facts["kept"] = kept
+        if notes:
+            facts["notes"] = notes  # not on the disk: quitting loses them
         if changing:
             facts["changing"] = changing[
                 0
@@ -170,20 +215,28 @@ class RunLeave:
             raise Refused(Problem("impossible-state"))
         self._kept = None
         self._publish(leaving="", leaveFacts={})
+        self._hub.renew()  # after "Leave anyway" too: a control that works, all asked again
 
     def confirm(self) -> None:
-        """Leave: the queue is switched off and cleared, a going run is asked to end (the window's
-        thread never waits for it); the way out goes on through the instruments once nothing is busy."""
+        """Leave: the queue is held, a going run is asked to end (the window's thread never waits
+        for it); the way out goes on through the instruments once nothing is busy. What waits is
+        dropped only when the queue closes with them: a cancel at the zero sheet keeps it."""
         if self._get("leaving") != "asking":
             raise Refused(Problem("impossible-state"))
+        kept = self._kept
+        if kept and kept[1]:
+            self._notes.agree(self._lost)  # as the question named them
+        if kept and isinstance(kept[0], Reopen) and self._hub.queue_has_work():
+            self._hand_over()  # an Undo put runs back: the instruments refuse, none is lost
+            return
         core_queue = self._hub.queue  # (named so: not a call on the Queue bridge)
         if core_queue is not None:
-            try:
-                core_queue.clear()
+            try:  # before the run's stop: its end feeds nothing, and nor does a cancel
+                core_queue.stop()
             except (
                 Exception
             ):  # defensive, the way out goes on with the next step: logged
-                log.exception("The queue was not cleared")
+                log.exception("The queue was not held")
         control = self._hub.control
         if control is not None:
             try:  # a stop, never `begin_close`: the project may stay (a cancel at the zero sheet)
@@ -216,6 +269,7 @@ class RunLeave:
     def check(self) -> None:
         if (
             self._get("leaving") == "stopping"
+            and not self._abandoning  # its answer goes on: the control is closed for good
             and not self._get("view")["busy"]
             and not self._queue_starting()
         ):
@@ -237,11 +291,29 @@ class RunLeave:
         return kept
 
     def _hand_over(self) -> None:
-        """Nothing is busy any more: the way out goes through the instruments (M5's zero and close)."""
-        kept = self._leave_ended()
-        if kept is None:
+        """Nothing is busy any more: what the run that ended left to write of its notes, then the
+        way out goes on."""
+        if self._kept and self._kept[1] and self._notes.wait(self._hand_on, False):
+            self._publish(leaving="stopping")
             return
-        change, hold = kept
+        self._hand_on()
+
+    def _hand_on(self) -> None:
+        """The way out goes through the instruments (M5's zero and close), unless notes that
+        nobody was asked about would be lost."""
+        if self._is_shut() or self._kept is None:
+            return
+        if self._kept[1] and self._notes.unsaved(False):
+            self.timer.stop()
+            facts = self.facts(True) or {}
+            self._publish(
+                leaving="asking",
+                leaveFacts=facts,
+                leaveCanForce=False,
+                leaveReason={},
+            )
+            return
+        change, hold = self._leave_ended()
         try:
             if self._instruments() is None or not self._instruments().request(
                 change, hold
@@ -315,11 +387,16 @@ class RunLeave:
             self._publish(leaving="stuck", leaveReason=said(Problem("abandon-failed")))
             return
         self._hub.abandoned(control)
+        self._on_changed()  # no run goes any more
         self._go_through(title, outcome[1])
 
     def _go_through(self, title: str, left: LeftBehind) -> None:
-        """Close the project through the instruments regardless, and say what was left behind."""
-        kept = self._leave_ended()
+        """Close the project through the instruments regardless (once notes nobody was asked about
+        are), and say what was left behind."""
+        ask = bool(self._kept and self._kept[1] and self._notes.unsaved(False))
+        kept = None if ask else self._leave_ended()
+        if ask:
+            self._hand_on()
         if kept is not None:
             change, hold = kept
             if self._instruments().request(change, hold):
@@ -345,10 +422,12 @@ class RunLeave:
         self, control: Any, outcome: Any, error: BaseException | None
     ) -> None:
         self._abandoning = False
+        gone = error is None and outcome is True
+        if gone:
+            self._hub.abandoned(control)
         if self._get("leaving") != "stopping":
             return
-        if error is None and outcome is True:
-            self._hub.abandoned(control)
+        if gone or not self._get("view")["busy"]:  # or it ended by itself meanwhile
             self._on_changed()
             self._hand_over()
             return
@@ -370,4 +449,4 @@ class RunLeave:
         if facts is None:
             self._hand_over()
         else:
-            self._publish(leaveFacts=facts)
+            self._publish(leaveFacts=_worded(facts, self._kept[0]))

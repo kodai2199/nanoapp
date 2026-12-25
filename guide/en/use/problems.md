@@ -34,9 +34,12 @@ allowed.
     | **Not reachable**{.ui}: … | Connecting failed. The reason says where: no answer in the time allowed (cable, power, address), an error of the driver, or a plugin environment that could not be prepared (worded as on the Plugins page: lock file, uv missing, build failed, too long). | Fix what the reason names, then **Connect again**{.ui}. For the environment, see [A plugin cannot be prepared](#not-prepared). |
     | **Not responding**{.ui}: … | The instrument was connected and stopped answering: a command timed out, or the plugin's program ended. A channel it had away from zero is now marked **NOT safe**{.ui}. | Check the instrument and the cable, **Connect again**{.ui}, then bring the outputs to zero (see [An output is not at zero](#not-at-zero)). |
     | "The plugin’s process …" (did not start within %1 s, ended before it was ready, did not answer “%1” within %2 s, said nothing for %1 s, ended while it was asked “%1”) | The program that runs the plugin's driver did not start, ended, or went silent. The end of what it wrote is quoted, marked as its own words. The same sentences appear on the **Add instrument**{.ui} sheet (under the model that could not be searched), on a card, and in a run's log as “%1 stopped answering: …”. | Check the instrument and the cable, then **Connect again**{.ui}. If the reason says the program ended at once, send what it quotes to whoever wrote the plugin. |
-    | "The manifest of “%1” no longer matches its code (differs in: %2). Run “python -m nanoapp_sdk sync” in %3." | The plugin's code was changed after its manifest was written, so its driver is not used. | Whoever looks after the plugin runs `python -m nanoapp_sdk sync` in its folder; then **Connect again**{.ui}. |
+    | "The manifest of “%1” no longer matches its code (differs in: %2). Run “uv run python -m nanoapp_sdk sync” in %3." | The plugin's code was changed after its manifest was written, so its driver is not used. | Whoever looks after the plugin runs `uv run python -m nanoapp_sdk sync` in its folder; then **Connect again**{.ui}. |
     | "GPIB and USB instruments cannot be searched: type the address" | This model cannot look for instruments by itself, as usual for GPIB and USB. | Add it **By address**{.ui}. |
     | "%1 is already at this address." | %1, an instrument of the same model, already has this address on this PC. | Use %1, or correct the address. |
+    | "Another NanoApp process is still using this instrument, or is bringing its outputs to zero. …" | Another NanoApp, or a program left from a NanoApp that closed while an output was away from zero, still holds it. | Wait for the outputs to reach zero or close the other NanoApp, then **Connect again**{.ui}. |
+    | "“%1” has the same address and is using this instrument. …" | The instrument is on the list under two names, and one NanoApp uses it once. | Disconnect %1, then **Connect again**{.ui}. |
+    | "NanoApp cannot reserve this instrument for itself, so it did not connect: …" | The small file that keeps a second NanoApp off the instrument could not be made or locked, for the reason quoted. | Fix what it says (rights or space in your user folder), then **Connect again**{.ui}. |
     | "There is already an instrument called “%1”. Choose another name." | Instrument names are unique on a PC, and upper and lower case count as the same. | Choose another name. |
     | "%1 is simulated, turned off in Settings" | The channel of a connection is on a simulated instrument, and **Simulated instruments**{.ui} is off, so the connection has no channel. | Turn **Simulated instruments**{.ui} **On**{.ui} in [Settings](settings.md#general), or choose a real channel. |
     | "The list of instruments could not be read. A copy is kept in %1." | The file listing this PC's instruments was damaged. NanoApp set it aside as %1 and started with an empty list. | Add the instruments again; the copy shows what was there. |
@@ -59,8 +62,6 @@ channel is away from zero NanoApp will not change its channel, clear its limits,
     | "this channel is already used" | One channel serves one connection, and another connection has it. | Choose another channel. |
     | "The instrument lacks what the experiment needs: …" | The instrument's model does not offer what the connection needs. | Choose a channel of a suitable instrument. |
     | "Read the warning first." / "Not yet: wait for the countdown." | Working without limits needs the warning read: its button works only when the countdown ("Available in 7 s") ends, and the warning starts over if the limits change meanwhile. | Open **Work without limits…**{.ui} again and wait for the countdown. |
-    | "Experiments disagree on how many channels %1 takes (%2 to %3). Change one of them." | Among the installed experiments, one wants at least %2 channels for the list role %1 and another at most %3. No list suits both. | Whoever looks after the plugins changes or removes one of the two experiments. |
-    | "%1 is one channel in one experiment and a list in another. Change one of them." | Two installed experiments declare the role %1 in two shapes. | The same: one of the two experiments has to change. |
 
 ### The instruments are busy {#instruments-busy}
 
@@ -96,6 +97,7 @@ once more, **Leave anyway**{.ui} lets the instruments go after each driver's las
     | Message | What happened | What to do |
     |---|---|---|
     | "%1 was lost with %2 at %3 %4: check the instrument" | Instrument %1 stopped answering while the role %2 was set to %3 %4, the last value sent (not measured). The output may still be there. | Reconnect with **Connect again**{.ui}, check the output, then **All outputs to 0 V**{.ui}. |
+    | "The level of %1 on %2 is not known: check it at the instrument" | Instrument %2 stopped answering, or a run ended badly on it, before the app knew what the channel of %1 was at. An output may be on. | Look at the instrument, reconnect with **Connect again**{.ui}, then press **All outputs to 0 V**{.ui}. |
     | "%1 could not be brought to zero: …" | A step of the zero failed for the role %1; the reason is the driver's. | Check the instrument, switch its output off if needed, and zero again. |
     | "%1 did not reach zero in time" | The project was being left and the zero of %1 was still going after 60 s. NanoApp let the instrument go; its driver made one last attempt. | Check the output on the instrument. |
     | "The outputs could not be brought to zero: …" | The zero itself failed or took more than 90 s; NanoApp does not know which channels reached zero. | Check every instrument, then zero again. |
@@ -145,7 +147,9 @@ The message is under the parameter's field, and **Start**{.ui} stays off while a
 ### A series is wrong {#wrong-series}
 
 The line under **Values**{.ui} in **Add a series**{.ui} says what is wrong, and nothing is queued until it is right. A list is
-`0.1, 0.2, 0.5`; with decimal commas, separate it with semicolons: `0,1; 0,2; 0,5`. A range is `from:to:step`, as `0.1:0.5:0.1`,
+`0.1, 0.2, 0.5`; with decimal commas, separate it with semicolons: `0,1; 0,2; 0,5`. Commas with no space after them separate a
+list only when there are three values or more, as `1,2,3`, or every value has its point, as `0.5,1.5`: `0,5` alone is refused, and the line says both ways to write it.
+A range is `from:to:step`, as `0.1:0.5:0.1`,
 and includes its end when
 the steps land on it. A series makes 200 runs at most, and each value must be one the parameter accepts.
 
@@ -203,6 +207,7 @@ free space of the data folder, see [The data folder](settings.md#data-folder).
     | Message | What happened | What to do |
     |---|---|---|
     | "The record of the run cannot be read." | The run's `run.json` is damaged, missing, or from another development version. NanoApp does not repair it; the data files stay. | Look at the folder with **Show in the file manager**{.ui}. |
+    | "The run's data file (points.parquet) is missing. …" | The run's `points.parquet` was moved or removed outside NanoApp: the run does not open and is not exported. | Put the file back in the run's folder. |
     | "The system said: %1" | Saving the details or moving runs failed for the system's reason %1. Runs already moved stay moved. | Fix the reason (permissions, free space), then repeat. |
     | "The run is not in the list any more." | The folder was moved or removed outside NanoApp; the list is now up to date. | None. |
     | "A run is going: it cannot be changed until it ends." | That run is being measured. | Wait for it to end. |
@@ -249,10 +254,10 @@ A card marked **Cannot be opened**{.ui} and **Not listed as an experiment**{.ui}
 **Details**{.ui} (or <kbd>D</kbd>) shows the reason and the plugin's file. The usual reasons, for whoever looks after the plugin:
 
 - its `pyproject.toml` is invalid: the reason names the line;
-- an experiment or a driver is in the code and not in the manifest: run `python -m nanoapp_sdk sync` in the plugin's folder;
+- an experiment or a driver is in the code and not in the manifest (a plugin from Git): run `python -m nanoapp_sdk sync` in the plugin's folder;
 - two folders hold a plugin of the same name: NanoApp ignores the second; remove or hide one.
 
-Then press **Refresh**{.ui}. See [Writing a plugin](../write/index.md).
+Then press **Prepare again**{.ui} on its row in [Settings](plugins.md#list). See [Writing a plugin](../write/index.md).
 
 ### A plugin cannot be prepared {#not-prepared}
 
@@ -271,7 +276,7 @@ the card and the Plugins page of Settings say why.
     | "Git is not installed. Install it (the Health page says how), then try again." | Adding, updating or checking a plugin from Git needs the `git` program. | Install Git, then repeat. |
     | "Git could not do it: %1" | Git ran and failed; %1 is its message, as a wrong address or no network. | Fix the address or the connection, then repeat. |
     | "Something else is still being done. Try again when it ends." | The Plugins page does one job at a time, and one is running (a download, a build, a check for updates). | Wait for it to end, then repeat. |
-    | "A run or the queue is using this plugin. Try again when it ends." | A plugin cannot change while a run, a queue entry or, for a driver, an instrument connected on the instruments uses it. | Let the run and the queue end; for a driver, leave the project so the instruments close. Then repeat. |
+    | "A run, the queue, an analysis or an instrument is using this plugin. Try again when it ends." | A plugin cannot change while a run, a queue entry, an analysis or, for a driver, an instrument connected or left on uses it. | Let the run, the queue and the analysis end; for a driver, leave the project so the instruments close. Then repeat. |
 
 ## An update failed {#update-problems}
 

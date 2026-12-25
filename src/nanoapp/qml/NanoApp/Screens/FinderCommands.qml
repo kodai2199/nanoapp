@@ -65,9 +65,13 @@ QtObject {
             root.win.changed()
             root.win.shell.need("experimentPage").addToQueue()  // lint-ok: a screen name, not shown
         } else if (id === "queue-run") {
-            Queue.run()
+            // a held queue is let go only where what it says can be read
+            if (Queue.held.code !== undefined)
+                Navigator.open("queue", {})  // lint-ok: a name or a code, not shown
+            else
+                Queue.run()
         } else if (id.startsWith("export-")) {
-            root.runsOpened ? Runs.export(id.substring(7)) : Run.export(id.substring(7))
+            root.runsOpened ? Runs.export(Runs.opened.folder, id.substring(7)) : Run.export(id.substring(7))
         } else {
             return false
         }
@@ -89,6 +93,8 @@ QtObject {
             root.win.switchUser()
         } else if (id === "settings") {
             Navigator.open("settings", {}) // lint-ok: a name or a code, not shown
+        } else if (id === "new-plugin") {
+            Navigator.open("settings", { newPlugin: true }) // lint-ok: a name or a code, not shown
         } else if (id === "help") {
             Navigator.open("help", {}) // lint-ok: a name or a code, not shown
         } else if (id === "instruments-add") {
@@ -112,6 +118,7 @@ QtObject {
         const commands = [
             { id: "new-project", title: qsTr("New project") },  // lint-ok: new-project are codes or formats, not shown
             { id: "new-user", title: qsTr("New user") },  // lint-ok: new-user are codes or formats, not shown
+            { id: "new-plugin", title: qsTr("New plugin…") },  // lint-ok: new-plugin is a command id, not shown
             { id: "help", title: qsTr("Help") }, // lint-ok: help is a command id, not shown
         { id: "settings", title: qsTr("Settings") },  // lint-ok: settings are codes or formats, not shown
             { id: "scheme-light", title: qsTr("Appearance: Light") },  // lint-ok: scheme-light are codes or formats, not shown

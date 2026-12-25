@@ -21,6 +21,7 @@ COMPONENTS: dict[str, str] = {
     "AppLabel": 'AppLabel { text: "Hello"; role: "title" }',
     "Icon": 'Icon { name: "settings" }',
     "AppButton": 'AppButton { text: "Save"; iconName: "check"; variant: "accent" }',
+    "AppCopyButton": 'AppCopyButton { value: "a line" }',
     "AppIconButton": 'AppIconButton { label: "Settings"; iconName: "settings" }',
     "AppTextField": 'AppTextField { label: "Name"; errorText: "Taken"; iconName: "user" }',
     "AppSearchField": 'AppSearchField { text: "ab"; placeholderText: "Search"; clearLabel: "Clear" }',
@@ -156,6 +157,7 @@ COMPONENTS: dict[str, str] = {
         "AppScroller { width: 200; height: 100; contentHeight: 400\n"
         '    Rectangle { width: 200; height: 400; color: "transparent" } }'
     ),
+    "FocusReturn": "Popup { id: host; property var back: FocusReturn { popup: host } }",
 }
 
 
@@ -467,6 +469,26 @@ def test_the_dialog_traps_tab_closes_on_escape_and_returns_focus(
     shown.wait_until(
         lambda: shown.focus_name() == "opener", "focus did not return to the opener"
     )
+
+
+def test_tab_brings_a_field_below_the_fold_into_sight(
+    show_window: Callable[..., Any],
+) -> None:
+    from PySide6.QtCore import QPointF
+
+    fields = "".join(
+        f'AppTextField {{ objectName: "f{i}"; label: "Name" }}\n' for i in range(20)
+    )
+    shown = show_window(f'AppDialog {{ objectName: "dialog"; title: "A"\n{fields}}}')
+    dialog = shown.find("dialog")
+    dialog.open()
+    shown.wait_until(lambda: dialog.property("opened"), "the dialog did not open")
+    for _ in range(19):
+        shown.tab()
+    shown.settle()
+    field = shown.focus_item()
+    bottom = field.mapToScene(QPointF(0, field.height())).y()
+    assert 0 < bottom <= shown.window.height()
 
 
 CONFIRM = """

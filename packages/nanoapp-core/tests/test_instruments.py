@@ -924,7 +924,7 @@ def test_leaving_one_waiter_does_not_fail_the_other_on_the_same_build(make, slow
     assert rig.wait_for("a", State.PREPARING) and rig.wait_for("b", State.PREPARING)
     assert slow_build.entered.wait(WAIT)
     deadline = time.monotonic() + WAIT
-    while len(rig.instruments._builds._running["file-source-meter"].waiters) < 2:
+    while len(next(iter(rig.instruments._builds._running.values())).waiters) < 2:
         assert time.monotonic() < deadline  # until both are really waiting
         time.sleep(0.005)
     timed(rig.instruments.remove, "a")

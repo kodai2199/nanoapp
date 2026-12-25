@@ -33,13 +33,15 @@ FocusScope {
     readonly property alias nothingLine: nothingLine
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     readonly property int pad: Theme.space2
-    // what the last export or refusal said (`told`: {done, action, problem or detail}, null for nothing; the
+    // what the last export or refusal said (`told`: {done, action, problem or detail}, or {writing: true} until the
+    // export ends; null for nothing; the
     // words are derived so a language switch re-words them), and whether there is a folder to show
     property var told: null
     readonly property string note: root.told === null ? ""
+        : root.told.writing ? qsTr("Exporting…")
         : root.told.done ? RunWords.done(root.told.action, root.told.detail)
         : Messages.refusal(root.told.action, root.told.problem)
-    readonly property bool noteIsDone: root.told !== null && root.told.done
+    readonly property bool noteIsDone: root.told !== null && (root.told.done || root.told.writing === true)
     property bool exported: false
     signal back
 
@@ -51,15 +53,15 @@ FocusScope {
     function open() {
         root.told = null
         root.exported = false
-        if (root.runIds.length > 0)
-            Compare.open(root.runIds)
+        if (root.shownIds.length > 0)
+            Compare.open(root.shownIds)
         else
             Compare.close()
     }
-    // Left (Esc, "All runs", a result opened): let go of the plots and stop a read still going.
-    onVisibleChanged: if (!root.visible) Compare.close()
-
-    onRunIdsChanged: root.open()
+    // Out of sight (left, or another section shown) the plots are let go and a read still going is
+    // stopped; back in sight the runs are read again.
+    readonly property var shownIds: root.visible ? root.runIds : []
+    onShownIdsChanged: root.open()
     Component.onCompleted: root.open()
     Component.onDestruction: Compare.close()
     Keys.onEscapePressed: event => {
@@ -127,11 +129,17 @@ FocusScope {
 
             AppButton {
                 id: pngButton
+                // the last item while there is no plot: Settings (whose backtab it is then) would keep
+                // its own Tab link on it for good
+                KeyNavigation.tab: cards.count > 0 ? null : root.nextItem
                 text: qsTr("Export PNG")
                 iconName: "external-link"
                 small: true
                 enabled: Compare.shared > 0
-                onClicked: Compare.exportPng("")
+                onClicked: {
+                    root.told = { writing: true }
+                    Compare.exportPng("")
+                }
             }
             AppButton {
                 id: csvButton
@@ -139,7 +147,10 @@ FocusScope {
                 iconName: "external-link"
                 small: true
                 enabled: Compare.shared > 0
-                onClicked: Compare.exportCsv("")
+                onClicked: {
+                    root.told = { writing: true }
+                    Compare.exportCsv("")
+                }
             }
             AppButton {
                 id: showButton

@@ -11,8 +11,8 @@ import NanoApp.Bridge
 // the page. On a narrow window it covers the page. Esc closes it.
 //
 // The set-up is a component given to it: `setup`, by default the experiment page's own (`ExperimentSetup`: the same
-// headings, preview and fields). When a run goes, the form is its record: the sheet opens it as the page's copy for
-// the next run does, and puts the values back once it closes.
+// headings, preview and fields). Its notes are the next run's. When a run goes, the form is its record: the
+// bridge holds it aside, and puts it back once the sheet closes.
 Popup {
     id: root
     objectName: "nextRunSheet"
@@ -29,9 +29,7 @@ Popup {
     readonly property alias host: host
     readonly property alias titleLabel: title
     readonly property alias errorLine: errorLine
-    property Item previousFocus
-    // The values of a form that was locked, as they were when the sheet opened it; none otherwise.
-    property var was: null
+    readonly property FocusReturn focusReturn: FocusReturn { popup: root }
 
     parent: Overlay.overlay
     modal: true
@@ -43,17 +41,6 @@ Popup {
     width: root.parent ? (root.narrow ? root.parent.width : Math.min(Math.round(root.parent.width / 2), Theme.sheetMaxWidth)) : Theme.finderWidth
     height: root.parent ? root.parent.height : implicitHeight
 
-    // The copy for the next run is shut: what changed goes back to the run's own values.
-    function putBack(): void {
-        if (root.was === null)
-            return
-        for (const name of Object.keys(root.was)) {
-            if (String(Run.values[name]) !== String(root.was[name]))
-                Run.setValue(name, root.was[name])
-        }
-        Run.setNext(false)
-        root.was = null
-    }
     // Add what the form says to the runs queue.
     function add(): void {
         root.error = ""
@@ -62,19 +49,14 @@ Popup {
 
     onAboutToShow: {
         root.error = ""
-        root.previousFocus = root.parent.Window.activeFocusItem
-        if (Run.locked) {
-            root.was = Object.assign({}, Run.values)
-            Run.setNext(true)
-        }
+        focusReturn.save()
+        Run.setSheet(true)
     }
     onOpened: experimentBox.forceActiveFocus(Qt.TabFocusReason)
+    onAboutToHide: focusReturn.closing() // a note being typed is said as the focus goes
     onClosed: {
-        root.putBack()
-        const back = root.previousFocus
-        root.previousFocus = null
-        if (back && back.visible)
-            back.forceActiveFocus(Qt.TabFocusReason)
+        Run.setSheet(false)
+        focusReturn.restore(Qt.TabFocusReason)
     }
 
     Connections {
@@ -191,6 +173,7 @@ Popup {
         id: experimentSetup
 
         ExperimentSetup {
+            nextRun: true
             onAddRequested: root.add()
         }
     }

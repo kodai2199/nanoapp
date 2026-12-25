@@ -140,6 +140,12 @@ def test_legend_names_what_differs_between_the_runs(tmp_path, a, b, labels, expe
     assert legend(runs, labels or ()) == expected
 
 
+def test_legend_tells_units_apart(tmp_path: Path) -> None:
+    a = make(tmp_path / "a", parameters=[param("g", 5, "V"), param("n", 1)])
+    b = make(tmp_path / "b", parameters=[param("g", 5, "mV"), param("n", 2)])
+    assert compare([a, b]).legend == ["g = 5 V, n = 1", "g = 5 mV, n = 2"]
+
+
 def test_legend_names_each_sample_s_value_in_sample_order(tmp_path: Path) -> None:
     samples = {"S10": 3.0, "S2": 2.0, "S1": 1.0}
     a = make(
@@ -427,6 +433,36 @@ def test_a_run_without_a_right_axis_column_is_left_out_of_it_not_called_a_unit_c
         make(tmp_path / "b", name="b", plots=plots, columns=plain, points=points),
     ]
     result = compare(runs)
-    assert not result.notes and not result.clashes
+    assert result.notes == ["“b” has no column “ig”."] and not result.clashes
     (one,) = result.plots
     assert [len(s.x) for s in one.y2[0]] == [3, 0]  # b has no ig: nothing drawn for it
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+def test_a_column_one_run_lacks_is_said_and_the_others_are_drawn(
+    tmp_path: Path, order: tuple[int, int]
+) -> None:
+    points = [{"vds": 0.1, "vg": v} for v in (0.0, 1.0)]
+    runs = [
+        make(tmp_path / "a", name="a"),
+        make(tmp_path / "b", name="b", columns=COLUMNS[:2], points=points),
+    ]
+    named = [f"run {n}" for n in order]  # as the legend and the window name them
+    result = compare([runs[n] for n in order], run_names=named)
+    assert not result.clashes
+    assert result.notes == [f"“run 1” has no column “{c}”." for c in ("ids", "ig")]
+    assert [p.y_unit for p in result.plots] == ["A", "A"]
+    assert [sorted(len(s.x) for s in p.series) for p in result.plots] == [[0, 3]] * 2
+
+
+def test_of_two_runs_with_one_name_the_legend_tells_which_lacks_a_column(
+    tmp_path: Path,
+) -> None:
+    points = [{"vds": n, "vg": v} for n in (0.5,) for v in (0.0, 1.0)]
+    runs = [
+        make(tmp_path / "a", name="a"),
+        make(tmp_path / "b", name="b", columns=COLUMNS[:2], points=points),
+    ]
+    result = compare(runs, run_names=["same", "same"])
+    label = result.legend[1]
+    assert label != "same" and result.notes[0] == f"“{label}” has no column “ids”."

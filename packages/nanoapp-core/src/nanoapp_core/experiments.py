@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import dataclasses
+import logging
 from types import SimpleNamespace
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -17,12 +18,14 @@ from nanoapp_sdk.file import File
 from nanoapp_sdk.values import convert_values
 from nanoapp_sdk.kinds import by_name
 
-from nanoapp_core import environments, plugins
+from nanoapp_core import copies, environments, plugins
 
 from nanoapp_core.instruments import State
 from nanoapp_core.live.views import InstrumentsView
 from nanoapp_core.plugins import PluginEntry
 from nanoapp_sdk.problem import Problem
+
+log = logging.getLogger(__name__)
 
 __all__ = [
     "Offer",
@@ -37,8 +40,12 @@ __all__ = [
 # the order the window shows reasons in: the first one of a list is the one it says
 _ORDER = (
     "run-active",
+    "form-outdated",
+    "driver-replaced",
+    "bad-details",
     "not-safe",
     "preparing",
+    "environment",
     "missing-role",
     "wrong-shape",
     "list-too-short",
@@ -152,6 +159,18 @@ def offers(
             if entry.kind != "experiment":
                 continue
             spec = entry.spec
+            try:
+                blocked = blockers(
+                    entry,
+                    _seen_for(entry, view, trial),
+                    running=running,
+                    prepared=check,
+                    copied=copies.copy_of(plugin.folder) is not None,
+                )
+            except Exception as error:  # one bad offer never hides the others
+                log.exception("%s:%s cannot be read", plugin.name, entry.ref)
+                facts = {"type": type(error).__name__, "detail": str(error)}
+                blocked = (Problem("unexpected", facts),)
             found.append(
                 Offer(
                     ref=f"{plugin.name}:{entry.ref}",
@@ -164,12 +183,7 @@ def offers(
                     columns={c.name: c.unit for c in spec.columns},
                     plots=spec.plots,
                     in_name=spec.in_name,
-                    blockers=blockers(
-                        entry,
-                        _seen_for(entry, view, trial),
-                        running=running,
-                        prepared=check,
-                    ),
+                    blockers=blocked,
                     column_labels={c.name: c.label for c in spec.columns if c.label},
                     kind_labels=labels,
                 )
@@ -201,7 +215,9 @@ def blockers(
     *,
     running: str | None = None,
     prepared: Callable[[str], bool] | None = None,
+    copied: bool = False,
     roles: Mapping[str, object] | None = None,
+    scope: str | None = None,
 ) -> tuple[Problem, ...]:
     """Everything in the way of starting `entry`, the first reason first.
 
@@ -209,7 +225,9 @@ def blockers(
     (a `PluginEntry` does not know its folder; `offers` supplies it). `roles` is the request's
     `roles` (role -> None, a pick or a tuple of picks, read by their `.channel`): a kept
     channel blocks unless the request would use it; `None`, or a role it does not name,
-    means every instruments channel of the role.
+    means every instruments channel of the role. `copied`: an author's plugin, which runs from a
+    copy and is not prepared again while the app is open. `scope` is whose bindings are read
+    (default: the experiment's page).
     """
     found: list[Problem] = []
     if running is not None or getattr(view, "lent", False):
@@ -220,8 +238,9 @@ def blockers(
                 Problem("not-safe", {"role": item.role, "channel": item.channel})
             )
     if prepared is not None and not prepared(entry.plugin):
-        found.append(Problem("preparing", {"plugin": entry.plugin}))
-    scope = f"{entry.plugin}:{entry.ref}"
+        preparing = Problem("preparing", {"plugin": entry.plugin})
+        found.append(plugins.environment_gone(entry.plugin) if copied else preparing)
+    scope = scope or f"{entry.plugin}:{entry.ref}"
     seen: dict[str, list] = {}
     for item in scoped_roles(view, scope):
         seen.setdefault(item.role, []).append(item)
@@ -266,7 +285,8 @@ def scoped_roles(view: InstrumentsView | None, scope: str) -> list:
         else SimpleNamespace(**{**vars(item), "role": role, "index": place})
         for item in (view.roles if view is not None else ())
         for use, role, place in item.uses
-        if use in (scope, "")
+        # a run's scope holds all it uses
+        if use == scope or (use == "" and not scope.endswith("#run"))
     ]
 
 
@@ -408,6 +428,16 @@ def check_parameters(
     accepts `converted`.
     """
     return check_parameter_specs(entry.spec.parameters, values)
+
+
+def keep_typed(
+    old: Sequence[ParamSpec], new: Sequence[ParamSpec], values: Mapping
+) -> dict:
+    """The `values` that may stay when `old` becomes `new`: name, type and unit match. A number
+    is never converted: anything else takes the new default."""
+    was = {s.name: (s.type, s.unit or "") for s in old}
+    now = {s.name: (s.type, s.unit or "") for s in new}
+    return {n: v for n, v in values.items() if n in now and was.get(n) == now[n]}
 
 
 def check_parameter_specs(

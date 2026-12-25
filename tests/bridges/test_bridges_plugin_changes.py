@@ -4,12 +4,14 @@ it is changed (M7 review fixes: Plugins, Experiments, Run and Queue share the ru
 from __future__ import annotations
 
 import threading
+import os
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 from nanoapp_core import sources
+from nanoapp_core.errors import Refused
 from nanoapp_core.sources import Source
 
 from nanoapp.bridges import trash
@@ -161,6 +163,66 @@ def test_a_folder_added_during_a_check_is_read_when_the_check_ends(
         queue.shutdown()
 
 
+@pytest.mark.parametrize("refused", [False, True])
+def test_a_folder_added_during_a_start_waits_for_the_run(
+    plugins_set: PluginsSet, tmp_path: Path, refused: bool
+) -> None:
+    """The run would begin on a control that no bridge asks any more."""
+    ps = plugins_set
+    queue, _ = ready(ps)
+    gate = threading.Event()
+    try:
+        first = ps.rs.controls.control
+        real, begun = first.start, threading.Event()
+
+        def held(request: Any) -> Any:
+            begun.set()
+            assert gate.wait(30)
+            if refused:
+                raise Refused("no")
+            real(request)
+            first.show(state="running", busy=True, run="r1")
+
+        first.start = held
+        ps.rs.run.start()
+        until(begun.is_set, what="the start")
+        make_plugin(tmp_path / "extra", "extra")
+        ps.plugins.addFolder(str(tmp_path / "extra"))
+        assert ps.rs.controls.control is first
+        gate.set()
+        if refused:
+            until(lambda: ps.rs.controls.control is not first, what="the new control")
+        else:
+            until(lambda: ps.rs.run.view["state"] == "running", what="the run")
+            assert ps.rs.controls.control is first
+    finally:
+        gate.set()
+        queue.shutdown()
+
+
+def test_a_folder_added_waits_until_the_page_of_an_ended_run_is_left(
+    plugins_set: PluginsSet, tmp_path: Path
+) -> None:
+    """Notes may be being typed there: a new control would not know whose they are."""
+    ps = plugins_set
+    queue, _ = ready(ps)
+    try:
+        hub, first = ps.rs.base.instruments.hub, ps.rs.controls.control
+        shown = [True]
+        hub.on_result = lambda: shown[0]
+        make_plugin(tmp_path / "extra", "extra")
+        ps.plugins.addFolder(str(tmp_path / "extra"))
+        hub.idle()
+        ps.settle()
+        assert ps.rs.controls.control is first
+        shown[0] = False
+        hub.idle()
+        until(lambda: ps.rs.controls.control is not first, what="the control replaced")
+        assert str(tmp_path / "extra") in [str(f) for f in hub._folders]
+    finally:
+        queue.shutdown()
+
+
 def test_a_plugin_whose_driver_the_instruments_runs_is_in_use(
     plugins_set: PluginsSet,
 ) -> None:
@@ -226,22 +288,32 @@ def test_the_leftovers_of_a_cut_short_add_are_removed_when_the_bridge_starts(
     from nanoapp.bridges.plugins import Plugins
 
     ps = plugins_set
-    half = ps.settings / "plugins" / ".incoming" / "tmpabc" / "clone" / ".git"
+    half = ps.settings / "plugins" / ".incoming" / "tmpabc" / ".clone" / ".git"
     half.mkdir(parents=True)
     (half / "pack").write_text("x")
     (half / "pack").chmod(0o444)
+    (half.parents[1] / "beside").write_text("x")
+    stray = ps.settings / "plugins" / ".incoming" / ".DS_Store"
+    stray.write_text("x")
+    os.utime(stray, times=(0, 0))
     kept = make_plugin(ps.settings / "plugins" / "kept", "kept")
+    young = ps.settings / "plugins" / ".incoming" / "tmpnew"
+    young.mkdir()  # another app may be making it
+    os.utime(half.parents[1], times=(0, 0))
     rs = ps.rs
     Plugins(rs.base.context, rs.base.instruments, rs.experiments).release()
-    assert not (ps.settings / "plugins" / ".incoming").exists()
+    left = (ps.settings / "plugins" / ".incoming").iterdir()
+    assert sorted(left) == [stray, young]
     assert kept.is_dir()  # only .incoming is touched
 
 
 def test_a_linked_incoming_folder_is_not_followed(
-    plugins_set: PluginsSet, tmp_path: Path
+    plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from nanoapp.bridges import plugins
     from nanoapp.bridges.plugins import clear_incoming
 
+    monkeypatch.setattr(plugins, "INCOMING_KEPT", -1.0)  # everything there is old
     ps = plugins_set
     outside = tmp_path / "precious"
     outside.mkdir()
@@ -252,3 +324,11 @@ def test_a_linked_incoming_folder_is_not_followed(
     )
     clear_incoming(ps.settings)
     assert (outside / "file").is_file()
+    (ps.settings / "plugins" / ".incoming").unlink()
+    inside = ps.settings / "plugins" / ".incoming" / "tmpabc"
+    inside.parent.mkdir()
+    inside.symlink_to(outside, target_is_directory=True)
+    outside.chmod(0o755)
+    mode = outside.stat().st_mode  # Windows knows only read-only
+    clear_incoming(ps.settings)
+    assert (outside / "file").is_file() and outside.stat().st_mode == mode

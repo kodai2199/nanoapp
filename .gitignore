@@ -16,7 +16,7 @@ local/
 
 # Local reference material, kept out of the public repository
 old/
-examples/
+/examples/
 
 # Runs saved by "Try it" in the README
 /runs/
@@ -35,3 +35,5 @@ coverage-*.dat
 /src/nanoapp/plugins-index.toml
 # ... and the SDK they take from ../../packages/nanoapp-sdk
 /src/nanoapp/packages/
+# The release's SDK address, written by scripts/build_release.py while it builds the wheels
+/packages/nanoapp-core/src/nanoapp_core/examples/sdk-address.txt

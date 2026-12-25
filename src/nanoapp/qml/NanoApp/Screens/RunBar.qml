@@ -85,7 +85,9 @@ Rectangle {
             text: qsTr("Show")
             small: true
             Layout.minimumWidth: implicitWidth
-            KeyNavigation.backtab: root.before
+            // handlers, not `KeyNavigation`: Qt ties the other item's own link back to the bar for good, and
+            // the focus stuck there while the bar is hidden
+            Keys.onBacktabPressed: root.before.forceActiveFocus(Qt.BacktabFocusReason)
             onClicked: root.showRun()
         }
         AppButton {
@@ -96,7 +98,7 @@ Rectangle {
             small: true
             keys: [KeyLabels.ctrlPeriod]
             Layout.minimumWidth: implicitWidth
-            KeyNavigation.tab: root.after
+            Keys.onTabPressed: root.after.forceActiveFocus(Qt.TabFocusReason)
             onClicked: Run.stop()
         }
     }

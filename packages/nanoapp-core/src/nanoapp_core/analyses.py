@@ -16,11 +16,11 @@ import functools
 import json
 import os
 import sys
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from nanoapp_sdk.spec import AnalysisSpec
+from nanoapp_sdk.spec import AnalysisSpec, ParamSpec
 
 from nanoapp_core import names, samples, table
 from nanoapp_core.datafolder import RunSummary, _subfolders, _summary, is_run
@@ -486,9 +486,9 @@ def column_numbers(
         raise _error("unreadable", reason=str(error)) from None
 
 
-def sample_fields(decl: AnalysisSpec) -> list[str]:
-    """The names of the analysis's ``remember="sample"`` parameters, in declared order."""
-    return [p.name for p in decl.parameters if p.remember == "sample"]
+def sample_fields(parameters: Iterable[ParamSpec]) -> dict[str, str | None]:
+    """The ``remember="sample"`` ones: each name and its unit, in declared order."""
+    return {p.name: p.unit for p in parameters if p.remember == "sample"}
 
 
 def _read(
@@ -502,7 +502,7 @@ def _read(
     `values` is `{sample: {field: value}}`: each run's input carries its own sample's.
     """
     found = []
-    fields = sample_fields(offer.decl)
+    fields = sample_fields(offer.decl.parameters)
     for run in runs:
         folder = _folder(run)
         try:  # a run being recorded is neither read nor sealed: open_run would do both
@@ -657,11 +657,11 @@ def run_analysis(
     present = list(dict.fromkeys(str(r.get("sample") or "") for r in records))
     sample = present[0] if len(present) == 1 else ""
     values = dict(params or {})
-    fields = sample_fields(decl)
+    fields = sample_fields(decl.parameters)
     each: dict[str, dict[str, object]] = {}
     for one in present:
         mine = dict((sample_values or {}).get(one) or {})
-        kept = samples.remembered(owner, one) if owner is not None and one else {}
+        kept = samples.remembered(owner, one, fields) if owner and one else {}
         for field_name in fields:
             if field_name in mine:
                 continue
@@ -719,7 +719,8 @@ def run_analysis(
     if owner is not None:
         for one, mine in each.items():
             if one:
-                samples.remember(owner, one, {k: mine[k] for k in fields if k in mine})
+                given = {k: mine[k] for k in fields if k in mine}
+                samples.remember(owner, one, given, fields)
         experiment = _fit(runner.plugins, records, None).experiment
         if experiment:
             samples.remember_mapping(owner, experiment, offer.ref, chosen)

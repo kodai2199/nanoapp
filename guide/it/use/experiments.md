@@ -57,13 +57,17 @@ laterale (o <kbd>1</kbd>).
     c’è nulla da fare: il progetto si sta lasciando) e **… è in modifica nelle Impostazioni; riprovare quando ha finito** (il
     plugin dell’esperimento è in modifica lì: attendere).
 
-### Filtrare l’elenco {#filter}
+### Filtrare e ordinare l’elenco {#filter}
 
 Quando gli esperimenti sono molti conviene scrivere in **Filtra gli esperimenti**{.ui}, cui si arriva anche con <kbd>F3</kbd>.
 Ogni parola scritta deve essere l’inizio di una parola del nome dell’esperimento, del plugin o (se il plugin è danneggiato) del
 nome del file: "trans", ad esempio, trova "Curva di trasferimento". Il sottotitolo diventa "1 su 2 esperimenti". Il primo
 <kbd>Esc</kbd> cancella il filtro e porta la selezione sull’elenco; un altro <kbd>Esc</kbd> porta alla **Panoramica**{.ui}. Se
 nessuna scheda corrisponde, **Svuota il filtro**{.ui} le fa ricomparire tutte.
+
+**Ordina per**{.ui}, sulla stessa riga, stabilisce l’ordine delle schede. Con **Ultimo uso**{.ui}, l’ordine predefinito, vengono
+prima gli esperimenti eseguiti più di recente nel progetto, poi gli altri per nome e infine quelli che non si possono aprire. Con
+**Nome**{.ui} l’ordine è alfabetico per tutti. La scelta resta memorizzata per ciascun utente.
 
 ### Preparare un plugin la prima volta {#prepare}
 
@@ -83,7 +87,8 @@ la rete (nessuna connessione, tempo scaduto).
 ### Se non c’è nessun esperimento o un plugin è danneggiato {#empty}
 
 - **Nessun esperimento installato**{.ui} vuol dire che NanoApp non ha trovato nessun plugin. La schermata indica la cartella in
-  cui metterli: **Apri la cartella**{.ui} la mostra nel gestore dei file e **Aggiorna**{.ui} ripete la ricerca.
+  cui metterli: **Apri la cartella**{.ui} la mostra nel gestore dei file e **Aggiorna**{.ui} ripete la ricerca. **Nuovo plugin…**{.ui} ne crea
+  uno proprio a partire da un esempio.
 - **Non si può aprire**{.ui} su una scheda indica un plugin danneggiato (la scheda dice anche **Non elencato come esperimento**).
   **Dettagli**{.ui} (o <kbd>D</kbd>) mostra che cosa non va, così da poterlo riferire a chi ha scritto il plugin.
 - **I plugin si cercano in**{.ui}, sotto le schede, elenca le cartelle in cui NanoApp cerca, purché esistano: per prima la

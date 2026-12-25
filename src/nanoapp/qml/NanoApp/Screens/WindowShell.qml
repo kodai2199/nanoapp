@@ -107,7 +107,8 @@ Item {
 
             RunBar {
                 id: runBar
-                visible: root.win.runGoing && !root.win.onRunPage
+                // the run's page tells of the run itself, not of the temperature the queue waits for
+                visible: root.win.runGoing && (!root.win.onRunPage || Queue.settling.code !== undefined)
                 after: nav.firstStop
                 before: nav.lastFoot
                 onShowRun: root.win.showRun()
@@ -147,6 +148,20 @@ Item {
                     spacing: 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+
+                    AppBanner {
+                        objectName: "leftBanner"
+                        rightInset: runBar.visible ? 0 : Theme.titleInsetRight
+                        visible: root.win.inProject && root.win.instrumentsMessage !== ""
+                        text: root.win.instrumentsMessage
+                        actionLabel: qsTr("Close")
+                        onAction: {
+                            if (root.win.message === root.win.instrumentsMessage)
+                                root.win.message = ""  // read: not shown again outside the project
+                            root.win.instrumentsMessage = ""
+                        }
+                        Layout.fillWidth: true
+                    }
 
                     // The instruments live on under the other sections: a NOT safe stays on top of each of them.
                     AppBanner {

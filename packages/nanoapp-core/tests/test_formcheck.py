@@ -24,7 +24,7 @@ INNER = {"use": "inner", "start": 0.0, "stop": 1.0, "points": 3}
 
 
 def offered_of(table):
-    return lambda: table
+    return lambda entry: table
 
 
 @pytest.fixture
@@ -320,7 +320,7 @@ def test_a_changed_environment_gets_a_new_worker(make, monkeypatch):
     request = sweep({"sources": (Pick(SRC[0]),)})
     assert check.form(request).ok
     (pid,) = check.pids()
-    monkeypatch.setattr(environments, "_fingerprint", lambda folder: "changed")
+    monkeypatch.setattr(environments, "needs", lambda folder: "changed")
     # the plugin's environment is shared by every test: a real `ensure` here would rebuild it
     # and stamp it "changed", and every other test's check would see it still preparing
     monkeypatch.setattr(

@@ -1,9 +1,10 @@
 """The Run bridge's form: what is typed, kept and checked (M6 step 8a)."""
 
 import threading
+from pathlib import Path
 
 import pytest
-from nanoapp_core.errors import Refused, RunRefused
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import until
@@ -106,6 +107,7 @@ def test_it_starts_from_the_projects_last_values_and_sample(run_set: RunSet) -> 
         "2026-05-01T10:00:00+02:00",
         {"vds": 0.5, "n": 7},
         "old",
+        units={"vds": "V"},
     )
     record_run(
         folder / "b",
@@ -133,7 +135,7 @@ def test_every_change_reaches_the_control_check_with_the_request(
     run.setValue("fast", True)
     run.setName("curve")
     run.setSample("S1")
-    run.setNotes("n1")
+    run.setNotes(run.notesRun, "n1")
     until(lambda: run.folderName == "run-curve", what="the check")
     assert last_request(run_set) == Request(
         REF,
@@ -220,14 +222,19 @@ def test_use_values_opens_that_experiment_with_them(run_set: RunSet) -> None:
     form(run_set)
     run_set.base.shell.setSection("runs")
     run_set.runs.parametersWanted.emit(
-        REF, {"vds": 0.3, "n": 4, "junk": 1, "tag": None}, "S9", {}
+        REF,
+        {
+            "values": {"vds": 0.3, "n": 4, "junk": 1, "tag": None},
+            "sample": "S9",
+            "units": {"vds": "V"},
+        },
     )
     assert run_set.base.shell.section == "experiments"
     assert run_set.run.values["vds"] == "0.3" and run_set.run.values["n"] == "4"
     assert run_set.run.values["tag"] == "" and "junk" not in run_set.run.values
     assert run_set.run.sample == "S9"
     seen = collect_refusals(run_set.run.refusedProblem)
-    run_set.run.useParameters("nope:x", {}, "")
+    run_set.run.useParameters("nope:x", {"values": {}, "sample": ""})
     assert seen == [("useParameters", "unknown-experiment", {"experiment": "nope:x"})]
 
 
@@ -312,7 +319,7 @@ def _ran(run_set: RunSet, **typed: str) -> Request:
         run_set.run.setValue(name, value)
     run_set.run.setName("go")
     run_set.run.setSample("S")
-    run_set.run.setNotes("N")
+    run_set.run.setNotes(run_set.run.notesRun, "N")
     until(lambda: run_set.run.folderName == "run-go", what="the check")
     run_set.run.start()
     until(lambda: control.called("start"), what="the start")
@@ -320,10 +327,11 @@ def _ran(run_set: RunSet, **typed: str) -> Request:
     control.show(
         state="done",
         run="r0",
-        experiment="Transfer curve",
+        experiment=REF,
         request=request,
         started=1.0,
         busy=False,
+        folder=Path("/data/r0"),
     )
     until(lambda: run_set.run.view["state"] == "done", what="the view")
     until(lambda: not run_set.run.locked, what="the unlock")
@@ -343,7 +351,7 @@ def test_after_a_run_the_form_shows_the_values_that_ran_and_start_runs_them_agai
     assert control.called("start")[1][0] == request
 
 
-def test_a_going_run_locks_the_form_and_notes_go_to_the_record(run_set: RunSet) -> None:
+def test_a_going_run_locks_the_form(run_set: RunSet) -> None:
     form(run_set)
     control = run_set.controls.control
     control.show(
@@ -361,33 +369,6 @@ def test_a_going_run_locks_the_form_and_notes_go_to_the_record(run_set: RunSet) 
         ("setSample", "locked"),
         ("defaults", "locked"),
     ]
-    run_set.run.setNotes("during")
-    assert (
-        control.called("set_notes") == [("during",)] and run_set.run.notes == "during"
-    )
-    control.show(
-        state="done", busy=False, run="r1", experiment="Transfer curve", started=5.0
-    )
-    until(lambda: not run_set.run.locked, what="the unlock")
-    run_set.run.setNotes("after")
-    assert control.called("set_notes")[-1] == ("after",)
-    run_set.run.setValue("vds", "0.3")
-    run_set.run.setNotes("form only")
-    assert control.called("set_notes")[-1] == ("after",)
-
-
-def test_notes_the_record_will_not_take_are_a_refusal(run_set: RunSet) -> None:
-    form(run_set)
-    control = run_set.controls.control
-    control.show(state="running", busy=True, run="r1", started=5.0)
-    until(lambda: run_set.run.locked, what="the lock")
-    seen = collect_refusals(run_set.run.refusedProblem)
-    control.refuse["set_notes"] = ValueError("not a run folder")
-    run_set.run.setNotes("x")
-    assert seen == [("setNotes", "not-saved", {"detail": "not a run folder"})]
-    control.refuse["set_notes"] = Refused("no")
-    run_set.run.setNotes("y")
-    assert seen[-1][:2] == ("setNotes", "error")
 
 
 @pytest.mark.parametrize("name", ["pause", "resume"])
@@ -426,3 +407,35 @@ def test_stop_reaches_the_control_and_says_when_there_was_nothing_to_stop(
     run_set.run.pause()
     assert seen[1:] == [("stop", "no-run", {}), ("pause", "no-run", {})]
     _ = make_view
+
+
+def test_notes_written_in_runs_reach_the_form_the_last_run_left(
+    run_set: RunSet,
+) -> None:
+    _ran(run_set)
+    run, folder = run_set.run, run_set.run.view["folder"]
+    run_set.runs.noted.emit("/another/run", "not this one")
+    assert run.notes == "N"
+    run_set.runs.noted.emit(folder, "N, leaky gate")
+    assert run.notes == "N, leaky gate"
+    run.setValue("vds", "0.3")  # the form of the next run now: its notes are its own
+    run_set.runs.noted.emit(folder, "changed again")
+    assert run.notes == "N, leaky gate"
+
+
+def test_a_start_that_was_stopped_says_so_in_both_languages(run_set: RunSet) -> None:
+    form(run_set)
+    seen: list = []
+    run_set.run.refusedProblem.connect(lambda action, said: seen.append((action, said)))
+    run_set.controls.control.refuse["start"] = StoppedBeforeStart("Stopped.")
+    run_set.run.start()
+    until(lambda: seen, what="the refusal")
+    ((action, said),) = seen
+    assert (action, said["code"]) == ("start", "run-not-begun")
+    assert "stopped" in said["words"]["en"] and "fermata" in said["words"]["it"]
+
+
+def test_a_run_moved_in_runs_is_told_to_the_control(run_set: RunSet) -> None:
+    _ran(run_set)
+    run_set.runs.moved.emit("/data/r0", "/data/named")
+    assert run_set.control_calls("follow") == [(Path("/data/r0"), Path("/data/named"))]

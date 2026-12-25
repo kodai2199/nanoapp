@@ -659,3 +659,99 @@ def test_set_address_to_its_own_address_is_still_nothing(make_rig, tmp_path):
     before = files(rig)
     rig.live.connections.set_address("m1", str(tmp_path / "m1"))
     assert files(rig) == before
+
+
+def test_a_connect_asked_right_after_a_disconnect_wins(make_rig, tmp_path, monkeypatch):
+    rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a"))
+    rig.connected("m1")
+    agent = rig.live.walks.agents["m1"]
+    entered, let_go = hold_disconnect(rig, monkeypatch)
+    rig.live.connections.disconnect("m1")
+    assert entered.wait(support.WAIT)
+    rig.live.connections.connect("m1")  # asked before the disconnect is done
+    rig.wait_until(lambda v: agent.ops == 1, what="the connect to find it connected")
+    let_go.set()
+    rig.wait_until(lambda v: agent.ops == 0, what="both done")
+    rig.connected("m1")
+
+
+def hold_disconnect(rig, monkeypatch):
+    """Make the next disconnects wait: (set once one is asked, set it to let them go)."""
+    # not the first connect, which parts too if a disconnect is asked before it has ended
+    agents = rig.live.walks.agents.values()
+    rig.wait_until(lambda v: not any(a.ops for a in agents), what="connected")
+    instruments = rig.live.connections.instruments
+    real = instruments.disconnect
+    entered, let_go = threading.Event(), threading.Event()
+
+    def held(name):
+        entered.set()
+        assert let_go.wait(support.WAIT)
+        real(name)
+
+    monkeypatch.setattr(instruments, "disconnect", held)
+    return entered, let_go
+
+
+@pytest.mark.parametrize("way", ["disconnect", "address"])
+def test_no_output_is_raised_while_the_instrument_is_parting(
+    make_rig, tmp_path, monkeypatch, way
+):
+    rig = two_meters(make_rig, tmp_path, roles=project(gate=("m1:a", FULL)))
+    rig.connected("m1")
+    c, agent = rig.live.connections, rig.live.walks.agents["m1"]
+    if way == "disconnect":
+        entered, let_go = hold_disconnect(rig, monkeypatch)
+        c.disconnect("m1")
+        assert entered.wait(support.WAIT)
+        c.connect("m1")  # wanted again, but the disconnect still comes first
+    else:
+        real = c.instruments.replace
+        entered, let_go = threading.Event(), threading.Event()
+
+        def held(*args):
+            entered.set()
+            assert let_go.wait(support.WAIT)
+            real(*args)
+
+        monkeypatch.setattr(c.instruments, "replace", held)
+        c.set_address("m1", str(tmp_path / "other"))
+        assert entered.wait(support.WAIT)
+    assert refused(rig.live.walks.set, "gate", "1") == Problem(
+        "not-connected", {"instrument": "m1"}
+    )
+    let_go.set()
+    rig.wait_until(lambda v: agent.ops == 0, what="all done")
+    rig.connected("m1")
+    rig.wait_until(lambda v: agent.run_id is not None, what="the run")
+    rig.live.walks.set("gate", "1")
+
+
+def test_a_reconnect_does_not_keep_the_old_instruments_run(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = two_meters(make_rig, tmp_path, roles=project(gate=("m1:a", FULL)))
+    rig.connected("m1")
+    agent = rig.live.walks.agents["m1"]
+    rig.wait_until(lambda v: agent.run_id is not None, what="the run")
+    instruments = rig.live.connections.instruments
+    real = instruments.connect
+    reconnecting = threading.Event()
+    runs = []
+
+    def connect(name, **kwargs):
+        runs.append(agent.run_id)
+        reconnecting.set()
+        real(name, **kwargs)
+
+    entered, let_go = hold_disconnect(rig, monkeypatch)
+    with agent.lock:  # the instrument's thread does not see the gap
+        rig.live.connections.disconnect("m1")
+        assert entered.wait(support.WAIT)
+        rig.live.connections.connect("m1")
+        rig.wait_until(lambda v: agent.ops == 1, what="the connect to be done")
+        monkeypatch.setattr(instruments, "connect", connect)
+        let_go.set()
+        reconnecting.wait(2)  # it may not come before this lock is free
+    assert reconnecting.wait(support.WAIT)
+    assert runs == [None]

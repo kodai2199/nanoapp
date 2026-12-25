@@ -137,7 +137,6 @@ def role(name, kind, **kwargs):
     fields = dict(
         name=name,
         kind=kind,
-        needed_by=("Exp",),
         channel="m:a",
         choices=(Choice("m:a", "m", "a", name),),
         missing=None,

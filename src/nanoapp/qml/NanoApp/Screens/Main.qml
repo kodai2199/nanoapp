@@ -45,6 +45,8 @@ ApplicationWindow {
     readonly property bool blocked: win.live && Navigator.blocked
     // A failure outside a dialog, as a sentence.
     property string message
+    // What the instruments left unconfirmed or refused while the project stayed: shown in it until read.
+    property string instrumentsMessage
     // The window's parts, for the files that make them up.
     readonly property WindowContent parts: content.item as WindowContent
     readonly property var shell: win.parts?.shell ?? null
@@ -126,6 +128,12 @@ ApplicationWindow {
         win.changed()
     }
 
+    // The window is asked to close: what is being typed in a Notes box is said first.
+    function commitNotes() {
+        shell?.runsScreen?.commitNotes()
+        shell?.experimentPage?.details?.commit(false)
+    }
+
     // The run bar's Show: the run's page.
     function showRun() {
         if (!win.inProject)
@@ -146,7 +154,7 @@ ApplicationWindow {
             return
         }
         if (step === "page")
-            shell.experimentPage.details.commit()
+            shell.experimentPage.details.commit(true)
         Navigator.goBack()
         win.changed()
     }
@@ -256,6 +264,15 @@ ApplicationWindow {
             shell.select.cancelLeave()
         }
         win.changed()
+    }
+
+    // Notes a write refused after their page was left: told wherever the person is now.
+    Connections {
+        target: win.live ? Runs : null
+        function onRefusedProblem(action, problem) {
+            if (problem.code === "notes-held")
+                win.say(Messages.saidShort(problem))
+        }
     }
 
     width: win.live ? Shell.windowWidth : win.startWidth

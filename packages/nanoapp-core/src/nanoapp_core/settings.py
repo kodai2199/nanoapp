@@ -14,6 +14,7 @@ one reader (``read_settings``) and one writer (``write_settings``), both through
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import logging.handlers
@@ -24,7 +25,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar, Self
 
-from nanoapp_core.store import Store, StoreRefused, resolved
+from nanoapp_core.store import Store, StoreRefused, read_json, resolved, saving
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
@@ -36,6 +37,8 @@ FONTS = ("inter", "system")
 THEMES = ("system", "light", "dark")
 # Where a project opens: the overview, a section, or where the person left it ("last").
 LANDINGS = ("overview", "instruments", "experiments", "runs", "last")
+# How the experiments are listed: the last used first, or by name.
+EXPERIMENT_ORDERS = ("last-used", "name")
 
 # The narrowest share of the space beside the side bar a page's column may take.
 MIN_SHARE = 0.3
@@ -208,7 +211,8 @@ class UserSettings(_Scope):
     side bar's switch), ``theme`` (one of ``THEMES``), ``last_project``, ``export_after_run``
     (the kinds written after a run), ``landing`` (one of ``LANDINGS``) and ``last_channels``
     (per experiment id, the channel last chosen for each role: a new project starts from it) and ``column_share`` (the share of the space beside the
-    side bar that a page's column takes; 0 is the screen's default)."""
+    side bar that a page's column takes; 0 is the screen's default) and ``experiment_order`` (one of
+    ``EXPERIMENT_ORDERS``)."""
 
     name: str
     language: str = "en"
@@ -219,6 +223,7 @@ class UserSettings(_Scope):
     landing: str = "overview"
     last_channels: dict[str, dict[str, str]] = field(default_factory=dict)
     column_share: float = 0.0
+    experiment_order: str = "last-used"
 
     format: ClassVar[int] = USER_FORMAT
     checks: ClassVar[dict[str, Callable[[object], object]]] = {
@@ -231,6 +236,7 @@ class UserSettings(_Scope):
         "landing": _one_of(*LANDINGS),
         "last_channels": _last_channels,
         "column_share": _share,
+        "experiment_order": _one_of(*EXPERIMENT_ORDERS),
     }
 
 
@@ -289,6 +295,24 @@ def write_settings(folder: Path, settings: _Scope) -> None:
     Store(folder / SETTINGS_FILE, settings.format).write(settings.to_json())
 
 
+def save_change[S: _Scope](folder: Path, held: S, new: S) -> None:
+    """Write the change from ``held`` to ``new`` on the file as it is now: another app may
+    have saved other settings since ``held`` was read. OSError when it cannot be done, a file
+    that cannot be read included."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with saving(folder / SETTINGS_FILE):
+        try:
+            data = read_json(folder / SETTINGS_FILE)
+        except FileNotFoundError, ValueError:
+            data = None
+        if isinstance(data, dict) and data.get("format") == held.format:
+            for name in held.checks:
+                if getattr(new, name) == getattr(held, name):
+                    with contextlib.suppress(KeyError, ValueError):
+                        new = new.with_value(name, data[name])
+        write_settings(folder, new)
+
+
 def instruments_path(folder: Path) -> Path:
     """The instruments of this PC: ``instruments.toml`` beside ``settings.json``."""
     return folder / INSTRUMENTS_FILE
@@ -307,12 +331,15 @@ def plugin_folders(
     ``app_root``), ``<settings>/plugins``, then each ``folder`` source of ``plugins.toml``.
     Existing folders only, each once.
 
+    An author's plugin that is loaded (see `copies`) is listed also when no folder here leads
+    to it any more: it is away, or a link to it went or points elsewhere.
+
     A plugin on record as hidden is left out (M7), unless ``include_hidden``: a folder that
     holds one is listed as its other sub-folders instead, and a hidden ``folder`` source is
     not listed. So every caller that looks through these folders offers no hidden plugin.
     """
     # here: this module stays free of the plugin reader
-    from nanoapp_core import sources
+    from nanoapp_core import copies, sources
 
     records = sources.read(settings_folder)
     hidden = (
@@ -331,16 +358,25 @@ def plugin_folders(
         for record in records
         if record.kind == "folder" and resolved(record.path) not in hidden
     ]
+    loaded = set(copies.loaded())
     found: list[Path] = []
     seen: set[Path] = set()
     for folder in candidates:
-        if not folder.is_dir():
+        if not folder.is_dir() and resolved(folder) not in loaded:
             continue
         for place in _without(folder, hidden):
             if place.resolve() not in seen:
                 seen.add(place.resolve())
                 found.append(place)
-    return found
+    covered = set(seen)  # what is listed, and the sub-folders looked through
+    for place in found:
+        with contextlib.suppress(OSError):
+            covered.update(
+                c.resolve()
+                for c in place.iterdir()
+                if c.is_dir() and not c.name.startswith(".")
+            )
+    return found + sorted(loaded - hidden - covered)
 
 
 def _without(folder: Path, hidden: set[Path]) -> list[Path]:

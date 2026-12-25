@@ -21,12 +21,13 @@ class _Kept:
 @dataclass(frozen=True)
 class _RoleInfo:
     """One channel the instruments hold: its name is the channel text, `uses` the roles of
-    the experiments (and runs) it is bound for."""
+    the experiments (and runs) it is bound for, `label` what the first of them calls it."""
 
     name: str
     kind: str
-    needed_by: tuple[str, ...]
     uses: tuple[tuple[str, str, int | None], ...] = ()  # scope, role, place in list
+    label: str | dict | None = None
+    held_over: bool = False  # it has the kind it had, until it is at rest
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,8 @@ class _Held:
     channel: str | None = None
     channels: tuple[str, ...] = ()
     is_list: bool = False  # a list role with no channel yet is still a list
+    kind: str = ""  # from the declaration of whoever bound it
+    label: str | dict | None = None
 
 
 @dataclass(frozen=True)

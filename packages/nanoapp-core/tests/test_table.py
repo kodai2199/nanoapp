@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import math
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from nanoapp_core import record, table, tidy
+from nanoapp_core.datafolder import set_notes
+from nanoapp_core.errors import ProblemValueError
+from nanoapp_core.export import export
 from nanoapp_core.record import (
+    is_recording,
     JOURNAL,
     LOG,
     RECORD_FORMAT,
@@ -17,7 +27,7 @@ from nanoapp_core.record import (
     RecordWriter,
     read_log,
 )
-from nanoapp_core.store import Store, read_json
+from nanoapp_core.store import Store, lock_file, read_json, unlock
 from nanoapp_core.table import (
     POINTS,
     RecordFormatError,
@@ -42,7 +52,7 @@ RECORD = {
     "source": {"bench": InstrumentsSnapshot(safe=True).to_json()},
 }
 INTERRUPTED = (
-    "The run was interrupted: the app stopped before it ended. "
+    "The run was interrupted: its ending was never written. "
     "Its points up to then are kept."
 )
 TORN = "The last point was cut off when the app stopped; it was left out."
@@ -69,6 +79,7 @@ def make_run(
     else:
         for out in writer._outs:  # the process "died": files closed, run.json untouched
             out.close()
+        unlock(writer._held)  # the system frees it; the file stays
     return read_json(folder / RUN_FILE)
 
 
@@ -246,6 +257,7 @@ def test_interrupted_without_elapsed_ends_at_the_last_log_line(tmp_path):
     writer.log("info", "experiment", "hello", time="2026-11-28T13:05:00.000+00:00")
     for out in writer._outs:
         out.close()
+    unlock(writer._held)
     stored = open_run(folder)
     assert stored.record["ended"] == "2026-11-28T13:05:00.000+00:00"
 
@@ -284,6 +296,62 @@ def test_opening_twice_changes_nothing_the_second_time(tmp_path):
     assert (tmp_path / POINTS).read_bytes() == parquet
 
 
+class Killed(BaseException):
+    """The app dies here: nothing after it runs."""
+
+
+def cut_short_at(patch, step: str, failure: type[BaseException]) -> None:
+    """Fail the completion of a run just before `step`."""
+
+    def fail(*args, **kwargs):
+        raise failure(errno.ENOSPC, "No space left on device")
+
+    if step == "journal-removal":  # the table is in place
+        unlink = Path.unlink
+        patch.setattr(
+            Path,
+            "unlink",
+            lambda self, *a: fail() if self.name == JOURNAL else unlink(self, *a),
+        )
+    elif step == "log":  # the journal is gone
+        patch.setattr(table, "append_log", fail)
+    else:  # run.json
+        write = Store.write
+        patch.setattr(
+            Store,
+            "write",
+            lambda self, data: (
+                fail() if self.path.name == RUN_FILE else write(self, data)
+            ),
+        )
+
+
+@pytest.mark.parametrize("step", ["journal-removal", "log", "record"])
+@pytest.mark.parametrize("failure", [Killed, OSError])
+@pytest.mark.parametrize("times", [1, 2])
+def test_completing_a_run_cut_short_loses_no_point(
+    tmp_path, monkeypatch, step, failure, times
+):
+    make_run(
+        tmp_path,
+        [{"vg": 1.0, "elapsed": 0.25}, {"vg": 2.0, "elapsed": 1.5}],
+        crash=True,
+    )
+    with open(tmp_path / JOURNAL, "a", encoding="utf-8") as f:
+        f.write('{"vg": 3.0, "elaps')
+    with monkeypatch.context() as patch:
+        cut_short_at(patch, step, failure)
+        for _ in range(times):
+            with pytest.raises(failure):
+                open_run(tmp_path)
+    for _ in range(2):
+        stored = open_run(tmp_path)
+        assert stored.table()["vg"].to_pylist() == [1.0, 2.0]
+        assert stored.record["state"] == "interrupted"
+        assert stored.record["points"] == 2
+        assert stored.record["ended"] == "2026-11-28T13:02:15.012+00:00"
+
+
 def test_an_active_run_is_returned_as_is(tmp_path):
     record = make_run(tmp_path, [{"vg": 1.0, "elapsed": 0.5}], crash=True)
     run_json = (tmp_path / RUN_FILE).read_bytes()
@@ -318,3 +386,206 @@ def test_an_interrupted_run_without_a_known_safety_gets_none(tmp_path):
     record = {**RECORD, "source": {"bench": InstrumentsSnapshot().to_json()}}
     make_run(tmp_path, [{"vg": 1.0}], crash=True, record=record)
     assert open_run(tmp_path).record["source"]["bench"]["safe"] is None
+
+
+# the app that records a run holds a lock on it: another process leaves it alone
+
+RECORDER = """
+import json, sys
+from nanoapp_core.record import RecordWriter
+writer = RecordWriter(sys.argv[1], json.loads(sys.argv[2]))
+writer.points([{"vg": 1.0, "elapsed": 0.5}])
+print("recording", flush=True)
+sys.stdin.readline()
+"""
+
+
+def test_a_run_another_process_records_is_left_alone(tmp_path):
+    folder = tmp_path / "run"
+    folder.mkdir()
+    other = subprocess.Popen(
+        [sys.executable, "-c", RECORDER, str(folder), json.dumps(RECORD)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert other.stdout.readline() == "recording\n"
+        before = (folder / RUN_FILE).read_bytes()
+        stored = open_run(folder)
+        assert stored.record["state"] == "running" and not stored.interrupted_now
+        assert stored.table().num_rows == 1  # the points can be read meanwhile
+        with pytest.raises(ValueError, match="going"):
+            set_notes(folder, "mine")
+        with pytest.raises(tidy.Refused) as refused:
+            tidy.edit_run(folder, name="n", sample="", notes="")
+        assert refused.value.code == "in-run"
+        assert (folder / RUN_FILE).read_bytes() == before
+        assert not (folder / POINTS).exists()
+    finally:
+        other.kill()  # the lock goes with the process
+        other.wait()
+        other.stdin.close()
+        other.stdout.close()
+    assert (folder / "points.lock").exists()  # a killed writer leaves it
+    assert open_run(folder).record["state"] == "interrupted"
+    assert read_points(folder).num_rows == 1
+    assert not (folder / "points.lock").exists()
+
+
+def test_a_writer_holds_its_run_until_the_ending_is_written(tmp_path, monkeypatch):
+    writer = RecordWriter(tmp_path, RECORD)
+    write = Store.write
+    seen = []
+
+    def look(self, data):
+        seen.append(is_recording(tmp_path))  # a second handle, in this process
+        write(self, data)
+
+    monkeypatch.setattr(Store, "write", look)
+    writer.close(state="done")
+    assert seen == [True] and not is_recording(tmp_path)
+
+
+def test_the_lock_is_a_file_of_its_own_and_goes_with_the_run(tmp_path):
+    writer = RecordWriter(tmp_path, RECORD)
+    fd = lock_file(tmp_path / JOURNAL)  # a lock on the points would refuse their IO
+    assert fd is not None and is_recording(tmp_path)
+    unlock(fd)
+    writer.close(state="done")
+    assert not (tmp_path / "points.lock").exists()
+
+
+def test_a_disk_that_cannot_lock_is_recorded_on_without_one(tmp_path, monkeypatch):
+    def unable(fd, *, shared):
+        raise OSError(errno.ENOLCK, "No locks available")
+
+    monkeypatch.setattr(record, "lock_file", lambda path: unable(0, shared=False))
+    monkeypatch.setattr(record, "_lock", unable)
+    writer = RecordWriter(tmp_path, RECORD)
+    writer.points([{"vg": 1.0}])
+    assert not is_recording(tmp_path)
+    assert writer.close(state="done")["points"] == 1
+
+
+def test_a_table_with_fewer_rows_than_were_recorded_is_said(tmp_path):
+    make_run(tmp_path, [{"vg": 1.0}], end={"state": "done"})
+    short = ["The points table holds 1 of the 2 points recorded."]
+    record = {**read_json(tmp_path / RUN_FILE), "points": 2}
+    assert seal(tmp_path, record) == short  # from the journal
+    assert seal(tmp_path, record) == short  # the journal gone, the table as it is
+
+
+@pytest.mark.parametrize("state", ["done", "running"])
+@pytest.mark.parametrize("damage", ["footer", "page"])
+def test_a_damaged_table_is_made_again_from_the_journal_beside_it(
+    tmp_path, state, damage
+):
+    make_run(
+        tmp_path,
+        [{"vg": 1.0}, {"vg": 2.0}],
+        crash=state == "running",
+        end={"state": state} if state == "done" else None,
+    )
+    bad = b"not a table"
+    if damage == "page":  # a sound footer over data that cannot be decoded
+        pq.write_table(pa.table({"vg": [1.0, 2.0]}), tmp_path / POINTS)
+        good = (tmp_path / POINTS).read_bytes()
+        bad = good[:4] + b"\xff" * 16 + good[20:]
+    (tmp_path / POINTS).write_bytes(bad)
+    stored = open_run(tmp_path)
+    assert stored.table().num_rows == 2 and not (tmp_path / JOURNAL).exists()
+    assert (tmp_path / (POINTS + ".damaged")).read_bytes() == bad
+    assert any(
+        "points.parquet.damaged" in x["message"] for x in read_log(tmp_path / LOG)
+    )
+
+
+def test_a_damaged_table_with_nothing_beside_it_is_left(tmp_path):
+    make_run(tmp_path, [], end={"state": "done"})
+    (tmp_path / POINTS).write_bytes(b"not a table")
+    open_run(tmp_path)
+    assert (tmp_path / POINTS).read_bytes() == b"not a table"
+
+
+def test_a_look_at_the_same_moment_costs_neither_side_the_lock(tmp_path, monkeypatch):
+    real, busy = record.lock_file, [None, None]
+    monkeypatch.setattr(
+        record, "lock_file", lambda path: busy.pop() if busy else real(path)
+    )
+    writer = RecordWriter(tmp_path, RECORD)
+    assert is_recording(tmp_path)  # the writer tried again
+    writer.close(state="done")
+    (tmp_path / record.LOCK).touch()
+    held = [True, False, False]  # two who look at once, on Windows
+    monkeypatch.setattr(record, "_lock", lambda fd: held.pop())
+    monkeypatch.setattr(record, "unlock", os.close)
+    assert not is_recording(tmp_path)
+
+
+def test_a_lock_that_cannot_be_looked_at_leaves_a_going_run_alone(
+    tmp_path, monkeypatch
+):
+    writer = RecordWriter(tmp_path, RECORD)
+    writer.points([{"vg": 1.0}])
+
+    def no_more_files(*args):
+        raise OSError(errno.EMFILE, "Too many open files")
+
+    with monkeypatch.context() as full:
+        full.setattr(record.os, "open", no_more_files)
+        assert is_recording(tmp_path)
+    assert open_run(tmp_path).record["state"] == "running"
+    writer.close(state="done")
+
+
+def test_a_table_unreadable_for_a_moment_is_not_set_aside(tmp_path, monkeypatch):
+    make_run(tmp_path, [{"vg": 1.0}], end={"state": "done"})
+    pq.write_table(pa.table({"vg": [1.0]}), tmp_path / POINTS)
+
+    read = Path.read_bytes
+
+    def held(self):
+        if self.name == POINTS:
+            raise PermissionError(errno.EACCES, "in use")
+        return read(self)
+
+    with monkeypatch.context() as busy:
+        busy.setattr(Path, "read_bytes", held)
+        with pytest.raises(PermissionError):
+            open_run(tmp_path)
+    assert not list(tmp_path.glob("*.damaged")) and (tmp_path / JOURNAL).exists()
+
+
+def test_a_damaged_log_keeps_no_run_from_being_completed(tmp_path):
+    make_run(tmp_path, [{"vg": 1.0, "elapsed": 1.0}], crash=True)
+    (tmp_path / LOG).write_text("not json\n{}\n", encoding="utf-8")
+    assert open_run(tmp_path).record["state"] == "interrupted"
+
+
+def test_an_ending_that_cannot_be_put_in_words_frees_the_run(tmp_path):
+    writer = RecordWriter(tmp_path, RECORD)
+    with pytest.raises(UnicodeEncodeError):
+        writer.close(state="failed", error="\ud800")
+    assert not is_recording(tmp_path)
+
+
+def test_a_run_whose_points_file_is_gone_says_so_and_exports_nothing(tmp_path):
+    folder = tmp_path / "r"
+    make_run(folder, [{"vg": 1.0}], end={"state": "done", "ended": None})
+    open_run(folder)  # sealed
+    (folder / POINTS).unlink()
+    (folder / JOURNAL).unlink(missing_ok=True)
+    with pytest.raises(ProblemValueError) as error:
+        open_run(folder).table()
+    assert error.value.problem.code == "points-missing"
+    with pytest.raises(ProblemValueError):
+        export(open_run(folder), ["csv"])
+
+
+def test_a_run_with_no_points_needs_no_points_file(tmp_path):
+    folder = tmp_path / "r"
+    make_run(folder, end={"state": "failed", "ended": None})
+    for name in (POINTS, JOURNAL):
+        (folder / name).unlink(missing_ok=True)
+    assert open_run(folder).table().num_rows == 0

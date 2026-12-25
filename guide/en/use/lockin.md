@@ -54,6 +54,8 @@ The second card has three headings:
 - **Reference**: **Frequency use** (**Fixed**, **Inner axis** or **Outer axis**), then **Frequency** for a
   fixed one, or **Start**{.ui}, **Stop**{.ui}, **Points**{.ui} and **Settling time** on an axis; and **Harmonic**. The frequency
   counts as a source: it can be the axis of a sweep. Harmonic × frequency may not pass 102 kHz.
+  If the reference is switched to external on the SR830's panel after a frequency was set, the kept value and the
+  frequency column still show the value set.
 
 The reference fields are always there. With no lock-in picked, they are not used, and **What it will do**{.ui} says so.
 

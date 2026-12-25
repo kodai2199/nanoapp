@@ -157,6 +157,10 @@
         </translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No analysis is installed.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -191,6 +195,13 @@
     <name>AppColumn</name>
     <message>
         <source>Drag to change the width · double-click for the default</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AppCopyButton</name>
+    <message>
+        <source>Copy</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -461,6 +472,10 @@
 </context>
 <context>
     <name>CompareView</name>
+    <message>
+        <source>Exporting…</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Runs</source>
         <translation type="unfinished"></translation>
@@ -1147,6 +1162,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Reading…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Preparing plugin (first time only)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1231,13 +1250,20 @@
     <message numerus="yes">
         <source>%n run(s) are waiting in the queue and will be dropped.</source>
         <translation>
-            <numerusform>%n run are waiting in the queue and will be dropped.</numerusform>
+            <numerusform>%n run is waiting in the queue and will be dropped.</numerusform>
             <numerusform>%n runs are waiting in the queue and will be dropped.</numerusform>
         </translation>
     </message>
     <message>
         <source>The queue is on; leaving switches it off.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s) are kept on by a run. Refreshing brings them to zero.</source>
+        <translation>
+            <numerusform>%n channel is kept on by a run. Refreshing brings it to zero.</numerusform>
+            <numerusform>%n channels are kept on by a run. Refreshing brings them to zero.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Nothing to confirm</source>
@@ -1249,6 +1275,14 @@
     </message>
     <message>
         <source>A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>These runs’ notes are not saved, and are lost if you quit: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1346,6 +1380,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Experiments</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1369,7 +1407,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Order by</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No experiments installed yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New plugin…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1398,6 +1452,10 @@
     </message>
     <message>
         <source>Details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Prepare again</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1473,6 +1531,10 @@
     </message>
     <message>
         <source>New user</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New plugin…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1688,6 +1750,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Preparing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No instrument models to choose from</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1745,7 +1811,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bringing outputs to zero…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All outputs to 0 V · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>To 0 V · %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1852,6 +1930,10 @@
     </message>
     <message>
         <source>zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2228,8 +2310,16 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Refresh the instruments now?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Stay</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Leave anyway</source>
@@ -2718,6 +2808,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>What changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Continue</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2885,6 +2979,10 @@
     </message>
     <message>
         <source>Notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not saved yet: leave the box again to save</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3483,7 +3581,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The run was interrupted: the app stopped before it ended. Its points up to then are kept.</source>
+        <source>The run was interrupted: its ending was never written. Its points up to then are kept.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4139,6 +4237,53 @@
     </message>
 </context>
 <context>
+    <name>SettingsNewPluginDialog</name>
+    <message>
+        <source>New plugin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start from an example. It works as it is; then change it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Example</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Folder: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>instrument driver</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>analysis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SettingsPlugins</name>
     <message numerus="yes">
         <source>%n plugin</source>
@@ -4149,6 +4294,10 @@
     </message>
     <message>
         <source>Working</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New plugin…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4172,6 +4321,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Created “%1”. Open its folder to edit it, then reopen NanoApp to use the changes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It is listed with the simulated instruments.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show simulated instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No plugins yet. Add one from a folder or from Git.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4192,6 +4357,46 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removed. The folder it leads to was not touched.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New; refresh the instruments to list it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove plugin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove “%1”? Its link in your plugins folder goes. The folder it leads to, with your code, stays.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove “%1”? Its folder, with your code, goes to the trash.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Choose the plugin’s folder</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4201,6 +4406,10 @@
     <message>
         <source>Settings</source>
         <translation>Settings</translation>
+    </message>
+    <message>
+        <source>Open the queue</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Close</source>
@@ -4306,6 +4515,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Reading…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its code has a mistake</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>List from %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4363,6 +4580,10 @@
     </message>
     <message>
         <source>Updated.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no newer version of this plugin.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4791,6 +5012,10 @@
 <context>
     <name>WindowShell</name>
     <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All outputs to 0 V</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4855,12 +5080,24 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>“Cancel” goes back to the instruments: the outputs keep going to zero there.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the instruments, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing was reconnected. Connect the instrument again and bring its output to zero, then try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Stay</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <source>Try again</source>

@@ -3,8 +3,9 @@
 It holds what the real instrument holds (per channel the output state, the source function,
 the level and the current limit; the terminals; the error queue), answers ``*IDN?`` like the
 model, records every line in ``lines`` and puts an error in the queue for a command it does
-not know, so a driver straying from the subset shows up. A resistor sits on the output so
-the currents are plausible. Nothing here imports VISA.
+not know, so a driver straying from the subset shows up. A TSP query carries a number that
+the reply gives back first. A reply can be late: it stays to be read. A resistor sits on the
+output so the currents are plausible. Nothing here imports VISA.
 """
 
 import re
@@ -39,6 +40,8 @@ class ScriptedKeithley:
         self.lines = []  # ("write" or "query", text), in order
         self.refuse = {}  # a text a written line holds -> the error it queues
         self.closed = False
+        self.unread = []  # replies not read yet, the oldest first
+        self.late = False  # the next query times out, and its reply stays unread
 
     # What a test sets up before the driver connects.
     def preset(self, channel, *, on, func="VOLT", level=0.0, external=0.0):
@@ -85,14 +88,30 @@ class ScriptedKeithley:
             self._unknown(command)
 
     def query(self, command):
-        self.lines.append(("query", command))
+        number = re.fullmatch(r"print\((\d+), (.+)\)", command) if self.tsp else None
+        line = f"print({number[2]})" if number else command
+        self.lines.append(("query", line))
         if command == "*IDN?":
-            return self.idn
-        answer = self._tsp_query(command) if self.tsp else self._scpi_query(command)
+            answer = self.idn
+        elif not self.tsp:
+            answer = self._scpi_query(command)
+        else:  # only the numbered form is known
+            answer = self._tsp_query(number[2]) if number else None
+            if answer is not None:
+                answer = f"{float(number[1]):.5e}\t{answer}"
         if answer is None:
             self._unknown(command)
-            return ""
-        return answer
+            answer = ""
+        self.unread.append(answer)
+        if self.late:
+            self.late = False
+            raise TimeoutError("no reply yet")
+        return self.read()
+
+    def read(self):
+        if not self.unread:
+            raise TimeoutError("no reply")
+        return self.unread.pop(0)
 
     def _unknown(self, command):
         if self.tsp:
@@ -146,6 +165,8 @@ class ScriptedKeithley:
             return self.func[ch]
         if command == ":SOUR:VOLT?":
             return f"{self.level[ch]:+.6E}"
+        if command == ":SOUR:CURR:LEV?":
+            return f"{self.ilevel[ch]:+.6E}"
         if command == ":ROUT:TERM?":
             return self.terminals
         if command == ":SYST:MEP:STAT?":
@@ -197,13 +218,13 @@ class ScriptedKeithley:
             return False
         return True
 
-    def _tsp_query(self, command):
-        if command == "print(errorqueue.count)":
+    def _tsp_query(self, expression):
+        if expression == "errorqueue.count":
             return f"{len(self.errors):.5e}"
-        if command == "print(errorqueue.next())":
+        if expression == "errorqueue.next()":
             code, _, text = self.errors.pop(0).partition(",")
             return f"{float(code):.5e}\t{text.strip(chr(34))}\t2.00000e+00\t0.00000e+00"
-        found = re.fullmatch(r"print\(smu([ab])\.(.+)\)", command)
+        found = re.fullmatch(r"smu([ab])\.(.+)", expression)
         if not found:
             return None
         ch, what = found.groups()
@@ -213,6 +234,8 @@ class ScriptedKeithley:
             return "1.00000e+00" if self.func[ch] == "VOLT" else "0.00000e+00"
         if what == "source.levelv":
             return f"{self.level[ch]:.5e}"
+        if what == "source.leveli":
+            return f"{self.ilevel[ch]:.5e}"
         if what == "measure.v()":
             return f"{self.volts(ch) if self.output[ch] else 0.0:.5e}"
         if what == "measure.i()":

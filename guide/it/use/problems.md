@@ -38,9 +38,12 @@ cosa manca o non è ammesso.
     | **Non raggiungibile**{.ui}: … | La connessione non è riuscita. Il motivo dice dove: nessuna risposta entro il tempo previsto (cavo, alimentazione, indirizzo), un errore del driver, oppure un ambiente del plugin che non si è potuto preparare (detto come nella sezione Plugin: file di blocco, uv assente, costruzione non riuscita, durata eccessiva). | Risolvere quanto indicato dal motivo, poi premere **Connetti di nuovo**{.ui}. Per l’ambiente si veda [Un plugin non si può preparare](#not-prepared). |
     | **Non risponde**{.ui}: … | Lo strumento era connesso e ha smesso di rispondere: un comando è andato in timeout, oppure il programma del plugin si è chiuso. Se aveva un canale fuori dallo zero, quel canale ora è **NON in sicurezza**{.ui}. | Controllare strumento e cavo, premere **Connetti di nuovo**{.ui} e poi portare le uscite a zero (si veda [Un’uscita non è a zero](#not-at-zero)). |
     | "Il processo del plugin …" (non è partito entro %1 s, è terminato prima di essere pronto, non ha risposto a “%1” entro %2 s, non ha detto nulla per %1 s, è terminato mentre gli si chiedeva “%1”) | Il programma che esegue il driver del plugin non è partito, si è chiuso o è rimasto in silenzio. La fine di ciò che ha scritto è riportata fra virgolette, come sue parole. Le stesse frasi compaiono nella finestra **Aggiungi strumento**{.ui} (sotto il modello che non si è potuto cercare), su una scheda e nel registro di una misura come “Strumento %1 non risponde più: …”. | Controllare strumento e cavo, poi **Connetti di nuovo**{.ui}. Se il motivo dice che il programma si è chiuso subito, inviare quanto riporta a chi ha scritto il plugin. |
-    | "Il manifesto di “%1” non corrisponde più al suo codice (differisce in: %2). Va eseguito “python -m nanoapp_sdk sync” in %3." | Il codice del plugin è stato cambiato dopo aver scritto il manifesto, quindi il suo driver non viene usato. | Chi cura il plugin esegue `python -m nanoapp_sdk sync` nella sua cartella; poi **Connetti di nuovo**{.ui}. |
+    | "Il manifesto di “%1” non corrisponde più al suo codice (differisce in: %2). Va eseguito “uv run python -m nanoapp_sdk sync” in %3." | Il codice del plugin è stato cambiato dopo aver scritto il manifesto, quindi il suo driver non viene usato. | Chi cura il plugin esegue `uv run python -m nanoapp_sdk sync` nella sua cartella; poi **Connetti di nuovo**{.ui}. |
     | "Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo" | Questo modello non è in grado di cercare gli strumenti da solo, come di solito accade con GPIB e USB. | Aggiungerlo **Per indirizzo**{.ui}. |
     | "%1 ha già questo indirizzo." | Sul PC c’è già %1, uno strumento dello stesso modello con questo indirizzo. | Usare %1, oppure correggere l’indirizzo. |
+    | "Un altro processo di NanoApp sta ancora usando questo strumento, o ne sta portando le uscite a zero. …" | Lo tiene ancora un altro NanoApp, oppure un programma rimasto da un NanoApp chiuso mentre un’uscita non era a zero. | Attendere che le uscite arrivino a zero o chiudere l’altro NanoApp, poi **Connetti di nuovo**{.ui}. |
+    | "“%1” ha lo stesso indirizzo e sta usando questo strumento. …" | Lo strumento è nell’elenco con due nomi, e se ne usa uno alla volta. | Disconnettere %1, poi **Connetti di nuovo**{.ui}. |
+    | "NanoApp non riesce a riservare per sé lo strumento, quindi non si è collegato: …" | Non è stato possibile creare o bloccare il piccolo file che tiene un secondo NanoApp lontano dallo strumento, per il motivo riportato. | Correggere ciò che dice (permessi o spazio nella cartella utente), poi **Connetti di nuovo**{.ui}. |
     | "Esiste già uno strumento chiamato “%1”. Scegliere un altro nome." | Sullo stesso PC i nomi degli strumenti sono unici, senza distinzione tra maiuscole e minuscole. | Scegliere un altro nome. |
     | "%1 è simulato: gli strumenti simulati sono disattivati nelle Impostazioni" | Il canale di un collegamento è su uno strumento simulato, e **Strumenti simulati**{.ui} è disattivato, quindi il collegamento non ha un canale. | Mettere **Strumenti simulati**{.ui} su **Attivo**{.ui} nelle [Impostazioni](settings.md#general), oppure scegliere un canale reale. |
     | "Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in %1." | Il file con gli strumenti del PC era danneggiato. NanoApp lo ha messo da parte in %1 e ha ripreso con l’elenco vuoto. | Aggiungere di nuovo gli strumenti; la copia permette di ricostruire che cosa c’era. |
@@ -63,8 +66,6 @@ non ne toglie i limiti e non scollega né rimuove il suo strumento. Si veda [Imp
     | "questo canale è già usato" | Un canale serve un solo collegamento, e lo ha già un altro collegamento. | Scegliere un altro canale. |
     | "Lo strumento non ha ciò che serve all’esperimento: …" | Il modello dello strumento non offre ciò che serve al collegamento. | Scegliere il canale di uno strumento adatto. |
     | "Leggere prima l’avviso." / "Non ancora: attendere il conto alla rovescia." | Per lavorare senza limiti bisogna leggere l’avviso: il suo pulsante si attiva solo a fine conto alla rovescia ("Disponibile tra 7 s"), e se nel frattempo i limiti cambiano l’avviso riparte. | Riaprire **Lavora senza limiti…**{.ui} e attendere la fine del conto alla rovescia. |
-    | "Gli esperimenti non concordano su quanti canali prende %1 (da %2 a %3). Cambiare uno dei due." | Tra gli esperimenti installati, uno chiede per il ruolo a elenco %1 almeno %2 canali e un altro al massimo %3: nessun elenco va bene per entrambi. | Chi gestisce i plugin modifica o rimuove uno dei due esperimenti. |
-    | "%1 è un canale in un esperimento e un elenco in un altro. Cambiare uno dei due." | Due esperimenti installati dichiarano il ruolo %1 in due forme diverse. | Come sopra: uno dei due esperimenti va modificato. |
 
 ### Gli strumenti sono occupati {#instruments-busy}
 
@@ -101,6 +102,7 @@ possono restare accese. Si veda [Tutte le uscite a 0 V](instruments.md#zero).
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
     | "Contatto con %1 perso: %2 era a %3 %4. Controllare lo strumento" | Lo strumento %1 ha smesso di rispondere mentre il ruolo %2 era impostato a %3 %4, l’ultimo valore inviato (non misurato). L’uscita potrebbe essere ancora lì. | Riconnetterlo con **Connetti di nuovo**{.ui}, controllare l’uscita, poi premere **Tutte le uscite a 0 V**{.ui}. |
+    | "Il livello di %1 su %2 non è noto: controllarlo sullo strumento" | Lo strumento %2 ha smesso di rispondere, o una misura vi è finita male, prima che l’app sapesse a che livello era il canale di %1. Un’uscita potrebbe essere accesa. | Guardare lo strumento, riconnetterlo con **Connetti di nuovo**{.ui}, poi premere **Tutte le uscite a 0 V**{.ui}. |
     | "Non è stato possibile portare %1 a zero: …" | Un passo dell’azzeramento non è riuscito per il ruolo %1; il motivo è quello del driver. | Controllare lo strumento, spegnerne l’uscita se serve e azzerare di nuovo. |
     | "%1 non ha raggiunto lo zero in tempo" | Si stava uscendo dal progetto e dopo 60 s l’azzeramento di %1 non era finito. NanoApp ha rilasciato lo strumento, dopo un ultimo tentativo del driver. | Controllare l’uscita sullo strumento. |
     | "Non è stato possibile portare le uscite a zero: …" | L’azzeramento stesso non è riuscito, oppure ha superato i 90 s: NanoApp non sa quali canali siano arrivati a zero. | Controllare tutti gli strumenti, poi azzerare di nuovo. |
@@ -152,7 +154,8 @@ Il messaggio compare sotto il campo del parametro, e finché un campo non è cor
 
 La riga sotto **Valori**{.ui}, in **Aggiungi una serie**{.ui}, dice che cosa non va, e finché non è a posto non entra nulla in
 coda. Un elenco si scrive `0.1, 0.2, 0.5`; con la virgola decimale gli elementi si separano con il punto e virgola:
-`0,1; 0,2; 0,5`. Un intervallo si scrive `da:a:passo`, per esempio `0.1:0.5:0.1`, e comprende l’estremo finale se i passi ci
+`0,1; 0,2; 0,5`. Le virgole senza spazio dopo separano un elenco solo con tre valori o più, come `1,2,3`, o se ogni valore ha il punto, come `0.5,1.5`: `0,5` da solo viene
+rifiutato, e la riga dice i due modi di scriverlo. Un intervallo si scrive `da:a:passo`, per esempio `0.1:0.5:0.1`, e comprende l’estremo finale se i passi ci
 arrivano. Una serie produce al massimo 200 misure, e ogni valore deve essere accettato dal parametro.
 
 ??? note "Dettagli: i messaggi"
@@ -212,6 +215,7 @@ i permessi e lo spazio libero della cartella dei dati si veda [Cartella dei dati
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
     | "I dati della misura non si possono leggere." | Il file `run.json` della misura è danneggiato, manca, oppure viene da un’altra versione di sviluppo. NanoApp non lo ripara; i file dei dati restano. | Aprire la cartella con **Mostra nel gestore file**{.ui}. |
+    | "Manca il file dei dati della misura (points.parquet). …" | Il file `points.parquet` della misura è stato spostato o rimosso fuori da NanoApp: la misura non si apre e non si esporta. | Rimettere il file nella cartella della misura. |
     | "Il sistema ha risposto: %1" | Il salvataggio dei dettagli o lo spostamento delle misure non è riuscito, per il motivo %1 dato dal sistema. Le misure già spostate restano dove sono arrivate. | Eliminare la causa (permessi, spazio libero), poi ripetere. |
     | "La misura non è più nell’elenco." | La cartella è stata spostata o rimossa fuori da NanoApp; ora l’elenco è aggiornato. | Nulla. |
     | "Una misura è in corso: non si può modificare finché non termina." | Quella misura è in corso. | Attendere che finisca. |
@@ -261,11 +265,11 @@ riuscito a leggere. **Dettagli**{.ui} (o il tasto <kbd>D</kbd>) mostra il motivo
 chi gestisce il plugin:
 
 - il `pyproject.toml` non è valido: il motivo indica la riga;
-- un esperimento o un driver è nel codice ma non nel manifesto: eseguire `python -m nanoapp_sdk sync` nella cartella del
+- un esperimento o un driver è nel codice ma non nel manifesto (un plugin da Git): eseguire `python -m nanoapp_sdk sync` nella cartella del
   plugin;
 - due cartelle contengono un plugin con lo stesso nome: NanoApp ignora la seconda; rimuoverne o nasconderne una.
 
-Poi si preme **Aggiorna**{.ui}. Si veda [Scrivere un plugin](../write/index.md).
+Poi si preme **Prepara di nuovo**{.ui} sulla sua riga nelle [Impostazioni](plugins.md#list). Si veda [Scrivere un plugin](../write/index.md).
 
 ### Un plugin non si può preparare {#not-prepared}
 
@@ -284,7 +288,7 @@ serve la connessione a internet. Se non riesce, la scheda e la pagina Plugin del
     | "Git non è installato. Installarlo (la pagina Stato spiega come), poi riprovare." | Per aggiungere, aggiornare o controllare un plugin da Git serve il programma `git`. | Installare Git, poi ripetere. |
     | "Git non ci è riuscito: %1" | Git è partito ma non è riuscito; %1 è il suo messaggio, per esempio un indirizzo sbagliato o la rete assente. | Correggere l’indirizzo o la connessione, poi ripetere. |
     | "Si sta ancora facendo altro. Riprovare quando finisce." | La pagina Plugin svolge un lavoro alla volta, e uno è già in corso (un download, una costruzione, un controllo degli aggiornamenti). | Attendere che finisca, poi ripetere. |
-    | "Una misura o la coda sta usando questo plugin. Riprovare quando finisce." | Un plugin non si può modificare mentre lo usa una misura, una voce in coda o, per un driver, uno strumento connesso agli strumenti. | Lasciar finire misura e coda; per un driver, uscire dal progetto così che gli strumenti si chiudano. Poi ripetere. |
+    | "Una misura, la coda, un’analisi o uno strumento sta usando questo plugin. Riprovare quando finisce." | Un plugin non si può modificare mentre lo usa una misura, una voce in coda, un’analisi o, per un driver, uno strumento connesso o lasciato acceso. | Lasciar finire misura, coda e analisi; per un driver, uscire dal progetto così che gli strumenti si chiudano. Poi ripetere. |
 
 ## Un aggiornamento non è riuscito {#update-problems}
 

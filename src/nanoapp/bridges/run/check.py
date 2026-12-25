@@ -39,6 +39,7 @@ class RunCheck:
         instruments_roles: Callable[[], list[Mapping[str, Any]]],
         form: Callable[[], _Form | None],
         offer: Callable[[], Any],
+        unlisted: Callable[[], Problem | None],
         request: Callable[[], Request | None],
         off_instruments: Callable[[_Form], dict[str, list[str]]],
         refresh_roles: Callable[[], None],
@@ -57,6 +58,7 @@ class RunCheck:
         self._instruments_roles = instruments_roles
         self._form = form
         self._offer = offer
+        self._unlisted = unlisted
         self._request = request
         self._off_instruments = off_instruments
         self._refresh_roles = refresh_roles
@@ -240,6 +242,9 @@ class RunCheck:
         form, offer = self._form(), self._offer()
         return bool(form and offer and self._files().owed(form, offer))
 
+    def _dropped(self) -> bool:
+        return self._files().dropped(self._form(), self._offer())
+
     def show(self, outcome: Any, error: BaseException | None) -> None:
         if error is not None:
             log.error("The form was not checked: %s", error)
@@ -250,6 +255,9 @@ class RunCheck:
         if self._unavailable():
             return
         result, blockers, folder_name = outcome
+        unlisted = self._unlisted()
+        if unlisted is not None:
+            blockers = (unlisted, *blockers)
         form = self._form()
         if form is None:
             return
@@ -259,7 +267,7 @@ class RunCheck:
         order = [s.name for s in (self._offer().parameters if self._offer() else ())]
         first = next((n for n in order if n in mine), next(iter(mine), None))
         labels = self._offer().kind_labels if self._offer() else None
-        if first is not None:
+        if first is not None and unlisted is None:
             blocker: dict[str, Any] = self.field_blocker(first, mine[first]["code"])
         elif blockers:
             blocker = blocker_said(blockers[0], labels)
@@ -282,8 +290,10 @@ class RunCheck:
                 {},
             )
         # a file's hook is still to answer
-        if not blocker and self.owed():
-            blocker = own = said(Problem("checks-running"))
+        # (also under a run going, where the form's own blocker is the one the queue reads)
+        if not own and self.owed() and not self._dropped():
+            own = said(Problem("checks-running"))
+            blocker = blocker or own
         error = result.error
         form.error = (
             None
@@ -322,7 +332,8 @@ class RunCheck:
         request = self._request()
         if request is None:
             return made
-        key = (request.experiment, request.name, dict(request.values))
+        folder = self._offer().folder if self._offer() else None
+        key = (request.experiment, folder, request.name, dict(request.values))
         if self._named is None or self._named[0] != key:
             self._named = (key, made)
         return self._named[1]

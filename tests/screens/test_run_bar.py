@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import Qt
 
 
@@ -153,3 +154,42 @@ def test_a_queue_that_is_on_keeps_the_bar_between_two_runs(
     assert not screen.find("runBarProgress").property("visible")
     screen.shown.click(screen.one("runBarStop"))
     screen.shown.wait_until(lambda: "stop" in calls(screen), "Stop")
+
+
+def test_tab_goes_round_the_window_with_the_bar_and_without_it(
+    experiments_screen: Make,
+) -> None:
+    screen = elsewhere(running(experiments_screen))
+    screen.focus_on(screen.one("runBarStop").item())
+    screen.key(Qt.Key.Key_Tab)
+    top = screen.focus_name()
+    assert top not in ("", "runBarStop", "runBarShow")
+    screen.key(Qt.Key.Key_Backtab)
+    assert screen.focus_name() == "runBarStop"
+    screen.focus_on(screen.one("runBarShow").item())
+    screen.key(Qt.Key.Key_Backtab)
+    assert screen.focus_name() == "schemeSwitch"
+    screen.key(Qt.Key.Key_Tab)
+    assert screen.focus_name() == "runBarShow"
+    ends(screen)
+    screen.shown.wait_until(lambda: not bar_shown(screen), "the bar goes")
+    screen.focus_on(screen.find(top).item())
+    screen.key(Qt.Key.Key_Backtab)
+    assert screen.focus_name() not in ("", top, "runBarStop"), "stuck at the top"
+
+
+def test_the_bar_is_on_the_experiments_page_too_while_the_queue_waits_for_a_temperature(
+    experiments_screen: Make,
+) -> None:
+    """No run goes yet, so the page has no Stop of its own: the heater would walk on."""
+    screen = open_run(experiments_screen, "queue-idle").screen
+    held = screen.seams.queues[-1]
+    wait = Problem("settling", {"target": 80, "temperature": {"en": "79", "it": "79"}})
+    for settling, shown in ((wait, True), (None, False), (wait, True)):
+        queue = replace(held.scene.queue, on=True, settling=settling)
+        held.scene = replace(held.scene, queue=queue)
+        held.on_change()
+        screen.shown.wait_until(lambda: bar_shown(screen) is shown, "the bar")
+    laid_out(screen)
+    screen.shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier)
+    screen.shown.wait_until(lambda: "stop" in calls(screen), "Ctrl+.")

@@ -145,6 +145,11 @@ def _unsafe(item: Any, view: InstrumentsView | None) -> Problem:
     )
     if not item.role:
         return reason
+    if reason.code == "lost" and item.value is None:  # no level to name
+        facts = {"instrument": item.channel.split(":")[0], "role": item.role}
+        reason = Problem("lost-unknown", facts)
+    if reason.code == "lost-unknown":
+        return reason
     if reason.code == "lost":
         value, unit = (
             ("", "") if item.value is None else reading_parts(item.value, item.unit)
@@ -213,12 +218,23 @@ def _failed_entry(problem: Problem) -> dict[str, Any]:
     }
 
 
+def _connected_entries(view: InstrumentsView | None) -> list[dict[str, Any]]:
+    """An entry per channel of the connected instruments, for a close that could not say which
+    it left: only their names are read."""
+    return [
+        {"role": "", "channel": f"{item.name}:{channel}"}
+        for item in (view.instruments if view is not None else ())
+        if item.state in ("connected", "not responding")
+        for channel in item.channels
+    ]
+
+
 def _leave_said(entries: list[dict[str, Any]]) -> dict[str, Any]:
     """What a leave that left channels unsafe tells: the channels, or, with none known, why."""
     channels = [
         f"{entry['role']} {entry['channel']}".strip()
         for entry in entries
-        if entry["role"]
+        if entry["role"] or entry["channel"]
     ]
     if channels:
         return said(Problem("close-unconfirmed", {"channels": channels}))

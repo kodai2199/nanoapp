@@ -5,6 +5,7 @@ import json
 import os
 from xml.sax.saxutils import escape
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -218,21 +219,90 @@ def test_an_example_range_that_drifted_from_the_sdk_fails(
         assert ">=0.8,<0.9" in problems[0]
 
 
-def test_the_example_plugin_passes_its_own_tests_and_its_manifest_matches() -> None:
-    # The plugin the first-experiment page shows, in the app's environment (the SDK is installed there).
-    example = REPO / "guide" / "code" / "first-experiment"
-    for args in (
-        ["-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(example)],
-        ["-m", "nanoapp_sdk", "check"],
-    ):
-        done = subprocess.run(
-            [sys.executable, *args],
-            cwd=example,
-            capture_output=True,
-            text=True,
-            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+def test_the_sample_has_one_copy() -> None:
+    """The guide's IV curve is the example in the core package: there is no second copy of it."""
+    examples = REPO / "packages" / "nanoapp-core" / "src" / "nanoapp_core" / "examples"
+    # tracked files only: worktrees and environments hold copies of their own
+    found = subprocess.run(
+        ["git", "ls-files", ":(glob)**/iv_curve.py", "guide/code"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert found == [
+        (examples / "iv-curve" / "iv_curve.py").relative_to(REPO).as_posix()
+    ]
+    for lang in ("en", "it"):
+        page = (REPO / "guide" / lang / "write" / "first-experiment.md").read_text(
+            encoding="utf-8"
         )
-        assert done.returncode == 0, done.stdout[-1500:] + done.stderr[-500:]
+        included = re.findall(r'--8<-- "([^":]+)', page)
+        assert included and all(
+            path.startswith(examples.relative_to(REPO).as_posix()) for path in included
+        ), included
+
+
+# M10 R27
+
+AUTHOR_PAGES = ("index", "first-experiment", "driver", "analysis", "testing")
+NEW_PLUGIN = {"en": "New plugin…", "it": "Nuovo plugin…"}
+FENCES = re.compile(r'^```(\w+)(?: title="([^"]+)")?\n(.*?)^```$', re.S | re.M)
+NANOAPP = "import sys; from nanoapp.app import main; sys.exit(main())"
+
+
+def author_fences(lang: str) -> list[tuple[str, str, str]]:
+    """``(language, file name, text)`` of every fenced block of the author pages, in order."""
+    pages = (REPO / "guide" / lang / "write" / f"{name}.md" for name in AUTHOR_PAGES)
+    return [f for page in pages for f in FENCES.findall(page.read_text("utf-8"))]
+
+
+@pytest.mark.parametrize("lang", guide.LANGUAGES)
+def test_the_author_pages_start_from_new_plugin(lang: str) -> None:
+    pages = [REPO / "guide" / lang / "write" / f"{name}.md" for name in AUTHOR_PAGES]
+    text = {page.stem: page.read_text(encoding="utf-8") for page in pages}
+    for name in ("index", "first-experiment"):
+        assert NEW_PLUGIN[lang] in text[name], name
+    whole = "".join(text.values())
+    assert "mkdir" not in whole and 'git = "https' not in whole
+    assert "-m nanoapp_sdk run" not in whole
+
+
+def test_every_command_of_the_author_pages_runs(tmp_path: Path) -> None:
+    """In page order: `nanoapp new` moves into its folder; a block with a file name is saved there."""
+    shown = [
+        [t for k, _, t in author_fences(lang) if k == "sh"] for lang in ("en", "it")
+    ]
+    assert shown[0] == shown[1]
+    home = tmp_path / "home"
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    folders = "HOME USERPROFILE APPDATA LOCALAPPDATA XDG_CONFIG_HOME XDG_DATA_HOME"
+    env |= dict.fromkeys(folders.split(), str(home)) | {"PYTHONIOENCODING": "utf-8"}
+    cwd, run_folder, commands = tmp_path, "", []
+    for kind, file, text in author_fences("en"):
+        if file and kind == "toml":
+            (cwd / file).write_text(text, encoding="utf-8")
+        for line in text.splitlines() if kind == "sh" else ():
+            words = shlex.split(line.replace("RUN_FOLDER", shlex.quote(run_folder)))
+            nanoapp = [sys.executable, "-c", NANOAPP]
+            done = subprocess.run(
+                (nanoapp if words[0] == "nanoapp" else ["uv"]) + words[1:],
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                encoding="utf-8",
+                timeout=240,
+            )
+            assert done.returncode == 0, f"{line}\n{done.stdout}\n{done.stderr}"
+            commands.append(" ".join(words[:2]))
+            for said in done.stdout.splitlines():
+                if said.startswith("created "):
+                    cwd = Path(said[8:].rpartition("; ")[0])
+                elif said.startswith("run folder: "):
+                    run_folder = str((cwd / said[12:]).resolve())
+    assert {"nanoapp new", "nanoapp run", "nanoapp plugins", "nanoapp analyse"} <= set(
+        commands
+    )
 
 
 @pytest.fixture(scope="module")

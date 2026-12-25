@@ -72,10 +72,14 @@ Item {
         function onDriversChanged() { Qt.callLater(root.win.settle) }
         // A refusal of the switch in Settings shows on the sheet; the others on the instruments screen.
         function onRefusedProblem(action, problem) {
-            if (action === "setShowSimulated")
-                root.win.overlays.settings.message = Messages.said(problem)
-            else if (action === "leave")  // the instruments are left already: the message is for the screen that follows
+            if ((action === "setShowSimulated" || action === "reload") && Navigator.sheets.indexOf("settings") >= 0)
+                root.win.overlays.settings.refuse(action, problem)
+            // the instruments are left already, or the switch was not pressed on them: the message is for the screen that follows
+            else if (action === "leave" || action === "setShowSimulated" && (Shell.section !== "instruments" || problem.code === "os-error")) {
                 root.win.message = Messages.said(problem)
+                if (root.win.inProject)
+                    root.win.instrumentsMessage = root.win.message
+            }
         }
     }
     Connections {

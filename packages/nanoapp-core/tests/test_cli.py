@@ -3,6 +3,7 @@
 import csv
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import cli
+from nanoapp_core.plugins import find, resolve
 from nanoapp_core.instrument_files import Instrument, save_instruments
 from nanoapp_core.record import RUN_FILE
 from nanoapp_core.store import read_json
@@ -111,15 +113,16 @@ def test_plugins_shows_the_problem_of_a_broken_plugin_and_lists_the_others(
     assert "Traceback" not in err
 
 
-def test_plugins_shows_an_analysis_by_the_id_an_experiment_writes(env):
-    code, out, err = cli_run(env, "plugins", cwd=REPO)
-    assert code == 0, err
-    (line,) = [x for x in out.splitlines() if "analysis: Threshold voltage" in x]
-    assert line.endswith("(fet-analyses:threshold_voltage)")
-    assert (
-        "fet_analyses:"
-        not in out.split("analysis: Threshold voltage")[1].split("\n")[0]
+def test_every_entry_plugins_prints_is_one_the_commands_take(env):
+    code, out, err = cli_run(
+        env, "plugins", "--plugins", PLUGINS, "--plugins", REPO / "plugins"
     )
+    assert code == 0, err
+    printed = re.findall(r"(experiment|analysis|driver): .*\(([^()]*)\)$", out, re.M)
+    found = find([PLUGINS, REPO / "plugins"])
+    entries = [resolve(found, ref, kind) for kind, ref in printed]
+    assert len(entries) == len(set((e.plugin, e.ref) for e in entries))
+    assert "fet-analyses:fet_analyses:threshold_voltage" in {r for _, r in printed}
 
 
 def test_plugins_on_an_empty_folder_says_so(env, tmp_path):
@@ -908,7 +911,7 @@ def test_show_completes_a_run_the_app_left_running(env, tmp_path):
     )
     code, out, err = cli_run(env, "show", folder)
     assert code == 0, err
-    assert "interrupted: the app stopped before it ended" in out
+    assert "interrupted: its ending was never written" in out
     assert read_json(folder / RUN_FILE)["state"] == "interrupted"
 
 
@@ -962,3 +965,27 @@ def test_run_with_data_refuses_a_value_beyond_the_limit_the_project_saved(
     assert code != 0
     assert "max_voltage" in err
     assert max([abs(v) for _, v in filemeter.voltages(tmp_path / "m")] or [0]) <= 10
+
+
+def test_run_is_not_refused_for_a_limit_of_another_kind(env, tmp_path):
+    path = write_instruments(tmp_path, {**LIMITS, "max_edge": 1.0})
+    path.write_text(path.read_text() + 'poked = "m:a"\n', encoding="utf-8")
+    argv = ("run", "keeps:keeps:meter_pokes", *common(path))
+    code, _, err = cli_run(env, *argv)
+    assert code == 0, err
+
+
+def test_a_limit_of_another_kind_is_not_having_limits(env, tmp_path):
+    path = write_instruments(tmp_path, {"max_frequency": 1.0})
+    code, _, err = cli_run(env, "run", "scenarios:scenarios:sweep", *common(path))
+    assert code == 1 and "limit" in err, err
+
+
+def test_run_with_data_leaves_a_stale_saved_list_out(env, tmp_path):
+    cfg = write_files(tmp_path)  # saved under a name the experiment no longer has
+    folder = tmp_path / "data" / "Giulio" / "FETs"
+    folder.mkdir(parents=True, exist_ok=True)
+    text = f'format = 1\n[experiments."{SWEEP}"]\ngate = "m:a"\ndrain = "m:b"\n'
+    (folder / "connections.toml").write_text(text + 'old = ["m:a"]\n', "utf-8")
+    code, _, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
+    assert code == 0, err

@@ -380,7 +380,11 @@ def test_drivers_lists_every_choice_by_name_with_its_flags():
     assert (
         meter.driver == "file-source-meter"
     )  # the plugin's only driver: its name is enough
-    assert meter.channels == ("a", "b") and meter.kinds == ("SourceMeter", "Raw")
+    assert meter.channels == ("a", "b") and meter.kinds == (
+        "SourceMeter",
+        "DCMeter",
+        "Raw",
+    )
     assert drivers(everything, simulated=True) == listed  # stable
 
 

@@ -25,8 +25,16 @@ import pytest
 # pointed at the first run's fake folder: the real one is what that run recorded.
 _REAL_HOME = Path(os.environ.get("NANOAPP_TEST_REAL_HOME") or Path.home())
 _ROOT = Path(__file__).resolve().parent
+# One temporary folder for the whole run, deleted by the process that began it: a worker may
+# end without tidying, and uv leaves a lock file for every project. Pytest's own `tmp_path`
+# folders stay outside it, where the last runs can be looked at.
+_temp = os.environ.setdefault("PYTEST_DEBUG_TEMPROOT", tempfile.gettempdir())
+if "NANOAPP_TEST_REAL_HOME" not in os.environ:
+    tempfile.tempdir = tempfile.mkdtemp(prefix="nanoapp-tests-")
+    atexit.register(shutil.rmtree, tempfile.tempdir, ignore_errors=True)
+    for _variable in ("TMPDIR", "TEMP", "TMP"):
+        os.environ[_variable] = tempfile.tempdir
 _FAKE = Path(tempfile.mkdtemp(prefix="nanoapp-home-")).resolve()
-atexit.register(shutil.rmtree, _FAKE, ignore_errors=True)
 
 
 def _uv_dir(*args: str) -> str | None:
@@ -69,7 +77,6 @@ def _key(path: str) -> str:
 
 
 _HOME_KEYS = {_key(str(_REAL_HOME)), _key(os.path.realpath(_REAL_HOME))}
-_temp = tempfile.gettempdir()
 _ALLOWED = {
     _key(str(p))
     for p in (
@@ -136,6 +143,11 @@ def _guard(event: str, args: tuple) -> None:
 
 
 sys.addaudithook(_guard)
+
+
+# The example plugins are projects of their own: their tests run in a copy
+# (tests/packaging/test_examples.py), never inside the core package.
+collect_ignore_glob = ["packages/nanoapp-core/src/nanoapp_core/examples/*"]
 
 
 def pytest_configure(config) -> None:

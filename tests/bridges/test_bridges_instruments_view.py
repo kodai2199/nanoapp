@@ -117,7 +117,6 @@ def role(**changes: Any) -> RoleView:
     base = RoleView(
         name="gate",
         kind="SourceMeter",
-        needed_by=("fet-sweeps",),
         channel="smu1:a",
         choices=(
             Choice("smu1:a", "smu1", "a", "gate"),
@@ -226,15 +225,14 @@ def test_waiting_problems_zero_and_the_rest() -> None:
         instruments=(instrument(),),
         problems=(
             Problem("damaged-instruments", {"moved": "/x/instruments.toml.damaged"}),
-            Problem(
-                "role-kind-conflict", {"role": "gate", "kinds": ["SourceMeter", "Raw"]}
-            ),
+            Problem("below-output", {"value": 2.0}),
         ),
         zero=ZeroView(
             "failed",
             (
                 NotSafe("gate", "smu1:a", Problem("connect-timeout", {"seconds": 3.0})),
                 NotSafe("drain", "smu1:b", Problem("lost"), 2.0, "V"),
+                NotSafe("top", "smu1:c", Problem("lost")),  # no level to name
             ),
         ),
     )
@@ -254,7 +252,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
     ]
     assert [(p["code"], p["facts"]) for p in shown["problems"]] == [
         ("damaged-instruments", {"moved": "/x/instruments.toml.damaged"}),
-        ("role-kind-conflict", {"role": "gate", "kinds": ["SourceMeter", "Raw"]}),
+        ("below-output", {"value": 2.0}),
     ]
     assert shown["zeroing"] is False
     assert [
@@ -270,6 +268,7 @@ def test_waiting_problems_zero_and_the_rest() -> None:
     ] == [
         ("gate", "smu1:a", "not-brought-to-zero", "", "", True),
         ("drain", "smu1:b", "lost-at", "2.000", "V", False),
+        ("top", "smu1:c", "lost-unknown", "", "", False),
     ]
     running = convert(blank_view(zero=ZeroView("running")), {})
     assert running["zeroing"] is True and running["notSafe"] == []

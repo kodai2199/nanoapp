@@ -60,12 +60,16 @@ class Spy:
         self.lent, self.given, self.kwargs, self.reclaims = [], [], [], []
         self.channels = live.channels
         self.walks = live.walks
+        self.connections = live.connections
         self.loans = self  # run control reaches `lend` and `reclaim` through the part
         self.simulated = frozenset()
         self.refuse = None
 
     def view(self):
         return self.live.view()
+
+    def peek(self, scope, roles, decls):
+        return self.live.peek(scope, roles, decls)
 
     def lend(self, roles, **kwargs):
         if self.refuse is not None:

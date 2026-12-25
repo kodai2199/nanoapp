@@ -526,3 +526,30 @@ def test_limits_are_given_with_each_run():
     second = meter.sent_to("a")
     assert max(steps(0.0, first)) <= 1.0 + 1e-9
     assert 1.0 + 1e-9 < max(steps(0.0, second)) <= 5.0 + 1e-9
+
+
+def test_after_a_set_that_raised_the_next_walk_reads_the_level_back():
+    class Lossy(testing.SimSourceMeter):
+        lost = False  # the reply is: the level is applied
+
+        def set_voltage(self, channel, volts):
+            super().set_voltage(channel, volts)
+            if self.lost:
+                raise RuntimeError("no reply")
+
+    meter = Lossy(noise=0)
+
+    @experiment(name="Falls", columns={"v": "V"})
+    def falls(run, out: kinds.SourceMeter):
+        out.set_voltage(1.0)
+        meter.lost = True
+        try:
+            out.set_voltage(0.0)
+        except RuntimeError:
+            meter.lost = False
+        out.set_voltage(2.0)
+
+    limits = {"max_step": 1.0}
+    testing.start(falls, roles={"out": (meter, "a")}, limits=limits).wait()
+    # it is at 0 V: from the 1 V of before, 2 V would be one jump of twice `max_step`
+    assert [volts for _, volts in meter.history[:4]] == [1.0, 0.0, 1.0, 2.0]

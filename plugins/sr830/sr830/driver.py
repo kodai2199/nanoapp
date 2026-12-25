@@ -93,7 +93,6 @@ class SR830(LockIn, FrequencySource, SineOutput, DCSource, Voltmeter):
             self._link.close()
             raise ConnectionError(f"{address} is not an SR830: it answers {idn!r}")
         self._input = None  # what set_input chose, to notice a front-panel change
-        self._internal = False  # FMOD 1 sent in this session
         self._errors()  # what stood in the status bytes is not this session's
 
     @staticmethod
@@ -144,9 +143,8 @@ class SR830(LockIn, FrequencySource, SineOutput, DCSource, Voltmeter):
         self._check(what)
 
     def _use_internal_reference(self):
-        if not self._internal:
-            self._link.write("FMOD 1")
-            self._internal = True
+        # every time: the front panel may have chosen an external reference since
+        self._link.write("FMOD 1")
 
     # -- LockIn ------------------------------------------------------------------
 

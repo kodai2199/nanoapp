@@ -37,7 +37,7 @@ BROKEN = offer(
     roles=(),
     problem=Problem("manifest", {"detail": "line 14"}),
 )
-LISTED = (TRANSFER, RESISTANCE, BROKEN)
+LISTED = (TRANSFER, RESISTANCE, BROKEN)  # shown by name, the damaged one last
 
 
 def stays_in_screen(screen: ExperimentsScreen) -> None:
@@ -68,21 +68,21 @@ def test_a_card_says_the_name_the_plugin_the_roles_and_one_status_line(
     screen = experiments_screen(LISTED)
     assert screen.cards() == 3
     assert screen.card_texts("nameLabel") == [
-        "Transfer curve",
         "Resistance over time",
+        "Transfer curve",
         "old-tools",
     ]
     # no plugin code name or version on the card: they are in its tooltip
     for index in range(3):
         assert not shows_details(screen, index)
-    for index, tip in enumerate(("transfer-curve 0.3.1", "resistance-over-time 0.2.0")):
+    for index, tip in enumerate(("resistance-over-time 0.2.0", "transfer-curve 0.3.1")):
         assert screen.card(index).property("details") == tip
     assert screen.card_texts("rolesLabel") == [
-        "Needs a gate and a drain (Source meter)",
         "Needs a probe (Source meter)",
+        "Needs a gate and a drain (Source meter)",
     ]
-    assert screen.status(0) == "Ready"
-    assert screen.status(1) == "probe needs a channel"
+    assert screen.status(0) == "probe needs a channel"
+    assert screen.status(1) == "Ready"
     for index in range(3):
         assert screen.part(index, "statusLine").shown()
 
@@ -179,13 +179,13 @@ def test_a_damaged_plugin_says_so_and_has_details_by_mouse_and_by_keys(
 def test_the_first_focus_is_the_last_used_experiment_and_it_wears_the_tag(
     experiments_screen: Make,
 ) -> None:
-    screen = experiments_screen(LISTED, last="Resistance over time")
-    assert screen.experiments.lastUsed == RESISTANCE.ref
-    assert screen.current() == 1
+    screen = experiments_screen(LISTED, last="Transfer curve")
+    assert screen.experiments.lastUsed == TRANSFER.ref
+    assert screen.current() == 0
     assert screen.card_texts("tagLabel") == ["Last run", "Cannot be opened"]
-    assert screen.says(1, "tagLabel") == "Last run"
+    assert screen.says(0, "tagLabel") == "Last run"
     assert screen.shown.focus_names()[0] == "experimentGrid"
-    assert screen.main_text() == "Open Resistance over time"
+    assert screen.main_text() == "Open Transfer curve"
 
 
 def test_without_a_last_used_the_first_card_has_the_focus(
@@ -194,18 +194,18 @@ def test_without_a_last_used_the_first_card_has_the_focus(
     screen = experiments_screen(LISTED)
     assert screen.current() == 0
     assert "Last run" not in screen.card_texts("tagLabel")
-    assert screen.main_text() == "Open Transfer curve"
+    assert screen.main_text() == "Open Resistance over time"
 
 
 def test_enter_opens_the_experiment_and_a_blocked_one_still_opens(
     experiments_screen: Make,
 ) -> None:
     screen = experiments_screen(LISTED)
-    screen.press(Qt.Key.Key_Return)
-    assert screen.opened == [TRANSFER.ref]
-    screen.press(Qt.Key.Key_Right)
     screen.press(Qt.Key.Key_Return)  # blocked: its page says what stops Start
-    assert screen.opened == [TRANSFER.ref, RESISTANCE.ref]
+    assert screen.opened == [RESISTANCE.ref]
+    screen.press(Qt.Key.Key_Right)
+    screen.press(Qt.Key.Key_Return)
+    assert screen.opened == [RESISTANCE.ref, TRANSFER.ref]
     assert screen.section() == "experiments"
     stays_in_screen(screen)
 
@@ -222,9 +222,9 @@ def test_one_click_on_a_card_opens_the_experiment_and_the_card_has_no_open_link(
     experiments_screen: Make,
 ) -> None:
     screen = experiments_screen(LISTED)
-    assert screen.action(0) == ""  # the card is the button
-    assert screen.action(1) != ""  # a way out to the instruments stays
-    screen.click(screen.card(1))
+    assert screen.action(1) == ""  # the card is the button
+    assert screen.action(0) != ""  # a way out to the instruments stays
+    screen.click(screen.card(0))
     assert screen.opened == [RESISTANCE.ref]
     assert screen.section() == "experiments"
 
@@ -245,6 +245,25 @@ def test_no_experiment_found_names_the_folders_and_looks_again(
     assert screen.visible("emptyOpenFolder").property("text") == "Open folder"
     assert screen.visible("emptyRefresh").property("text") == "Refresh"
     assert screen.cards() == 0
+    assert screen.shown.focus_names()[0] == "emptyRefresh"
+    asked: list = []
+    screen.shown.bridges.navigator.opening.connect(lambda *sheet: asked.append(sheet))
+    screen.press(Qt.Key.Key_Backtab)
+    screen.press(Qt.Key.Key_Backtab)  # past "Open folder" to "New plugin…"
+    assert screen.shown.focus_names()[0] == "emptyNewPlugin"
+    screen.press(Qt.Key.Key_Space)
+    screen.wait(
+        lambda: asked == [("settings", {"newPlugin": True})], "the dialog asked for"
+    )
+    screen.wait(
+        lambda: screen.shown.focus_names()[0] == "newPluginNameInput", "the dialog"
+    )
+    screen.press(Qt.Key.Key_Escape)
+    screen.wait(lambda: screen.shown.focus_names()[0] == "newPlugin", "the page")
+    screen.press(Qt.Key.Key_Escape)
+    screen.wait(lambda: screen.shown.focus_names()[0] == "emptyNewPlugin", "back")
+    screen.press(Qt.Key.Key_Tab)
+    screen.press(Qt.Key.Key_Tab)
     assert screen.shown.focus_names()[0] == "emptyRefresh"
     before = screen.reads()
     screen.offer_now(LISTED)
@@ -272,7 +291,7 @@ def test_loading_says_so_until_the_offers_arrive(experiments_screen: Make) -> No
 # Preparing.
 
 NOT_PREPARED = offer(
-    "Fresh plugin", blockers=(Problem("preparing", {"plugin": "fresh-plugin"}),)
+    "Unused plugin", blockers=(Problem("preparing", {"plugin": "unused-plugin"}),)
 )
 
 
@@ -283,9 +302,9 @@ def test_a_not_prepared_experiment_is_prepared_when_asked_to_open(
     assert screen.status(1) == "Plugin not prepared yet (first time only)"
     assert screen.action(1) == "Prepare"
     screen.press(Qt.Key.Key_Right)
-    assert screen.main_text() == "Prepare Fresh plugin"
+    assert screen.main_text() == "Prepare Unused plugin"
     screen.press(Qt.Key.Key_Return)
-    screen.wait(lambda: screen.builds == ["fresh-plugin"], "the build")
+    screen.wait(lambda: screen.builds == ["unused-plugin"], "the build")
     assert screen.opened == []
     stays_in_screen(screen)
 
@@ -297,13 +316,13 @@ def test_preparing_shows_the_time_it_has_taken_and_cancel_stops_it(
     screen.experiments.clock = lambda: time.time() - 42  # it began 42 s ago
     screen.press(Qt.Key.Key_Right)
     screen.press(Qt.Key.Key_Return)
-    screen.wait(lambda: screen.builds == ["fresh-plugin"], "the build")
+    screen.wait(lambda: screen.builds == ["unused-plugin"], "the build")
     head = "Preparing plugin (first time only) · 0:"
     screen.wait(lambda: screen.status(1).startswith(head), "the preparing line")
     first = int(screen.status(1)[len(head) :])
     assert first in (42, 43)
     assert screen.action(1) == "Cancel"
-    assert screen.main_text() == "Preparing Fresh plugin…"
+    assert screen.main_text() == "Preparing Unused plugin…"
     assert not screen.visible("mainButton").property("enabled")
     # the clock ticks (the timer of the screen, one second)
     screen.wait(
@@ -311,7 +330,7 @@ def test_preparing_shows_the_time_it_has_taken_and_cancel_stops_it(
     )
     # Enter on it again does nothing more
     screen.press(Qt.Key.Key_Return)
-    assert screen.builds == ["fresh-plugin"] and screen.opened == []
+    assert screen.builds == ["unused-plugin"] and screen.opened == []
     done: list[tuple[Any, ...]] = []
     screen.experiments.done.connect(lambda *args: done.append(args))
     screen.click(screen.part(1, "actionButton"))
@@ -329,7 +348,7 @@ def test_preparing_says_what_uv_is_doing(experiments_screen: Make) -> None:
     screen = experiments_screen((TRANSFER, NOT_PREPARED))
     screen.press(Qt.Key.Key_Right)
     screen.press(Qt.Key.Key_Return)
-    screen.wait(lambda: screen.builds == ["fresh-plugin"], "the build")
+    screen.wait(lambda: screen.builds == ["unused-plugin"], "the build")
     head = "Preparing plugin (first time only) · "
     for event, line in (
         (Progress("resolving"), "Resolving packages…"),
@@ -340,7 +359,7 @@ def test_preparing_says_what_uv_is_doing(experiments_screen: Make) -> None:
         ),
         (Progress("installing", done=4), "Installing packages…"),
     ):
-        screen.experiments.on_progress("fresh-plugin", event)
+        screen.experiments.on_progress("unused-plugin", event)
         screen.wait(lambda: screen.status(1).startswith(head + line + " · 0:"), line)
 
 
@@ -349,7 +368,7 @@ def test_the_prepare_link_prepares_without_moving_the_focus(
 ) -> None:
     screen = experiments_screen((TRANSFER, NOT_PREPARED))
     screen.click(screen.part(1, "actionButton"))
-    screen.wait(lambda: screen.builds == ["fresh-plugin"], "the build")
+    screen.wait(lambda: screen.builds == ["unused-plugin"], "the build")
     assert screen.opened == []
     stays_in_screen(screen)
 
@@ -447,7 +466,7 @@ def test_long_names_and_sentences_overlap_and_clip_nothing(
         size=size,
         last="Many roles",
     )
-    assert screen.current() == 2
+    assert screen.current() == 0  # the last used
     for _ in range(2):
         screen.shown.settle()
         screen.shown.window.grabWindow()  # layouts are polished by the next frame
@@ -506,3 +525,19 @@ def test_long_names_and_sentences_overlap_and_clip_nothing(
 
 
 # F3b item 7: nothing false in the list's lines.
+
+
+def test_a_plugin_that_did_not_load_is_read_again_from_its_card(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen([BROKEN])
+    screen.experiments.shown = [dict(screen.experiments.shown[0], again=True)]
+    asked = []
+    screen.experiments.refusedProblem.connect(lambda name, _: asked.append(name))
+    button = screen.part(0, "againButton")
+    screen.wait(lambda: button.property("visible"), "the button")
+    assert button.property("text") == "Prepare again"
+    screen.shown.click(button)
+    screen.wait(lambda: asked == ["prepare"], "the press")
+    screen.press(Qt.Key.Key_Return)  # the keyboard's way, on the current card
+    screen.wait(lambda: asked == ["prepare", "prepare"], "Enter")

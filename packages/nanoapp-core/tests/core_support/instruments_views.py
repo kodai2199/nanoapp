@@ -47,7 +47,6 @@ def role(name="gate", kind="SourceMeter", channel="smu1:a", **kw) -> RoleView:
     fields = dict(
         name=name,
         kind=kind,
-        needed_by=("Demo",),
         channel=channel,
         choices=(Choice("smu1:a", "smu1", "a", name),),
         missing=None,

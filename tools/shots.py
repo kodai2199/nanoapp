@@ -129,6 +129,40 @@ VIEWS: dict[str, AppView] = {
         height=800,
         settings="plugins",
     ),
+    "new-plugin": AppView(
+        "full",
+        (
+            "ctrl+,",
+            "section:plugins",
+            "press:newPlugin",
+            "wait:newPluginDialog",
+            "type:Diode test",
+        ),
+        "newPluginDialog",
+        settings="plugins",
+    ),
+    "new-plugin-failed": AppView(
+        "full",
+        (
+            "ctrl+,",
+            "section:plugins",
+            "press:newPlugin",
+            "wait:newPluginDialog",
+            "type:Diode test",
+            "disk-full",
+        ),
+        "newPluginDialog",
+        settings="plugins",
+    ),
+    "plugin-rows": AppView(
+        "full", ("ctrl+,", "section:plugins"), "settingsSheet", settings="rows"
+    ),
+    "plugin-remove": AppView(
+        "full",
+        ("ctrl+,", "section:plugins", "focus:pluginRow", "menu", "down", "enter"),
+        "removePluginDialog",
+        settings="rows",
+    ),
     "settings-health": AppView(
         "full",
         ("ctrl+,", "section:health"),
@@ -259,6 +293,7 @@ VIEWS: dict[str, AppView] = {
             "menu",
             "down",
             "enter",
+            "compared",
         ),  # the menu opens on Analyse, then Compare
         runs="selected",
         height=800,
@@ -621,7 +656,7 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         ("pick:", "none:", "add:", "value:", "file:")
     ):  # done by `_after_run_step`: the form's picks
         return
-    if step in ("page", "leave"):  # done by `_after_run_step`, not by a key
+    if step in ("page", "leave", "compared"):  # done after the step, not by a key
         return
     if step.startswith(
         "press:"
@@ -672,6 +707,14 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
             raise ShotTimeout(f"step {step!r}: no settings sheet")
         _wait(lambda: sheet.property("opened"), "the settings sheet did not open")
         sheet.setProperty("section", step[8:])
+    elif step == "disk-full":  # what `create` says when nothing could be written
+        from nanoapp_core.problems import Problem
+
+        from nanoapp.bridges.base import said
+
+        dialog = window.findChild(QObject, "newPluginDialog")
+        _wait(lambda: dialog.property("opened"), "the dialog did not open")
+        dialog.setProperty("failure", said(Problem("disk-full", {})))
     elif step == "refuse-folder":
         from nanoapp_core.store import Store
         from PySide6.QtCore import QUrl
@@ -922,6 +965,28 @@ def _fit_columns(window) -> None:  # noqa: ANN001
             item.setProperty("screenHeight", window.width() * 9 // 16)
 
 
+def _hide_clipped_shapes(window) -> None:  # noqa: ANN001
+    """Qt's software renderer, which draws the pictures, paints a `Shape` that is scrolled wholly out of
+    sight as if nothing clipped it: over the page's header. A graphics card does not."""
+    for item in _items(window.contentItem()):
+        if not item.inherits("QQuickShape"):
+            continue
+        # of its lines alone: a flat one can be out of sight while its item is not
+        seen = item.mapRectToScene(item.property("boundingRect"))
+        parent = item.parentItem()
+        while parent is not None:
+            if parent.clip() and not seen.intersects(
+                parent.mapRectToScene(parent.boundingRect())
+            ):
+                item.setVisible(False)
+                break
+            parent = parent.parentItem()
+    # what they left is outside what the renderer paints again: everything is painted anew
+    window.contentItem().setOpacity(0)
+    window.grabWindow()
+    window.contentItem().setOpacity(1)
+
+
 def _grab_still(window):  # noqa: ANN001, ANN202
     """Grab the window once nothing moves: the loading marks stopped, then two grabs
     `_STILL_AFTER` apart the same, so a switch or a panel that is still sliding has arrived."""
@@ -929,6 +994,7 @@ def _grab_still(window):  # noqa: ANN001, ANN202
 
     _freeze_busy(window)
     _fit_columns(window)
+    _hide_clipped_shapes(window)
     image = window.grabWindow()
     deadline = time.monotonic() + READY_TIMEOUT
     while True:
@@ -1054,6 +1120,8 @@ def _draw_steps(
         _show_update(running.bridges.health, view.update, work)
     if view.settings:
         _fake_settings(running.bridges, work)
+    if view.settings == "rows":
+        _fake_rows(running.bridges.plugins)
     undo_runs = runs_fake.install(view.runs) if view.runs else None
     try:
         window = running.window
@@ -1093,7 +1161,7 @@ def _draw_steps(
             if view.runs:
                 _after_runs_step(window, running, view, step)
             if seams is not None:
-                _after_run_step(window, running, view, seams, step)
+                _after_run_step(window, running, view, seams, step, work)
             if (
                 instruments_name and step == "enter" and not entered
             ):  # the project opens
@@ -1320,6 +1388,57 @@ def _fake_settings(bridges: Any, work: Path) -> None:
     (work / "update").mkdir(exist_ok=True)
 
 
+def _fake_rows(plugins: Any) -> None:
+    """One row of an author's plugin in each state of the spec, whatever the folders say."""
+    from nanoapp_core.problems import Problem
+
+    from nanoapp.bridges.base import said
+
+    base = plugins._read()[0]
+    lines = 'dependencies = ["nanoapp-sdk>=0.8"]  # [project]'
+    mistake = said(Problem("mistake-place", {"detail": "hall_bar.py:14: SyntaxError"}))
+    old = said(Problem("sdk-old", {"lines": lines}))
+    broken = said(Problem("plugin-mistake", {"text": "hall_bar.py:14: SyntaxError"}))
+    unread = said(Problem("plugin-reading", {"plugin": "Sweep log"}))
+    states: list[tuple[str, dict[str, Any]]] = [
+        ("Diode test", {"reading": "ready", "needsRefresh": True}),
+        (
+            "Hall bar",
+            {"reading": "mistake", "again": True, "problem": broken, "why": mistake},
+        ),
+        ("Old rig", {"reading": "mistake", "again": True, "problem": old, "why": old}),
+        ("Pretend meter", {"reading": "preparing", "env": "preparing"}),
+        ("Sweep log", {"reading": "reading", "problem": unread, "why": unread}),
+        ("Big maths", {"reading": "preparing", "env": "preparing"}),
+    ]
+    rows = [
+        {
+            **base,
+            "label": label,
+            "path": f"/home/anna/plugins/{label}",
+            "names": {},
+            "author": True,
+            "sourceKind": "user",
+            "updateTo": "",
+            "hidden": False,
+            "notes": [],
+            "problem": {},
+            "why": {},
+            "envProblem": {},
+            "env": "ready",
+            "again": False,
+            "needsRefresh": False,
+            **state,
+        }
+        for label, state in states
+    ]
+    plugins._read = lambda: rows
+    fetched = {"step": "downloading", "name": "pyside6", "size": "60.1 MiB"}
+    going = {**fetched, "done": 3, "total": 7, "fraction": 0.4}
+    plugins._authors.progress = lambda path: going if path.endswith("Big maths") else {}
+    plugins._reload()
+
+
 def _recorded(live_sets: list[Any], seams: Any) -> int:
     """How many calls the fakes have recorded so far: the sets of instruments', the controls' and the queues'."""
     fakes = [*live_sets]
@@ -1360,7 +1479,9 @@ def _draw_plots(run) -> None:  # noqa: ANN001
             feed.flush()
 
 
-def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  # noqa: ANN001
+def _after_run_step(
+    window, running, view: AppView, seams, step: str, work: Path
+) -> None:  # noqa: ANN001
     """Wait for what a step of a run view starts: the section and its offers, the page (the
     experiment open and the fake's run, points, log and queue told), the leaving question,
     the series dialog and its preview."""
@@ -1443,9 +1564,9 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
         from tools.fakes import run as run_fake
 
         name = step[5:]
-        folder = Path(tempfile.mkdtemp(prefix="nanoapp-shots-"))
-        (folder / "pulses.csv").write_bytes(run_fake.PULSE_CSV)
-        run.chooseFile(name, str(folder / "pulses.csv"))
+        chosen = work / "pulses.csv"  # it stays: the form looks at it again
+        chosen.write_bytes(run_fake.PULSE_CSV)
+        run.chooseFile(name, str(chosen))
         _wait(lambda: run.files.get(name) is not None, "the file was not read")
         _wait(
             lambda: run.values.get("column") == "Vg", "the file's fields did not come"
@@ -1503,6 +1624,8 @@ def _after_runs_step(window, running, view: AppView, step: str) -> None:  # noqa
         _wait(lambda: _find(window, "runResult", visible=True), "no result line")
         _wait(lambda: _in_runs(window, "runView"), "the focus did not reach the run")
         _wait(lambda: not bridges.runs.opened.get("loading", False), "still reading")
+    elif step == "compared":  # the runs are read on a thread, the plots come after
+        _wait(lambda: _find(window, "compareTitle", visible=True), "no plot to compare")
     elif step == "type:zzz":
         _wait(lambda: _find(window, "nothingFound", visible=True), "nothing found")
     elif step == "delete":

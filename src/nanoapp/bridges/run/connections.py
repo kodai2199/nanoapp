@@ -58,6 +58,7 @@ class ExperimentConnections(Bridge):
         shell.projectChanged.connect(self.close)
         shell.userChanged.connect(self.close)
         instruments.instrumentsChanged.connect(self._show)
+        experiments.offersChanged.connect(self._follow)
 
     # Python side, for the Run bridge.
 
@@ -94,7 +95,8 @@ class ExperimentConnections(Bridge):
     def open(self, ref: str) -> None:
         """Resolve the roles of experiment `ref` and bind them on the instruments for the page."""
         self.close()
-        offer, spec = self._experiments.offer(ref), self._experiments.spec(ref)
+        offer = self._experiments.offer(ref)
+        spec = self._experiments.spec(offer.ref) if offer is not None else None
         if offer is None or spec is None:
             return
         self._scope = offer.ref
@@ -108,10 +110,13 @@ class ExperimentConnections(Bridge):
                 if isinstance(kept, list):
                     self._kept.add(decl.name)
                 continue
+            mine = saved.get(
+                decl.name
+            )  # still a list if the author made it one channel
             choice = wiring.resolve(
                 decl.name,
                 self._instruments.fitting(decl.kind),
-                self._current(saved.get(decl.name)),
+                self._current(mine if isinstance(mine, str) else None),
                 self._current(last.get(decl.name)),
                 taken,
             )
@@ -165,6 +170,16 @@ class ExperimentConnections(Bridge):
 
     # Inside.
 
+    def _follow(self) -> None:
+        """The open experiment's plugin was replaced, with other roles: resolve and bind them again."""
+        offer = self._experiments.offer(self._scope) if self._scope else None
+        spec = self._experiments.spec(offer.ref) if offer is not None else None
+        if spec is None:
+            return
+        roles = [(d.name, d.kind, d.shape) for d in spec.roles]
+        if roles != [(d.name, d.kind, d.shape) for d in self._decls]:
+            self.open(self._scope)
+
     def _saved(self) -> Mapping[str, Any]:
         user, project = self._shell.current_user(), self._shell.project
         if user is None or not project:
@@ -187,13 +202,9 @@ class ExperimentConnections(Bridge):
         user, project = self._shell.current_user(), self._shell.project
         if user is None or not project:
             return False
-        data = self._context.data_folder
         try:
-            return wiring.take_older_roles_note(
-                data.project_folder(user, project),
-                data.connections_path(user, project),
-                OLD_ROLES_FILE,
-            )
+            saved = self._context.data_folder.connections_path(user, project)
+            return wiring.take_older_roles_note(saved.parent, saved, OLD_ROLES_FILE)
         except (ValueError, OSError) as error:
             log.warning("Older roles note not read: %s", error)
             return False
@@ -202,7 +213,9 @@ class ExperimentConnections(Bridge):
         """What the page chose is what the live instruments hold for it."""
         roles: dict[str, Any] = {n: c.channel for n, c in self._choices.items()}
         roles.update(self._lists)
-        failure = self._instruments.attempt("channels.bind_scope", self._scope, roles)
+        failure = self._instruments.attempt(
+            "channels.bind_scope", self._scope, roles, self._decls
+        )
         if failure is not None:
             raise Refused(failure)
 

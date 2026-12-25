@@ -83,8 +83,10 @@ def test_the_diagnostics_words_a_failed_build_and_a_wrong_system(
     failures = (
         ("failing", "lock-outdated", ""),
         ("fresh", "build-failed", "error: boom"),
+        ("waiting", "not-prepared", ""),
     )
     items = [dict(item) for item in plugins.items]
+    items.append(dict(items[-1]))
     others = [item for item in items if item["name"] != "broken"]
     for item, (name, cause, detail) in zip(others, failures, strict=False):
         item.update(
@@ -101,6 +103,7 @@ def test_the_diagnostics_words_a_failed_build_and_a_wrong_system(
     app.bridges.health.checker = lambda **kw: [
         core_doctor.Check("env:failing", "missing", "env-lock-outdated", ("",)),
         core_doctor.Check("env:fresh", "missing", "env-failed", ("error: boom",)),
+        core_doctor.Check("env:waiting", "missing", "env-not-prepared", ("",)),
         core_doctor.Check(
             "system:broken", "warning", "system-not-declared", ("linux", "windows")
         ),
@@ -109,6 +112,7 @@ def test_the_diagnostics_words_a_failed_build_and_a_wrong_system(
     app.wait_until(lambda: lines(app), "the checks")
     texts = {title: text for title, _, text in lines(app)}
     assert texts["Failing"].startswith("The plugin’s lock file is out of date.")
+    assert "Close NanoApp and open it again" in texts["Waiting"]
     assert (
         texts["Fresh"]
         == "The plugin’s environment could not be built. uv says: “error: boom”"

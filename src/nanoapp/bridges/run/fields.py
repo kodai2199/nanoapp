@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -14,7 +15,12 @@ from nanoapp_core.experiments import (
     check_parameter_specs,
 )
 from nanoapp_core.formcheck import Pick
-from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec, When
+from nanoapp_core.plugins import (
+    ExperimentSpec,
+    ParamSpec,
+    RoleSpec,
+    When,
+)
 from nanoapp_core.problems import Problem
 
 from nanoapp_core.plotmodel import say
@@ -313,9 +319,17 @@ class _Form:
     """What is typed for one experiment."""
 
     values: dict[str, object]
+    # the description the values were typed under
+    specs: tuple[ParamSpec, ...] = ()
+    decls: tuple[RoleSpec, ...] = ()
+    folder: Path | None = None  # of the plugin
     name: str = ""
     sample: str = ""
     notes: str = ""
+    # it is as the run on show left it (its Notes box is that run's), until it is edited; and that
+    # run was started from it: its notes are what the form keeps
+    of_run: bool = False
+    follows: bool = False
     touched: bool = (
         False  # a person changed something: the last parameters no longer replace it
     )
@@ -342,13 +356,13 @@ class _Form:
     check_notes: dict[str, Any] = field(default_factory=dict)
     file_notes: dict[str, dict[str, Any]] = field(default_factory=dict)
 
-    def forget_files(self) -> None:
-        self.answers.clear()
-        self.file_notes.clear()
-        self.keys.clear()
-        self.disk.clear()
-        self.changed.clear()
-        self.file_problems.clear()
+    def forget_files(self, *names: str) -> None:
+        """Drop what is held about the file fields `names`; with none, about all of them."""
+        held_by_name = (self.answers, self.file_notes, self.keys, self.disk)
+        for held in (*held_by_name, self.file_problems):
+            for name in names or tuple(held):
+                held.pop(name, None)
+        self.changed.difference_update(names or tuple(self.changed))
 
 
 @dataclass

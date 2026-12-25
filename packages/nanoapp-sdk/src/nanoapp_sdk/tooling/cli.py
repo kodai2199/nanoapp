@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import signal
 import sys
+import threading
 from pathlib import Path
 
 from nanoapp_sdk import kinds
@@ -17,6 +19,7 @@ from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.manifest import read_table
 from nanoapp_sdk.spec import ManifestError, ParamSpec
 from nanoapp_sdk.values import as_number
+from nanoapp_sdk.wire import PROTOCOL
 from nanoapp_sdk.testing import SimSourceMeter, _with_defaults
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.transport import worker
@@ -63,6 +66,8 @@ def main(argv=None, folder=None) -> int:
             if len(words) != 2:
                 raise CliError("worker needs one argument, module:object")
             return worker.main(words[1])
+        if words == ["sync", "--report"]:  # the app's reading of a plugin, too
+            _report(folder)
         args = parser.parse_args(argv)
         if args.command is None:
             parser.print_help()
@@ -163,6 +168,45 @@ def _sync(folder) -> int:
         "pyproject.toml updated" if changed else "pyproject.toml is already up to date"
     )
     return 0
+
+
+def _report(folder) -> None:
+    """``sync`` for the app, which reads one JSON object per line: the protocol first, each
+    module before it is loaded, then ``done``, ``missing`` or ``mistake``. It ends this process
+    and what it started when the app closes standard input, its death included. Never returns."""
+    answers = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    os.dup2(2, 1)  # what the plugin prints goes to stderr
+    sys.stdout = sys.stderr
+    app = os.dup(0)
+    os.dup2(os.open(os.devnull, os.O_RDONLY), 0)  # and it reads nothing
+
+    def say(**what) -> None:
+        answers.write(json.dumps(what) + "\n")
+        answers.flush()
+
+    threading.Thread(target=_end_with, args=(app,), daemon=True).start()
+    say(protocol=PROTOCOL)
+    try:
+        manifest.sync(folder, lambda module: say(loading=module))
+        say(done=True)
+    except manifest._EntryMissing as error:
+        say(missing={"line": error.line, "entry": error.entry})
+    except ManifestError as error:  # the app syncs: its author needs no terminal
+        say(mistake=one_line(error).replace(manifest._THEN_SYNC, ""))
+    except BaseException as error:
+        say(mistake=one_line(f"{type(error).__name__}: {error}"))
+    os._exit(0)  # a thread the plugin left behind must not keep the process
+
+
+def _end_with(app: int) -> None:
+    try:
+        os.read(app, 1)
+    except OSError:
+        pass
+    # the app started this process as the leader of its own group; never kill another
+    if hasattr(os, "killpg") and os.getpgrp() == os.getpid():
+        os.killpg(0, signal.SIGKILL)
+    os._exit(1)
 
 
 def _check(folder) -> int:

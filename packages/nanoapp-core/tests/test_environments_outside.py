@@ -2,6 +2,7 @@
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -78,7 +79,7 @@ def test_a_plugin_under_a_root_gets_its_environment_in_envs_named_by_its_stamp(
     assert HEX.fullmatch(where.name)
     assert env_path(folder) == where  # the same files, the same place
     (folder / "pyproject.toml").write_text(
-        (folder / "pyproject.toml").read_text(encoding="utf-8") + "\n# touched\n",
+        (folder / "pyproject.toml").read_text(encoding="utf-8") + "\n[tool.touched]\n",
         encoding="utf-8",
     )
     assert env_path(folder) != where  # other files, other environment
@@ -96,8 +97,8 @@ def test_the_interpreter_and_the_stamp_follow_the_environment(tmp_path: Path) ->
     interpreter.parent.mkdir(parents=True, exist_ok=True)
     interpreter.write_text("", encoding="utf-8")
     assert not is_current(folder)
-    (where / environments._STAMP).write_text(
-        environments._fingerprint(folder), encoding="utf-8"
+    (where / environments.STAMP).write_text(
+        environments.needs(folder), encoding="utf-8"
     )
     assert is_current(folder) and is_ready("plug", folder)
     assert not (folder / ".venv").exists()
@@ -162,7 +163,7 @@ def test_a_new_build_removes_the_older_ones_of_that_plugin_only(tmp_path: Path) 
     build("plug-two", other)
     assert first.is_dir()
     (folder / "pyproject.toml").write_text(
-        (folder / "pyproject.toml").read_text(encoding="utf-8") + "\n# touched\n",
+        (folder / "pyproject.toml").read_text(encoding="utf-8") + "\n[tool.touched]\n",
         encoding="utf-8",
     )
     # the lock holds: only the stamp changes
@@ -171,7 +172,8 @@ def test_a_new_build_removes_the_older_ones_of_that_plugin_only(tmp_path: Path) 
     assert second != first and second.is_dir()
     assert not first.exists()
     assert env_path(other).is_dir()
-    assert sorted(path.name for path in envs.iterdir()) == sorted(
+    # beside them, the lock files other open apps wait on
+    assert sorted(path.name for path in envs.iterdir() if path.is_dir()) == sorted(
         [second.name, env_path(other).name]
     )
 
@@ -359,9 +361,12 @@ def test_an_older_environment_that_could_not_be_deleted_is_not_current_later(
     uv, calls = _fake_uv(tmp_path)
     first = ensure("plug", folder, uv=str(uv))
     assert _count(calls) == 1 and is_current(folder)
-    (folder / "pyproject.toml").write_text(original + "# two\n", encoding="utf-8")
-    monkeypatch.setattr(environments.shutil, "rmtree", lambda *a, **k: None)
-    ensure("plug", folder, uv=str(uv))  # the delete of the first one fails (silently)
+    (folder / "pyproject.toml").write_text(original + "[tool.two]\n", encoding="utf-8")
+    with monkeypatch.context() as held:
+        held.setattr(environments.shutil, "rmtree", lambda *a, **k: None)
+        ensure(
+            "plug", folder, uv=str(uv)
+        )  # the delete of the first one fails (silently)
     assert _count(calls) == 2
     assert first.parent.parent.is_dir()
     (folder / "pyproject.toml").write_text(original, encoding="utf-8")
@@ -406,3 +411,66 @@ def test_repair_home_says_false_when_the_file_cannot_be_written(
     assert repair_home(tmp_path / "env", new) is False
     assert cfg.read_text(encoding="utf-8") == before
     assert sorted(p.name for p in cfg.parent.iterdir()) == ["pyvenv.cfg"]
+
+
+@needs_uv
+def test_a_cut_off_environment_of_ours_is_deleted_and_built_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = plugin_under(tmp_path / "app")
+    keep_outside(tmp_path / "app", tmp_path / "envs")
+    python = build("plug", folder)
+    env = env_path(folder)
+    (info,) = env.rglob("thing*.dist-info")
+    shutil.rmtree(info.parent / "thing")  # METADATA there, the package's files not
+    (env / environments.STAMP).unlink()
+    half = env / "half"
+    half.write_text("", encoding="utf-8")
+
+    # a file held open (Windows): told, and nothing is built on what is left
+    with monkeypatch.context() as held:
+        held.setattr(environments.shutil, "rmtree", lambda *a, **k: None)
+        with pytest.raises(environments.EnvironmentProblem) as caught:
+            ensure("plug", folder, uv="/nonexistent/uv")
+    assert caught.value.cause == "not-written" and not is_current(folder)
+
+    build("plug", folder)
+    assert not half.exists() and is_current(folder)
+    assert version_in(python) == "1.0.0"
+
+
+@needs_uv
+def test_an_environment_another_app_holds_is_waited_for_and_left_whole(
+    tmp_path: Path,
+) -> None:
+    folder = plugin_under(tmp_path / "app")
+    keep_outside(tmp_path / "app", tmp_path / "envs")
+    target = env_path(folder)
+    target.mkdir(parents=True)
+    (target / "being-built").write_text("", encoding="utf-8")
+    fd = environments.lock_file(target.with_name(target.name + ".lock"))
+    assert fd is not None
+    try:
+        with pytest.raises(environments.EnvironmentProblem, match="timed out"):
+            ensure("plug", folder, python=sys.executable, offline=True, timeout=0.2)
+        assert (target / "being-built").is_file()
+    finally:
+        environments.unlock(fd)
+    build("plug", folder)
+    assert is_current(folder) and not (target / "being-built").exists()
+
+
+@needs_uv
+def test_an_older_environment_another_app_builds_is_not_deleted(tmp_path: Path) -> None:
+    folder = plugin_under(tmp_path / "app")
+    keep_outside(tmp_path / "app", tmp_path / "envs")
+    held, older = (tmp_path / "envs" / f"plug-{n * 12}" for n in "ab")
+    held.mkdir(parents=True)
+    older.mkdir()
+    fd = environments.lock_file(held.with_name(held.name + ".lock"))
+    assert fd is not None
+    try:
+        build("plug", folder)
+    finally:
+        environments.unlock(fd)
+    assert held.is_dir() and not older.exists()

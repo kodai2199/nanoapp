@@ -108,6 +108,7 @@ class FakeLive:
         self.open_error: Exception | None = None
         self.close_error: Exception | None = None
         self.worker_pids: list[int] = []
+        self.held: set[str] = set()  # instruments with a channel lost, away or left on
         self.opened = threading.Event()
         self.closed = threading.Event()
         self.closing = threading.Event()
@@ -121,7 +122,9 @@ class FakeLive:
         self.fits: dict[str, list[Any]] = {}
         self.channels.fitting = lambda kind: list(self.fits.get(kind, ()))
         self.channels.channel_key = lambda text: text
-        self.channels.declared = {}  # role -> (kind, needed_by), as the core's channels hold it
+        self.channels.scope_of = lambda scope: {}
+        self.channels.release_scope = lambda scope: None
+        self.connections.plugins = []  # as they were opened: none
 
     def open(self) -> None:
         self.threads["open"] = threading.current_thread().name
@@ -159,7 +162,17 @@ class FakeLive:
     def pids(self) -> list[int]:
         return list(self.worker_pids)
 
-    def peek(self, scope: str, roles: Any) -> InstrumentsView:
+    def uses(self, plugin: str) -> bool:
+        return any(
+            i.driver.partition(":")[0] == plugin
+            and (
+                i.state in ("connected", "connecting", "preparing", "not responding")
+                or i.name in self.held
+            )
+            for i in self.view().instruments
+        )
+
+    def peek(self, scope: str, roles: Any, decls: Any) -> InstrumentsView:
         """What the view would say with `scope` bound: the fake's own view says what it says."""
         return self.view()
 
@@ -270,7 +283,7 @@ def instrument(**changes: Any) -> InstrumentView:
         state="connected",
         reason=None,
         identity=None,
-        channels=("smu1:a", "smu1:b"),
+        channels=("a", "b"),
         in_use=True,
         problem=None,
         kind_labels=(("SourceMeter", "Source meter"),),
@@ -344,7 +357,6 @@ def role(
     base = RoleView(
         name=name,
         kind="SourceMeter",
-        needed_by=("Transfer curve",),
         channel=channel,
         choices=choices_of(name, {"smu1:a": "gate", "smu1:b": "drain"}),
         missing=None,
@@ -874,7 +886,6 @@ def lockin_ref(**changes: Any) -> RoleView:
     base = RoleView(
         name="lockin",
         kind="LockIn",
-        needed_by=("Lock-in sweep",),
         channel="lockin1:ref",
         choices=(Choice("lockin1:ref", "lockin1", "ref", None),),
         missing=None,
@@ -928,7 +939,6 @@ def source(number: int, /, **changes: Any) -> RoleView:
     base = RoleView(
         name=name,
         kind="DCSource",
-        needed_by=("Lock-in sweep",),
         channel=f"lockin1:aux{number + 1}",
         choices=dc_choices(name, owners),
         missing=None,
@@ -995,7 +1005,6 @@ def voltmeter(**changes: Any) -> RoleView:
     base = RoleView(
         name="meter",
         kind="Voltmeter",
-        needed_by=("Lock-in sweep",),
         channel="lockin1:in1",
         choices=(Choice("lockin1:in1", "lockin1", "in1", None),),
         missing=None,
@@ -1136,10 +1145,32 @@ def zero_kind_view() -> InstrumentsView:
     )
 
 
+def diode_view() -> InstrumentsView:
+    """The source meter's diode channel, limited as the guide's first experiment says."""
+    meter = instrument(
+        channels=("c",),
+        channel_kinds=(("c", ("SourceMeter",)),),
+        wired_to=(),
+        channel_limits=(("c", channel_limits(5.0, 0.01, 0.5, 0.05)),),
+        channel_settings=(("c", "V"),),
+    )
+    limits = (
+        LimitView("max_voltage", "V", 5.0),
+        LimitView("current_limit", "A", 0.01),
+        LimitView("max_step", "V", 0.5),
+        LimitView("step_delay", "s", 0.05),
+    )
+    smu = role(
+        "smu", "smu1:c", choices=choices_of("smu", {"smu1:c": "smu"}), limits=limits
+    )
+    return view(instruments=(meter,), roles=(smu,))
+
+
 # Every state of the instruments screen, by name. The pictures, the focus and the language tests
 # all go through this list, so a state added here is drawn and tested everywhere, and
 # `tests/core/test_instruments_fake.py` holds each to what the core can say.
 STATES: dict[str, Callable[[], InstrumentsView]] = {
+    "diode": diode_view,
     "ready": view,
     "attention": attention_view,
     "empty": empty_view,

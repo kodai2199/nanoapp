@@ -30,9 +30,11 @@ from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
 from nanoapp_core.plotmodel import say
+from nanoapp.bridges._hub import RunHub
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, said, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.run.fields import _headings, _parameter, _text, _typed
+from nanoapp.bridges.run.form import still_meant
 from nanoapp.bridges.runs.common import outcome_of
 from nanoapp.bridges.runs.wording import _local
 from nanoapp.bridges.shell import Shell
@@ -56,9 +58,9 @@ def _folders(context: AppContext) -> list[Path]:
     )
 
 
-def _runner(folders: Sequence[Path]) -> Runner:
+def _runner(found: Sequence[Plugin]) -> Runner:
     """The runner of one analysis: an empty instruments, so no instrument is asked."""
-    return Runner(folders, CoreInstrumentSet({}, {}))
+    return Runner((), CoreInstrumentSet({}, {}), found=found)
 
 
 def _single(specs: Sequence[ParamSpec], field: str, text: object) -> object | None:
@@ -158,10 +160,6 @@ def _unfit_map(item: analyses.Unfit, language: str) -> dict[str, Any]:
     }
 
 
-def _sample_fields(specs: Sequence[ParamSpec]) -> list[str]:
-    return [s.name for s in specs if s.remember == "sample"]
-
-
 def _checked(
     specs: Sequence[ParamSpec], values: Mapping[str, Any]
 ) -> tuple[dict[str, object], dict[str, Problem]]:
@@ -197,6 +195,9 @@ class Analyses(Bridge):
     mapping)` is `{ok, problems: {field: said problem}}`; `start(ref, runIds, values, mapping)` runs the
     analysis in a job and `finished(folder, state, error)` says how it ended (`error` is a said problem, `{}` for none;
     `stop()` ends it early).
+    The form keeps the plugins it was made from: `formWords`, `check` and `start` use them until
+    the next `formFor`. `pluginsChanged`
+    says a plugin was read again or is being read. `uses_plugin(name)`: an analysis of it is going.
     `analysesOf(folder)` and `inputsOf(folder)` are the links of a record. A slot that does not do what
     was asked says `refusedProblem(action, said)`: the core's own problem when it refused (an
     analysis that does not fit the runs says why), else `form-wrong`, `analysis-running`, `stopped`
@@ -207,14 +208,25 @@ class Analyses(Bridge):
     finished = Signal(
         str, str, "QVariantMap"
     )  # folder, state, error (a said problem, or {})
+    pluginsChanged = Signal()
 
     def __init__(
-        self, context: AppContext, shell: Shell, parent: QObject | None = None
+        self,
+        context: AppContext,
+        shell: Shell,
+        parent: QObject | None = None,
+        *,
+        hub: RunHub,
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
+        self._hub = hub  # says which plugins a job is changing
         self._runner_now: Runner | None = None
-        self._form: tuple[str, tuple[str, ...], analyses.Offer, list[str]] | None = None
+        # ref, runs, offer, their samples, the plugins the offer was made from
+        self._form: (
+            tuple[str, tuple[str, ...], analyses.Offer, list[str], list[Plugin]] | None
+        ) = None
+        self._going = ""  # the plugin of the analysis that runs
         self._stopped = threading.Event()  # Stop was asked since the last Start
         self._shut = False
 
@@ -275,11 +287,12 @@ class Analyses(Bridge):
         if self._form is not None and self._form[:2] == (ref, key):
             return self._form[2]
         records = self._records(run_ids)
+        plugins = self._plugins()
         found = analyses.offer_for(
-            self._plugins(), ref, records, user_folder=self._user_folder()
+            plugins, ref, records, user_folder=self._user_folder()
         )
         names = list(dict.fromkeys(str(r.get("sample") or "") for r in records))
-        self._form = (ref, key, found, names)
+        self._form = (ref, key, found, names, plugins)
         return found
 
     def _samples_of(self) -> list[str]:
@@ -288,16 +301,25 @@ class Analyses(Bridge):
 
     @action("formFor", str, "QVariantList", result="QVariantMap", nothing={})
     def formFor(self, ref: str, runIds: list) -> dict:
-        """The form of analysis `ref` on `runIds` ({} when refused)."""
+        """The form of analysis `ref` on `runIds` ({} when refused), from the plugins as they
+        are now."""
         self._form = None
+        return self._form_map(ref, runIds)
+
+    @action("formWords", str, "QVariantList", result="QVariantMap", nothing={})
+    def formWords(self, ref: str, runIds: list) -> dict:
+        """The open form again, in the language now chosen: the same plugins stay under it."""
+        return self._form_map(ref, runIds)
+
+    def _form_map(self, ref: str, runIds: list) -> dict:
         offer = self._offer_of(ref, runIds)
         language = self._context.language
         specs = list(offer.decl.parameters)
-        fields = _sample_fields(specs)
+        fields = analyses.sample_fields(specs)
         values = {s.name: _typed(s, s.default) for s in specs}
         names = [n for n in self._samples_of() if n]
         owner = self._user_folder()
-        kept = {n: samples.remembered(owner, n) for n in names} if owner else {}
+        kept = {n: samples.remembered(owner, n, fields) for n in names} if owner else {}
         if len(names) == 1:
             for field in fields:
                 if field in kept[names[0]]:
@@ -319,6 +341,26 @@ class Analyses(Bridge):
             "samples": names,
         }
 
+    @action(
+        "pastValues",
+        str,
+        "QVariantList",
+        "QVariantMap",
+        result="QVariantMap",
+        nothing={},
+    )
+    def pastValues(self, ref: str, runIds: list, record: dict) -> dict:
+        """The settings of a past result (`Runs.analysisWanted`'s `{values, units}`) for the open
+        form: only those that still have the same name, type and unit. A sample's own fields are
+        what was remembered for it."""
+        specs = {
+            s.name: s
+            for s in self._offer_of(ref, runIds).decl.parameters
+            if s.remember != "sample"
+        }
+        kept = still_meant(record["values"], record["units"], list(specs.values()))
+        return {name: _typed(specs[name], value) for name, value in kept.items()}
+
     def _problems(
         self,
         offer: analyses.Offer,
@@ -332,7 +374,7 @@ class Analyses(Bridge):
         `samples_of` (a sample with no text counts as empty): no value stands for another.
         """
         specs = list(offer.decl.parameters)
-        fields = _sample_fields(specs)
+        fields = analyses.sample_fields(specs)
         flat = {k: ("" if isinstance(x, Mapping) else x) for k, x in values.items()}
         converted, found = _checked(specs, flat)
         problems: dict[str, dict[str, Any]] = {
@@ -383,11 +425,13 @@ class Analyses(Bridge):
         if self.running or self._shut:
             refuse("analysis-running")
         offer = self._offer_of(ref, runIds)
+        if self._hub.changing(offer.plugin):
+            raise Refused(Problem("plugin-changing", {"plugin": offer.plugin}))
         converted, problems = self._problems(offer, values, mapping, self._samples_of())
         if problems:
             refuse("form-wrong")
         specs = list(offer.decl.parameters)
-        fields = _sample_fields(specs)
+        fields = analyses.sample_fields(specs)
         owner = self._user_folder()
         sample_values: dict[str, dict[str, object | None]] = {
             name: {} for name in self._samples_of()
@@ -403,7 +447,9 @@ class Analyses(Bridge):
             k: v for k, v in converted.items() if v is not None and k not in fields
         }
         folders = [Path(str(r)) for r in runIds]
-        runner = _runner(_folders(self._context))
+        assert self._form is not None  # `_offer_of` made it
+        runner = _runner(self._form[4])
+        self._going = offer.plugin
         self._runner_now = runner
         self._stopped.clear()
         self.running = True
@@ -423,6 +469,9 @@ class Analyses(Bridge):
             self._ended,
             self._broke,
         )
+
+    def uses_plugin(self, name: str) -> bool:
+        return self.running and name == self._going
 
     @Slot()
     def stop(self) -> None:

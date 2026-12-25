@@ -6,8 +6,11 @@ fake's (`tools.fakes.run`): `starting running running-noprogress paused stopping
 from __future__ import annotations
 
 
+from dataclasses import replace
+
 import pytest
 from nanoapp_core.live.views import ReadingView
+from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import Qt
 
 from tools.fakes import instruments as instruments_fake
@@ -86,10 +89,34 @@ def test_the_notes_stay_editable_and_reach_the_bridge(experiments_screen: Make) 
     notes = page.visible("details.notesField.field")
     assert notes.property("enabled") and not notes.property("readOnly")
     type_in(page, NOTES, "warm start")
-    assert ("set_notes", "warm start") not in page.calls  # kept when the field is left
+    typed = ("set_notes", run_fake.FOLDER, "warm start")
+    assert typed not in page.calls  # kept when the field is left
     screen.shown.key(Qt.Key.Key_Tab)
-    until(lambda: ("set_notes", "warm start") in page.calls, what="the notes")
+    until(lambda: typed in page.calls, what="the notes")
     assert page.texts_at("details.fieldsCorner") == ["· Notes stay editable"]
+
+
+def test_a_note_not_left_when_a_queue_goes_on_is_said_for_the_run_before(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running")
+    unfold(page)
+    type_in(page, NOTES, "first chip: bubble")
+    kept = []
+    page.screen.shown.bridges.runs.noted.connect(lambda *told: kept.append(told))
+    after = run_fake.FOLDER.with_name("after")
+    request = Request(run_fake.REF, {}, notes="chip B")
+    control = page.run._hub.control
+    view = run_fake.run_view(run="after", folder=after, started=99.0, request=request)
+    control.scene = replace(control.scene, view=view)
+    control.on_change()
+    until(lambda: page.run.view["folder"] == str(after), what="the next run")
+    page.screen.settle()
+    assert kept == [(str(run_fake.FOLDER), "first chip: bubble")]
+    page.screen.shown.key(Qt.Key.Key_Tab)  # the sentence is over
+    page.screen.settle()
+    assert len(kept) == 1
+    assert page.visible(NOTES).property("text") == "chip B" == page.run.notes
 
 
 def test_pause_is_a_plain_button_stop_the_strong_one_and_notes_look_live(

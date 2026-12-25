@@ -82,6 +82,18 @@ def test_the_log_axis_is_the_plots_own(compare) -> None:
     assert not any(f.logY for f in feeds)
 
 
+def test_an_export_does_not_bring_back_a_folder_renamed_outside(compare) -> None:
+    bridge, one = compare
+    a, b = two(one)
+    opened(bridge, a, b)
+    refused, done = signals(bridge)
+    a.rename(a.with_name("renamed by hand"))
+    bridge.exportPng("")
+    until(lambda: refused or done, what="the answer")
+    assert done == [] and refused[0][:2] == ("exportPng", "not-found")
+    assert not a.exists()
+
+
 def test_export_png_goes_to_the_first_runs_exports_folder(compare) -> None:
     bridge, one = compare
     a, b = two(one)
@@ -255,3 +267,29 @@ def test_a_run_still_recording_is_refused_with_the_core_code_and_the_run(
     path.write_text(json.dumps(record), encoding="utf-8")
     refused, _ = opened(bridge, live, compare_run(one.project / "b", "B"))
     assert refused == [("compare", "still-recording", {"run": "Live"})]
+
+
+def test_a_run_without_a_plots_column_is_said_in_the_windows_language(
+    compare, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bridge, one = compare
+    folders = two(one)
+    for folder in folders:
+        record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        record["plots"].append({"x": "vg", "y": "other"})
+        (folder / "run.json").write_text(json.dumps(record), encoding="utf-8")
+    refused, _ = opened(bridge, *folders)
+    assert refused == []
+    monkeypatch.setattr(type(bridge._context), "language", "it")
+    assert [note["text"] for note in bridge.notes] == [
+        "“A” non ha la colonna “other”.",
+        "“B” non ha la colonna “other”.",
+    ]
+
+
+def test_a_run_without_its_data_file_is_named(compare) -> None:
+    bridge, one = compare
+    a, b = two(one)
+    (b / "points.parquet").unlink()
+    refused, _ = opened(bridge, a, b)
+    assert refused == [("compare", "points-missing", {"file": "b/points.parquet"})]

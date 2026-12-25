@@ -456,7 +456,10 @@ def test_a_comma_file_with_a_header_and_the_wrong_row_count_names_the_row():
         read_table(csv("vg,vds\n1,2\n3\n"), delimiter=",")
 
 
-def test_the_worst_ten_mb_file_is_read_inside_the_hook_limit():
+def test_the_worst_ten_mb_file_costs_little_more_than_parsing_it():
+    """The hook that reads it has a time limit: held against a calibration on the same
+    machine, not against seconds. The reader costs 4 to 5.6 calibrations, by machine and
+    Python (7 before the all-number pass)."""
     import time
 
     # headerless, one column of decimal commas, ending in an integer: two full splits
@@ -465,10 +468,21 @@ def test_the_worst_ten_mb_file_is_read_inside_the_hook_limit():
     )
     file = csv(body + "7\n")
     assert 9 * 2**20 < file.size < 10 * 2**20
-    start = time.perf_counter()
-    table = read_table(file)
-    assert time.perf_counter() - start < 3.0
-    assert table.values("1")[-1] == 7
+
+    def seconds(work):
+        start = time.perf_counter()
+        work()
+        return time.perf_counter() - start
+
+    def parse():
+        [float(x.replace(",", ".")) for x in body.split()]
+
+    calibrations, reads = [], []
+    for _ in range(3):  # interleaved, the best of each: one stall does not count
+        calibrations.append(seconds(parse))
+        reads.append(seconds(lambda: read_table(file)))
+    assert min(reads) < 6.5 * min(calibrations)
+    assert read_table(file).values("1")[-1] == 7
 
 
 def test_every_refusal_has_the_fields_its_word_needs():
@@ -497,3 +511,20 @@ def test_every_refusal_has_the_fields_its_word_needs():
             call()
         for lang in ("en", "it"):
             error.value.say(lang)
+
+
+@pytest.mark.parametrize("mark", [".", ","])
+def test_a_whole_column_is_read_at_once_only_as_cell_by_cell_would(mark):
+    from pulses.table import _floats, _is_number
+
+    cells = [
+        "1", "-1.5", "+.5", "5.", " 2e-3 ", "1e999", "1,5", "5,", "5,e3", ",5",
+        "1.000,5", "1,2,3", "1_000", "inf", "nan", "\u0661", "1 2", "", ".", "e5",
+        "0x1", "--1", "a",
+    ]  # fmt: skip
+    for cell in cells:
+        found = _floats([cell, "1"], mark)
+        if found is not None:
+            assert _is_number(cell, mark), cell
+            assert found[0] == float(cell.replace(",", ".")), cell
+    assert _floats(["1", None], mark) is None

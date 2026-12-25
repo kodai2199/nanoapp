@@ -8,6 +8,8 @@ from scripted import IDN, ScriptedKeithley
 
 from nanoapp_sdk import LimitError, experiment, kinds, testing
 from nanoapp_sdk.manifest import Manifest
+from nanoapp_sdk.runtime.control import Control
+from nanoapp_sdk.runtime.engine import Binding, Link
 
 from keithley import link
 from keithley.base import InstrumentError, LiveOutputError
@@ -212,7 +214,9 @@ def test_no_auto_output_on(connect, model):
         meter.measure_voltage(channel) == 0.0 and meter.measure_current(channel) == 0.0
     )
     fake.level[channel] = 3.0
-    assert meter.measure_voltage(channel) == 3.0  # the programmed level, not a reading
+    assert (
+        meter.measure_voltage(channel) == 0.0
+    )  # what is at the terminals, not the level
     assert not fake.output[channel]
     lines = " ".join(fake.all_lines())
     assert ":READ?" not in lines and ":MEAS?" not in lines and ":INIT" not in lines
@@ -496,5 +500,284 @@ def test_output_check_off_goes_on(connect, model):
     result = testing.start(switched, roles={"out": (meter, channel)}).wait()
     assert result.state == "done", result.error
     asked = ":OUTP:STAT?" if model == "2420" else "source.output)"
-    # the output state is asked once, at first use, never again per reading
-    assert sum(asked in t for t in fake.all_lines()[before:]) == 1
+    # the state is asked while the output is off, never again per reading once it is on
+    after = fake.all_lines()[before:]
+    on = next(i for i, t in enumerate(after) if "OUTP ON" in t or "OUTPUT_ON" in t)
+    read = max(i for i, t in enumerate(after) if ":READ?" in t or "measure.v" in t)
+    assert not any(asked in t for t in after[on:read])  # the run's end asks once more
+
+
+# --- what a walk finds: the level of an output that is off is not at its terminals -------------
+
+
+def on_terminals(fake, channel):
+    """Every voltage the terminals take from now on, one entry per change."""
+    seen = [fake.level[channel] if fake.output[channel] else 0.0]
+    write = fake.write
+
+    def watching(command):
+        write(command)
+        volts = fake.level[channel] if fake.output[channel] else 0.0
+        if volts != seen[-1]:
+            seen.append(volts)
+
+    fake.write = watching
+    return seen
+
+
+def port(meter, channel):
+    """The source meter kind on a real link, 0.5 V steps."""
+    binding = types.SimpleNamespace(
+        argument="out",
+        kind=kinds.SourceMeter,
+        driver=meter,
+        channel=channel,
+        limits={"current_limit": 1e-6, "max_voltage": 20.0, "max_step": 0.5},
+        at_end="zero",
+    )
+    control = types.SimpleNamespace(sleep=lambda s: None, checkpoint=lambda: None)
+    return Link(binding, control, types.SimpleNamespace(log=lambda text: None))
+
+
+def off_with_8(connect, model):
+    meter, fake = connect(model)
+    fake.level[CHANNEL[model]] = 8.0
+    return meter, fake, port(meter, CHANNEL[model])
+
+
+def live_never_looked(connect, model):
+    meter, fake = connect(model)
+    fake.preset(CHANNEL[model], on=True, level=5.0)
+    return meter, fake, port(meter, CHANNEL[model])
+
+
+def power_cycled_after_a_lost_reply(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    link_ = port(meter, channel)
+    kinds.SourceMeter.call(link_, "set_voltage", 5.0)
+    write = fake.write
+
+    def lost(command):
+        if "LEV" in command or "levelv" in command:
+            write(command)
+            raise OSError("no reply")
+        write(command)
+
+    fake.write = lost
+    with pytest.raises(OSError):
+        kinds.SourceMeter.call(link_, "set_voltage", 4.5)
+    fake.write = write
+    fake.output[channel], fake.level[channel] = False, 0.0
+    return meter, fake, link_
+
+
+@pytest.mark.parametrize("then", ["measure", "set", "safe"])
+@pytest.mark.parametrize(
+    "state", [off_with_8, live_never_looked, power_cycled_after_a_lost_reply]
+)
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_a_walk_starts_from_what_is_at_the_terminals(connect, model, state, then):
+    meter, fake, link_ = state(connect, model)
+    channel = CHANNEL[model]
+    was_on = fake.output[channel]
+    seen = on_terminals(fake, channel)
+    if then == "measure":
+        value = kinds.SourceMeter.call(link_, "measure_voltage")
+        assert value == (5.0 if was_on else 0.0)
+        assert fake.output[channel] == was_on
+    elif then == "set":
+        kinds.SourceMeter.call(link_, "set_voltage", 0.2)
+        assert seen[-1] == 0.2
+    else:
+        kinds.SourceMeter.make_safe(link_)
+        assert seen[-1] == 0.0 and (was_on or not fake.output[channel])
+    assert all(abs(b - a) <= 0.5 + 1e-9 for a, b in zip(seen, seen[1:])), seen
+
+
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_a_read_after_a_voltmeter_run_asks_and_finds_the_output_off(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    meter.set_current_limit(channel, 1e-6)
+    meter.set_voltage(channel, 1.0)
+    fake.output[channel] = False
+    meter._level.clear()
+    meter.start_meter(channel, "voltmeter", 10.0)
+    meter.end_meter(channel)
+    assert meter.measure_voltage(channel) == 0.0 and not fake.output[channel]
+
+
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_a_reading_of_a_live_output_asks_nothing_else(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    meter.set_current_limit(channel, 1e-6)
+    meter.set_voltage(channel, 1.0)
+    for read in (meter.measure_voltage, meter.measure_current):
+        before = len(fake.lines)
+        read(channel)
+        sent = fake.all_lines()[before:]
+        assert len(sent) == (2 if fake.tsp else 1)
+        assert not any("OUTP:STAT" in line or "source.output" in line for line in sent)
+
+
+# --- an instrument that obeys but does not answer is brought to zero -----------------------
+
+
+def stops_answering(fake):
+    def deaf(command):
+        raise OSError("no reply")
+
+    fake.query = deaf
+
+
+def lost_a_level_then_deaf(connect, model):
+    meter, fake = connect(model)
+    link_ = port(meter, CHANNEL[model])
+    kinds.SourceMeter.call(link_, "set_voltage", 5.0)
+    write = fake.write
+
+    def once(command):
+        fake.write = write
+        stops_answering(fake)
+        raise OSError("no reply")
+
+    fake.write = once
+    with pytest.raises(OSError):
+        kinds.SourceMeter.call(link_, "set_voltage", 4.5)
+    return fake, link_
+
+
+def deaf_from_the_start(connect, model):
+    meter, fake, link_ = live_never_looked(connect, model)
+    stops_answering(fake)
+    return fake, link_
+
+
+@pytest.mark.parametrize("state", [lost_a_level_then_deaf, deaf_from_the_start])
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_an_instrument_that_obeys_but_does_not_answer_is_zeroed(connect, model, state):
+    fake, link_ = state(connect, model)
+    assert fake.level[CHANNEL[model]] == 5.0
+    with pytest.raises(OSError):
+        kinds.SourceMeter.make_safe(link_)
+    assert fake.level[CHANNEL[model]] == 0.0
+
+
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_zero_written_unasked_does_not_record_the_output_as_off(connect, model):
+    meter, fake, link_ = live_never_looked(connect, model)
+    asked, real = [], fake.query
+
+    def silent(command):
+        raise OSError("no reply")
+
+    def query(command):
+        asked.append(command)
+        return real(command)
+
+    fake.query = silent  # 0 V goes to an instrument that does not answer
+    meter.set_voltage(CHANNEL[model], 0.0)
+    fake.query = query
+    meter.set_voltage(CHANNEL[model], 4.0)
+    assert asked  # still unknown: asked before writing
+
+
+@pytest.mark.parametrize("why", ["beyond_the_envelope", "refused_by_the_instrument"])
+def test_a_high_output_goes_to_zero_though_its_current_limit_is_refused(connect, why):
+    meter, fake = connect("2400")
+    fake.preset("out", on=True, level=100.0)  # left on before the app was restarted
+    limits = {"max_voltage": 200.0, "max_step": 1.0, "current_limit": 1e-6}
+    if why == "beyond_the_envelope":
+        limits["current_limit"] = 0.5  # 0.105 A at most above 21 V
+    else:
+        fake.refuse = {":SENS:CURR:PROT": '-222,"Parameter data out of range"'}
+    binding = Binding("out", kinds.SourceMeter, meter, "out", limits, at_end="zero")
+    with pytest.raises((LimitError, InstrumentError)):
+        kinds.SourceMeter.make_safe(Link(binding, Control(), None))
+    assert fake.level["out"] == 0.0
+
+
+@pytest.mark.parametrize("asked", [1.0, 50.0], ids=["refused", "out_of_range"])
+@pytest.mark.parametrize("model", ["2400", "2612"])
+def test_an_older_larger_limit_does_not_keep_a_high_output_on(connect, model, asked):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    limits = {"max_voltage": 200.0, "max_step": 1.0, "current_limit": 1.0}
+    binding = Binding("out", kinds.SourceMeter, meter, channel, limits, at_end="zero")
+    kinds.SourceMeter.call(Link(binding, Control(), None), "set_voltage", 10.0)
+    fake.preset(channel, on=True, level=100.0)  # raised at the front panel
+    limits["current_limit"] = asked
+    with pytest.raises((LimitError, InstrumentError)):
+        kinds.SourceMeter.make_safe(Link(binding, Control(), None))
+    assert fake.level[channel] == 0.0
+
+
+# --- a channel only read is not a source ------------------------------------------------------
+
+
+@pytest.mark.parametrize("levels", [(), (0.0,), (1.0, 0.0)])
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_a_channel_never_set_or_walked_back_can_be_a_voltmeter(connect, model, levels):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    meter.set_current_limit(channel, 1e-6)
+    meter.measure_voltage(channel)  # a periodic reading
+    for volts in levels:
+        meter.set_voltage(channel, volts)
+    meter.set_current_limit(channel, 1e-6)  # a look
+    meter.measure_voltage(channel)
+    if fake.output[channel]:  # switched on by the run: the refusal says what to do
+        with pytest.raises(LiveOutputError, match="Switch the output off"):
+            meter.start_meter(channel, "voltmeter", 10.0)
+        fake.output[channel] = False
+    meter.start_meter(channel, "voltmeter", 10.0)
+
+
+@pytest.mark.parametrize("lost", [False, True])
+@pytest.mark.parametrize("model", ("2420", "2612"))
+def test_a_channel_set_away_from_zero_is_a_source(connect, model, lost):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    meter.set_current_limit(channel, 1e-6)
+    if lost:  # the set raised: the level may be on the terminals all the same
+
+        def deaf(command):
+            raise OSError("no reply")
+
+        write, fake.write = fake.write, deaf
+        with pytest.raises(OSError):
+            meter.set_voltage(channel, 1.0)
+        fake.write = write
+    else:
+        meter.set_voltage(channel, 1.0)
+    with pytest.raises(RuntimeError, match="already a source"):
+        meter.start_meter(channel, "voltmeter", 10.0)
+
+
+@pytest.mark.parametrize("behind", [1, 2, "*IDN?"])
+def test_a_reply_that_comes_late_answers_no_other_question(connect, behind):
+    meter, fake = connect("2612")
+    fake.preset("a", on=True, level=6.0)
+    for _ in range(1 if behind == "*IDN?" else behind):
+        fake.late = True
+        with pytest.raises(TimeoutError):
+            meter.identify() if behind == "*IDN?" else meter._read("a")
+    assert meter._programmed("a") == 6.0
+
+
+def test_old_replies_and_no_answer_is_a_time_out(connect, monkeypatch):
+    meter, fake = connect("2612")
+    monkeypatch.setattr(fake, "query", lambda command: "")
+    fake.unread = ["0.00000e+00\t6.00000e+00"]
+    with pytest.raises(TimeoutError):
+        meter._programmed("a")
+
+
+def test_the_visa_link_reads_the_next_reply():
+    class Resource:
+        def read(self):
+            return "1.00000e+00\t2\n"
+
+    assert link.VisaLink(Resource()).read() == "1.00000e+00\t2"

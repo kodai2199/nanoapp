@@ -20,11 +20,11 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.spec import ExperimentSpec
+from nanoapp_sdk.spec import ExperimentSpec, ParamSpec, RoleSpec
 
 from nanoapp_core import (
     awake,
-    datafolder,
+    copies,
     environments,
     experiments,
     export,
@@ -46,6 +46,8 @@ from nanoapp_core.numbers import span_words
 from nanoapp_core.record import now_iso
 from nanoapp_core.runsnapshot import RunSnapshot, snapshot
 from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
+from nanoapp_core.store import resolved
+from nanoapp_core.tidy import NAME_LIMIT
 from nanoapp_core.runstate import (
     RELEASE_STEPS,
     AbandonRequested,
@@ -90,9 +92,6 @@ _ABANDON_WAIT = (
     5.0  # longest `abandon` waits for an ending that already has the loan back
 )
 _OVER_GRACE = 5.0  # longest `close` waits for the exports after the loan is back
-_FINAL_WAIT = (
-    10.0  # longest a note's thread waits for the record of a run that just ended
-)
 _THREAD_JOIN = 2.0
 _ABANDON_START_WAIT = 5.0  # longest `abandon` waits for a start still under way
 _SILENCE_WAIT = 2.0  # longest `close` waits a window call already under way
@@ -100,6 +99,9 @@ _HOLDER_WAIT = (
     10.0  # longest a reader waits for the start that holds the slot to take `_go`
 )
 _FORCE_WAIT = 2.0  # longest a forced `abandon` waits for the start, and for the kill
+
+
+_STEP = "queue#temperature"  # the scope of the channel a temperature step waits for
 
 
 @dataclass(frozen=True)
@@ -124,6 +126,33 @@ class Request:
     ] = ()  # the lines the user confirmed (F9), for the record
     # which series this run is part of: {"id", "step", "of", "value": {"name", "unit", "set"}}
     series: Mapping[str, object] | None = None
+    # what its numbers were typed under (the form's, else `RunQueue`'s at add): a plugin
+    # replaced since must still read them the same way
+    described: Described | None = field(default=None, compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class Described:
+    """An experiment as a queue entry reads it."""
+
+    title: str
+    parameters: tuple[ParamSpec, ...]
+    in_name: tuple[str, ...]
+    roles: tuple[RoleSpec, ...] = ()
+
+    def moved(self, request: Request, parameters, roles) -> bool:
+        """A number `request` carries, typed under this description, would be read under
+        another name, type or unit in `parameters` and `roles`."""
+        carried = [(self.parameters, parameters, request.values)]
+        old = {r.name: r.settings for r in self.roles}
+        new = {r.name: r.settings for r in roles}
+        for role, picks in (request.roles or {}).items():
+            for pick in (picks,) if isinstance(picks, Pick) else picks or ():
+                carried.append((old.get(role, ()), new.get(role, ()), pick.settings))
+        return any(
+            len(experiments.keep_typed(was, now, held or {})) < len(held or {})
+            for was, now, held in carried
+        )
 
 
 @dataclass(frozen=True)
@@ -434,7 +463,6 @@ class RunControl:
         # thread idents -> the run whose ending listeners the thread calls now (each
         # thread touches only its own key)
         self._delivering: dict[int, _Go] = {}
-        self._io = Lane("control-notes")  # the notes writes, one at a time
         # the model's slot: what the window shows of the run is `slot.shown`
         self._actor = Actor(Machine(), _RunEffects(), "control")
         self._keys = itertools.count(1)
@@ -459,7 +487,9 @@ class RunControl:
             running=self._running_name(),
             trial=None
             if picks is None
-            else lambda scope, roles: self._live.peek(scope, picks(scope, roles)),
+            else lambda scope, roles: self._live.peek(
+                scope, picks(scope, roles), roles
+            ),
         )
 
     def check(
@@ -470,7 +500,7 @@ class RunControl:
         running = self._running_name()
         if running is not None:  # told "run-active": an ending's call is owed to it
             self._actor.send(Contended())
-        return self._check(request, running)
+        return self._check(request, running)[:3]
 
     def form(self, request: Request) -> FormResult:
         """What the form shows for `request`: the core's own problems (parameters, files,
@@ -502,22 +532,70 @@ class RunControl:
         found = self._find(ref)
         return None if found is None else found[1].spec
 
+    def problem(self, ref: str) -> Problem | None:
+        """Why the plugin of the experiment `ref` cannot be read now, or None."""
+        name = ref.partition(":")[0]
+        found = plugins.find(self._folders)
+        named = [p.problem for p in found if p.name == name]
+        # beside one that reads well, a twin's "duplicate" says nothing of this entry
+        return named[0] if named and all(named) else None
+
     def channels_of(self, kind: str) -> tuple[str, ...]:
         """The usable instruments channels ("instrument:channel", in instruments order) for roles of
         `kind`: a series over temperature takes the first."""
         return tuple(item.channel for item in self._live.channels.fitting(kind))
 
-    def set_temperature(self, channel: str, value: float) -> None:
+    def set_temperature(self, channel: str, value: float) -> object:
         """Walk the temperature controller on `channel` to `value`, as the Instruments page
-        does a set point (at its `max_rate`, refused above its `max_temperature`)."""
-        self._live.walks.set(channel, repr(float(value)))
+        does a set point (at its `max_rate`, refused above its `max_temperature`). The
+        channel is read from here to `leave_temperature`, whatever the experiments bind.
+        What it returns is `asked` until anybody sets the controller again."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
+        asked = self._live.walks.set(channel, repr(float(value)))
+        role = RoleSpec("temperature", "TemperatureController")
+        try:
+            self._live.channels.bind_scope(_STEP, {role.name: channel}, (role,))
+        except BaseException:  # nobody would wait for it
+            self.stop_temperature(channel, asked)
+            raise
+        return asked
 
-    def temperature(self, channel: str) -> float | None:
-        """The temperature the instruments read on `channel`, None when they read none."""
+    def asked(self, channel: str) -> object:
+        """The last set asked of the controller on `channel`, by the queue or by hand."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
+        return self._live.walks.asked(channel)
+
+    def leave_temperature(self) -> None:
+        """The wait for a set temperature is over: its channel is read no more for it."""
+        self._live.channels.release_scope(_STEP)
+
+    def stop_temperature(self, channel: str, asked: object) -> None:
+        """End the walk that `set_temperature` began on `channel`, if it still goes: the set
+        point stays where it is, as with the channel's own Stop. A walk set by hand since goes
+        on."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
+        if self.walking(channel) and self.asked(channel) == asked:
+            self._live.walks.stop(channel)
+
+    def walking(self, channel: str) -> bool:
+        """Whether a set point is still on its way on `channel`: no run can start meanwhile."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
+        return self._live.walks.walking(channel)
+
+    def unconnected(self, channel: str) -> str | None:
+        """The instrument of `channel` when it can no longer be read there, else None."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
+        name = channel.partition(":")[0]
+        return name if self._live.walks.gone(name) else None
+
+    def temperature(self, channel: str) -> tuple[float | None, float | None]:
+        """The temperature the instruments read on `channel` and when (epoch seconds), None
+        when they read none."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
         for role in self._live.view().roles:
             if role.channel == channel and role.readings:
-                return role.readings[0].value
-        return None
+                return role.readings[0].value, role.readings[0].at
+        return None, None
 
     def folder_name(self, request: Request) -> str:
         """The name the run folder would get, its date and time left as `names.START_STAMP`
@@ -663,15 +741,22 @@ class RunControl:
         return self._go
 
     def _start(self, go: _Go, request: Request) -> str:
-        converted, problems, blockers = self._check(request, None)
+        # looked up once: the check, the lend and the runner use this very plugin
+        converted, problems, blockers, found = self._check(request, None)
         if problems or blockers:
             raise RunRefused(_sentence(blockers, problems), blockers, problems)
-        plugin, entry = self._find(request.experiment)  # type: ignore[misc]
+        plugin, entry = found  # type: ignore[misc]
         go.title = names.plain_text(entry.name) or entry.ref
+        # the run's own scope: what it is lent stays held whatever the page does. The
+        # loan's end lets it go; a start that gets no loan does so here
+        scope = _run_scope(plugin, entry)
+        channels = self._live.channels
+        loan = None
         try:
-            scope = f"{plugin.name}:{entry.ref}"
+            held = self._run_roles(plugin, entry, request)
+            channels.bind_scope(scope, held, entry.spec.roles)
             loan = self._live.loans.lend(
-                self._lend_names(scope, entry, request), scope=scope
+                self._lend_names(entry, held, request), scope=scope
             )
         except Refused as error:
             if error.problem is None:
@@ -682,6 +767,9 @@ class RunControl:
             raise RunRefused(
                 f"The instruments cannot lend the instruments: {error}", (blocker,)
             ) from None
+        finally:
+            if loan is None:
+                channels.release_scope(scope)
         go.loan = loan
         self._show(
             go,
@@ -703,6 +791,11 @@ class RunControl:
             settings=self._settings,
             actor=self._actor,
             steps=RELEASE_STEPS,
+            # the drivers as the instruments run them, the experiment as it was asked
+            found=[
+                *(p for p in self._opened() if p.name != plugin.name),
+                plugin,
+            ],
         )
         go.runner = runner
         go.guard = Guard(
@@ -1091,29 +1184,22 @@ class RunControl:
             raise Refused(Problem("no-run", {"action": action}))
         return runner
 
-    def set_notes(self, notes: str) -> None:
-        """Change the notes of the going run (through its record, at once) or of the last
-        one (in its saved record, on a small thread: this never waits on the run). A
-        failure there comes back as a warning through `on_log`. ValueError when there is
-        no saved run."""
+    def set_notes(self, folder: Path, notes: str) -> None:
+        """Change the notes of the run going in `folder`, through its record. Refused (`no-run`)
+        when that run does not go: the notes of one that ended are `datafolder.set_notes`'s."""
+        go = self._go
+        if go is None or go.runner is None or self._folder(go) != folder:
+            raise Refused(Problem("no-run", {"action": "change the notes"}))
+        go.runner.set_notes(notes)
+        self._annotate(go, notes=notes)
+        self._changed()
+
+    def follow(self, old: Path, new: Path) -> None:
+        """A run folder was renamed or moved: the last run, when it is the one, is there now."""
         go = self._shown_go()
-        if go is None:
-            raise ValueError("There is no run to add notes to.")
-        runner = go.runner
-        facts = self._facts(go)
-        ended, folder, previous = facts.ended, self._folder(go), facts.notes
-        if runner is not None and go.live and not ended:
-            try:
-                runner.set_notes(notes)
-            except Refused:
-                pass  # it ended meanwhile, or it is not saved: the record on disk
-            else:
-                self._noted(go, notes)
-                return
-        if folder is None:
-            raise ValueError("The run was not saved: there is no record for notes.")
-        self._noted(go, notes)
-        self._io.put(lambda: self._write_notes(go, folder, notes, previous))
+        if go is not None and self._folder(go) == old:
+            self._annotate(go, {"ended": True}, moved=new)
+            self._changed()
 
     def _shown_go(self) -> "_Go | None":
         """The run the view tells: found by its key along `_go` and what it fell back
@@ -1128,29 +1214,6 @@ class RunControl:
                     return go
                 go = go.previous
         return None
-
-    def _noted(self, go: _Go, notes: str) -> None:
-        self._annotate(go, notes=notes)
-        self._changed()
-
-    def _write_notes(self, go: _Go, folder: Path, notes: str, previous: str) -> None:
-        try:
-            if go.runner is not None and go.live:
-                go.runner.wait(_FINAL_WAIT)  # its record is closed before this returns
-            # on the io lane: one write at a time, and an older text never last
-            if self._facts(go).notes == notes:  # not replaced by a later text
-                datafolder.set_notes(folder, notes)
-        except Exception as error:
-            self._annotate(go, {"notes": notes}, notes=previous)
-            line = {
-                "time": now_iso(),
-                "level": "warning",
-                "source": "core",
-                "text": f"The notes could not be saved: {error}",
-            }
-            if self._on_log is not None:
-                self._guarded("on_log", self._on_log, self._facts(go).run, line)
-            self._changed()
 
     def view(self) -> RunSnapshot:
         """What the run going, or the last one, is doing: one value, read from the model."""
@@ -1292,9 +1355,8 @@ class RunControl:
         self._close_lanes(timeout)
 
     def _close_lanes(self, timeout: float | None = None) -> bool:
-        """End the control's own threads (what they were handed is done first)."""
-        ended = self._notifier.close(timeout)
-        return self._io.close(timeout) and ended
+        """End the control's own thread (what it was handed is done first)."""
+        return self._notifier.close(timeout)
 
     def abandon(self, reason: str = "", *, force: bool = False) -> bool:
         """The last resort for a run that will not end, offered only as "Leave anyway".
@@ -1645,12 +1707,12 @@ class RunControl:
             return None
         return go.title
 
-    def _offered_channels(self) -> dict[str, list[str]]:
+    def _offered_channels(self, entry) -> dict[str, list[str]]:
         """Each role's channels on this PC (texts, in instruments order): those that fit its kind."""
         channels = self._live.channels
         return {
-            role: [item.channel for item in channels.fitting(kind)]
-            for role, (kind, _) in list(channels.declared.items())
+            role.name: [item.channel for item in channels.fitting(role.kind)]
+            for role in entry.spec.roles
         }
 
     def _at_ends_of(self, role, channel: str) -> tuple[str, ...]:
@@ -1659,35 +1721,39 @@ class RunControl:
         instrument = channel.partition(":")[0]
         try:
             driver = next(i.driver for i in view.instruments if i.name == instrument)
-            entry = plugins.resolve(plugins.find(self._folders), driver, "driver")
+            entry = plugins.resolve(self._opened(), driver, "driver")
             decl = entry.spec.kind_named(role.kind)
         except StopIteration, plugins.PluginNotFound:
             return ("zero", "keep")  # the start's own check says what is wrong
         return decl.at_end if decl is not None else ()
 
-    def _lend_names(self, scope: str, entry, request: Request) -> list[str]:
-        """The channels to lend for the experiment `scope`: the picks of the request, bound
-        for the experiment first (a list role's in pick order: the run numbers its bindings
-        in that order and `Loans.lend` follows it), or what the experiment has bound. A role
-        with no channel is named as it is, so the lend refuses it ("not-bound")."""
-        channels = self._live.channels
-        have = channels.scope_of(scope)
-        if request.roles is not None:
-            for decl in entry.spec.roles:
-                if decl.name not in request.roles:
-                    continue
+    def _run_roles(self, plugin, entry, request: Request, skip=()) -> dict:
+        """What the run of `request` binds, by role: its picks (a list role's in pick order:
+        the run numbers its bindings in that order and `Loans.lend` follows it), and for a
+        role it has none for, what the experiment's page bound."""
+        page = self._live.channels.scope_of(f"{plugin.name}:{entry.ref}")
+        held = {}
+        for decl in entry.spec.roles:
+            picked = request.roles is not None and decl.name in request.roles
+            if picked and decl.name not in skip:
                 given = request.roles[decl.name]
                 if given is None:
-                    have.pop(decl.name, None)
                     continue
                 picks = given if isinstance(given, (tuple, list)) else (given,)
                 texts = [pick.channel for pick in picks]
-                have[decl.name] = texts if decl.shape == "list" else texts[0]
-            channels.bind_scope(scope, have)
-            have = channels.scope_of(scope)
+                held[decl.name] = (
+                    texts if decl.shape == "list" else next(iter(texts), None)
+                )
+            elif decl.name in page:
+                held[decl.name] = page[decl.name]
+        return held
+
+    def _lend_names(self, entry, held: Mapping, request: Request) -> list[str]:
+        """The channels to lend for `held`. A role with no channel is named as it is, so
+        the lend refuses it ("not-bound")."""
         names: list[str] = []
         for decl in entry.spec.roles:
-            given = have.get(decl.name)
+            given = held.get(decl.name)
             if given is None:
                 if decl.shape == "one" and not (
                     request.roles is not None and decl.name in request.roles
@@ -1695,40 +1761,90 @@ class RunControl:
                     names.append(decl.name)  # the instruments say why it cannot be lent
                 continue
             names += [given] if isinstance(given, str) else list(given)
-        return [channels.channel_key(name) if ":" in name else name for name in names]
+        key = self._live.channels.channel_key
+        return [key(name) if ":" in name else name for name in names]
 
     def _find(self, ref: str):
         return plugins.find_experiment(self._folders, ref)
 
+    def _opened(self) -> list[plugins.Plugin]:
+        """The plugins the instruments connect from: a copy as it was opened; one that is
+        not copied is its folder, which an update may have changed since."""
+        return [
+            p if p.code or p.problem is not None else plugins.at(p.folder)
+            for p in self._live.connections.plugins
+        ]
+
+    def _other_driver(self, plugin) -> bool:
+        """Whether a plugin with a driver is not the one the instruments were opened with:
+        it would be described by one and run from the other. A folder that is not copied can
+        also change where it is."""
+        opened = next(
+            (
+                p
+                for p in self._live.connections.plugins
+                if p.name == plugin.name and p.problem is None
+            ),
+            None,
+        )
+        drives = any(
+            entry.kind == "driver"
+            for each in (plugin, opened)
+            if each is not None
+            for entry in each.entries
+        )
+        if opened is None:  # one that is not copied can come after the opening
+            return drives and bool(plugin.code)
+        return drives and (
+            resolved(opened.folder) != resolved(plugin.folder)
+            or (not plugin.code and opened.entries != plugin.entries)
+        )
+
     def _check(self, request: Request, running: str | None):
+        """`check`'s answer, then the `(plugin, entry)` it was made about."""
         found = self._find(request.experiment)
         if found is None:
             return (
                 {},
                 {},
                 (Problem("unknown-experiment", {"experiment": request.experiment}),),
+                None,
             )
         plugin, entry = found
         converted, problems = experiments.check_parameters(entry, request.values)
         if request.roles is not None:
-            _, found = check_roles(
+            _, flaws = check_roles(
                 entry.spec.roles,
-                self._offered_channels(),
+                self._offered_channels(entry),
                 request.roles,
                 at_ends=self._at_ends_of,
             )
-            for item in found:
+            for item in flaws:
                 problems.setdefault(
                     item["field"] or "roles",
                     Problem(item["code"], dict(item["facts"])),
                 )
+        scope = _run_scope(plugin, entry)
+        # a pick with a problem is told as that; the instruments are asked about the rest
+        held = self._run_roles(
+            plugin, entry, request, skip={k.partition("[")[0] for k in problems}
+        )
         blockers = experiments.blockers(
             entry,
-            self._live.view(),
+            self._live.peek(scope, held, entry.spec.roles),
+            scope=scope,
             running=running,
             prepared=lambda name: environments.is_ready(name, plugin.folder),
+            copied=copies.copy_of(plugin.folder) is not None,
             roles=request.roles,
         )
+        if max(len(request.name.strip()), len(request.sample.strip())) > NAME_LIMIT:
+            blockers = (Problem("bad-details"), *blockers)
+        typed = request.described
+        if self._other_driver(plugin):
+            blockers = (Problem("driver-replaced", {"plugin": plugin.name}), *blockers)
+        if typed and typed.moved(request, entry.spec.parameters, entry.spec.roles):
+            blockers = (Problem("form-outdated", {"plugin": plugin.name}), *blockers)
         if (
             request.roles is not None
         ):  # the picks, not the instruments' whole list, are counted
@@ -1750,7 +1866,12 @@ class RunControl:
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
-        return converted, problems, blockers
+        return converted, problems, blockers, found
+
+
+def _run_scope(plugin, entry) -> str:
+    """The scope a run of the experiment holds its channels in."""
+    return f"{plugin.name}:{entry.ref}#run"
 
 
 def _sentence(blockers: Iterable[Problem], problems: Mapping[str, Problem]) -> str:

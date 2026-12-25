@@ -101,6 +101,23 @@ Con un gestore di pacchetti si installa la stessa release contenuta nello zip.
 | macOS | `brew install kodai2199/nanoapp/nanoapp`, poi `nanoapp --shortcuts` per creare l’icona |
 | Arch Linux | il pacchetto AUR `nanoapp-bin`, tramite l’helper AUR |
 
+## Il comando nanoapp {#command}
+
+NanoApp ha un comando per il terminale: `nanoapp new`, `nanoapp run`, `nanoapp plugins` e altri; `nanoapp --help` li
+elenca. Non si apre alcuna finestra. Come lo si scrive dipende dall’installazione:
+
+| Installata con | Si scrive |
+|---|---|
+| comando di una riga, installer, Homebrew, AUR | `nanoapp`, in un terminale nuovo |
+| winget | in PowerShell, `& "$(Split-Path (Get-Command NanoApp).Source)\python\Scripts\nanoapp.exe"` |
+| zip su Windows | `.\python\Scripts\nanoapp.exe`, nella cartella decompressa, o il percorso completo |
+| zip su macOS | `./NanoApp.command`, nella cartella decompressa, o il percorso completo |
+| zip su Linux | `./nanoapp`, nella cartella decompressa, o il percorso completo |
+| AppImage | `./NanoApp-<version>-x86_64.AppImage` |
+
+Su Windows `NanoApp.exe` è il programma con la finestra: in un terminale non stampa nulla, quindi non va usato per i
+comandi.
+
 ## L’avviso al primo avvio {#warnings}
 
 Installer e zip non sono firmati, perciò la prima volta il sistema chiede una conferma.

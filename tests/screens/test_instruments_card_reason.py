@@ -67,6 +67,19 @@ def _kinds() -> list[Kind]:
             None,
             elided=True,
         ),
+        Kind(
+            "changing",
+            {
+                "state": "not connected",
+                "reason": Problem("plugin-changing", {"plugin": "meter"}),
+                "in_use": False,
+            },
+            (
+                "Not connected: meter is being changed in Settings; try again when it is done",
+                "Non connesso: meter è in modifica nelle Impostazioni; riprovare quando ha finito",
+            ),
+            None,
+        ),
     ]
 
 

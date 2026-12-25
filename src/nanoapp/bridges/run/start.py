@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from nanoapp_core.errors import Refused, RunRefused
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import Request
 
@@ -24,7 +24,7 @@ class RunStart:
     experiment the run was of before it and what it replaced (the run shown, its state, result and
     log), to put back if the start is refused. It publishes through `publish`, and knows the
     form as `request()`, the Before-run sheet as `confirm`, the run shown only as the callables it
-    is given: `shown_started()`, `own_run(ref)` and `ran()`."""
+    is given: `shown_started()`, `own_run(ref)` and `began(request)`."""
 
     def __init__(
         self,
@@ -37,6 +37,7 @@ class RunStart:
         request: Callable[[], Request | None],
         spec: Callable[[], Any],
         offer: Callable[[], Any],
+        unlisted: Callable[[], Problem | None],
         view: Callable[[], Any],
         launch: Callable[..., None],
         refused: Callable[[str, dict[str, Any]], None],
@@ -46,7 +47,7 @@ class RunStart:
         sync_can_start: Callable[[], None],
         on_changed: Callable[[], None],
         own_run: Callable[[str], None],
-        ran: Callable[[], None],
+        began: Callable[[Request], None],
         shown_started: Callable[[], float | None],
     ) -> None:
         self._hub = hub
@@ -58,6 +59,7 @@ class RunStart:
         self._request = request
         self._spec = spec
         self._offer = offer
+        self._unlisted = unlisted
         self._view = view
         self._launch = launch
         self._refused = refused
@@ -68,7 +70,7 @@ class RunStart:
         self._sync_can_start = sync_can_start
         self._on_changed = on_changed
         self._own_run = own_run
-        self._ran = ran
+        self._began = began
         self._shown_started = shown_started
         self.going = False
         self._ran_before = ""  # the run's experiment before a start under way
@@ -106,6 +108,9 @@ class RunStart:
             raise Refused(Problem("queue-on"))
         if self.going:
             raise Refused(Problem("run-active"))
+        unlisted = self._unlisted()
+        if unlisted is not None:
+            raise Refused(unlisted)
         if self._check.owed():  # a file's hook has not answered
             raise Refused(Problem("checks-running"))
         changing = self._hub.changing_for(request)
@@ -122,6 +127,8 @@ class RunStart:
             raise Refused(Problem("confirming"))
         request, control = self.preflight()
         if self.ask_add(request, adds=False):
+            if self._hub.queue is not None:  # nothing else starts under the sheet
+                self._hub.queue.renew()
             return
         self.begin(control, request)
 
@@ -154,6 +161,7 @@ class RunStart:
 
     def begin(self, control: Any, request: Request) -> None:
         self.going = True
+        self._hub.starting = request  # not `busy` yet, its plugin already in hand
         self._ran_before = self._get("runRef")
         # the last run's end, result and log are not the new run's: gone from now, and back if
         # this start is refused (`_start_ended`)
@@ -164,17 +172,31 @@ class RunStart:
         )
         self._log.clear()
         self._own_run(request.experiment)
-        self._ran()
+        self._began(request)
         self._publish(view={**IDLE, "busy": True, "state": "starting"}, locked=True)
+
+        queue = self._hub.queue
+        # what is added from here on goes on after this run, until it is stopped or fails
+        self._hub.starting_epoch = None if queue is None else queue.renew()
+
+        def job() -> Any:
+            try:
+                return control.start(request)
+            except BaseException:
+                if queue is not None:  # a run added to go on after it waits
+                    queue.stop()
+                raise
+
         self._launch(
             "start",
-            lambda: control.start(request),
+            job,
             lambda outcome: self.ended(None),
             self.ended,
         )
 
     def ended(self, error: BaseException | None) -> None:
         self.going = False
+        self._hub.starting = None
         before, self._before = self._before, None
         self._sync_can_start()
         self._on_changed()  # the view is what says busy
@@ -195,6 +217,8 @@ class RunStart:
     def refusal(self, error: BaseException) -> dict[str, Any]:
         """A refused start as the page says it (`said`): the first blocker, else the first wrong
         field, else the refusal as it came (a sentence, or `internal`)."""
+        if isinstance(error, StoppedBeforeStart):
+            return said(Problem("run-not-begun"))
         if isinstance(error, RunRefused) and error.blockers:
             labels = self._offer().kind_labels if self._offer() else None
             return blocker_said(error.blockers[0], labels)

@@ -11,7 +11,8 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core.record import RECORD_FORMAT, RUN_FILE, RecordWriter
-from nanoapp_core.store import Store, read_json
+from nanoapp_core import settings as settings_module
+from nanoapp_core.store import Store, lock_file, read_json, unlock
 from nanoapp_core.datafolder import (
     RunStats,
     RunSummary,
@@ -200,6 +201,41 @@ def test_save_settings(datafolder: DataFolder) -> None:
     assert read_json(user.folder / SETTINGS_FILE)["last_project"] == "a/b"
 
 
+def test_nothing_saves_settings_between_reading_again_and_writing(
+    datafolder: DataFolder, monkeypatch
+) -> None:
+    user = datafolder.create_user("Giulio")
+    write = Store.write
+    free = []
+
+    def look(self, data):
+        fd = lock_file(user.folder / (SETTINGS_FILE + ".lock"))
+        free.append(fd is not None)
+        if fd is not None:
+            unlock(fd)
+        write(self, data)
+
+    monkeypatch.setattr(Store, "write", look)
+    datafolder.save_settings(user, UserSettings(name="Giulio", theme="dark"))
+    assert free == [False]
+
+
+def test_settings_that_cannot_be_read_are_not_written_over(
+    datafolder: DataFolder, monkeypatch
+) -> None:
+    user = datafolder.create_user("Giulio")
+    path = user.folder / SETTINGS_FILE
+    before = path.read_bytes()
+
+    def refuse(path):
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(settings_module, "read_json", refuse)
+    with pytest.raises(OSError):
+        datafolder.save_settings(user, UserSettings(name="Giulio", theme="dark"))
+    assert path.read_bytes() == before
+
+
 def test_save_settings_still_writes_a_missing_settings(datafolder: DataFolder) -> None:
     user = datafolder.create_user("Giulio")
     (user.folder / SETTINGS_FILE).unlink()
@@ -305,13 +341,15 @@ def test_runs_skips_a_broken_record_with_one_warning(
     nostart.mkdir()
     Store(nostart / RUN_FILE, None).write({"format": RECORD_FORMAT, "run": "x"})
 
+    _make_run(user.folder / "endless", points=float("inf"))
+
     runs = datafolder.runs(user.folder)
 
     assert [r.folder.name for r in runs] == ["good"]
     warnings = _warnings(caplog)
-    assert len(warnings) == 3
+    assert len(warnings) == 4
     text = " ".join(w.getMessage() for w in warnings)
-    for name in ("bad", "worse", "nostart"):
+    for name in ("bad", "worse", "nostart", "endless"):
         assert name in text
 
 
@@ -376,11 +414,11 @@ def test_a_summary_keeps_the_experiments_name_as_recorded(
     for folder, name in (("one", "Plain"), ("two", names)):
         made_by = {"kind": "experiment", "plugin": "p", "name": name}
         if folder == "one":
-            made_by["entry"] = "tc:tc:curve"
+            made_by["entry"] = "tc:curve"
         _make_run(user.folder / folder, made_by=made_by)
     found = {s.folder.name: s for s in datafolder.runs(user.folder)}
     assert found["one"].experiment == "Plain"
-    assert (found["one"].entry, found["two"].entry) == ("tc:tc:curve", "")
+    assert (found["one"].entry, found["two"].entry) == ("p:tc:curve", "")
     assert found["two"].experiment == names
     assert found["two"].row()["experiment"] == "Transfer curve"  # a table has one text
 

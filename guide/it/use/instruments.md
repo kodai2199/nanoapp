@@ -90,6 +90,9 @@ usa gli strumenti non si può cambiare nulla.
     **Nome**{.ui} e si preme **Aggiungi**{.ui}. Il nome accetta lettere, cifre, - e _, al massimo 40 caratteri, ed è unico
     sul PC senza distinguere maiuscole e minuscole. Lo stesso indirizzo può essere usato da strumenti di modelli diversi, ma
     non due volte dallo stesso modello.
+    Se ne connette uno solo alla volta: uno strumento elencato con due nomi, o aperto in un altro NanoApp, la seconda volta
+    viene rifiutato. NanoApp non può trattenere altri programmi (LabVIEW, console VISA), un altro PC, un altro account utente
+    né una seconda scrittura dello stesso indirizzo (`GPIB0::24` e `GPIB0::24::INSTR`).
 
     Uno strumento già presente nella pagina è segnato **già presente**{.ui} nel pannello; **Cerca di nuovo**{.ui} ripete la
     ricerca. **Dettagli della ricerca**{.ui}, a ricerca finita, apre **Cosa ha trovato ogni driver**{.ui}: ogni driver con la sua
@@ -139,6 +142,22 @@ qualsiasi momento, a strumento connesso o no.
 NanoApp non riprova da solo dopo un errore: si rimuove la causa (cavo, alimentazione, indirizzo) e poi si preme **Connetti di nuovo**{.ui}. La frase intera del motivo è a un passo: basta fermare il puntatore sulla riga, oppure aprire il menu della
 scheda. Si veda [Uno strumento non risponde](problems.md#instruments-instruments).
 
+## Aggiornare gli strumenti {#refresh}
+
+**Aggiorna**{.ui}, accanto alla riga che dice se gli strumenti sono pronti, chiude gli strumenti e li riapre, ed elenca i driver
+installati da quando erano stati aperti. Un driver installato nel frattempo offre **Aggiorna**{.ui} anche sulla riga del suo
+plugin in **Impostazioni**{.ui}, **Plugin**{.ui}. L’aggiornamento non rilegge il codice di alcun plugin: dopo aver modificato
+un driver si chiude NanoApp e la si riapre.
+
+Prima porta ogni uscita a 0 V. Se una misura ha lasciato acceso un canale, prima lo chiede
+(**Aggiornare ora gli strumenti?**{.ui}, con **Annulla**{.ui} e **Aggiorna**{.ui}). Se un’uscita non si riesce a portare a zero, gli
+strumenti restano aperti e non si riconnette nulla: si sceglie **Riprova**{.ui}; oppure **Annulla**{.ui}, si connette di
+nuovo lo strumento perso, se ne porta l’uscita a zero e si aggiorna.
+
+L’aggiornamento è rifiutato mentre una misura è in corso, e mentre ci sono misure in coda, perché chiudere gli strumenti le
+perderebbe: prima si eseguono o si svuota la coda (il messaggio offre **Apri la coda**{.ui}). Anche attivare o disattivare gli strumenti simulati li riapre, ed è
+rifiutato allo stesso modo.
+
 ## Dare ai canali una parola e dei limiti {#wired-to}
 
 Ogni riga di canale ha una casella **Collegato a**{.ui}: la parola con cui si indica ciò a cui il canale è collegato, scritta
@@ -164,7 +183,8 @@ configurazione più comune si collega da sola.
 
 Ogni canale che si può impostare (un source meter, un generatore di tensione) ha **Valore**{.ui} sotto i suoi campi: si scrive un
 valore e si preme **Imposta**{.ui} oppure <kbd>↵</kbd>. Il canale ci va nei suoi limiti, con il suo salto massimo e la sua attesa
-tra i passi; la riga dice "va a 1 V · circa 4 s" e **Imposta**{.ui} diventa **Ferma**{.ui}, che riporta il canale a zero. Un valore
+tra i passi; la riga dice "va a 1 V · circa 4 s" e **Imposta**{.ui} diventa **Ferma**{.ui}, che riporta il canale a zero (una
+temperatura o una frequenza non ha uno zero a cui tornare: resta dov’era arrivata). Un valore
 che i limiti rifiutano (oltre la tensione massima, non un numero) è detto a parole sotto il campo e nulla si muove; <kbd>Esc</kbd>
 riporta il testo di prima e cancella le parole. I comandi sono spenti mentre una misura usa gli strumenti e mentre lo strumento
 non è collegato; fermando il puntatore su di essi si legge il motivo. Un canale che legge soltanto non li ha.
@@ -193,6 +213,7 @@ Un canale che si limita a leggere (un misuratore, un ingresso del lock-in) non n
 I numeri piccoli si leggono con i prefissi SI: un limite di corrente appare come **1 µA**, mai 0.000001 A. Si possono anche
 scrivere così: `1 µA`, `1u`, `5 mV` o `10 ms` (un numero, un prefisso facoltativo e l’unità del campo; un’unità diversa da
 quella del campo viene rifiutata).
+Un numero da solo prende l’unità mostrata nella casella: in una che mostra µA, `10 mA` va scritto con l’unità.
 
 Si scrivono i valori e si preme **Conferma i limiti**{.ui}, che invia in una volta tutti i campi di quel canale; <kbd>↵</kbd>
 o uscire da un campo invia solo quel campo, e <kbd>Esc</kbd> ripristina l’ultimo valore accettato. Un campo vuoto (un trattino
@@ -262,7 +283,11 @@ strumenti»), e lo stesso vale per la coda, finché il canale non viene azzerato
 
 **Tutte le uscite a 0 V**{.ui} (nella riga del titolo) riporta a zero ogni canale che si può azzerare, a passi non più grandi
 del **Salto massimo**{.ui}, con una stima del tempo. Un canale che può solo restare acceso, come il riferimento di un lock-in,
-viene saltato.
+viene saltato. La coda va in attesa: nessuna misura riaccende le uscite finché non si preme **Continua**{.ui}.
+
+Non toccare uno strumento durante una misura: l’app potrebbe non accorgersene. Un limite di corrente più alto su un’uscita
+ferma al limite lascia salire la tensione. Per spegnere a mano un’uscita, prima portarla a zero dall’app, poi usare il
+pannello.
 
 Anche lasciare il progetto fa la stessa cosa (**Uscite a zero in corso…**{.ui}). Se un canale non si riesce a mettere in
 sicurezza, il pannello «Alcune uscite non sono a zero» offre **Resta**{.ui}, **Riprova**{.ui} e **Esci comunque**{.ui}, che

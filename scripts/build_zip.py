@@ -1,6 +1,6 @@
 """Build the self-contained zip of one system (M7 R12; plan D12).
 
-uv run python scripts/build_zip.py --out DIR [--wheels DIR] [--constraints FILE] [--no-trim]
+uv run python scripts/build_zip.py --out DIR [--wheels DIR] [--sdk-base URL] [--constraints FILE] [--no-trim]
 
 Writes `DIR/NanoApp-<version>-<windows|macos|linux>-<arch>.zip`. Unzipped anywhere, it runs with no network
 and no install rights, and still runs after its folder is moved. At the top of the zip:
@@ -18,6 +18,7 @@ A venv holds absolute paths: `home` in `pyvenv.cfg`, the interpreter symlinks an
 `relocate` rewrites them so the folder can move (see there for what each system needs). The Windows launchers
 (`python/Scripts/*.exe`, `NanoApp.exe`) keep the Python path relative to their own folder (`point_launchers`).
 The wheels come from `scripts/build_release.py` unless `--wheels` names a folder that already holds them.
+A zip that is released needs `--sdk-base`, the release's download address: new plugins take their SDK there.
 
 Qt trim: PySide6 keeps its parts except `DENY`, which the app never loads (modules, their QML modules, Python
 bindings and plugins, Qt's tool executables, translations other than English and Italian). The script reads
@@ -590,7 +591,7 @@ def point_launchers(root: Path) -> None:
 _ENVS_SCRIPT = """
 import subprocess, sys
 from nanoapp._shipped import envs_folder, shipped_plugins
-from nanoapp_core.environments import ensure, env_path, is_current, keep_outside
+from nanoapp_core.environments import STAMP, ensure, env_path, is_current, keep_outside
 
 uv, python = sys.argv[1], sys.argv[2]
 shipped = shipped_plugins()
@@ -599,6 +600,8 @@ for folder in sorted(p for p in shipped.iterdir() if (p / "pyproject.toml").is_f
     target = env_path(folder)
     target.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([uv, "venv", "--relocatable", "--python", python, str(target)], check=True)
+    # stamped for nothing yet: one with no stamp is taken for a cut-off build, and made anew
+    (target / STAMP).write_text("")
     ensure(folder.name, folder, uv=uv, python=python)
     assert is_current(folder), folder
     print("env", target.name)
@@ -806,6 +809,7 @@ def build(
     *,
     root: Path = REPO,
     wheels: Path | None = None,
+    sdk_base: str | None = None,
     constraints: Path | None = None,
     trim: bool = True,
     uv: str = "uv",
@@ -819,7 +823,7 @@ def build(
     ]["version"]
     if wheels is None:
         wheels = out / "wheels"
-        build_release.build(wheels, root=root, uv=uv)
+        build_release.build(wheels, sdk_base=sdk_base, root=root, uv=uv)
     requirements = wheels / build_release.REQUIREMENTS
     if constraints is None:
         constraints = out / "constraints.txt"
@@ -868,6 +872,9 @@ def main(argv: list[str] | None = None) -> int:
         help="folder holding the release's wheels and install-requirements.txt",
     )
     parser.add_argument(
+        "--sdk-base", help="the release's download address, for new plugins' SDK"
+    )
+    parser.add_argument(
         "--constraints",
         type=Path,
         help="constraints.txt (default: uv export of the lock file)",
@@ -880,6 +887,7 @@ def main(argv: list[str] | None = None) -> int:
         args.out,
         root=args.root,
         wheels=args.wheels,
+        sdk_base=args.sdk_base,
         constraints=args.constraints,
         trim=not args.no_trim,
         uv=args.uv,

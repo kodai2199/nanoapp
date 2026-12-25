@@ -1,23 +1,55 @@
 """The instruments of this PC: adding, renaming, readdressing, removing, connecting, and the search."""
 
+import contextlib
 import dataclasses
+import functools
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
+from nanoapp_sdk.kinds import pace
 from nanoapp_sdk.spec import DriverSpec
 
-from nanoapp_core import instrument_files, plugins, search
+from nanoapp_core import instrument_files, plugins, search, store
 from nanoapp_core.instrument_files import InstrumentsError, Instrument
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments, State, Status
 from nanoapp_core.live.parts import Part
-from nanoapp_core.live.limits import _NAME
+from nanoapp_core.live.limits import _limit_error, _NAME
 from nanoapp_core.live.walk import _Agent
 from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
 from nanoapp_core.store import Store
 from nanoapp_sdk.problem import Problem
+
+
+def _placed(
+    items: dict[str, Instrument], old: str, item: Instrument
+) -> dict[str, Instrument]:
+    """`items` with `item` in the place of `old`, or added."""
+    if old not in items:
+        return {**items, item.name: item}
+    return {
+        (item.name if key == old else key): (item if key == old else value)
+        for key, value in items.items()
+    }
+
+
+def _moved(held: Instrument, disk: Mapping[str, Instrument]) -> bool:
+    """The instrument of `held`'s name in `disk` is reached by another driver or address."""
+    now = disk.get(held.name, held)
+    return (now.driver, now.address) != (held.driver, held.address)
+
+
+def _saves(change):
+    """A change to the instruments file, made under `Connections.saving`."""
+
+    @functools.wraps(change)
+    def held(self, *args):
+        with self.saving():
+            return change(self, *args)
+
+    return held
 
 
 class Connections(Part):
@@ -46,6 +78,9 @@ class Connections(Part):
         self.drivers: tuple[search.DriverInfo, ...] = ()
         self.instruments: Instruments | None = None
         self.removing: dict[str, threading.Event] = {}  # names being removed
+        self._disk: dict[str, Instrument] = {}  # the file as last read
+        self._writer = threading.RLock()  # one thread of this app writes the file
+        self._writing = False  # and it holds the file against other apps
 
     def open(self) -> dict[str, Instrument]:
         """Find the drivers, make the `Instruments` for the shown items of the file and
@@ -63,10 +98,36 @@ class Connections(Part):
         self.status = dict(self.instruments.all())
         return shown
 
+    def hold_back(self, name: str, reason: Problem) -> None:
+        """Leave `name` not connected, with why."""
+        with self._lock:
+            self.status[name] = dataclasses.replace(self.status[name], reason=reason)
+
+    @contextlib.contextmanager
+    def saving(self) -> Iterator[None]:
+        """Hold the file for one change: read again and written with no other save between.
+        Taken before the instruments' lock, never under it, so that waiting for another app
+        holds up no Stop."""
+        with self._writer:
+            if self._writing:  # a change made by way of another
+                yield
+                return
+            try:
+                with store.saving(self._instruments_path):
+                    self._writing = True
+                    try:
+                        yield
+                    finally:
+                        self._writing = False
+            except TimeoutError:
+                raise Refused(Problem("saving-elsewhere")) from None
+
+    @_saves
     def add_instrument(self, name: str, driver: str, address: str) -> None:
         """Add an instrument (name, driver, address) to this PC's file and to the instruments."""
         with self._lock:
             self._life.check_open()
+            self.reread()
             text = self.check_name(name)
             ref = driver.strip() if isinstance(driver, str) else ""
             entry, _, _ = self.lookup(ref) if ref else (None, None, None)
@@ -95,7 +156,7 @@ class Connections(Part):
     def _check_address(self, name: str, driver: str, address: str) -> None:
         """Refuse an address another instrument of this PC has under the same driver,
         the hidden simulated ones included."""
-        for other in self.file.values():
+        for other in self._every():
             if (
                 other.name != name
                 and other.driver == driver
@@ -114,10 +175,12 @@ class Connections(Part):
         self._walks.mark_ready(agent)
         agent.wake.set()
 
+    @_saves
     def rename_instrument(self, name: str, new: str) -> None:
         """Rename an instrument; the roles bound to it follow, and the old name stays an alias."""
         with self._lock:
             self._life.check_open()
+            self.reread(name)
             old = self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
@@ -130,12 +193,11 @@ class Connections(Part):
                 aliases += (name,)
             item = dataclasses.replace(old, name=text, aliases=aliases)
             known = {name.casefold(), *(a.casefold() for a in old.aliases)}
-            before_file = self.put(item, replacing=name)
-            try:
-                self._channels.rename_instrument(known, text)
-            except Refused:
-                self.restore(before_file)
-                raise
+            # before the file: once it holds the new name, nothing seems to walk
+            for role in self._channels.roles_on_names(known):
+                self._walks.check_still(role)
+            self.put(item, replacing=name)
+            self._channels.rename_instrument(known, text)
             self._channels.rename_kept(name, text)  # what runs left on follows it
             agent = self._walks.rename_agent(name, text)
             if name in self.status:
@@ -145,10 +207,12 @@ class Connections(Part):
         self._walks.spawn_op(agent, self._replace_op, agent, item, False, counted=True)
         self._notify.mark("instruments", "roles", "ready")
 
+    @_saves
     def set_address(self, name: str, address: str) -> None:
         """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
         with self._lock:
             self._life.check_open()
+            self.reread(name)
             old = self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
@@ -165,14 +229,15 @@ class Connections(Part):
                 self._channels.roles_on(name)
             )  # another address, another instrument
             agent = self._walks.agents[name]
+            agent.answered = agent.vanished = False
             self._walks.count_op(agent)
+            self._walks.count_parting(agent)
         self._walks.spawn_op(agent, self._replace_op, agent, item, True, counted=True)
         self._notify.mark("instruments", "roles", "ready")
 
     def _replace_op(self, agent: _Agent, item: Instrument, reconnect: bool) -> None:
         """Give the live instrument its new settings; connect again if it was wanted."""
         with agent.lock:
-            was = self._walks.status_state(agent) is State.CONNECTED
             if reconnect:
                 self._walks.drop_run(agent, polite=True)
             try:
@@ -180,13 +245,20 @@ class Connections(Part):
                 self._walks.instrument_renamed(agent, item.name)
             except Exception:
                 return
-        if reconnect and (was or agent.want):
-            self.want_connected(agent)
+            finally:
+                if reconnect:
+                    self._walks.parted(agent)
+        # not `want_connected`: a Disconnect asked meanwhile would be undone by its wish
+        if reconnect and agent.want:
+            self._connect_op(agent)
 
+    @_saves
     def remove_instrument(self, name: str) -> None:
         """Take an instrument off this PC's file; refused while a role on it is away from zero."""
         with self._lock:
             self._life.check_open()
+            self.reread()  # not `name`: one removed elsewhere can be removed here too
+            self._check_same(name)
             self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
@@ -246,11 +318,12 @@ class Connections(Part):
             except Exception:
                 return
             break
-        if not agent.want:
-            try:
-                self.instruments.disconnect(agent.iname)
-            except Exception:
-                pass
+        with self._lock:  # counted like any disconnect: nothing is raised under it
+            # a close that has begun zeroes it, says what it could not, then disconnects it
+            if agent.want or self._life.closing:
+                return
+            self._walks.count_parting(agent)
+        self._part(agent)
 
     def connect(self, name: str | None = None) -> None:
         """Connect one instrument, or every instrument of the instruments; returns at once."""
@@ -268,7 +341,8 @@ class Connections(Part):
                     self._walks.clear_broken(agent)  # a new try
                 agent.wake.set()
                 self._notify.mark("instruments", "problems", "ready")
-            if self.state_of(agent.name) is not State.CONNECTED:
+            # still connected but not wanted: a disconnect is on its way, and this undoes it
+            if self.state_of(agent.name) is not State.CONNECTED or not agent.want:
                 self.want_connected(agent)
 
     def disconnect(self, name: str | None = None) -> None:
@@ -291,14 +365,27 @@ class Connections(Part):
             ) in agents:  # with the check: `lend` sees the wish and the op, or neither
                 self._walks.wish_not_connected(agent)
                 self._walks.count_op(agent)
+                self._walks.count_parting(agent)
+        self._notify.mark("roles", "ready")  # no channel of it can be set from now on
         for agent in agents:
             self._walks.spawn_op(agent, self._disconnect_op, agent, counted=True)
 
     def _disconnect_op(self, agent: _Agent) -> None:
+        self._part(agent)
+
+    def _part(self, agent: _Agent) -> None:
+        """Make a disconnect counted in `parting`; connect again if wanted meanwhile."""
         try:
             self.instruments.disconnect(agent.iname)
         except Exception:
             pass
+        try:
+            with agent.lock:  # end the run: one on the next worker must not be this one
+                self._walks.drop_run(agent, polite=True)
+        finally:
+            self._walks.parted(agent)
+        if agent.want:  # a connect was asked while this one was on its way
+            self._connect_op(agent)
 
     def search(self) -> None:
         """Ask every installed driver which instruments it can find; results come to
@@ -364,9 +451,19 @@ class Connections(Part):
 
     def on_status(self, status: Status) -> None:
         with self._lock:
+            before = self.status.get(status.name)
             self.status[status.name] = status
             agents = [a for a in self._walks.agents.values() if a.iname == status.name]
+            if status.state is State.CONNECTED and (
+                before is None or before.state is not State.CONNECTED
+            ):
+                for agent in agents:
+                    agent.link += 1
+                    agent.answered, agent.vanished = True, False
+                    self._channels.reconnected(agent.name)
             if status.state in (State.NOT_RESPONDING, State.NOT_REACHABLE):
+                for agent in agents:
+                    agent.vanished = True
                 self.note_lost(status.name)
         for agent in agents:
             agent.wake.set()
@@ -411,6 +508,66 @@ class Connections(Part):
         except InstrumentsError:
             self._file = {}
             self.set_aside("damaged-instruments", self._instruments_path)
+        self._disk = dict(self._file)
+
+    def reread(self, *names: str) -> dict[str, Instrument]:
+        """The file as it is now, which another app may have changed: the instruments held
+        here take its values, and a change is made on what this returns. One that has another
+        driver or address there keeps what is held: those limits are for another device.
+        Refused "unreadable-instruments" when the file cannot be read, so that an older copy
+        is never written over it, and for one of `names` "not-found" when it is gone from the file,
+        "changed-elsewhere" when it is another device there."""
+        with self._lock:
+            try:
+                try:  # `exists` says no for a folder that cannot be entered
+                    self._instruments_path.stat()
+                except FileNotFoundError:
+                    return dict(self._file)
+                disk = instrument_files.load_instruments(self._instruments_path)
+            except (InstrumentsError, OSError) as error:
+                detail = {"detail": str(error)}
+                raise Refused(Problem("unreadable-instruments", detail)) from None
+            before = self._file
+            self._file = {
+                name: item if _moved(item, disk) else disk.get(name, item)
+                for name, item in before.items()
+            }
+            if self._file != before:  # the page shows what was saved elsewhere
+                self._notify.mark("instruments", "roles", "ready")
+            self._disk = disk
+            # removed or renamed there: not to be used or brought back
+            for name in names:
+                if name in self._file and name not in disk:
+                    raise Refused(Problem("not-found", {"name": name}))
+                self._check_same(name)
+            return dict(disk)
+
+    def tightened(self, name: str, channel: str | None, limits: Mapping) -> Mapping:
+        """`limits` with the slower pace the file now holds for the channel: what takes an
+        output down asks. Changes nothing and never raises: `limits` when it cannot tell."""
+        held = self._file.get(name)
+        try:
+            disk = instrument_files.load_instruments(self._instruments_path)
+            theirs = disk[name].limits_for(channel)
+        except InstrumentsError, OSError, KeyError:
+            return limits
+        if held is None or _moved(held, disk):
+            return limits
+        if _limit_error("step_delay", theirs.get("step_delay")):  # no usable delay
+            del theirs["step_delay"]
+        (step, delay), (other, wait) = pace(limits), pace(theirs)
+        steps = [one for one in (step, other) if one is not None]
+        if (min(steps, default=None), max(delay, wait)) == (step, delay):
+            return limits
+        out = {key: value for key, value in limits.items() if key != "max_rate"}
+        if steps:
+            out["max_step"] = min(steps)
+        return {**out, "step_delay": max(delay, wait)}
+
+    def _check_same(self, name: str) -> None:
+        """Refuse a change to an instrument that is another device in the file."""
+        if name in self._file and _moved(self._file[name], self._disk):
+            raise Refused(Problem("changed-elsewhere", {"name": name}))
 
     def put(
         self, item: Instrument, replacing: str | None = None
@@ -418,18 +575,14 @@ class Connections(Part):
         """Save `item` under its name, in place of the instrument `replacing` (a rename) or
         of one of its name; returns the file as it was, for `restore`. Refused "not-saved"
         (and nothing changes) when the file cannot be written."""
+        disk = self.reread()
         before = dict(self._file)
         old = item.name if replacing is None else replacing
-        if old in self._file:
-            self._file = {
-                (item.name if key == old else key): (item if key == old else value)
-                for key, value in self._file.items()
-            }
-        else:
-            self._file[item.name] = item
-        self._save(before)
+        self._file = _placed(self._file, old, item)
+        self._save(_placed(disk, old, item), before)
         return before
 
+    @_saves
     def set_limit(
         self, name: str, channel: str | None, limit: str, value: float | None
     ) -> None:
@@ -437,6 +590,7 @@ class Connections(Part):
         None clears it. A max_edge above the max_voltage is refused, whichever was
         written last, at either scope. Saved at once; refused "not-saved" (and nothing changes) when the
         file cannot be written."""
+        self.reread(name)
         item = self._file[name]
         limits = dict(item.limits)
         table = {k: dict(v) for k, v in item.channel_limits.items()}
@@ -457,11 +611,13 @@ class Connections(Part):
                     )
         self.put(dataclasses.replace(item, limits=limits, channel_limits=table))
 
+    @_saves
     def set_wired_to(self, name: str, channel: str, label: str) -> None:
         """Wire a channel of instrument ``name`` to ``label`` (free text; empty clears it).
         Saved at once; refused "not-saved" as `put`."""
         with self._lock:
             self._life.check_open()
+            self.reread(name)
             item = self.instrument(name)
             if not isinstance(channel, str) or not isinstance(label, str):
                 raise Refused(Problem("invalid", {"reason": "not-text"}))
@@ -471,10 +627,12 @@ class Connections(Part):
             self.put(dataclasses.replace(item, wired_to=wired))
             self._notify.mark("instruments", "roles", "ready")
 
+    @_saves
     def set_switch(self, name: str, channel: str, switch: str, on: bool) -> None:
         """Set one declared switch of a channel; saved at once, refused as ``put`` does."""
         with self._lock:
             self._life.check_open()
+            self.reread(name)
             item = self.instrument(name)
             spec = self.declares(self.lookup(item.driver)[0])
             if not spec or switch not in spec.switches:
@@ -486,13 +644,11 @@ class Connections(Part):
 
     def remove(self, name: str) -> None:
         """Take the instrument off the file; refused "not-saved" when it cannot be written."""
+        disk = self.reread()
         before = dict(self._file)
         del self._file[name]
-        self._save(before)
-
-    def restore(self, before: dict[str, Instrument]) -> None:
-        """Put the file back as `put` returned it (the file on disk is not rewritten)."""
-        self._file = before
+        disk.pop(name, None)
+        self._save(disk, before)
 
     def hidden(self, instrument: Instrument) -> bool:
         """A simulated instrument, while the simulated ones are off."""
@@ -535,19 +691,26 @@ class Connections(Part):
         if not _NAME.fullmatch(text):
             raise Refused(Problem("bad-name", {"name": text}))
         taken = {}
-        for name, item in self._file.items():
-            if name == besides:
+        for item in self._every():
+            if item.name == besides:
                 continue
-            taken[name.casefold()] = name
+            taken[item.name.casefold()] = item.name
             for alias in item.aliases:
-                taken[alias.casefold()] = name
+                taken[alias.casefold()] = item.name
         if text.casefold() in taken:
             raise Refused(Problem("exists", {"name": text, "what": "instrument"}))
         return text
 
-    def _save(self, before: dict[str, Instrument]) -> None:
+    def _every(self) -> tuple[Instrument, ...]:
+        """The instruments of the file and the held ones: both, where they differ."""
+        return (*self._disk.values(), *self._file.values())
+
+    def _save(
+        self, written: dict[str, Instrument], before: dict[str, Instrument]
+    ) -> None:
         try:
-            instrument_files.save_instruments(self._instruments_path, self._file)
+            instrument_files.save_instruments(self._instruments_path, written)
+            self._disk = written
         except (InstrumentsError, OSError) as error:
             self._file = before
             raise Refused(Problem("not-saved", {"detail": str(error)})) from None

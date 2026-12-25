@@ -229,3 +229,58 @@ def test_a_close_that_fails_after_a_clean_zero_leaves_and_says_so_on_the_next_sc
     assert "Check the instruments" in text and "gate smu1 · a" in text
     assert "drain smu1 · b" in text
     assert screen.shown.warnings == []
+
+
+def test_a_reload_that_is_stuck_offers_no_leave_anyway(
+    instruments_screen: Make,
+) -> None:
+    screen, gate = gated(instruments_screen, stuck=True)
+    screen.instruments.reload()
+    gate.set()
+    until(lambda: screen.instruments.stuck, what="stuck")
+    screen.shown.settle()
+    assert screen.handle("popups.zeroing.retryButton").shown()
+    assert screen.handle("popups.zeroing.stayButton").property("text") == "Cancel"
+    assert not screen.handle("popups.zeroing.leaveButton").shown()
+    assert screen.handle("popups.zeroing.stuckExplanation").property("text") == (
+        "Nothing was reconnected. Connect the instrument again and bring its output "
+        "to zero, then try again."
+    )
+    assert screen.shown.warnings == []
+
+
+def test_a_slow_zero_of_a_reload_offers_no_leave_anyway(
+    instruments_screen: Make,
+) -> None:
+    screen, gate = gated(instruments_screen)
+    sheet(screen).setProperty("lateAfter", 0)
+    screen.instruments.reload()
+    until(lambda: count(screen, "zero"), what="the zero")
+    screen.live.fire()  # the view now says the zero runs
+    until(lambda: sheet(screen).property("late"), what="late")
+    assert screen.handle("popups.zeroing.stayButton").shown()
+    assert not screen.handle("popups.zeroing.leaveButton").shown()
+    text = screen.handle("popups.zeroing.waitingExplanation").property("text")
+    assert "Leave anyway" not in text and "“Cancel”" in text
+    gate.set()
+
+
+def test_a_reconnect_that_could_not_close_cleanly_says_so_in_the_project_until_read(
+    instruments_screen: Make,
+) -> None:
+    screen, gate = gated(instruments_screen)
+    screen.live.not_safe = instruments_fake.stuck_notes()
+    gate.set()
+    old = screen.live
+    screen.instruments.reload()
+    until(lambda: screen.live is not old and screen.instruments.active, what="reopened")
+    screen.shown.settle()
+    banner = screen.handle("shell.leftBanner")
+    assert banner.shown() and "gate" in banner.property("text")
+    screen.shown.bridges.shell.setSection("overview")
+    screen.shown.settle()
+    assert banner.shown()
+    until(lambda: not sheet(screen).property("visible"), what="the sheet gone")
+    screen.shown.click(screen.handle("shell.leftBanner.actionButton"))
+    screen.shown.settle()
+    assert not banner.shown()

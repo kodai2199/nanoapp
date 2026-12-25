@@ -11,6 +11,7 @@ import importlib
 import re
 import sys
 import tomllib
+import traceback
 from dataclasses import replace
 from pathlib import Path
 
@@ -35,7 +36,26 @@ __all__ = [
 
 BEGIN = '# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.'
 END = "# <<< nanoapp"
+_THEN_SYNC = " and run python -m nanoapp_sdk sync"
 MAX_FIELDS = 8  # fields one heading holds before ``check`` says to split it
+
+
+class _EntryMissing(ManifestError):
+    """The module or the object an entry names is not in the plugin."""
+
+    def __init__(self, path: Path, entry: str):
+        # the generated part repeats each entry: only the author's lines count
+        number, generated = 0, False
+        for at, line in enumerate(_lines(_text(path)), 1):
+            generated = line.strip() != END and (generated or line.strip() == BEGIN)
+            if not generated and (f'"{entry}"' in line or f"'{entry}'" in line):
+                number = at
+                break
+        self.line, self.entry = number or 1, entry
+        super().__init__(
+            f"{path.name}, line {self.line}: “{entry}” is not in the plugin. "
+            "If you renamed it, write the new name there."
+        )
 
 
 def _demo_plugin(folder) -> None:
@@ -73,7 +93,7 @@ def block_of(entry: str, obj) -> dict:
     return replace(obj.__nanoapp__.spec, entry=entry).to_data()
 
 
-def declared_from_code(folder) -> list:
+def declared_from_code(folder, loading=None) -> list:
     """Import every entry of the manifest and return their ``declared`` blocks.
 
     The folder is put first on ``sys.path`` for the import. ``ManifestError`` when a
@@ -91,7 +111,7 @@ def declared_from_code(folder) -> list:
         >>> [(block["entry"], block["kind"]) for block in blocks]
         [('demo_plugin:demo', 'experiment')]
     """
-    objects = load(folder)
+    objects = load(folder, loading)
     _check_analysis_ids(objects, read_table(folder)["name"], pyproject_path(folder))
     blocks = [block_of(entry, obj) for entry, obj in objects.items()]
     return strings.merge(blocks, strings.read(folder), folder)
@@ -139,11 +159,12 @@ def _fold(name: str) -> str:
     return name.lower().replace("_", "-")
 
 
-def load(folder) -> dict:
+def load(folder, loading=None) -> dict:
     """Import every entry of the manifest and return ``{entry: object}``, in order.
 
     The import is fresh and leaves nothing behind: see ``declared_from_code``, which
-    raises the same ``ManifestError``. Code the objects import later, while they run,
+    raises the same ``ManifestError``. `loading` is told each module before it is
+    imported. Code the objects import later, while they run,
     no longer finds the plugin folder on ``sys.path``.
 
     Example:
@@ -179,18 +200,22 @@ def load(folder) -> dict:
                 ):
                     del sys.modules[loaded]
             importlib.invalidate_caches()
+            if loading is not None:
+                loading(module_name)
             try:
                 module = importlib.import_module(module_name)
-            except Exception as error:
-                raise ManifestError(
-                    f"{path}: entry '{entry}' cannot be imported "
-                    f"({type(error).__name__}: {error})"
-                ) from None
-            if not hasattr(module, name):
-                raise ManifestError(
-                    f"{path}: entry '{entry}': there is no '{name}' in '{module_name}'"
-                )
-            obj = getattr(module, name)
+                found = hasattr(module, name)
+                obj = getattr(module, name, None)
+            except KeyboardInterrupt:
+                raise
+            except BaseException as error:  # a plugin may also call exit()
+                missing = getattr(error, "name", None)
+                if isinstance(error, ModuleNotFoundError) and missing:
+                    if f"{module_name}.".startswith(f"{missing}."):
+                        raise _EntryMissing(path, entry) from None
+                raise ManifestError(_mistake(error, root, module_name)) from None
+            if not found:
+                raise _EntryMissing(path, entry)
             kind = declared_kind(obj)
             if kind not in ("experiment", "analysis", "driver"):
                 raise ManifestError(
@@ -251,7 +276,7 @@ def render(declared: list) -> str:
     return "\n".join(lines) + "\n"
 
 
-def sync(folder) -> bool:
+def sync(folder, loading=None) -> bool:
     """Rewrite the generated part of ``pyproject.toml`` from the code.
 
     Everything outside the two marker lines is left byte for byte as it was. With no
@@ -273,7 +298,7 @@ def sync(folder) -> bool:
     path = pyproject_path(folder)
     text = _text(path)
     span = _markers(path, text)
-    code = declared_from_code(folder)
+    code = declared_from_code(folder, loading)
     eol = "\r\n" if "\r\n" in text else "\n"
     block = render(code).replace("\n", eol)
     if span is None:
@@ -405,6 +430,37 @@ def check_plugin(folder=None) -> None:
         )
 
 
+def _mistake(error: BaseException, root: Path, module_name: str) -> str:
+    """``<file>:<line>: <Type>: <message>``, at the innermost line of the plugin's own code."""
+    lines = [
+        (f.f_code.co_filename, n) for f, n in traceback.walk_tb(error.__traceback__)
+    ]
+    message = ""
+    if isinstance(error, SyntaxError):
+        lines.append((error.filename, error.lineno))
+        message = error.msg
+    elif error.args not in ((), (None,)):
+        try:
+            message = str(error)
+        except Exception:
+            pass
+    where = module_name.replace(".", "/") + ".py"
+    file = where
+    for filename, number in reversed(lines):
+        path = Path(filename or "").resolve()
+        # "<frozen ...>" resolves into the current folder; the author's .venv is not the plugin
+        if path.is_relative_to(root) and path.is_file():
+            if "site-packages" not in path.parts:
+                file = path.relative_to(root).as_posix()
+                where = f"{file}:{number}" if number else file
+                break
+    message = " ".join(str(message).split())[:500]
+    if re.match(rf"{re.escape(Path(file).name)}:\d", message):
+        # a DeclarationError says its own place, without the folders
+        return file[: -len(Path(file).name)] + message
+    return ": ".join(part for part in (where, type(error).__name__, message) if part)
+
+
 def _inside(module, root: Path) -> bool:
     """True if the module's file (or one of its package folders) lies inside ``root``."""
     try:
@@ -424,7 +480,7 @@ def _inside(module, root: Path) -> bool:
 
 def _text(path: Path) -> str:
     try:
-        return path.read_bytes().decode("utf-8")
+        return path.read_bytes().decode("utf-8-sig")
     except FileNotFoundError:
         raise ManifestError(f"{path}: the file does not exist") from None
     except (OSError, UnicodeDecodeError) as error:
@@ -460,8 +516,8 @@ def _markers(path: Path, text: str):
     nano = data.get("tool", {}).get("nanoapp", {})
     if isinstance(nano, dict) and "declared" in nano:
         raise ManifestError(
-            f"{path}: 'declared' is written outside the nanoapp markers; "
-            "delete it and run python -m nanoapp_sdk sync"
+            f"{path}: 'declared' is written outside the nanoapp markers; delete it"
+            + _THEN_SYNC
         )
     return span
 

@@ -20,11 +20,10 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent.parent
 GUIDE = REPO / "guide"
-EXAMPLE = GUIDE / "code" / "first-experiment"
+EXAMPLE = REPO / "packages/nanoapp-core/src/nanoapp_core/examples/iv-curve"
 FULLER = REPO / "plugins" / "fet-sweeps"
 LANGUAGES = ("en", "it")
 FENCE = re.compile(r"^```(\w+)\n(.*?)^```$", re.S | re.M)
-MANIFEST = re.compile(r"# >>> nanoapp.*# <<< nanoapp\n", re.S)
 ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1"}
 
 
@@ -72,19 +71,16 @@ def test_the_first_experiments_outputs_are_what_the_commands_print(
     lang: str, tmp_path: Path
 ) -> None:
     text = page(lang, "first-experiment")
-    plugin = copy_of_example(tmp_path)
-    manifest = (plugin / "pyproject.toml").read_text(encoding="utf-8")
-    (plugin / "pyproject.toml").write_text(MANIFEST.sub("", manifest), encoding="utf-8")
+    plugin = copy_of_example(
+        tmp_path
+    )  # as `nanoapp new` leaves it, generated part included
     for command in (
         "uv run python -m nanoapp_sdk sync",
         "uv run python -m nanoapp_sdk check",
-        "uv run python -m nanoapp_sdk run --role smu=c --set points=20",
     ):
         code, output = sdk(plugin, *sdk_args(command))
         assert code == 0, output
         assert output.rstrip("\n") == shown(text, command), command
-    written = (plugin / "pyproject.toml").read_text(encoding="utf-8")
-    assert MANIFEST.search(written).group() == MANIFEST.search(manifest).group()  # type: ignore[union-attr]
 
 
 def test_the_stop_the_pacing_page_shows_is_what_ctrl_c_prints() -> None:

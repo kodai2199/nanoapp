@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QMetaObject, Qt, QUrl
 from PySide6.QtQml import QQmlComponent, qmlEngine
 
 from nanoapp.bridges.base import said
@@ -80,6 +80,42 @@ def test_the_sheet_opens_over_any_page_and_leaves_the_page_as_it_was(
     page.screen.shown.key(Qt.Key.Key_Escape)
     until(lambda: not is_open(page), what="the sheet closed")
     assert page.screen.shown.bridges.shell.section == "instruments"
+
+
+def test_the_list_opened_as_the_sheet_fades_keeps_the_focus(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    queue_list = page.screen.find("queueList")
+    window = page.screen.shown.window
+    page.screen.shown.key(Qt.Key.Key_Escape)
+    assert sheet(page).property("visible"), "the sheet was still fading"
+    QMetaObject.invokeMethod(queue_list.item(), "open")
+    until(lambda: not sheet(page).property("visible"), what="the sheet gone")
+    page.screen.shown.settle()
+    assert queue_list.property("opened")
+
+    def in_the_list() -> bool:
+        content = queue_list.property("contentItem")
+        item = window.activeFocusItem()
+        while item is not None and item != content:
+            item = item.parentItem()
+        return item is not None
+
+    assert in_the_list(), window.activeFocusItem().objectName()
+
+
+def test_a_closed_sheet_does_not_leave_the_focus_on_something_hidden(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    page.screen.shown.key(Qt.Key.Key_Escape)
+    until(lambda: not sheet(page).property("visible"), what="the sheet gone")
+    page.screen.shown.settle()
+    item = page.screen.shown.window.activeFocusItem()
+    assert item.isVisible(), item.objectName()
 
 
 def field_labels(card: Any) -> list[str]:
@@ -205,7 +241,7 @@ def test_a_run_added_in_the_sheet_while_one_goes_leaves_the_running_form_as_it_w
     assert page.run.locked
     before = dict(page.run.values)
     open_sheet(page)
-    assert page.run.nextOpen  # the running form is open for the copy
+    assert page.run._edit.held  # the running form is open for the copy
     setup = sheet(page).part("host.item")
     field = fields_of(setup.part("paramsCard"))[0].part("made.field")
     page.screen.focus_on(field)
@@ -217,7 +253,7 @@ def test_a_run_added_in_the_sheet_while_one_goes_leaves_the_running_form_as_it_w
     assert float(queue_calls(page, "add")[0][1].values["vds"]) == 0.7
     page.screen.shown.bridges.queue.done.emit("add", None)
     until(lambda: not is_open(page), what="the sheet closed")
-    until(lambda: not page.run.nextOpen, what="the form shut again")
+    until(lambda: not page.run._edit.held, what="the form shut again")
     assert dict(page.run.values) == before
 
 

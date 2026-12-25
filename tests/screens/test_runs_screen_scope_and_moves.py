@@ -16,10 +16,9 @@ from PySide6.QtTest import QTest
 from nanoapp.bridges.base import said as bridge_said
 from nanoapp.bridges.run.parts import IDLE
 from nanoapp_core.problems import Problem
-from nanoapp_core.store import read_json
 from tests.bridges_support import until
 from tests.harness.items import checked
-from tests.harness.runs import Make, RunsScreen
+from tests.harness.runs import Make, RunsScreen, record_of
 from tests.runs_support import quick_run, stamp
 from tests.screens.test_runs_screen import cell, header_words, scene_x
 
@@ -451,7 +450,7 @@ def test_ctrl_enter_in_notes_saves_and_enter_there_is_a_new_line(
     screen.key(Qt.Key.Key_Return, CTRL)
     sheet_gone(screen, "editDetailsSheet")
     screen.wait(
-        lambda: read_json(screen.project / "r4" / "run.json")["notes"] == "\nx",
+        lambda: record_of(screen.project / "r4").get("notes") == "\nx",
         "the notes on disk",
     )
     assert (screen.project / "r4").is_dir()  # notes alone never rename the folder

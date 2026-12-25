@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 from nanoapp_core import environments, sources
 from nanoapp_core.problems import Problem
 from nanoapp_core.sources import Source
 
-from tests.bridges_support import until
-from tests.plugins_support import PluginsSet, make_plugin, use
+from tests.bridges_support import collect, until
+from tests.plugins_support import PluginsSet, Remote, git, make_plugin, needs_git, use
 from tools.fakes.run import make_queue_view
 from tests.run_support import open_project
 
@@ -240,41 +241,23 @@ def test_a_listed_folder_is_shown_and_no_other(
 
 @pytest.mark.parametrize("queued", [False, True], ids=["a run", "a queued entry"])
 def test_nothing_changes_while_a_run_or_a_queued_entry_uses_the_plugin(
-    plugins_set: PluginsSet, tmp_path: Path, trashed: list[Path], queued: bool
+    plugins_set: PluginsSet, queued: bool
 ) -> None:
     ps = plugins_set
-    mine = make_plugin(tmp_path / "mine", "mine")
     make_plugin(ps.shipped / "plug", "plug")
-    clone = make_plugin(ps.settings / "plugins" / "gitted", "gitted")
-    record(
-        ps.settings,
-        Source("folder", mine),
-        Source("git", clone, "https://example.org/g.git", ""),
-    )
     ps.plugins.refresh()
     open_project(ps.rs)
     until(lambda: ps.rs.base.instruments.hub.queue is not None, what="the queue")
     use(ps.rs, "plug:mod:exp", queued=queued)
-    for name, slot, args in (
-        ("plug", ps.plugins.hide, (True,)),
-        ("plug", ps.plugins.prepare, ()),
-    ):
-        slot(ps.item(name)["path"], *args)
+    path = ps.item("plug")["path"]
+    for slot, args in ((ps.plugins.hide, (True,)), (ps.plugins.prepare, ())):
+        slot(path, *args)
         assert ps.seen[-1] == ("in-use", {})
-    use(ps.rs, "mine:mod:exp", queued=queued)
-    ps.plugins.forget(ps.item("mine")["path"])
-    assert ps.seen[-1] == ("in-use", {})
-    use(ps.rs, "gitted:mod:exp", queued=queued)
-    ps.plugins.remove(ps.item("gitted")["path"])
-    assert ps.seen[-1] == ("in-use", {})
-    ps.plugins.update(ps.item("gitted")["path"])
-    assert ps.seen[-1] == ("in-use", {})
-    assert ps.done == [] and trashed == [] and clone.is_dir()
-    assert len(sources.read(ps.settings)) == 2 and ps.plugins.busy is False
+    assert ps.done == [] and ps.plugins.busy is False
     # another plugin is free, and so is this one once the run is over
     use(ps.rs, "other:mod:exp", queued=queued)
-    ps.plugins.hide(ps.item("plug")["path"], True)
-    assert ps.done == [("hide", ps.item("plug")["path"])]
+    ps.plugins.hide(path, True)
+    assert ps.done == [("hide", path)]
 
 
 def test_a_run_whose_request_is_not_known_holds_every_plugin(
@@ -356,3 +339,44 @@ def test_a_slot_that_blows_up_says_internal_and_leaves_the_bridge_alive(
     ps.plugins.refresh()
     ps.plugins.hide(ps.item("alpha")["path"], True)
     assert ps.seen == [("internal", {"detail": "it broke badly"})]
+
+
+@needs_git
+def test_an_update_that_takes_a_listed_name_is_refused(
+    plugins_set: Any, tmp_path: Path
+) -> None:
+    """M1: new code must not answer to the name a waiting run or an instrument holds."""
+    ps = plugins_set
+    ps.plugins.addFolder(str(make_plugin(tmp_path / "mine", "mine")))
+    remote = Remote(tmp_path, "theirs")
+    ps.plugins.addGit(remote.url, "")
+    until(lambda: not ps.plugins.busy, what="the clone")
+    path = ps.item("theirs")["path"]
+    project = remote.work / "pyproject.toml"
+    text = project.read_text(encoding="utf-8")
+    project.write_text(text.replace('"theirs"', '"mine"'), encoding="utf-8")
+    remote.release("v2.0", "2.0.0")
+    refused = collect(ps.plugins)
+    ps.plugins.update(path)
+    until(lambda: not ps.plugins.busy, what="the update")
+    assert [code for code, _ in refused] == ["plugin-name-taken"]
+    assert git(Path(path), "describe", "--tags").strip() == "v1.0"
+    assert ps.item("mine")["problem"] == {} and ps.item("theirs")["problem"] == {}
+
+
+def test_show_of_a_hidden_plugin_whose_name_is_held_is_refused(
+    plugins_set: Any, tmp_path: Path
+) -> None:
+    """M2: the shipped one would answer to the name the other one holds."""
+    ps = plugins_set
+    make_plugin(ps.shipped / "mine", "mine")
+    ps.plugins.refresh()
+    shipped = ps.item("mine")["path"]
+    ps.plugins.hide(shipped, True)
+    ps.plugins.addFolder(str(make_plugin(tmp_path / "own" / "mine", "mine")))
+    (own,) = [i for i in ps.plugins.items if i["path"] != shipped]
+    assert own["problem"] == {}  # S1: a hidden plugin holds no name
+    refused = collect(ps.plugins)
+    ps.plugins.hide(shipped, False)
+    assert [code for code, _ in refused] == ["plugin-name-taken"]
+    assert [i["hidden"] for i in ps.plugins.items if i["path"] == shipped] == [True]

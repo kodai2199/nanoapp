@@ -10,15 +10,16 @@ import pytest
 from PySide6.QtCore import Qt
 
 from tools.fakes import run as run_fake
-from nanoapp.bridges import run as run_module
 from tests.runs_support import runs_module
 from nanoapp_core.plotmodel import say
+from nanoapp_sdk.problem import Problem
 from tests.bridges_support import until
 from tests.harness.page import go, open_page, open_run
 from tests.harness.screen import ctrl_cap
 from tests.harness.runs import Make as RunsMake
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_experiment_page_belongs import other_page
+from tests.screens.test_experiment_page_queue import core_says
 from tests.screens.test_instruments_screen_drivers import (
     TOKEN,
     check_packed,
@@ -234,6 +235,21 @@ def test_run_the_queue_reaches_the_queue(experiments_screen: Make) -> None:
     until(lambda: len(queue_calls(page.screen, "run")) == 1, what="the queue run")
 
 
+def test_run_the_queue_on_a_held_queue_shows_what_it_says_first(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    problem = Problem("confirm-changed", {"shown": ["20 V"], "now": ["40 V"]})
+    held = {"blockers": [], "problems": {"": problem.to_json()}}
+    core_says(page, held=Problem("held-refused", held))
+    choose(page.screen, "Run the queue")
+    until(
+        lambda: any(i.isVisible() for i in page.screen.items("queueHeldLine")),
+        what="the changed lines",
+    )
+    assert queue_calls(page.screen, "run") == queue_calls(page.screen, "proceed") == []
+
+
 @pytest.mark.parametrize("kind", ["CSV", "Feather", "PNG"])
 def test_export_reaches_the_bridge(
     experiments_screen: Make, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, kind: str
@@ -244,7 +260,7 @@ def test_export_reaches_the_bridge(
         written.append(what)
         return [str(tmp_path / f"out.{what}")]
 
-    monkeypatch.setattr(run_module, "_write_export", write)
+    monkeypatch.setattr(runs_module, "_write_export", write)
     page = open_run(experiments_screen, "done")
     choose(page.screen, f"Export as {kind}")
     until(lambda: written == [kind.lower()], what="the export")

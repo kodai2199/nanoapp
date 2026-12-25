@@ -23,6 +23,7 @@ from nanoapp_sdk.wire import Confirm, FileFields, Form, Plan, RemoteError
 from nanoapp_sdk.spec import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
+from nanoapp_core.plugins import PluginEntry
 from nanoapp_core.problems import sentence
 from nanoapp_core.worker import (
     HELLO_TIMEOUT,
@@ -451,7 +452,7 @@ class FileFieldsResult:
 @dataclass
 class _Held:
     worker: WorkerProcess
-    stamp: str | None
+    stamp: tuple[Path, str | None]
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -463,13 +464,13 @@ class _Slot:
     lock: threading.Lock = field(default_factory=threading.Lock)
     held: _Held | None = None
     starting: WorkerProcess | None = None
-    layout: Mapping | None = None  # the last the worker gave
+    layout: tuple[Path, Mapping] | None = None  # the last the worker gave
 
 
 class FormCheck:
     """One long-lived experiment worker per entry, for `form` and `confirm`.
 
-    `folders` are the plugin folders; `offered()` gives each role's instruments channels
+    `folders` are the plugin folders; `offered(entry)` gives each of its roles' instruments channels
     (`{role: [channel text, ...]}`) for the picks' check; `at_ends(role, channel)` the at_end values
     the bound driver's kind allows. Workers start on first use, are reused, and are killed by
     `close()` and when the plugin's environment changes. A call may block up to `timeout`
@@ -480,7 +481,7 @@ class FormCheck:
         self,
         folders: Sequence[Path],
         *,
-        offered: Callable[[], Mapping[str, Sequence[str]]] | None = None,
+        offered: Callable[[PluginEntry], Mapping[str, Sequence[str]]] | None = None,
         at_ends: Callable[[RoleSpec, str], Sequence[str]] | None = None,
         facts: Callable[[str], Mapping[str, object]] | None = None,
         env: Mapping[str, object] | None = None,
@@ -520,21 +521,21 @@ class FormCheck:
         plugin, entry, chosen, problems = self._enter(request)
         key = f"{plugin.name}:{entry.ref}" if entry else ""
         if problems:
-            kept = self._kept(key, entry) if entry else None
+            kept = self._kept(key, plugin, entry) if entry else None
             return FormResult(tuple(problems), kept, request=request, notes={})
         answer, error = self._ask(plugin, entry, Form, request, chosen)
         if error is not None:
             return FormResult(
-                (), self._kept(key, entry), error, request, _notes_after(error)
+                (), self._kept(key, plugin, entry), error, request, _notes_after(error)
             )
         layout = answer.get("layout")
         if layout is not None:
-            self._keep(key, layout)
+            self._keep(key, plugin, layout)
         found_problems = self._without_unbound(
             request, entry, chosen, tuple(answer.get("problems") or ())
         )
         if layout is None and (found_problems or answer.get("error")):
-            layout = self._kept(key, entry)
+            layout = self._kept(key, plugin, entry)
         return FormResult(
             found_problems,
             layout,
@@ -625,12 +626,12 @@ class FormCheck:
         roles = getattr(request, "roles", None)
         decls = entry.spec.roles
         if roles is None:
-            offered = self._offered() if self._offered is not None else {}
+            offered = self._offered(entry) if self._offered is not None else {}
             # no picks asked for: every instruments channel, and the instruments' blockers speak
             chosen, _ = check_roles(decls, offered, {}, at_ends=self._at_ends)
             problems = []
         else:
-            offered = self._offered() if self._offered is not None else None
+            offered = self._offered(entry) if self._offered is not None else None
             if offered is None:
                 offered = {
                     name: [p.channel for p in _flat(value)]
@@ -718,7 +719,7 @@ class FormCheck:
                 return {}, {"type": type(exc).__name__, "message": str(exc)}
             error = answer.get("error") if isinstance(answer, dict) else None
             if isinstance(error, dict) and error.get("type") in ("Timeout", "Busy"):
-                self._drop(key, held)  # the SDK gave up on a check still running in it
+                self._drop(key, held)  # the SDK gave up on a check still running
         return (answer if isinstance(answer, dict) else {}), None
 
     def _worker(self, key: str, plugin, entry) -> _Held:
@@ -729,12 +730,14 @@ class FormCheck:
         with slot.lock:  # this entry only: another entry's start does not wait for it
             if self._closed:  # closed while this call waited for the entry
                 raise WorkerDied(_CLOSED)
-            stamp = _stamp(plugin.folder)
+            stamp = (plugin.folder, _stamp(plugin.folder))
             held = slot.held
             if held is not None and held.worker.alive and held.stamp == stamp:
                 return held
-            if held is not None:  # dead, or its environment changed: a call in flight
-                with self._small:  # gets an error and the next call starts anew
+            if (
+                held is not None
+            ):  # dead, or the plugin changed: a call in flight gets an
+                with self._small:  # error, the next starts anew
                     slot.held = None
                 _stop(held.worker)
             with self._build_lock(plugin.folder):  # one uv sync per folder at a time
@@ -756,7 +759,9 @@ class FormCheck:
                 slot.starting = worker  # `close` kills it without waiting
             try:
                 worker.start(self._hello_timeout)
-                worker.check_declared(entry.spec, timeout=self._hello_timeout)
+                worker.check_declared(
+                    entry.spec, self._hello_timeout, plugin=entry.plugin
+                )
             except BaseException:
                 _stop(worker)
                 raise
@@ -785,27 +790,33 @@ class FormCheck:
                 slot.held = None
         _stop(held.worker)
 
-    def _keep(self, key: str, layout: Mapping) -> None:
+    def _keep(self, key: str, plugin, layout: Mapping) -> None:
         with self._small:
-            self._slots.setdefault(key, _Slot()).layout = layout
+            self._slots.setdefault(key, _Slot()).layout = (plugin.folder, layout)
 
-    def _kept(self, key: str, entry) -> Mapping | None:
+    def _kept(self, key: str, plugin, entry) -> Mapping | None:
         """The layout to show while there are problems: the last the worker gave, else the
         manifest's fixed one, else None."""
         with self._small:
             slot = self._slots.get(key)
-            kept = slot.layout if slot is not None else None
+            folder, kept = (slot and slot.layout) or (None, None)
+        if folder != plugin.folder:  # another folder's layout is not this one's
+            kept = None
         return kept if kept is not None else _fixed_layout(entry)
 
 
 def _stamp(folder: Path) -> str | None:
-    """What a form worker was started on: the environment's fingerprint (which holds the
-    manifest, in pyproject.toml) and the plugin's own `.py` files, so that an edited
+    """What a form worker was started on: what its environment needs, the manifest (in
+    pyproject.toml) and the plugin's own `.py` files, so that an edited
     check, layout or confirm is used by the next call and not after an app restart."""
-    base = environments._fingerprint(folder)
+    base = environments.needs(folder)
     if base is None:
         return None
     digest = hashlib.sha256(base.encode())
+    try:
+        digest.update((folder / "pyproject.toml").read_bytes())
+    except OSError:
+        return None
     for top, dirs, files in os.walk(folder):
         dirs[:] = sorted(
             d for d in dirs if not d.startswith(".") and d != "__pycache__"

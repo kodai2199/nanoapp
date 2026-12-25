@@ -488,3 +488,20 @@ def test_the_preparing_timer_runs_only_while_preparing_and_the_screen_is_shown(
     screen.show(instruments_fake.view())  # nothing is preparing
     assert timer.property("running") is False
     assert screen.shown.warnings == []
+
+
+@pytest.mark.parametrize(
+    ("code", "action"), [("runs-waiting", "Open the queue"), ("in-run", "")]
+)
+def test_a_refused_show_simulated_button_says_why_on_the_page(
+    instruments_screen: Make, code: str, action: str
+) -> None:
+    screen = ready(
+        instruments_screen, instruments_fake.nodriver_view(), simulated=False
+    )
+    screen.shown.bridges.settings.reopen_refusal = lambda: code
+    screen.shown.click(screen.handle("banners.showSimulated"))
+    screen.shown.settle()
+    banner = screen.handle("banners.messageBanner")
+    assert banner.shown() and banner.property("actionLabel") == action
+    assert screen.shown.window.property("message") == ""

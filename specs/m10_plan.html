@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M10 plan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}</style>
+</head>
+<body>
+<main class="max-w-6xl mx-auto p-6 space-y-10">
+
+<header class="space-y-3">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M10 plan</span><span class="badge badge-success">Version 0.2</span><span class="badge badge-outline">Draft</span><span class="badge badge-outline">23 Dec 2026</span></div>
+  <h1 class="text-4xl font-bold">M10 · Plan</h1>
+  <p class="max-w-4xl">How the spec (<a class="link" href="m10_authoring.html">m10_authoring</a>, version 0.3) is built: parts in ten steps, each for one builder of about 50 turns, at most three builders at once, failing tests first. Branch <code class="p">m10-authoring</code>, one pull request at the end. Core files are in <code class="p">packages/nanoapp-core/src/nanoapp_core</code>, bridges in <code class="p">src/nanoapp/bridges</code>, SDK files in <code class="p">packages/nanoapp-sdk/src/nanoapp_sdk</code>.</p>
+</header>
+
+<section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions this plan takes</h2>
+  <ul class="list-disc pl-6 space-y-2 max-w-4xl">
+    <li><b>P1. One place swaps the folder.</b> Every worker starts in <code class="p">Plugin.folder</code> and builds through <code class="p">environments</code> with it. So <code class="p">plugins.find</code> gives, for an author's plugin, a <code class="p">Plugin</code> whose <code class="p">folder</code> is the copy and whose <code class="p">home</code> is the author's folder. Runner, form worker, search and connections change little or nothing. What is copied is known process-wide, as <code class="p">keep_outside</code> is today.</li>
+    <li><b>P2. There is no pin.</b> A plugin has one copy for as long as the app is open, so a request, an offer and a form need not say which. What a replacement in Settings could change is caught by <code class="p">Request.described</code> and by refusing the replacement while the plugin is in use.</li>
+    <li><b>P3. Environments through <code class="p">keep_outside</code>.</b> The root of the copies is registered with the author environments' folder, so <code class="p">env_path</code> already gives one folder for each set of dependencies. Three changes: the hash leaves out <code class="p">[tool.nanoapp]</code>; older environments under this root are not removed after a build, only at start; <code class="p">ensure</code> on a copy never runs <code class="p">uv</code>. The spec's D6 says why it is not the author's <code class="p">.venv</code>.</li>
+    <li><b>P4. The project itself is not installed</b> (<code class="p">uv sync --no-install-project</code>) into an author environment: an editable install would import from the author's folder. When the copy has a <code class="p">src</code> folder, the worker gets it in <code class="p">PYTHONPATH</code>.</li>
+    <li><b>P5. Roles come with the binding.</b> <code class="p">bind_scope</code> takes the experiment's role specs. The instruments' own list of every experiment's roles goes, with its three conflict warnings: since channels are bound per experiment, two experiments may use one role name differently.</li>
+    <li><b>P6. A run binds a scope of its own,</b> <code class="p">"&lt;experiment&gt;#run"</code>, let go after the loan has recorded its end. Its page can close or change meanwhile.</li>
+    <li><b>P7. No new SDK version.</b> 0.13.0 is unreleased; part D's correction goes into it. The lead checks this again before step 3: if 0.13.0 has been tagged by then, the version steps to 0.13.1 and nothing else changes.</li>
+    <li><b>P8. The command line stays on folders.</b> No copies there (spec R26).</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="order"><h2 class="text-2xl font-bold">Order</h2>
+  <p class="max-w-4xl">Parts of one step share no source file. A step starts when the parts of the one before are merged. <b>Safety</b> parts get a reviewer and an adversary; the others a reviewer. The letter N is taken by the platform fixes already going on.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Step</th><th>Part</th><th>Owns</th><th>Safety</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="2">1</td><th>Q · Two queue bugs of today</th><td><code class="p">runqueue.py</code>, <code class="p">queuestate.py</code>; bridges <code class="p">instruments/life.py</code>, <code class="p">settings.py</code></td><td>yes</td></tr>
+      <tr><th>A · The examples</th><td><code class="p">examples/</code> (new); <code class="p">guide/code</code>, <code class="p">scripts/guide.py</code>, include lines of the guide, guide rule tests</td><td></td></tr>
+      <tr><td rowspan="2">2</td><th>B · Create, SDK address, publishing</th><td><code class="p">create.py</code> (new); <code class="p">scripts/build_release.py</code>, <code class="p">ci_release_publish.sh</code></td><td></td></tr>
+      <tr><th>C · Copies and environments</th><td><code class="p">copies.py</code> (new), <code class="p">environments.py</code>, <code class="p">worker.py</code></td><td>yes</td></tr>
+      <tr><td rowspan="2">3</td><th>D · Reading</th><td><code class="p">reading.py</code> (new), <code class="p">sources.py</code>; SDK <code class="p">tooling/manifest.py</code></td><td></td></tr>
+      <tr><th>E · Roles with the binding</th><td><code class="p">live/channels.py</code>, <code class="p">view.py</code>, <code class="p">views.py</code>, <code class="p">records.py</code>, <code class="p">loans.py</code>, <code class="p">live_instruments.py</code>; <code class="p">runcontrol.py</code>; bridge <code class="p">run/connections.py</code></td><td>yes</td></tr>
+      <tr><td rowspan="2">4</td><th>F · Runs keep their copy</th><td><code class="p">plugins.py</code>, <code class="p">experiments.py</code>, <code class="p">runcontrol.py</code>, <code class="p">runner.py</code>, <code class="p">formcheck.py</code>, <code class="p">runqueue.py</code></td><td>yes</td></tr>
+      <tr><th>G · Command line</th><td><code class="p">cli.py</code>; <code class="p">src/nanoapp/app.py</code> <code class="p">_commands</code></td><td></td></tr>
+      <tr><td rowspan="2">5</td><th>H · The app reads</th><td>bridges <code class="p">authors.py</code> (new), <code class="p">__init__.py</code>, <code class="p">context.py</code>, <code class="p">experiments.py</code>, <code class="p">analyses.py</code>; <code class="p">app.py</code>, <code class="p">_shipped.py</code></td><td></td></tr>
+      <tr><th>I · The form's rule, the queue's row</th><td>bridges <code class="p">run/form.py</code>, <code class="p">run/__init__.py</code>, <code class="p">runs/bridge.py</code>, <code class="p">queue.py</code></td><td></td></tr>
+      <tr><td>6</td><th>X · A plugin is read once<br>Y · Runs without copies<br>Z · Refresh, and the doors of Settings</th><td>core reading, copies, environments; bridge authors<br>core plugins, runs and queue; bridges run/, queue, analyses<br>bridges instruments/, plugins, shell, settings</td><td>Y, Z</td></tr>
+      <tr><td>7</td><th>J2 · One worker for one instrument<br>K · Plugins page, behind</th><td>SDK transport/, core instruments, Keithley<br>bridge plugins</td><td>J2</td></tr>
+      <tr><td>8</td><th>L · Plugins page, screens<br>M · Instruments, queue and form, screens<br>P · The stand-in's checker</th><td>their QML; scripts/stand_in.py</td><td></td></tr>
+      <tr><td>9</td><th>O · Guide, en and it</th><td>guide/, specs/tech_stack.html, tools/shots.py</td><td></td></tr>
+      <tr><td>10</td><th>R · The stand-in physicist</th><td>nothing; corrections go to guide/</td><td></td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl"><b>Files more than one part must touch.</b> <code class="p">problems.toml</code>: each part adds its own codes at the end, in one block; the second to merge takes both. <code class="p">src/nanoapp/i18n/*.ts</code>: made again with <code class="p">scripts/translations.py</code> after the merge, never merged by hand. <code class="p">tests/rules/test_size.py</code>: no builder edits it; the lead sets it at each merge from the numstat. <code class="p">tools/fakes/</code>: each part changes only the fake of what it changed. <code class="p">Bridge/bridge.qmltypes</code>: made again with <code class="p">scripts/bridge_types.py</code>, never merged by hand.</p>
+</section>
+
+<section class="space-y-6" id="parts"><h2 class="text-2xl font-bold">The parts</h2>
+  <div class="alert alert-warning max-w-4xl"><span><b>Since 24 December</b> a plugin is read once (spec 0.3). Parts Q to I are built and merged; what D, F, H and I built to follow an edit is taken out again by X and Y. Where their text differs, X, Y and Z win.</span></div>
+  <p class="max-w-4xl">Budgets are the most a part may add, net. "Accept" lists what the builder runs besides the common checks at the end of this page.</p>
+
+  <div><h3 class="text-xl font-bold">Q · Two queue bugs of today <span class="badge badge-outline">R14, W18 of R17</span> <span class="badge badge-warning">safety</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Goal:</b> Continue accepts the changed summary it showed; no reload of the instruments loses waiting runs.</li>
+    <li><b>Contract:</b> the facts of <code class="p">confirm-changed</code> gain <code class="p">entry</code> (the queue entry's id). <code class="p">RunQueue.proceed()</code>, and Run after such a stop, put <code class="p">confirmation = now</code> in that entry's request before it is tried again; lines that changed once more wait again. <code class="p">InstrumentsLife.reload()</code> and <code class="p">Settings.setShowSimulated</code> are refused with <code class="p">Problem("runs-waiting")</code> (W18) while the queue has an entry.</li>
+    <li><b>Failing tests first:</b> core <code class="p">test_queue_confirm.py</code> <code class="p">test_continue_accepts_the_lines_shown</code>, <code class="p">test_lines_changed_again_wait_again</code>, <code class="p">test_continue_after_another_reason_accepts_nothing</code>; <code class="p">tests/bridges/test_bridges_reload_with_queue.py</code> <code class="p">test_reload_refused_with_runs_waiting_and_queue_off</code>, <code class="p">test_simulated_switch_refused_with_runs_waiting</code>, <code class="p">test_reload_goes_with_an_empty_queue</code>.</li>
+    <li><b>Deletes:</b> nothing. <b>Budget:</b> core +45, app +25; tests +180.</li>
+    <li><b>Accept:</b> <code class="p">uv run pytest packages/nanoapp-core/tests -k queue</code>; <code class="p">uv run pytest tests/bridges -k "queue or reload or simulated"</code>. Both new test files fail on <code class="p">master</code>.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">A · The examples <span class="badge badge-outline">R1</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Goal:</b> three working plugins, once, in the core package.</li>
+    <li><b>Contract:</b> <code class="p">nanoapp_core/examples/{iv-curve,pretend-meter,peak-current}/</code>, each with the files of the spec's table, a generated manifest, and an SDK source line <code class="p">nanoapp-sdk = { path = "../../../../../nanoapp-sdk", editable = true }</code> that creation replaces; <code class="p">examples/LICENSE</code> (MIT). No <code class="p">uv.lock</code> and no <code class="p">.venv</code> there. <code class="p">pretend_meter.py</code>: <code class="p">class Link</code> with <code class="p">write</code>, <code class="p">query</code>, <code class="p">close</code> and a 10 MΩ load; <code class="p">@driver(..., simulated=True)</code>; one channel. <code class="p">peak_current.py</code>: <code class="p">Inputs(v="V", i="A")</code>. ruff's <code class="p">per-file-target-version</code> gets the folder at <code class="p">py311</code>; the core's own test collection leaves it out.</li>
+    <li><b>Failing tests first:</b> <code class="p">tests/packaging/test_examples.py</code> <code class="p">test_wheel_carries_the_examples</code>, <code class="p">test_each_example_passes_its_own_tests</code> (in a copy, offline, as the plugin tests build environments today), <code class="p">test_manifest_matches_the_code</code>, <code class="p">test_connect_changes_no_output</code>, <code class="p">test_no_environment_inside_the_package</code>; <code class="p">tests/rules/test_guide.py</code> <code class="p">test_the_sample_has_one_copy</code>.</li>
+    <li><b>Deletes:</b> <code class="p">guide/code/first-experiment</code>, its Git source line. <b>Budget:</b> core +290 (the examples' own files count there); tests +90.</li>
+    <li><b>Accept:</b> <code class="p">uv run python scripts/guide.py check</code>; <code class="p">uv run pytest tests/rules tests/packaging/test_examples.py</code>; <code class="p">git grep "guide/code/first-experiment"</code> finds nothing.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">B · Create, SDK address, publishing <span class="badge badge-outline">R2, R3, R4, R6</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b>
+<pre class="code"># create.py
+EXAMPLES: tuple[Example, ...]                    # Example(id, kind, name, sentence) in gallery order
+def plugin_name(shown: str) -&gt; str               # "Diodo è 2" -&gt; "diodo-e-2"; "" when nothing is left
+def check_name(shown: str, parent: Path, taken: Collection[str]) -&gt; Problem | None      # W1 to W4
+def create(example: str, shown: str, parent: Path, *, taken=(), sdk: str | None = None) -&gt; Path
+                                                 # Refused with W1 to W6; nothing left behind
+def sdk_source(environ=os.environ) -&gt; str        # the value of the [tool.uv.sources] line</pre>
+      <code class="p">sdk_source</code>: <code class="p">NANOAPP_SDK_BASE</code> if set, else the address in <code class="p">examples/sdk-address.txt</code>, else the checkout's SDK path. A base that is a folder or a <code class="p">file:</code> address gives <code class="p">{ path = … }</code>, any other <code class="p">{ url = … }</code>. <code class="p">build_release.py</code> writes <code class="p">sdk-address.txt</code> from its <code class="p">--base-url</code> before it builds the wheels (ignored by Git, removed after). The names of W2 are a constant.</li>
+    <li><b>Publishing:</b> <code class="p">ci_release_publish.sh</code> uploads with <code class="p">--clobber</code> only while the release is a draft; on a public one it uploads only files that are missing.</li>
+    <li><b>Failing tests first:</b> core <code class="p">test_create.py</code> <code class="p">test_name_table</code>, <code class="p">test_no_dash_at_the_ends_after_the_cut</code>, <code class="p">test_reserved_names_cover_what_pytest_needs</code> (from the repository's <code class="p">uv.lock</code>), <code class="p">test_quote_backslash_accent_and_line_break</code>, <code class="p">test_created_plugin_checks_without_sync</code>, <code class="p">test_no_marker_and_no_old_name_left</code>, <code class="p">test_full_disk_at_each_write_leaves_nothing</code>, <code class="p">test_existing_folder_refused</code>, <code class="p">test_unfinished_folder_is_not_found_by_find</code>; <code class="p">tests/packaging/test_sdk_address.py</code> <code class="p">test_address_has_the_release_tag</code>, <code class="p">test_base_override</code>, <code class="p">test_checkout_gives_a_path</code>, <code class="p">test_public_file_never_replaced</code> (a fake <code class="p">gh</code>).</li>
+    <li><b>Deletes:</b> nothing. <b>Budget:</b> core +230; tests +260.</li>
+    <li><b>Accept:</b> <code class="p">uv run pytest packages/nanoapp-core/tests/test_create.py tests/packaging/test_sdk_address.py</code>; a release built with <code class="p">--out</code> in a temporary folder, a plugin created and locked against it.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">C · Copies and environments <span class="badge badge-outline">R9, R10, R21, part of R16 and R22</span> <span class="badge badge-warning">safety</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Goal:</b> a copy can be made, prepared, started and thrown away; nothing in use is ever changed.</li>
+    <li><b>Contract:</b>
+<pre class="code"># copies.py                                       process-wide, thread-safe
+@dataclass(frozen=True)
+class Copy:  folder: Path;  home: Path;  code: str               # code: 12 hex of names and contents
+@dataclass(frozen=True)
+class Shown: copy: Copy | None;  problem: Problem | None         # problem: why the newest save is not shown
+class Copies:
+    def __init__(self, root: Path)                # &lt;root&gt;/copies/&lt;8 hex&gt; with its locked file; &lt;root&gt;/envs
+    def look(self, home: Path) -&gt; tuple           # names, dates, sizes; Refused "folder-too-big" (W17)
+    def take(self, home: Path) -&gt; Copy            # the same Copy when the contents are the same
+    def tidy(self, homes: Iterable[Path]) -&gt; None # at start: free folders, then unneeded environments
+    def close(self) -&gt; None
+def copy_of(path: Path) -&gt; Copy | None            # the copy that `path` is, or is inside
+def only_copies(is_author: Callable[[Path], bool] | None) -&gt; None    # the app installs it before the first find
+def show(home: Path, shown: Shown) -&gt; None
+def shown(home: Path) -&gt; Shown | None             # None: use the folder as it is (the command line, Git, shipped);
+                                                  # an author's folder not read yet: Shown(None, "plugin-reading")
+def author_text(text: str, copy: Copy) -&gt; str     # the author's path for the copy's, JSON-escaped form too
+def worker_env(copy: Copy) -&gt; dict[str, str]      # PYTHONPATH for a src folder
+
+# environments.py
+def needs(folder: Path) -&gt; str | None             # was _fingerprint: no [tool.nanoapp] in it
+def lock(plugin, home, *, stop=None, **options) -&gt; None           # `uv lock` in the author's folder
+def prepare(plugin, copy: Copy, *, stop=None, progress=None, **options) -&gt; Path
+                                                  # uv runs in copy.home; ChangedMeanwhile if home no longer fits
+def ensure(plugin, folder, ...)                   # a copy: its interpreter, or cause "not-prepared"; never uv</pre>
+      A copy is at <code class="p">copies/&lt;8 hex&gt;/&lt;code&gt;/&lt;folder's name&gt;</code>. The lock file uses <code class="p">fcntl.flock</code> or <code class="p">msvcrt.locking</code>. <code class="p">tidy</code> removes environments only when no other app's lock is taken; taking one's own lock and tidying both happen under one more lock on the root, so a starting app never finds an environment another is about to delete. <code class="p">WorkerProcess</code> asks <code class="p">copy_of(cwd)</code> and uses <code class="p">worker_env</code>, and <code class="p">author_text</code> on every line of stderr and on what the worker sends; <code class="p">manifest-differs</code> names the author's folder.</li>
+    <li><b>Failing tests first:</b> core <code class="p">test_copies.py</code> <code class="p">test_what_is_copied</code> (table), <code class="p">test_same_contents_same_copy</code>, <code class="p">test_data_file_changes_the_code</code>, <code class="p">test_too_many_files_refused_without_reading_them</code>, <code class="p">test_dangling_link_skipped</code>, <code class="p">test_killed_app_is_tidied</code> (a real process), <code class="p">test_open_app_is_not_tidied</code>, <code class="p">test_two_apps_starting_together</code>, <code class="p">test_author_folder_not_read_yet_is_never_given</code>; <code class="p">test_environments_copies.py</code> <code class="p">test_new_entry_needs_no_build</code>, <code class="p">test_changed_dependency_gets_its_own_environment</code>, <code class="p">test_first_environment_unchanged_after_a_second</code>, <code class="p">test_ensure_on_a_copy_never_runs_uv</code>, <code class="p">test_home_changed_during_the_build</code>, <code class="p">test_relative_source_path</code>, <code class="p">test_author_venv_untouched</code>; <code class="p">test_worker_copy.py</code> <code class="p">test_traceback_names_the_author_file</code>, <code class="p">test_windows_path_replaced_in_json</code>, <code class="p">test_src_layout_runs_from_the_copy</code>.</li>
+    <li><b>Adversary looks for:</b> anything that writes in an environment in use; a tidy that races another app's start; a file changed while it is copied.</li>
+    <li><b>Deletes:</b> <code class="p">_fingerprint</code>'s whole-file rule. The zip's prepared environments take their names from it: <code class="p">scripts/build_zip.py</code> and <code class="p">tests/packaging</code> must stay green. <b>Budget:</b> core +340; tests +380.</li>
+    <li><b>Accept:</b> <code class="p">uv run pytest packages/nanoapp-core/tests -k "copies or environment or worker or formcheck"</code>; <code class="p">uv run pytest tests/packaging</code>. After the merge the lead starts <code class="p">full.yml</code> by hand once: Windows locks and paths are first seen there.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">D · Reading <span class="badge badge-outline">R11, R12, R16 (when), R22, R24</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Goal:</b> a saved author's plugin becomes a described copy, or a mistake with file and line.</li>
+    <li><b>Contract:</b>
+<pre class="code"># sources.py
+def authors(settings: Path, *, shipped: Path | None, checkout: Path | None) -&gt; list[Path]
+def add_folder(...)                               # accepts a plugin that was never generated
+
+# reading.py
+def read(copies: Copies, home: Path, *, stop=None, progress=None, timeout=60.0, **env) -&gt; Shown
+def has_driver(home: Path) -&gt; bool                # last description, or @driver in a copied .py
+class Reader:
+    def __init__(self, copies, homes: Callable[[], list[Path]], on_change: Callable[[Path], None],
+                 *, every=1.0, **options)
+    def start(self) / def close(self)             # close ends uv and sync at once
+    def again(self, home: Path) -&gt; None           # "Read again", "Prepare again"
+    def state(self, home: Path) -&gt; str            # "reading" "preparing" "ready" "changed" "new" "mistake"
+    def drivers(self) -&gt; list[Path]               # driver plugins whose newest save is not shown
+    def read_drivers(self, homes, stop) -&gt; dict[Path, Shown]     # reads, shows nothing
+    def show(self, results: Mapping[Path, Shown]) -&gt; None</pre>
+      One thread looks; each reading has its own thread, one per plugin at most. A plugin with a driver is only locked, copied and prepared by the watcher; its code is run by <code class="p">read_drivers</code> alone. Its <code class="p">sync</code> process is started with <code class="p">copies.worker_env</code> and its output goes through <code class="p">copies.author_text</code>. <code class="p">lock</code> and <code class="p">prepare</code> run only when no environment is ready for <code class="p">needs(home)</code>. A copy read well is not read twice; one that failed is tried again by a change or by <code class="p">again</code>. A failed reading keeps the last good copy in <code class="p">Shown.copy</code> and says why in <code class="p">problem</code>. Codes: <code class="p">plugin-reading</code> (W11), <code class="p">plugin-mistake</code> (W9; <code class="p">text</code>), <code class="p">plugin-endless</code>, <code class="p">entry-missing</code> (W19), <code class="p">sdk-old</code> (W15). SDK <code class="p">load</code>: any exception but <code class="p">KeyboardInterrupt</code>, <code class="p">SystemExit</code> included, becomes <code class="p">&lt;file&gt;:&lt;line&gt;: &lt;Type&gt;: &lt;message&gt;</code> at the innermost frame inside the plugin; a missing file or function names its line in <code class="p">pyproject.toml</code>.</li>
+    <li><b>Failing tests first:</b> SDK <code class="p">test_import_mistakes.py</code> <code class="p">test_broken_files</code> (the spec's table), <code class="p">test_exit_is_a_mistake</code>, <code class="p">test_renamed_function_names_the_line</code>; core <code class="p">test_reading.py</code> <code class="p">test_new_parameter_without_uv</code>, <code class="p">test_missing_lock_is_made</code>, <code class="p">test_only_uv_lock_is_written_at_home</code>, <code class="p">test_failed_reading_keeps_the_good_copy</code>, <code class="p">test_again_after_offline_succeeds</code>, <code class="p">test_src_plugin_is_read</code>, <code class="p">test_messages_name_the_author_file</code>, <code class="p">test_save_during_a_reading_is_read_next</code>, <code class="p">test_two_halves_read_once</code>, <code class="p">test_rename_save</code>, <code class="p">test_endless_file_is_stopped</code>, <code class="p">test_slow_build_does_not_stop_another_plugin</code>, <code class="p">test_driver_code_not_imported_by_the_watcher</code>, <code class="p">test_git_and_shipped_never_read</code>, <code class="p">test_older_sdk_gives_the_two_lines</code>.</li>
+    <li><b>Deletes:</b> <code class="p">sources._plugin_in</code>'s refusal. <b>Budget:</b> core +340, sdk +60; tests +400.</li>
+    <li><b>Accept:</b> the two test files; the SDK's tests on Python 3.11 (the command in <code class="p">CLAUDE.md</code>); no <code class="p">nanoapp_sdk</code> process left behind.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">E · Roles with the binding <span class="badge badge-outline">R18</span> <span class="badge badge-warning">safety</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Goal:</b> open instruments work with an experiment they have never heard of; what is lent stays in view to the end.</li>
+    <li><b>Contract:</b>
+<pre class="code">Channels.bind_scope(scope, roles, decls: Sequence[RoleSpec])     # kind and label are kept with the binding;
+Channels.trying(scope, roles, decls)                             # a role with no decl is refused "not-found"
+LiveInstruments.peek(scope, roles, decls)
+RunControl._offered_channels(entry)                              # from the entry's own roles</pre>
+      Binding the same channels with another kind is a change (today's early return at <code class="p">channels.py:186</code> would miss it). A channel not at rest that is bound anew under another kind keeps its old kind until it is at rest. <b>A lent channel has the run's kind until the loan is recorded,</b> whichever scope was bound first (today's <code class="p">kinds.setdefault</code>, <code class="p">channels.py:135</code>, takes the first). The run binds <code class="p">"&lt;ref&gt;#run"</code> from its request (or from its page's bindings when the request has none), lends under that scope, and lets it go after <code class="p">_record_end</code>, on every way out, <code class="p">reclaim</code> and a refused lend included.</li>
+    <li><b>Failing tests first:</b> core <code class="p">test_roles_with_binding.py</code> <code class="p">test_experiment_unknown_at_open_is_bound_and_started</code>, <code class="p">test_same_role_name_two_kinds</code>, <code class="p">test_kind_change_on_the_same_channel</code>, <code class="p">test_channel_away_from_zero_keeps_its_kind</code>; <code class="p">test_run_scope.py</code> <code class="p">test_page_closed_during_a_run_not_safe_is_recorded</code>, <code class="p">test_page_rebound_during_a_run</code>, <code class="p">test_lent_channel_keeps_the_run_kind_readings_and_zero</code>,<code class="p">test_run_scope_let_go_on_every_ending</code>, <code class="p">test_refused_lend_leaves_no_scope</code>. Write the "page closed" test first and run it on today's code: if it passes there, say so in the status file and keep it.</li>
+    <li><b>Adversary looks for:</b> a channel with voltage on it that no list shows; a run's reading or ending that reaches no channel.</li>
+    <li><b>Deletes:</b> <code class="p">Channels.read_roles</code>, <code class="p">declared</code>, <code class="p">labels</code>, <code class="p">shapes</code>, <code class="p">needed_by</code>, the codes <code class="p">role-kind-conflict</code>, <code class="p">list-shape-conflict</code>, <code class="p">role-shape-conflict</code> with their words and tests. <b>Budget:</b> core −20; tests +200.</li>
+    <li><b>Accept:</b> all core tests, <code class="p">uv run pytest tests/bridges</code>. No test of an ending or of zeroing is weakened: the reviewer reads every changed assertion.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">F · Runs keep their copy <span class="badge badge-outline">R15, R20, R23</span> <span class="badge badge-warning">safety</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b>
+<pre class="code">Plugin:  + home: Path | None = None   + code: str = ""   + newer: Problem | None = None
+         # newer: why the newest save is not shown; its entries stay those of the good copy
+plugins.find(folders)                       # an author's plugin through copies.shown(); not read yet:
+                                            # no entries, problem "plugin-reading"
+plugins.at(copy: Path) -&gt; Plugin
+plugins.find_experiment(folders, ref, copy: Path | None = None)
+Offer:   + copy: Path | None                # `newer` is a blocker of the offer, unless the plugin has a driver
+Request: + copy: Path | None = None
+Runner(..., found: Sequence[Plugin] | None = None)      # instead of looking in the folders
+RunControl.spec(ref, copy=None)</pre>
+      <code class="p">RunControl</code> gives the runner the live instruments' own plugins, the experiment's one replaced by the request's copy. A request whose plugin has a driver and whose copy is not the one the instruments were opened with is refused with <code class="p">plugin-reading</code>. The form worker starts again when the copy changes. The queue's titles and settings are read by experiment and copy. The record: <code class="p">made_by.code</code>, and <code class="p">code</code> on each instrument's row, absent for plugins that are not copied. <code class="p">home</code>, not <code class="p">folder</code>, is what <code class="p">duplicate</code> and <code class="p">not-generated</code> say.</li>
+    <li><b>Failing tests first:</b> core <code class="p">test_run_keeps_its_copy.py</code> <code class="p">test_queued_runs_use_the_old_code_and_packages</code>, <code class="p">test_reading_between_check_and_start</code>, <code class="p">test_confirm_and_plan_ask_the_pinned_copy</code>, <code class="p">test_queue_runs_while_the_newest_save_is_broken</code>, <code class="p">test_renamed_role_runs_from_the_old_copy</code>, <code class="p">test_driver_plugin_from_another_opening_refused</code>, <code class="p">test_record_names_code_and_drivers</code>, <code class="p">test_plugins_without_copies_unchanged</code>.</li>
+    <li><b>Adversary looks for:</b> any lookup in the folders after the request was made; a driver described by one copy and running another.</li>
+    <li><b>Deletes:</b> the second and third lookup of a start (<code class="p">runcontrol.py:669</code>, <code class="p">runner.py:513</code> when <code class="p">found</code> is given), <code class="p">_at_ends_of</code>'s own search. <b>Budget:</b> core +140; tests +320.</li>
+    <li><b>Accept:</b> all core tests; <code class="p">tests/rules</code> (no mutex in the moved modules, record keys).</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">G · Command line <span class="badge badge-outline">R25, R26</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b> <code class="p">nanoapp_core.cli.main(argv, *, plugins: Sequence[Path] | None = None, new_in: Path | None = None)</code>: the caller's folders when <code class="p">--plugins</code> is not given, and where <code class="p">new</code> writes without <code class="p">--to</code> (default: <code class="p">system_folders().settings / "plugins"</code>). <code class="p">new</code> alone lists the examples; with an example it calls <code class="p">create</code>, then <code class="p">environments.lock</code> and <code class="p">ensure</code> in the author's folder. <code class="p">nanoapp &lt;core command&gt; …</code> registers the shipped plugins' environments as <code class="p">create()</code> of the app does, then calls it.</li>
+    <li><b>Failing tests first:</b> core <code class="p">test_cli_new.py</code> <code class="p">test_lists_the_examples</code>, <code class="p">test_same_files_as_create</code>, <code class="p">test_made_but_not_prepared_says_both</code>, <code class="p">test_refusal_is_one_line_and_returns_1</code>; <code class="p">tests/packaging/test_app_commands.py</code> <code class="p">test_every_core_command_passes</code>, <code class="p">test_no_qt_is_imported</code>, <code class="p">test_todays_options_stay</code>.</li>
+    <li><b>Deletes:</b> nothing. <b>Budget:</b> core +75, app +45; tests +130.</li>
+    <li><b>Accept:</b> the two files; <code class="p">uv run nanoapp new</code> in an empty folder with throwaway system folders.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">H · The app reads <span class="badge badge-outline">R5, R7, R9, R11, R23</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Goal:</b> a save reaches the open form, and closing the app leaves nothing behind.</li>
+    <li><b>Contract:</b>
+<pre class="code"># _shipped.py
+def author_root() -&gt; Path                   # the user's local app data; never inside a zip or an AppImage
+# bridges/authors.py
+class Authors(QObject):                     # owns Copies and Reader; every signal on the window's thread
+    changed = Signal(str)                   # the author's folder: its state or what it shows changed
+    reader: Reader
+    def state(self, home: str) -&gt; str
+    def progress(self, home: str) -&gt; dict
+    def again(self, home: str) -&gt; None
+    def look(self) -&gt; None                  # the list of folders changed
+    def shutdown(self) -&gt; None              # after the last worker ended; then the copies go
+Analyses.uses_plugin(name: str) -&gt; bool</pre>
+      The user's plugins folder is made at start, and <code class="p">copies.only_copies</code> is installed (from <code class="p">sources.authors</code>) before any bridge looks for a plugin. The Experiments page's own prepare is <code class="p">again</code> for an author's plugin. Experiments and Analyses load again on <code class="p">changed</code>. The analysis keeps the plugins of its form (<code class="p">Runner(found=…)</code>). <code class="p">AppContext</code> gains the root, so tests give their own.</li>
+    <li><b>Failing tests first:</b> <code class="p">tests/bridges/test_bridges_authors.py</code> <code class="p">test_save_reaches_the_offers</code>, <code class="p">test_created_during_a_run_is_listed</code>, <code class="p">test_not_read_yet_offers_nothing</code>, <code class="p">test_folder_dropped_in_by_hand_is_never_started_unread</code>,<code class="p">test_mistake_blocks_only_its_plugin</code>, <code class="p">test_analysis_keeps_its_copy</code>, <code class="p">test_shutdown_leaves_no_copy_and_no_process</code>, <code class="p">test_offline_then_again</code>; <code class="p">tests/packaging/test_shipped.py</code> <code class="p">test_author_root_is_outside_the_install</code>.</li>
+    <li><b>Deletes:</b> the analyses' own search at start. <b>Budget:</b> app +230; tests +260.</li>
+    <li><b>Accept:</b> <code class="p">uv run pytest tests/bridges</code>; the existing bridge tests start no reader unless they ask for one.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">I · The form's rule, the queue's row <span class="badge badge-outline">R13, R15 (row)</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b> <code class="p">keep_typed(old: Sequence[ParamSpec], new: Sequence[ParamSpec], values: Mapping) -&gt; dict</code> in <code class="p">run/form.py</code>: a value stays when name, type and unit match. Used by <code class="p">offers_changed</code>, by <code class="p">fill</code> (old specs from <code class="p">plugins.at(request.copy)</code>) and by the two that take a past run: <code class="p">use</code> and <code class="p">_last_read</code> (<code class="p">form.py:507-518</code>, the last run's parameters in a form nobody touched). For those the types and units come from the run's record: <code class="p">parametersWanted</code> and <code class="p">use_parameters</code> gain them, from <code class="p">Runs.useParameters</code> (<code class="p">runs/bridge.py:591</code>) on. The form's request takes <code class="p">offer.copy</code>. When the experiment is gone the form closes and says <code class="p">experiment-gone</code> (W12). A queue entry's map gains <code class="p">edited: bool</code>: its copy is not the one shown now.</li>
+    <li><b>Failing tests first:</b> <code class="p">tests/bridges/test_bridges_form_keeps.py</code> <code class="p">test_keep_table</code> (rename, retype, unit, removed, new), <code class="p">test_unit_change_drops_the_number</code>, <code class="p">test_edit_from_the_queue_follows_the_rule</code>, <code class="p">test_past_run_follows_the_rule</code>, <code class="p">test_last_run_in_an_untouched_form_follows_the_rule</code>,<code class="p">test_request_has_the_copy_on_show</code>, <code class="p">test_gone_experiment_closes_the_form</code>; <code class="p">tests/bridges/test_bridges_queue_edited.py</code> <code class="p">test_row_says_edited_since</code>, <code class="p">test_edit_of_a_gone_experiment_keeps_the_entry</code>.</li>
+    <li><b>Deletes:</b> the unknown names kept by <code class="p">fill</code>. <b>Budget:</b> app +70; tests +180.</li>
+    <li><b>Accept:</b> <code class="p">uv run pytest tests/bridges -k "form or queue or run"</code>.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">X · A plugin is read once <span class="badge badge-outline">R9, R11, R21</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b> <code class="p">Reader.start()</code> reads every author's plugin, <code class="p">read(home)</code> one that is not loaded, <code class="p">state(home)</code> is reading, preparing, mistake or ready, <code class="p">wait(stop, until)</code>, <code class="p">close()</code>. <code class="p">Shown</code> has either a copy or a problem. <code class="p">Authors.look()</code> reads the listed folders not loaded yet, <code class="p">forget(home)</code> lets one go; nothing else does. A loaded plugin stays when its folder is away.</li>
+    <li><b>Deletes:</b> the watcher, the search for <code class="p">@driver</code>, reading drivers apart, a second copy of one plugin. <b>Budget:</b> core −430, app −25; tests −1 100.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">Y · Runs without copies <span class="badge badge-outline">R13, R15, R16, R23</span> <span class="badge badge-warning">safety</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b> <code class="p">Request.copy</code>, <code class="p">Offer.copy</code>, <code class="p">Offer.newer</code> and <code class="p">Plugin.newer</code> go. <code class="p">Request.described</code> says for every plugin what the numbers were typed under. New codes <code class="p">form-outdated</code> (W12) and <code class="p">driver-replaced</code> (W14). A form whose plugin was replaced is made anew.</li>
+    <li><b>Deletes:</b> the form and the queue that follow an edit, “edited since”. <b>Budget:</b> core −170, app −330; tests −1 000.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">Z · Refresh, and the doors of Settings <span class="badge badge-outline">R16, R17, R19</span> <span class="badge badge-warning">safety</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b> <code class="p">LiveInstruments.uses(plugin)</code>; <code class="p">Instruments.canLeaveAnyway</code> false when the same project opens again; both reloads refused while runs wait. Remove, Forget and a Git update refused while the plugin is used by a run, a waiting run, an analysis or an instrument, asked again right before the folder moves.</li>
+    <li><b>Adversary looks for:</b> an output up with no button that leads to zero; new code reaching a waiting run or a connected driver. After X, the opening of the instruments waits for the plugins being read. <b>Budget:</b> tests +450.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">J2 · One worker for one instrument <span class="badge badge-warning">safety</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b> the worker holds a system lock for the instrument's address from before <code class="p">connect</code> to its end (<code class="p">Connect(address, lock)</code>, one protocol number up); another worker is refused with <code class="p">in-use</code> and never calls the driver. A Keithley channel only read is not a source. <b>Budget:</b> sdk +35, core +35, app +10; tests +160.</li>
+    <li><b>Why:</b> after a crash the old worker may still be walking an output to zero while the app that was started again connects a second one.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">K · Plugins page, behind <span class="badge badge-outline">R5, R8, R12</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b> <code class="p">Plugins.examples</code>, <code class="p">nameProblem(name)</code>, <code class="p">folderFor(name)</code>, <code class="p">create(example, name)</code>; <code class="p">remove(path)</code> also for the user's folder, to the trash. An item gains <code class="p">author</code> and <code class="p">reading</code> (the states of <code class="p">Reader.state</code>), and whether its driver waits for a Refresh (W8). Creating does not wait behind an install. <code class="p">prepare(path)</code> of an author's plugin is <code class="p">Authors.read</code>. Progress of an opening that waits for an environment.</li>
+    <li><b>Budget:</b> app +120; tests +200.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">L · Plugins page, screens <span class="badge badge-outline">R28, States: dialog, row, no experiments</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Goal:</b> the dialog, the rows and the empty state of the spec, with its words; by keyboard, in both languages, drawn and compared with the mockups. <b>Budget:</b> qml +300; tests +200.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">M · Instruments, queue and form, screens <span class="badge badge-outline">R28, States: the rest</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Goal:</b> the zeroing sheet of a Refresh with only Try again and Cancel (W20), Refresh with runs waiting (W18, Open the queue), the leaving sheet's words on a Refresh, the mistake box with Prepare again in both forms. <b>Budget:</b> qml +90; tests +110.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">O · Guide, en and it <span class="badge badge-outline">R27</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Goal:</b> the pages of the spec's table, English then Italian, by the same builder; a changed plugin needs the app reopened, and <code class="p">nanoapp run</code> tries it without. Three lines in <code class="p">specs/tech_stack.html</code>. New views in <code class="p">tools/shots.py</code>. <b>Deletes:</b> the hand-written <code class="p">pyproject.toml</code> steps, the driver skeleton that does not run. <b>Accept:</b> <code class="p">scripts/guide.py check</code> and the walk, drawn. The pictures are taken once, after R. <b>Budget:</b> tests +60.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">P · The stand-in's checker <span class="badge badge-outline">Done when, 2</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Contract:</b> <code class="p">scripts/stand_in.py prepare DIR</code>: builds the release files and the guide, installs the app from them into <code class="p">DIR/app</code>, writes the task text and an environment file (throwaway home and settings, <code class="p">NANOAPP_SDK_BASE</code>). <code class="p">scripts/stand_in.py check DIR</code>: the spec's checks on the two plugins, one line each, 0 when all pass. The task text does not mention the checker.</li>
+    <li><b>Failing tests first:</b> <code class="p">tests/packaging/test_stand_in.py</code> <code class="p">test_check_passes_two_good_plugins</code>, <code class="p">test_check_fails_each_planted_fault</code> (no way back, output left on, limit ignored, output set by <code class="p">connect</code>).</li>
+    <li><b>Deletes:</b> nothing. <b>Budget:</b> tests +120; the script is outside the budgets, at most 220 lines.</li>
+    <li><b>Accept:</b> <code class="p">prepare</code> then <code class="p">nanoapp new</code> in the prepared environment, with the repository not readable from there.</li>
+  </ul></div>
+
+  <div><h3 class="text-xl font-bold">R · The stand-in physicist <span class="badge badge-outline">Done when, 2 and 3</span></h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>The lead prepares a folder and starts a fresh agent with the task text only. It may read <code class="p">DIR</code> and nothing else. Then <code class="p">check</code>.</li>
+    <li>After each failure or guess the guide (or a message of the app) is corrected through a small part with its own review, and a new agent starts from nothing. Three failures at the same place mean a design fault, not a wording one: it goes back to the spec.</li>
+    <li>Then the pictures, once, looked at in both languages.</li>
+  </ul></div>
+</section>
+
+<section class="space-y-4" id="common"><h2 class="text-2xl font-bold">Every part</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Own sub-branch <code class="p">m10-&lt;letter&gt;-&lt;word&gt;</code> and worktree from <code class="p">m10-authoring</code>, <code class="p">uv sync --python 3.14</code>. First commit: the failing tests. Status in <code class="p">$(git rev-parse --git-common-dir)/m10/&lt;letter&gt;.md</code>: done, left, last test run. Past about 50 turns it hands over through that file.</li>
+    <li>Test commands are run in parallel with the options <code class="p">CLAUDE.md</code> gives, never <code class="p">-n auto</code>.</li>
+    <li>Common checks:<code class="p">uv run ruff check</code>, <code class="p">uv run ruff format --check</code>, <code class="p">uv run pytest tests/rules</code>, the part's own files. The size test fails until the lead sets it; that is expected and said in the hand-back. The lead runs the full quick suite after each step.</li>
+    <li>Never a real instrument. Tests wait on events, not fixed times, use a throwaway home, and leave no worker behind. No <code class="p">git stash</code>. No code for older shapes.</li>
+    <li>A spec sentence that turns out not to be buildable is reported, not reinterpreted.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="size"><h2 class="text-2xl font-bold">Size</h2>
+  <p class="max-w-4xl">Up to part I the milestone added 14 586 lines of Python and QML to 244 053, against about 6 300 planned. X, Y and Z take out about 4 000 net. J2, K, L, M and O may add 1 320 in all, tests included. A part that passes its budget by more than a tenth stops and says why. After the release a pass of its own takes at least a quarter off the whole codebase (Giulio, 24 December).</p>
+</section>
+
+<section class="space-y-4" id="risks"><h2 class="text-2xl font-bold">Risks</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>E touches the most delicate code.</b> The run's own scope changes what the page and the loan share. It comes early, alone with the reader, and its adversary runs before F starts.</li>
+    <li><b>Windows.</b> Locks, path length and slow first imports are seen only in <code class="p">full.yml</code>. It is started by hand after C, after Z and before the merge.</li>
+    <li><b><code class="p">uv</code> details not tried.</b> <code class="p">--no-install-project</code> with relative sources, a build into another folder, and a <code class="p">file:</code> address as a source are from its documentation. C and B prove them in their first test; if one fails, the part stops and reports.</li>
+    <li><b>Reading at start.</b> About a second for each author's plugin, estimated. If it is felt, the described manifest can be kept by hash between starts; not built now.</li>
+    <li><b>An environment deleted by hand while an output is lost.</b> The connection fails with today's "not safe" message. Not defended.</li>
+    <li><b>Code outside a function runs at every reading,</b> also a colleague's in a shared folder. The guide warns; a driver's file is read before any instrument is connected through it. An experiment that opens an instrument by itself is not recognised.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="done"><h2 class="text-2xl font-bold">Done when</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Every requirement of the spec has its test, and the reviewer has the list.</li>
+    <li>The full quick suite, the SDK on 3.11, every first-party plugin in its own environment, qmllint, translations, the guide check and walk; then <code class="p">full.yml</code> green on the three systems.</li>
+    <li>R succeeded once with no help. A complete review and an independent adversarial round on the whole branch find nothing open.</li>
+    <li>Then the pull request merges and the app is released. The roadmap's box waits for the real physicist.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="versions"><h2 class="text-2xl font-bold">Versions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
+    <tbody><tr><td>0.2</td><td>2026-12-24</td><td>Spec 0.3: a plugin is read once. J is replaced by X, Y and Z; J2 is new; K, L, M and O are smaller.</td></tr>
+    <tr><td>0.1</td><td>2026-12-23</td><td>First draft, from spec 0.2.</td></tr></tbody>
+  </table></div>
+</section>
+
+</main>
+</body>
+</html>

@@ -12,6 +12,7 @@ from nanoapp_core import instrument_files
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
+from nanoapp_core.instrument_files import known_limits
 from nanoapp_core.live.limits import (
     _limit_error,
     _number,
@@ -23,7 +24,7 @@ from nanoapp_core.live.views import (
 from nanoapp_core.runstate import RunResult
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.wire import RunReadings, Safe
+from nanoapp_sdk.wire import RunReadings
 
 
 log = logging.getLogger("nanoapp.core.live")
@@ -44,10 +45,6 @@ class _Lent:
         self.lent_names: list[
             str
         ] = []  # the names the instruments have lent out in `Instruments`, until the loan ends
-        self.asked_safe: set[str] = set()  # lent instruments the run asked `safe` of
-        self.after_safe: dict[
-            str, float
-        ] = {}  # role -> last value the run sent after that
         # what `lend` waits on until the instruments runs are over; the end sets it too
         self.waiting: threading.Event | None = None
         # the run's name for each lent channel (`sources[0]`) -> the instruments' (`sources[2]`)
@@ -184,11 +181,13 @@ class Loans(Part):
             if self.paused:
                 raise Refused(Problem("paused"))
             bound = self._channels.bound()
-            if not asked:
+            if not asked and scope is None:  # a run of no role lends nothing
                 raise Refused(Problem("not-bound", {"role": ""}))
             for role in asked:
                 if role not in bound:
                     raise Refused(Problem("not-bound", {"role": role}))
+            # a run uses the limits in the file now
+            self._connections.reread(*(bound[role].instrument for role in asked))
             for role in asked:
                 name = bound[role].instrument
                 if self._connections.state_of(name) is not State.CONNECTED:
@@ -202,6 +201,7 @@ class Loans(Part):
             self._lend_instruments(loan)
             try:
                 self.loan = loan
+                self._channels.refresh()
                 self._channels.drop_readings()  # the run's come in their place
                 self._declare_pause(event)
             except BaseException:
@@ -227,7 +227,7 @@ class Loans(Part):
                     dict(loan.taken),
                 )
                 loan.unlisten = self._connections.instruments.listen(
-                    on_notice=self._on_run_notice, on_request=self._on_run_request
+                    on_notice=self._on_run_notice
                 )
         except BaseException:
             self._end_loan(loan, None)
@@ -299,7 +299,7 @@ class Loans(Part):
             saved = self._channels.entry(role)
             info = self._channels.role_info(role)
             state = self._viewing.limits_state(info)[1]
-            kept = dict(saved.limits)
+            kept = known_limits(self._channels.kind_for(role), saved.limits)
             if state == "incomplete":
                 if self._channels.is_accepted(role):
                     kept = {
@@ -434,9 +434,7 @@ class Loans(Part):
                             and target.instrument in safed
                         }
                     if only is None or only:
-                        if result.safe:
-                            self._note_safe(loan, only)
-                        else:
+                        if not result.safe:
                             self._note_not_safe(loan, result.not_safe, only)
                         self._note_kept(loan, result, only)
                 named = (
@@ -457,13 +455,21 @@ class Loans(Part):
     def _note_kept(
         self, loan: _Lent, result: RunResult, only: Collection[str] | None = None
     ) -> None:
-        """A run that began ended: its lent channels are kept again only if its `safe`
-        reply said so, else clear. A run not safe for some instruments still leaves the
-        channels of the others kept. `only` limits it to those roles. Caller holds the lock."""
-        for role in loan.roles if only is None else only:
-            self._channels.drop_kept(role)
+        """A run that began ended: each lent role is where its `safe` reply `left` it, and
+        kept again if the reply said so. A run not safe for some instruments still leaves
+        the channels of the others kept. `only` limits it to those roles. Caller holds the
+        lock."""
         # a run not safe: only the instruments it did not name are properly kept
         lost = set() if result.safe else self._unsafe_names(loan, result.not_safe)
+        left = {loan.names.get(name): value for name, value in result.left.items()}
+        for role in loan.roles if only is None else only:
+            target = self._channels.target(role)
+            if target is None:
+                continue
+            if target.instrument in lost:  # listed as such
+                self._channels.drop_kept(role)
+            elif role in left:  # else the run tried no set: what was known stands
+                self._settle(role, left[role], result.run)
         matched, unmatched = set(), []
         for binding, item in (getattr(result, "kept", None) or {}).items():
             role = loan.names.get(binding)  # the run's name: not the instruments'
@@ -492,7 +498,7 @@ class Loans(Part):
                 )
             )
             if value is None:
-                self._channels.lose(role)
+                self._unknown(role, result.run)
             else:
                 self._channels.set_out(role, float(value))
         if unmatched:
@@ -503,22 +509,34 @@ class Loans(Part):
                 if role not in matched:
                     self._channels.lose(role, None)
 
-    def _note_safe(self, loan: _Lent, only: Collection[str] | None = None) -> None:
-        """A run ended safe: each lent role (of `only`, if given) is at its safe state, the
-        value of the last notice after the run asked `safe` if there was one, else zero.
-        Caller holds the lock."""
-        for role in loan.roles if only is None else only:
-            if self._channels.target(role) is not None:
-                self._channels.set_out(
-                    role, loan.after_safe.get(role, self._channels.zero_of(role))
-                )
+    def _settle(self, role: str, value: float | None, run: str) -> None:
+        """What `safe` says of a channel: at its zero, or not known. A keep from before
+        is over either way. Caller holds the lock."""
+        self._channels.drop_kept(role)
+        if value is None:
+            self._unknown(role, run)
+        else:
+            self._channels.set_out(role, value)
+
+    def _unknown(self, role: str, run: str) -> None:
+        """The run does not know the channel's level. A kind a zero can walk is not safe
+        until one reaches it; a kind that only keeps is kept, at a level not known."""
+        kind = self._channels.kind_for(role)
+        if kind.setting and self._channels.keep_only(role):
+            self._channels.keep_unknown(role, kind.setting[1], run)
+        else:  # nothing for a kind with no setting
+            self._channels.lose_unknown(role, Problem("level-unknown"))
 
     def _finish_loan(self, loan: _Lent) -> None:
         try:
             with self._lock:
                 if self.loan is loan:
                     self.loan = None
-                    self._resume()
+                    try:  # the run's own scope ends with its loan, however it ended
+                        if loan.scope and loan.scope.endswith("#run"):
+                            self._channels.release_scope(loan.scope)
+                    finally:
+                        self._resume()
         finally:
             with self._lock:
                 lent, loan.lent_names = loan.lent_names, []
@@ -591,21 +609,6 @@ class Loans(Part):
         if changed:
             self._notify.mark("roles", "readings", "zero", "ready")
 
-    def _on_run_request(self, name: str, method: str) -> None:
-        """A request goes to a lent instrument: from the run's `safe`, the notices that
-        come are what the outputs were left at."""
-        if method != Safe.wire:
-            return
-        with self._lock:
-            loan = self.loan
-            if loan is None or loan.done or name not in loan.instruments:
-                return
-            loan.asked_safe.add(name)
-            for role in loan.roles:
-                target = self._channels.target(role)
-                if target is not None and target.instrument == name:
-                    loan.after_safe.pop(role, None)
-
     def _take_reading(self, loan: _Lent, name: str, item: object) -> bool:
         """One binding's entry of a `run.readings` notice; True if it changed the view.
 
@@ -650,8 +653,6 @@ class Loans(Part):
             value = _number(sent.get(kind.setting[0]))
             if value is not None:
                 self._channels.set_out(role, float(value))
-                if self._channels.target(role).instrument in loan.asked_safe:
-                    loan.after_safe[role] = float(value)
                 changed = True
         return changed
 

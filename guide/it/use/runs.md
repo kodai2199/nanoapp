@@ -27,7 +27,8 @@ La pagina riporta sia ciò che era stato richiesto sia ciò che ne è risultato:
 
 - **Parametri**{.ui}, con l’indicazione **come nella misura**{.ui}: sono i parametri del modulo, con i rispettivi valori e unità.
 - **Dettagli**{.ui}: nome, campione, note e la cartella della misura, alla voce **Salvata come**{.ui}. Le note si possono
-  ancora modificare e vengono salvate appena si esce dal campo (compare **Salvato**{.ui}).
+  ancora modificare e vengono salvate appena si esce dal campo (compare **Salvato**{.ui}). Se non si possono scrivere, per esempio con il disco pieno, restano
+  con la loro misura: il campo le mostra di nuovo, e NanoApp chiede prima di chiudersi senza averle salvate.
 - **Strumenti**{.ui}: per ogni ruolo, lo strumento e il canale che lo hanno svolto, insieme ai limiti in vigore.
 - Il grafico, con la riga del risultato, e il **Registro**{.ui}. Il grafico è quello disegnato durante la misura (curve con
   legenda, famiglie, mappe, una scheda per ciascun grafico), come spiegato in [Leggere il grafico](run.md#plot). La riga del
@@ -37,11 +38,12 @@ La pagina riporta sia ciò che era stato richiesto sia ciò che ne è risultato:
 
 Se una misura si è conclusa **NON in sicurezza**{.ui}, un avviso in alto indica anche i canali che potrebbero essere ancora
 attivi. Una misura ancora in corso si può aprire, ma **Analizza…**{.ui}, **Confronta**{.ui}, **Modifica dettagli…**{.ui},
-**Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} restano disattivati, e finché non termina vengono rifiutati sia il
-salvataggio delle note sia l’esportazione.
+**Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} restano disattivati, e finché non termina l’esportazione
+viene rifiutata. Le note scritte qui nel frattempo vengono salvate subito; quelle di una misura in corso in un altro NanoApp restano, e vengono salvate quando è finita, a meno che lì qualcuno non ne abbia cambiato le note: in tal caso NanoApp lo dice e le sostituisce solo quando si esce di nuovo dal campo.
 
-Non si aprono invece le misure scritte da una vecchia versione di sviluppo di NanoApp, né quelle la cui registrazione è
-danneggiata: se ne parla in [Problemi con l’elenco delle misure](problems.md#saving).
+Le misure scritte da una vecchia versione di sviluppo di NanoApp, e quelle la cui registrazione è danneggiata, non compaiono
+nell’elenco, anche se il numero di misure del progetto le conta. Una misura a cui manca il file dei dati è nell’elenco ma non si apre:
+se ne parla in [Problemi con l’elenco delle misure](problems.md#saving).
 
 ### Analisi e misure in ingresso {#analysis-rows}
 
@@ -54,12 +56,15 @@ cestino o non si trova più, il collegamento appare attenuato e porta l’indica
 ## Riusare i parametri {#reuse}
 
 **Riusa i parametri**{.ui}, disponibile sia su una misura aperta sia su una riga selezionata, passa alla sezione
-**Esperimenti**{.ui} e apre l’esperimento della misura con il modulo compilato con gli stessi valori dei parametri e lo stesso
-campione. I parametri di tipo file non vengono ripristinati (il modulo mantiene il proprio file), e lo stesso vale per nome e
-note. Per ogni ruolo il cui canale esiste ancora sugli strumenti si ripristinano il canale, le sue impostazioni e ciò che
-deve succedere al canale a fine misura; un canale che gli strumenti non hanno più viene lasciato vuoto, e il modulo lo segnala finché
-non se ne sceglie un altro. A quel punto basta cambiare quello che serve e premere **Avvia**{.ui}. Se nel modulo è in corso una
-misura, il modulo non si può cambiare e il comando viene rifiutato.
+**Esperimenti**{.ui} e apre l’esperimento della misura con il modulo compilato con i suoi parametri e lo stesso
+campione. Un valore viene ripreso solo se l’esperimento ha ancora un parametro o un’impostazione del canale con lo
+stesso nome, tipo e unità di misura; altrimenti il campo mostra il valore predefinito, così un numero non viene mai
+letto in un’altra unità. I parametri di tipo file non vengono ripristinati (il modulo mantiene il proprio file), e lo
+stesso vale per nome e note. Per ogni ruolo il cui canale esiste ancora sugli strumenti si ripristinano il canale, le
+sue impostazioni e ciò che deve succedere al canale a fine misura; un canale che gli strumenti non hanno più viene
+lasciato vuoto, e il modulo lo segnala finché non se ne sceglie un altro. A quel punto basta cambiare quello che serve
+e premere **Avvia**{.ui}. Se nel modulo è in corso una misura, il modulo non si può cambiare e il comando viene
+rifiutato.
 
 Una misura di un altro progetto, trovata come descritto in [Cercare le misure](#search), si può riusare solo se anche il
 progetto aperto ha quell’esperimento; in caso contrario il pulsante è disattivato e la misura riporta

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from nanoapp_core.record import recording_in
 from nanoapp_core import tidy
 from nanoapp_core.datafolder import RunStats, User, is_run
 from nanoapp_core.names import folder_name
@@ -61,6 +62,7 @@ class Projects(Bridge):
 
     projects = state("QVariantList", [])
     renamed = Signal(str, str)  # old path, new path
+    trashed = Signal(str)  # the folder of a project that went to the trash
     done = Signal(str, str)  # action ("rename"), detail ("old\tnew")
 
     def __init__(
@@ -237,9 +239,12 @@ class Projects(Bridge):
             lambda: self.remove(path, expectedRuns)
         ):
             return True  # the open instruments close first
+        if recording_in(folder):
+            refuse("in-run")  # another app is writing one of them
         moved, why = trash.move_to_trash(folder)
         if not moved:
             refuse("no-trash", reason=why)
+        self.trashed.emit(str(folder))
         if chosen == path or chosen.startswith(f"{path}/"):
             self._shell.leaveProject()
         self.refresh()

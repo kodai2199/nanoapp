@@ -473,9 +473,13 @@ class Health(Bridge):
         script = self._script
         if script is None or self._shut:
             refuse("not-prepared")
-        if self._hub.has_work():
-            refuse("update-busy")
-        self.starter(script)
+        try:
+            if self._hub.has_work():
+                refuse("update-busy")
+            self.starter(script)
+        except Exception:
+            self._hub.stayed()
+            raise
         self._script = None
         self._made = []  # the script runs now
         self.quitter()

@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from nanoapp_core import environments
 
-from nanoapp import app
+from nanoapp import _shipped, app
 from nanoapp.bridges import _hub, experiments
 from nanoapp.bridges.instruments import jobs as instruments
 
@@ -22,8 +22,8 @@ def _no_registrations(monkeypatch):
 
 
 def _create(monkeypatch: pytest.MonkeyPatch, shipped: Path | None, envs: Path) -> None:
-    monkeypatch.setattr(app, "shipped_plugins", lambda: shipped)
-    monkeypatch.setattr(app, "envs_folder", lambda: envs)
+    monkeypatch.setattr(_shipped, "shipped_plugins", lambda: shipped)
+    monkeypatch.setattr(_shipped, "envs_folder", lambda: envs)
     monkeypatch.setattr(app, "_create", lambda *args, **kwargs: SimpleNamespace())
     running = app.create(None)
     running._collector.stop()

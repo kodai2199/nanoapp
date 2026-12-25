@@ -1,9 +1,12 @@
 module NanoApp.Controls
 singleton KeyLabels 1.0 KeyLabels.qml
 singleton HeaderChips 1.0 HeaderChips.qml
+singleton ClosingPopups 1.0 ClosingPopups.qml
+FocusReturn 1.0 FocusReturn.qml
 AppLabel 1.0 AppLabel.qml
 Icon 1.0 Icon.qml
 AppButton 1.0 AppButton.qml
+AppCopyButton 1.0 AppCopyButton.qml
 AppIconButton 1.0 AppIconButton.qml
 AppDragArea 1.0 AppDragArea.qml
 AppWindowButtons 1.0 AppWindowButtons.qml

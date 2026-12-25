@@ -110,6 +110,8 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
     assert first["settings"]["points"] == 3
     assert second["settings"]["value"] == 0.5 and "points" not in second["settings"]
     assert second["at_end"] == "keep" and first["at_end"] == "zero"
+    assert second["units"] == {"value": "V"}
+    assert first["units"] == {"start": "V", "stop": "V"}
     assert second["kept"] == {"value": 0.5, "unit": "V"}
     assert first["kept"] is None
     assert not (folder / "inputs").exists()

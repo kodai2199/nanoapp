@@ -20,7 +20,7 @@ from tests.harness.page import card_fields, shown_in_order
 from tests.harness.screen import overflows
 from tests.bridges_support import until
 from tests.harness.items import address_of, checked, walk
-from tests.harness.runs import Make, RunsScreen
+from tests.harness.runs import Make, RunsScreen, record_of
 from tools.fakes.run import make_offer
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_runs_screen import choose
@@ -179,7 +179,7 @@ def test_a_run_of_a_found_experiment_shows_the_declared_labels_and_worded_limits
     def read(*args: Any) -> tuple[list, str, dict, list]:
         _, newest, declared, recent = real(*args)
         offer = make_offer(
-            plugin="scenarios", entry="scenarios:scenarios:tagged", parameters=LABELS
+            plugin="scenarios", entry="scenarios:tagged", parameters=LABELS
         )
         return [offer], newest, declared, recent
 
@@ -390,10 +390,8 @@ def retype_notes(screen: RunsScreen, text: str) -> None:
     screen.shown.type(text)
 
 
-def saved_notes(screen: RunsScreen, folder: str = "r-done") -> str:
-    return json.loads(
-        (screen.project / folder / "run.json").read_text(encoding="utf-8")
-    )["notes"]
+def saved_notes(screen: RunsScreen, folder: str = "r-done") -> str | None:
+    return record_of(screen.project / folder).get("notes")
 
 
 def test_notes_are_saved_when_the_field_loses_the_focus_and_saying_so_quietly(
@@ -469,7 +467,7 @@ def test_a_refused_save_says_what_was_refused_and_the_focus_stays(
     assert (
         screen.visible("messageBox")
         .property("text")
-        .startswith("Could not save the notes")
+        .startswith("The notes of r-done are not saved yet.")
     )
     assert screen.visible("messageBox").property("tone") == "error"
     assert screen.present("view.details.notesSaved") == []
@@ -483,7 +481,8 @@ def test_use_these_values_asks_for_the_values_of_the_run(runs_screen: Make) -> N
     screen.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     screen.shown.click(screen.visible("view.useButton"))
     screen.wait(lambda: wanted, "the values asked for")
-    experiment, values, sample, _picks = wanted[0]
+    experiment, record = wanted[0]
+    values, sample = record["values"], record["sample"]
     assert experiment == "scenarios:scenarios:tagged"
     assert dict(values) == {"vds": 0.1, "start": 0.0, "stop": 2.0}
     assert sample == "chip 4"

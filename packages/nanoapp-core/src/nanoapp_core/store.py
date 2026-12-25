@@ -7,6 +7,7 @@ Standard library only.
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import os
 import threading
@@ -15,6 +16,10 @@ import tomllib
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+
+from nanoapp_sdk.wire import lock_file as lock_file
+from nanoapp_sdk.wire import unlock as unlock
+
 
 DAMAGED_SUFFIX = ".damaged"
 VERSION_KEY = "format"  # what every file we keep already calls its version
@@ -37,21 +42,20 @@ def read_json(path: Path) -> dict:
     """Read a JSON file; raises OSError, or ValueError for bad content. Moves nothing.
 
     For a file that must not be set aside when it is damaged (a run's record is shown as
-    damaged, never moved); ``Store.read`` is the reader for the rest.
+    damaged, never moved); ``Store.read`` is the reader for the rest. Windows refuses to open a
+    file at the moment it is replaced: tried again.
     """
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+    return json.loads(_again(Path(path).read_text, "utf-8"))
 
 
-def _again(move, old: Path, new: Path) -> None:
-    """``move(old, new)``, tried again for a moment when it is refused for permission.
+def _again(action, *args):
+    """``action(*args)``, tried again for a moment when it is refused for permission.
 
     On Windows a reader or scanner holding a file keeps it from being replaced or renamed.
     """
     for attempt in range(_REPLACE_TRIES):
         try:
-            move(old, new)
-            return
+            return action(*args)
         except PermissionError:
             if attempt == _REPLACE_TRIES - 1:
                 raise
@@ -69,6 +73,38 @@ def resolved(path: Path | str) -> Path:
 def rename(old: Path, new: Path) -> None:
     """``os.rename`` of a file or folder, tried again for a moment when Windows refuses it."""
     _again(os.rename, old, new)
+
+
+def unlink(path: Path) -> None:
+    """Remove a file that may be gone, tried again for a moment when Windows refuses it."""
+    _again(path.unlink, True)
+
+
+# A save waits this long for another app's. The window's thread saves, so Stop waits behind
+# it: a save holds the file for milliseconds.
+_SAVE_WAIT = 0.25
+
+
+@contextlib.contextmanager
+def saving(path: Path) -> Iterator[None]:
+    """One app at a time reads `path` again and writes it, so none undoes the other's change.
+    TimeoutError when another holds it too long; a disk that cannot lock saves without."""
+    side = path.with_name(path.name + ".lock")
+    deadline = time.monotonic() + _SAVE_WAIT
+    fd = None
+    try:
+        while (fd := lock_file(side)) is None and time.monotonic() < deadline:
+            time.sleep(0.02)  # Windows has no wait with a time limit
+        held = fd is None
+    except OSError:
+        held = False
+    if held:
+        raise TimeoutError(errno.ETIMEDOUT, "another window is saving it")
+    try:
+        yield
+    finally:
+        if fd is not None:
+            unlock(fd)
 
 
 @dataclass(frozen=True)
@@ -96,7 +132,7 @@ class Store:
         """
         try:
             if self.kind == "toml":
-                data = tomllib.loads(self.path.read_text(encoding="utf-8"))
+                data = tomllib.loads(_again(self.path.read_text, "utf-8"))
             else:
                 data = read_json(self.path)
         except FileNotFoundError:

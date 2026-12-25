@@ -2,6 +2,7 @@
 
 import logging
 import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -57,11 +58,14 @@ def test_tabular_digits_make_equal_widths(qapp, load_qml, process_events) -> Non
 
 
 @pytest.fixture
-def folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+def folder(monkeypatch: pytest.MonkeyPatch) -> Path:
+    # Not `tmp_path`, which goes with the test: Qt reads a loaded font's file for as long as
+    # the process lives, and later screens would be drawn without it.
+    folder = Path(tempfile.mkdtemp())
     # Without Inter, but with the brand font, so the one warning counted is Inter's.
-    shutil.copy(SHIPPED_DIR / fonts.BRAND_FILE, tmp_path / fonts.BRAND_FILE)
-    monkeypatch.setattr(fonts, "FONT_DIR", tmp_path)
-    return tmp_path
+    shutil.copy(SHIPPED_DIR / fonts.BRAND_FILE, folder / fonts.BRAND_FILE)
+    monkeypatch.setattr(fonts, "FONT_DIR", folder)
+    return folder
 
 
 def _warnings(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:

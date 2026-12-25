@@ -20,7 +20,7 @@ from nanoapp_sdk.declare.form import (
     run_plan,
 )
 from nanoapp_sdk.declare.driver import driver
-from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.errors import LimitError, ParameterError
 from nanoapp_sdk.declare.analysis import DeclaredAnalysis, input_sets
 from nanoapp_sdk.declare.experiment import DeclaredExperiment
 from nanoapp_sdk.tooling.manifest import check_plugin
@@ -516,13 +516,38 @@ class DCMeter(_kinds.Kind):
     def call(cls, link, method, *args):
         if method in ("start_meter", "end_meter"):
             link.send("_meter_walker", cls.walker(link))
-        return super().call(link, method, *args)
+            link.state["limited"] = False
+        elif method == "set_voltage" and args and args[0] != cls.zero:
+            cls._limit(link, args[0])
+        value = super().call(link, method, *args)
+        if method == "start_meter":  # by the meter's own limit
+            link.state["limited"] = True
+        return value
+
+    @classmethod
+    def _limit(cls, link, level):
+        """The channel's current limit, sent once before a level off zero."""
+        amps = link.limits.get("current_limit")
+        if amps is None or link.state.get("limited"):
+            return
+        try:
+            link.send("set_current_limit", amps)
+            link.state["limited"] = True
+        except LimitError:  # not at the level it is at: nearer zero is safer without
+            held = link.state.get(cls.setting[0])
+            if not isinstance(held, float) or abs(level) >= abs(held):
+                raise
 
     @classmethod
     def make_safe(cls, link):
-        """``end_meter`` only: it walks what it must, and a voltmeter's channel is not sourcing."""
-        link.send("_meter_walker", cls.walker(link))
-        link.send(cls.safe)
+        """``end_meter``, which walks what it must; then to zero a level still held off it: set
+        with no meter started, or left by a walk that failed."""
+        try:
+            link.send("_meter_walker", cls.walker(link))
+            link.send(cls.safe)
+        finally:  # a voltmeter holds no level, so its channel is not walked
+            if link.state.get(cls.setting[0], cls.zero) != cls.zero:
+                super().make_safe(link)
 
 
 @driver(name="Simulated source meter", channels=("a", "b", "c"))
@@ -649,8 +674,9 @@ class SimSourceMeter(_kinds.SourceMeter, DCMeter):
         return self.measure_current(channel)
 
     def end_meter(self, channel):
-        if self.meters.pop(channel, None) == "ammeter":
+        if self.meters.get(channel) == "ammeter":
             self._walk_to_zero(channel)
+        self.meters.pop(channel, None)  # only once undone: a failure is tried again
 
     def _meter_walker(self, channel, walk):
         self._walkers[channel] = walk
@@ -755,6 +781,10 @@ class SimCryostat(_kinds.TemperatureController):
         self._from, self._since = self._temperature(), self._clock()
         self._setpoint = kelvin
         self.history.append((channel, kelvin))
+
+    def read_setpoint(self, channel):
+        self._channel(channel)
+        return self._setpoint
 
     def read_temperature(self, channel):
         self._channel(channel)

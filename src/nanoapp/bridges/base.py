@@ -98,8 +98,17 @@ def said(problem: Problem | None, **shown: Any) -> dict[str, Any]:
 def source_problem(error: SourceError) -> Problem:
     """What a plugin source that could not be added, updated or removed says in the catalog:
     its code and, where the sentence is about the plugin, which; else the core's detail."""
+    if error.code == "plugin-name-taken":
+        return Problem(error.code, {"name": error.detail})
     if error.code in ("exists", "not-found"):
         return Problem(error.code, {"what": "plugin"})
+    if error.code == "update-files":  # three names, and how many more
+        url, *names = error.detail.split("\n")
+        url = re.sub(r"^(https?://)[^/]*@", r"\1", url)  # a token is not for the screen
+        more = str(len(names) - 3) if len(names) > 3 else ""
+        return Problem(
+            error.code, {"url": url, "names": ", ".join(names[:3]), "more": more}
+        )
     return Problem(error.code, {"detail": one_line(error.detail)})
 
 

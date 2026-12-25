@@ -286,7 +286,7 @@ def test_a_hidden_shipped_record_is_refused_by_update_remove_and_forget(
     sources.hide(settings, shipped, True)
     record = sources.read(settings)[0]
     for call in (
-        lambda: sources.update(settings, record),
+        lambda: sources.update(settings, record, trashing([])),
         lambda: sources.remove(settings, record, trashing([])),
         lambda: sources.forget(settings, record),
     ):
@@ -409,46 +409,254 @@ def test_update_follows_a_branch_head_and_a_moved_tag(
     git(remote.work, "add", "-A")
     git(remote.work, "commit", "-q", "-m", "dev")
     git(remote.work, "push", "-q", "origin", "dev")
-    sources.update(settings, on_branch)
+    sources.update(settings, on_branch, trashing([]))
     assert (on_branch.path / "notes.txt").read_text(encoding="utf-8") == "on dev"
     sources.remove(settings, on_branch, trashing([]))
     on_tag = sources.add_git(settings, remote.url, "v1.1")
     assert (on_tag.path / "notes.txt").read_text(encoding="utf-8") == "on main"
     git(remote.work, "tag", "-f", "v1.1", "dev")  # the tag moves to the commit on dev
     git(remote.work, "push", "-q", "-f", "origin", "--tags")
-    sources.update(settings, on_tag)
+    sources.update(settings, on_tag, trashing([]))
     assert (on_tag.path / "notes.txt").read_text(encoding="utf-8") == "on dev"
 
 
+def tree(folder: Path) -> dict[str, bytes]:
+    """The files of a plugin's folder, Git's own apart."""
+    return {
+        path.relative_to(folder).as_posix(): path.read_bytes()
+        for path in folder.rglob("*")
+        if path.is_file() and ".git" not in path.relative_to(folder).parts
+    }
+
+
+def binned(tmp_path: Path):
+    """A trash that keeps what it is given."""
+
+    def trash(path: Path) -> tuple[bool, str]:
+        os.rename(path, tmp_path / "bin")
+        return True, ""
+
+    return trash
+
+
 @needs_git
-def test_update_goes_back_to_the_previous_commit_when_the_new_one_fails(
+def test_update_puts_the_new_release_in_place_and_trashes_the_old_folder(
+    settings: Path, remote: Remote, tmp_path: Path
+) -> None:
+    added = sources.add_git(settings, remote.url)
+    (added.path / ".git" / "info" / "exclude").write_text("mine.txt\n")
+    (added.path / "mine.txt").write_text("ignored")
+    for made in (".venv", "src/__pycache__", "src/pulse.egg-info"):  # by the app
+        (added.path / made).mkdir(parents=True)
+        (added.path / made / "made").write_text("x")
+    for left in (".DS_Store", "desktop.ini", "Thumbs.db"):  # by a file manager
+        (added.path / left).write_text("x")
+    remote.release("v2.0")
+    record = sources.record_path(settings).read_bytes()
+    assert sources.update(settings, added, binned(tmp_path))
+    assert (added.path / "notes.txt").read_text() == "v2.0"
+    assert not (added.path / "mine.txt").exists()
+    assert (tmp_path / "bin" / "mine.txt").read_text() == "ignored"
+    assert sources.record_path(settings).read_bytes() == record
+    assert not (settings / "plugins" / ".incoming").exists()
+
+
+def committed(folder: Path) -> None:
+    (folder / "gain.txt").write_text("measured here\n")
+    git(folder, "add", "gain.txt")
+    git(folder, "commit", "-q", "-m", "mine")
+
+
+def staged(folder: Path) -> None:
+    before = (folder / "gain.txt").read_bytes()
+    (folder / "gain.txt").write_text("measured here\n")
+    git(folder, "add", "gain.txt")
+    (folder / "gain.txt").write_bytes(before)
+
+
+def in_a_build_folder(folder: Path) -> None:
+    """Only what nobody committed there is the app's own."""
+    (folder / "__pycache__").mkdir()
+    (folder / "__pycache__" / "mine.txt").write_text("x")
+    git(folder, "add", "-f", "__pycache__")
+
+
+def on_a_branch(folder: Path) -> None:
+    """Committed on a branch of the user's, and the release checked out again."""
+    there = git(folder, "rev-parse", "HEAD")
+    git(folder, "checkout", "-q", "-b", "my-calibration")
+    committed(folder)
+    git(folder, "checkout", "-q", "--detach", there)
+
+
+@needs_git
+@pytest.mark.parametrize(
+    "work,names",
+    [
+        (lambda f: (f / "gain.txt").write_text("measured here\n"), "gain.txt"),
+        (staged, "gain.txt"),
+        (lambda f: (f / "new.toml").write_text("x"), "new.toml"),
+        (committed, "gain.txt"),
+        (on_a_branch, "gain.txt"),
+        (in_a_build_folder, "__pycache__/mine.txt"),
+    ],
+    ids=["edited", "staged", "untracked", "committed", "branch", "build folder"],
+)
+def test_update_changes_nothing_where_the_user_has_work(
+    settings: Path, remote: Remote, tmp_path: Path, work, names: str
+) -> None:
+    (remote.work / "gain.txt").write_text("1\n")
+    remote.release("v1.1")
+    added = sources.add_git(settings, remote.url)
+    work(added.path)
+    before = tree(added.path), head(added), git(added.path, "status", "--porcelain")
+    remote.release("v2.0")
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, added, binned(tmp_path))
+    assert (error.value.code, error.value.detail) == (
+        "update-files",
+        f"{remote.url}\n{names}",
+    )
+    after = tree(added.path), head(added), git(added.path, "status", "--porcelain")
+    assert after == before and not (tmp_path / "bin").exists()
+
+
+@needs_git
+def test_update_is_refused_when_git_cannot_say_what_is_there(
     settings: Path, remote: Remote
 ) -> None:
     added = sources.add_git(settings, remote.url)
-    first = head(added)
-    remote.release("v2.0", broken=True)
+    remote.release("v2.0")
+    (added.path / ".git" / "index").write_bytes(b"not an index")
     with pytest.raises(SourceError) as error:
-        sources.update(settings, added)
-    assert error.value.code in ("bad-manifest", "no-manifest")
-    assert head(added) == first
-    assert (
-        (added.path / "pyproject.toml")
-        .read_text(encoding="utf-8")
-        .startswith("[project]")
-    )
+        sources.update(settings, added, trashing([]))
+    assert error.value.code == "git-failed" and "status" in error.value.detail
 
 
 @needs_git
-def test_update_goes_back_when_git_fails_halfway(
+@pytest.mark.parametrize(
+    "fault,code",
+    [
+        ("clone", "git-failed"),
+        ("manifest", "no-manifest"),
+        ("taken", "plugin-name-taken"),
+        ("trash", "trash-failed"),
+    ],
+)
+def test_an_update_that_fails_leaves_the_old_folder_whole_and_in_place(
+    settings: Path, remote: Remote, fault: str, code: str
+) -> None:
+    added = sources.add_git(settings, remote.url)
+    (added.path / "mine.txt").write_text("ignored")
+    (added.path / ".git" / "info" / "exclude").write_text("mine.txt\n")
+    before, record = tree(added.path), sources.read(settings)
+    if fault == "taken":
+        renamed = remote.work / "pyproject.toml"
+        text = renamed.read_text().replace('name = "pulse-check"', 'name = "other"')
+        renamed.write_text(text)
+    remote.release("v2.0", broken=fault == "manifest")
+    if fault == "clone":
+        rmtree(remote.bare)
+    trash = keeping if fault == "trash" else trashing([])
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, added, trash, taken={"other"})
+    assert error.value.code == code
+    assert tree(added.path) == before and sources.read(settings) == record
+    assert not (settings / "plugins" / ".incoming").exists()
+
+
+def keeping(path: Path) -> tuple[bool, str]:
+    return False, "no trash"
+
+
+@needs_git
+def test_a_release_that_cannot_take_its_place_says_the_old_one_is_in_the_trash(
+    settings: Path, remote: Remote, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    added = sources.add_git(settings, remote.url)
+    before = tree(added.path)
+    remote.release("v2.0")
+
+    def held(old: Path, new: Path) -> None:
+        raise PermissionError(13, "held open", str(old))
+
+    monkeypatch.setattr(sources, "rename", held)
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, added, binned(tmp_path))
+    assert (error.value.code, error.value.detail) == ("update-lost", "held open")
+    assert tree(tmp_path / "bin") == before and not added.path.exists()
+
+
+@needs_git
+def test_update_with_nothing_new_changes_nothing(
     settings: Path, remote: Remote
 ) -> None:
-    added = sources.add_git(settings, remote.url, "v1.0")
-    first = head(added)
-    rmtree(remote.bare)  # the fetch has nothing to fetch from
+    added = sources.add_git(settings, remote.url)
+    (remote.work / "gain.txt").write_text("1\n")
+    git(remote.work, "add", "gain.txt")
+    git(remote.work, "commit", "-q", "-m", "off every branch")
+    git(remote.work, "tag", "v1.5")  # a release on a tag alone
+    git(remote.work, "push", "-q", "origin", "v1.5")
+    moved: list = []
+    assert sources.update(settings, added, trashing(moved))
+    assert len(moved) == 1
+    (added.path / "mine.txt").write_text("measured here\n")  # nor is it in the way
+    assert sources.update(settings, added, trashing(moved)) is False
+    assert len(moved) == 1
+    assert (added.path / "mine.txt").read_text() == "measured here\n"
+    remote.release("v2.0")
     with pytest.raises(SourceError) as error:
-        sources.update(settings, added)
-    assert error.value.code == "git-failed"
-    assert head(added) == first
+        sources.update(settings, added, trashing(moved))
+    assert error.value.detail == f"{remote.url}\nmine.txt"
+
+
+@needs_git
+def test_work_that_begins_while_the_release_is_fetched_is_seen(
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    added = sources.add_git(settings, remote.url)
+    remote.release("v2.0")
+    real = sources._check_out
+
+    def slow(*args) -> None:
+        real(*args)
+        (added.path / "gain.txt").write_text("measured here\n")
+
+    monkeypatch.setattr(sources, "_check_out", slow)
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, added, trashing([]))
+    assert error.value.code == "update-files"
+    assert (added.path / "gain.txt").read_text() == "measured here\n"
+
+
+@needs_git
+@pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege there")
+def test_update_leaves_a_folder_that_is_a_link(settings: Path, remote: Remote) -> None:
+    added = sources.add_git(settings, remote.url)
+    real = added.path.rename(added.path.with_name("elsewhere"))
+    added.path.symlink_to(real, target_is_directory=True)
+    before = tree(real)
+    remote.release("v2.0")
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, added, trashing([]))
+    assert error.value.code == "not-git"
+    assert added.path.is_symlink() and tree(real) == before
+
+
+@needs_git
+def test_update_follows_a_default_branch_renamed_upstream(
+    settings: Path, remote: Remote
+) -> None:
+    git(remote.bare, "tag", "-d", "v1.0")
+    added = sources.add_git(settings, remote.url)
+    git(remote.bare, "branch", "-m", "main", "trunk")
+    git(remote.work, "fetch", "-q", "origin")
+    (remote.work / "new.txt").write_text("2\n")
+    git(remote.work, "add", "-A")
+    git(remote.work, "commit", "-q", "-m", "two")
+    git(remote.work, "push", "-q", "origin", "main:trunk")
+    sources.update(settings, added, trashing([]))
+    assert (added.path / "new.txt").exists()
 
 
 @needs_git
@@ -459,10 +667,12 @@ def test_update_is_refused_while_a_run_uses_the_plugin(
     first = head(added)
     remote.release("v1.1")
     with pytest.raises(SourceError) as error:
-        sources.update(settings, added, in_use=lambda name: name == "pulse-check")
+        sources.update(
+            settings, added, trashing([]), in_use=lambda name: name == "pulse-check"
+        )
     assert error.value.code == "in-use"
     assert head(added) == first
-    sources.update(settings, added, in_use=lambda name: False)
+    sources.update(settings, added, trashing([]), in_use=lambda name: False)
     assert head(added) != first
 
 
@@ -471,10 +681,12 @@ def test_update_is_for_git_plugins_that_are_installed(
 ) -> None:
     folder = make_plugin(tmp_path / "mine")
     with pytest.raises(SourceError) as error:
-        sources.update(settings, sources.add_folder(settings, folder))
+        sources.update(settings, sources.add_folder(settings, folder), trashing([]))
     assert error.value.code == "not-git"
     with pytest.raises(SourceError) as error:
-        sources.update(settings, Source("git", tmp_path / "gone", "u", ""))
+        sources.update(
+            settings, Source("git", tmp_path / "gone", "u", ""), trashing([])
+        )
     assert error.value.code == "not-found"
 
 
@@ -525,7 +737,7 @@ def test_remove_is_for_git_plugins_and_never_for_shipped_ones(
     added = sources.add_folder(settings, folder)
     with pytest.raises(SourceError) as error:
         sources.remove(settings, added, trashing([]))
-    assert error.value.code == "not-git"
+    assert error.value.code == "added-folder"
     assert folder.is_dir()
     shipped = tmp_path / "app"
     with pytest.raises(SourceError) as error:
@@ -592,9 +804,9 @@ def test_remove_and_update_act_on_the_recorded_entry_not_the_callers_kind(
     fake = Source("git", folder, "u", "")
     with pytest.raises(SourceError) as error:
         sources.remove(settings, fake, trashing(moved))
-    assert error.value.code == "not-git"
+    assert error.value.code == "added-folder"
     with pytest.raises(SourceError) as error:
-        sources.update(settings, fake)
+        sources.update(settings, fake, trashing([]))
     assert error.value.code == "not-git"
     assert moved == [] and folder.is_dir()
     assert sources.read(settings) == [Source("folder", folder)]
@@ -719,3 +931,144 @@ def test_a_name_taken_after_the_check_is_refused_and_the_clone_removed(
     assert error.value.code == "exists"
     assert leftovers(settings) == ["pulse-check", "pulse-check/mine.txt"]
     assert sources.read(settings) == []
+
+
+@needs_git
+def test_git_refuses_a_name_a_listed_plugin_has(settings: Path, remote: Remote) -> None:
+    with pytest.raises(SourceError) as refused:
+        sources.add_git(settings, remote.url, taken={"pulse-check"})
+    assert (refused.value.code, refused.value.detail) == (
+        "plugin-name-taken",
+        "pulse-check",
+    )
+    assert not (settings / "plugins").exists() and sources.read(settings) == []
+
+
+@needs_git
+@pytest.mark.skipif(sys.platform == "win32", reason="links need a privilege there")
+@pytest.mark.parametrize("clone,said", [("gone", "not-git"), ("empty", "git-failed")])
+def test_git_never_looks_above_a_folder_that_is_no_clone_any_more(
+    tmp_path: Path, remote: Remote, clone: str, said: str
+) -> None:
+    home = tmp_path / "home"  # a Git work tree around the settings folder
+    home.mkdir()
+    (home / "notes.txt").write_text("committed")
+    git(home, "init", "-q")
+    git(home, "add", "notes.txt")
+    git(home, "commit", "-qm", "one")
+    (tmp_path / "link").symlink_to(home, target_is_directory=True)
+    settings = tmp_path / "link" / "settings"
+    source = sources.add_git(settings, remote.url)
+    rmtree(source.path / ".git")
+    if clone == "empty":
+        (source.path / ".git").mkdir()
+    (home / "notes.txt").write_text("not committed")
+    with pytest.raises(SourceError) as error:
+        sources.update(settings, source, trashing([]))
+    assert error.value.code == said
+    assert (home / "notes.txt").read_text() == "not committed"
+    rmtree(source.path)  # added again: the old record goes
+    assert sources.read(settings) == [sources.add_git(settings, remote.url)]
+
+
+@needs_git
+def test_the_environment_cannot_point_git_at_another_repository(
+    settings: Path, remote: Remote, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = sources.add_git(settings, remote.url)
+    other = tmp_path / "other"
+    other.mkdir()
+    git(other, "init", "-q")
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(other))
+    sources.update(settings, source, trashing([]))
+    assert not [path for path in other.iterdir() if path.name != ".git"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no such permission there")
+def test_remove_fails_when_the_plugins_folder_cannot_be_listed(settings: Path) -> None:
+    mine = make_plugin(settings / "plugins" / "mine")
+    moved: list[Path] = []
+    mine.parent.chmod(0o300)
+    try:
+        with pytest.raises(SourceError) as error:
+            sources.remove(settings, Source("git", mine), trashing(moved))
+    finally:
+        mine.parent.chmod(0o700)
+    assert error.value.code == "trash-failed" and mine.is_dir() and not moved
+
+
+class Killed(BaseException):
+    """The app ends here."""
+
+
+@needs_git
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_git_add_killed_at_the_move_leaves_no_plugin_of_the_users(
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch, moved: bool
+) -> None:
+    real = sources.rename
+
+    def killed(clone: Path, dest: Path) -> None:
+        if moved:
+            real(clone, dest)
+        raise Killed
+
+    with monkeypatch.context() as dying:
+        dying.setattr(sources, "rename", killed)
+        with pytest.raises(Killed):
+            sources.add_git(settings, remote.url)
+    assert not sources.authors(settings, shipped=None, checkout=None)
+    if not moved:  # nothing there: it is added again
+        sources.add_git(settings, remote.url)
+    (source,) = sources.read(settings)
+    assert source.kind == "git" and source.path.is_dir()
+
+
+@needs_git
+def test_a_clone_that_cannot_be_moved_into_place_leaves_no_record(
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(clone: Path, dest: Path) -> None:
+        raise PermissionError("held open")
+
+    monkeypatch.setattr(sources, "rename", refused)
+    with pytest.raises(sources.SourceError) as caught:
+        sources.add_git(settings, remote.url)
+    assert caught.value.code == "git-failed" and not sources.read(settings)
+
+
+@needs_git
+def test_two_apps_adding_one_repository_leave_it_on_record(
+    settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = sources.rename
+
+    def the_other_app_first(clone: Path, dest: Path) -> None:
+        monkeypatch.setattr(sources, "rename", real)
+        sources.add_git(settings, remote.url)
+        real(clone, dest)
+
+    monkeypatch.setattr(sources, "rename", the_other_app_first)
+    with pytest.raises(sources.SourceError) as caught:
+        sources.add_git(settings, remote.url)
+    assert caught.value.code == "exists"
+    assert [(s.kind, s.path.is_dir()) for s in sources.read(settings)] == [
+        ("git", True)
+    ]
+
+
+@needs_git
+def test_a_failed_add_keeps_what_was_recorded_meanwhile(
+    settings: Path, remote: Remote, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = make_plugin(tmp_path / "mine")
+
+    def refused(clone: Path, dest: Path) -> None:
+        sources.add_folder(settings, other)  # another app
+        raise PermissionError("held open")
+
+    monkeypatch.setattr(sources, "rename", refused)
+    with pytest.raises(sources.SourceError):
+        sources.add_git(settings, remote.url)
+    assert [s.kind for s in sources.read(settings)] == ["folder"]

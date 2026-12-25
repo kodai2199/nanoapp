@@ -75,5 +75,5 @@ cosa scrivere. `check` stampa la stessa riga, senza `error:`, ed esce con codice
 fallisce e la include nel suo elenco. Vengono rifiutati anche un nome vuoto, un testo che non è una stringa e un codice
 di lingua vuoto, e in ciascun caso il messaggio indica il campo.
 
-Dopo aver modificato `strings.toml` bisogna eseguire `sync`, perché i testi fanno parte del manifest ed è il manifest che
-l’app legge; finché non lo si fa, `check` fallisce.
+Dopo aver modificato `strings.toml` si chiude NanoApp e la si riapre. I testi fanno parte del manifest: si esegue
+`sync` prima di condividere il plugin, prima di `nanoapp run` e prima dei suoi test.

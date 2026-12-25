@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import os
 import sys
 from collections.abc import Mapping
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
-from nanoapp_core.environments import env_path, repair_home
+from nanoapp_core.environments import env_path, keep_outside, repair_home
+from nanoapp_core.names import author_root as author_root, local_data
+from nanoapp_core.settings import plugin_folders
 from nanoapp_core.updates import read_install
 
 
@@ -60,24 +61,24 @@ def envs_folder(
     root = zip_root()
     if root is not None:
         return root / "envs"
-    env = os.environ if environ is None else environ
-    plat = sys.platform if platform is None else platform
-    home = Path.home() if home is None else home
-    if plat == "win32":
-        local = env.get("LOCALAPPDATA")
-        return (
-            (Path(local) if local else home / "AppData" / "Local") / "NanoApp" / "envs"
-        )
-    if plat == "darwin":
-        return home / "Library" / "Application Support" / "NanoApp" / "envs"
-    data = env.get("XDG_DATA_HOME", "")
-    # an XDG path is a POSIX one: "/x" is absolute here even where a drive letter is needed
-    base = (
-        Path(data)
-        if data and PurePosixPath(data).is_absolute()
-        else home / ".local" / "share"
-    )
-    return base / "nanoapp" / "envs"
+    return local_data(environ, platform, home) / "envs"
+
+
+def register_shipped() -> Path | None:
+    """The shipped plugins' folder, ready for use: an installed app's plugins are read-only
+    files, so their environments go outside. Call before anything looks for a plugin."""
+    shipped = shipped_plugins()
+    if shipped is not None:
+        keep_outside(shipped, envs_folder())
+        repair_zip_envs(shipped)
+    return shipped
+
+
+def app_plugin_folders(settings: Path) -> list[Path]:
+    """The folders the app finds plugins in, registered as at its start: for what runs them
+    without a window."""
+    shipped = register_shipped()
+    return plugin_folders(settings, checkout_folder(), shipped=shipped)
 
 
 def repair_zip_envs(shipped: Path) -> None:

@@ -11,11 +11,11 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core import environments, wiring
+from nanoapp_core import copies, environments, wiring
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, sdk_kind_label
 from nanoapp_core.names import plain_text
-from nanoapp_core.settings import plugin_folders
+from nanoapp_core.settings import EXPERIMENT_ORDERS, plugin_folders
 from nanoapp_core.plugins import ExperimentSpec
 from nanoapp_core.problems import LANGUAGES, Problem
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -27,12 +27,14 @@ from nanoapp.bridges.base import (
     action,
     problem_of,
     progress_map,
+    refuse,
     said,
     state,
 )
+from nanoapp.bridges.authors import Authors
 from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.finder import fold_words
+from nanoapp.bridges.finder import fold, fold_words
 from nanoapp.bridges.runs.common import LATEST
 from nanoapp.bridges.shell import Shell
 
@@ -88,12 +90,20 @@ def blocker_said(
     return told
 
 
+def _home(folder: object) -> Path:
+    """The folder the user knows: an author's, never the copy of it."""
+    copy = copies.copy_of(Path(str(folder)))
+    return copy.home if copy is not None else Path(str(folder))
+
+
 def _offer_map(
     offer: Offer, preparing: Mapping[str, float], language: str
 ) -> dict[str, Any]:
     """One offer as the screen reads it. `since` is when its plugin's environment began to build."""
     blockers = [blocker_said(b, offer.kind_labels) for b in offer.blockers]
     building = offer.plugin in preparing
+    shown = copies.shown(_home(offer.folder)) if offer.problem else None
+    unread = None if shown is None or shown.copy else shown.problem
     return {
         "ref": offer.ref,
         "name": say(offer.name, language),
@@ -119,8 +129,10 @@ def _offer_map(
         "blocker": blockers[0] if blockers else {},
         "blockers": blockers,
         "problem": said(offer.problem),
-        "file": str(Path(offer.folder) / "pyproject.toml") if offer.problem else "",
+        "file": str(_home(offer.folder) / "pyproject.toml") if offer.problem else "",
         "preparing": building,
+        # it never loaded: `prepare` reads it again
+        "again": unread is not None and unread.code != "plugin-reading",
         "since": preparing.get(offer.plugin, 0.0) if building else 0.0,
     }
 
@@ -137,25 +149,39 @@ def _haystack(offer: Mapping[str, Any]) -> list[str]:
 
 def _read(
     control: Any, project_folder: Path | None, data_folder: Any, picks: Any = None
-) -> tuple[list, str, dict[str, Mapping], list[tuple[Any, str]]]:
-    """The offers, the experiment of the project's newest run, as a name ("" when none), the
+) -> tuple[list, str, dict[str, Mapping], list[tuple[str, Any, str]]]:
+    """The offers, the experiment of the project's newest run, as a ref ("" when not offered), the
     manifest block of each experiment that can be read (the form's roles, settings and headings)
-    and the experiments of the newest runs, distinct, newest first, as (name as recorded, start)."""
+    and the experiments of the newest runs, distinct, newest first, as (ref, name as recorded, start)."""
     offers = list(control.offers() if picks is None else control.offers(picks))
     newest = ""
-    recent: list[tuple[Any, str]] = []
+    recent: list[tuple[str, Any, str]] = []
     seen: set[str] = set()
+    offered = {offer.ref for offer in offers}
+    # the first offer of each name, one that can run before a damaged one
+    named = {
+        plain_text(offer.name): offer.ref
+        for offer in sorted(reversed(offers), key=lambda offer: not offer.problem)
+    }
+
+    def ref_of(run: Any) -> str:
+        """What the record names; its name only when that is not offered (two plugins may offer
+        experiments of one name)."""
+        name = plain_text(run.experiment)
+        return run.entry if run.entry in offered else named.get(name, "")
+
     if project_folder is not None:
         runs = data_folder.runs(project_folder, below=False)
         for run in runs:  # newest first
-            name = plain_text(run.experiment)
-            if run.kind == "experiment" and name not in seen:
-                seen.add(name)
-                recent.append((run.experiment, run.started))
-        if runs:
-            newest = plain_text(
-                max(runs, key=lambda run: (run.started, run.folder.name)).experiment
-            )
+            ref = ref_of(run)
+            key = ref or plain_text(run.experiment)
+            if run.kind == "experiment" and key not in seen:
+                seen.add(key)
+                recent.append((ref, run.experiment, run.started))
+        measured = [run for run in runs if run.kind == "experiment"]
+        if measured:
+            last = max(measured, key=lambda run: (run.started, run.folder.name))
+            newest = ref_of(last)
     specs: dict[str, ExperimentSpec] = {}
     ask = getattr(control, "spec", None)
     for offer in offers if ask is not None else ():
@@ -168,8 +194,10 @@ def _read(
 class Experiments(Bridge):
     """The experiments of the open project.
 
-    `shown` (the offers that match `filter`, in the same order: every word of the filter starts a word
+    `shown` (the offers that match `filter`, in `order`: every word of the filter starts a word
     of an offer's name or plugin; all of them when it is blank),
+    `order` ("last-used": the experiments of the project's newest runs first, then the rest by name, the damaged
+    ones last; "name": all by name; kept for each user, changed with `setOrder`),
     `offers` (maps: ref, name, plugin, version, roles, parameters (name, label), canStart, blocker, blockers, problem, file,
     preparing, since), `lastUsed` (the ref of the experiment of the project's newest run), `latest` (up to three
     `{ref, name, when}`: the experiments of its newest runs, each once, newest first; `ref` is "" for one that is not offered), `pluginFolders`
@@ -189,6 +217,7 @@ class Experiments(Bridge):
     prepareProgress = state("QVariantMap", {})
     loading = state(bool, False)
     filterChanged = Signal()
+    orderChanged = Signal()
     done = Signal(str, str)  # action, detail
     prepareFailed = Signal(
         str, "QVariantMap"
@@ -200,15 +229,18 @@ class Experiments(Bridge):
         shell: Shell,
         instruments: Instruments,
         parent: QObject | None = None,
+        *,
+        authors: Authors | None = None,
     ) -> None:
         super().__init__(context, parent)
+        self._authors = authors
         self._shell = shell
         self._instruments = instruments
         self._hub = instruments.hub
         self._filter = ""
         self._found: dict[str, Offer] = {}
         self._specs: dict[str, ExperimentSpec] = {}
-        self._recent: list[tuple[Any, str]] = []
+        self._recent: list[tuple[str, Any, str]] = []
         self._preparing: dict[str, float] = {}
         self._stops: dict[str, threading.Event] = {}
         self._again = False  # the offers changed again meanwhile
@@ -234,6 +266,7 @@ class Experiments(Bridge):
         instruments.readyChanged.connect(self.refresh)
         shell.projectChanged.connect(self._control_moved)
         shell.projectChanged.connect(self._clear_filter)
+        shell.userChanged.connect(self._order_moved)
 
     # Properties.
 
@@ -247,7 +280,7 @@ class Experiments(Bridge):
     def _set_filter(self, text: str) -> None:
         if text != self._filter:
             self._filter = text
-            self._apply_filter()
+            self._list()
             self.filterChanged.emit()
 
     filter = Property(str, _get_filter, _set_filter, notify=filterChanged)
@@ -255,20 +288,47 @@ class Experiments(Bridge):
     def _clear_filter(self) -> None:
         self._set_filter("")
 
-    def _apply_filter(self) -> None:
-        """Keep the offers in which every word of the filter starts a word."""
+    def _get_order(self) -> str:
+        user = self._shell.current_user()
+        return user.settings.experiment_order if user else EXPERIMENT_ORDERS[0]
+
+    order = Property(str, _get_order, notify=orderChanged)
+
+    @action("setOrder", str)
+    def setOrder(self, value: str) -> None:
+        """List the experiments by `value`, one of `EXPERIMENT_ORDERS`; kept in the user's settings."""
+        if value not in EXPERIMENT_ORDERS:
+            refuse("invalid-value", value=value)
+        if value != self.order:
+            self._context.write_setting("user", "experiment_order", value)
+            self._order_moved()
+
+    def _order_moved(self) -> None:
+        self._list()
+        self.orderChanged.emit()
+
+    def _list(self) -> None:
+        """Show the offers in which every word of the filter starts a word, in the order chosen."""
         words = fold_words(self._filter, _BLANKS)
-        if words:
-            shown = [
-                offer
-                for offer in self.offers
-                if all(
-                    any(one.startswith(word) for one in _haystack(offer))
-                    for word in words
-                )
-            ]
-        else:
-            shown = list(self.offers)
+        shown = [
+            offer
+            for offer in self.offers
+            if all(
+                any(one.startswith(word) for one in _haystack(offer)) for word in words
+            )
+        ]
+        shown.sort(key=lambda offer: fold(offer["name"]))
+        if self.order == "last-used":
+            used = {ref: i for i, (ref, _, _) in enumerate(self._recent)}
+
+            never = len(self._recent)  # after every place, those of removed ones too
+
+            def place(offer: Mapping[str, Any]) -> int:
+                if offer["file"]:  # damaged
+                    return never + 1
+                return used.get(offer["ref"], never)
+
+            shown.sort(key=place)
         self.shown = shown
 
     def _plugin_places(self) -> list[str]:
@@ -279,6 +339,11 @@ class Experiments(Bridge):
             include_hidden=True,  # places to show the user, not what is read
         )
         return [str(folder) for folder in folders]
+
+    @property
+    def listed(self) -> bool:
+        """A list of the offers was read and none is loading."""
+        return self._listed and not self.loading
 
     def offer(self, ref: str) -> Offer | None:
         """The core's offer for `ref` as last read (Python side, for the Run bridge)."""
@@ -346,12 +411,14 @@ class Experiments(Bridge):
             else offer
             for ref, offer in self._found.items()
         }
-        self._set_offers(list(found.values()), self._preparing, self._last_used_name())
+        self._set_offers(list(found.values()), self._preparing, self.lastUsed)
         self.refresh()
 
     @action("reload")
     def reload(self) -> None:
-        """Read the plugin folders again, in a job."""
+        """Read the plugin folders again, in a job; an author's not loaded yet is read."""
+        if self._authors is not None:
+            self._authors.look()
         self._recompute()
 
     @action("showPluginFolder", str)
@@ -416,16 +483,20 @@ class Experiments(Bridge):
                 used,
             )
             found: dict[str, Any] = {n: c.channel for n, c in chosen.items()}
-            found.update({n: v for n, v in mine.items() if isinstance(v, list)})
+            found.update(  # declared now: a name the author renamed is left alone
+                {
+                    r.name: mine[r.name]
+                    for r in roles
+                    if r.shape == "list" and isinstance(mine.get(r.name), list)
+                }
+            )
             return found
 
         return picks
 
     def relabel(self) -> None:
         """The app's language changed: the offers again, their texts in it."""
-        self._set_offers(
-            list(self._found.values()), self._preparing, self._last_used_name()
-        )
+        self._set_offers(list(self._found.values()), self._preparing, self.lastUsed)
 
     def _set_offers(
         self,
@@ -443,21 +514,18 @@ class Experiments(Bridge):
         if maps != self.offers or moved:
             forced = maps == self.offers  # only the rest of an offer moved
             self.offers = maps
-            self._apply_filter()
             if forced:
                 self.offersChanged.emit()
-        last = next(
-            (o.ref for o in found if plain_text(o.name) == newest and not o.problem), ""
-        )
-        self.lastUsed = last
-        refs = {plain_text(o.name): o.ref for o in reversed(found)}
+        self._list()  # a run may have moved the order alone
+        last = fresh.get(newest)
+        self.lastUsed = newest if last is not None and not last.problem else ""
         self.latest = [
             {
-                "ref": refs.get(plain_text(name), ""),
+                "ref": ref if ref in fresh else "",
                 "name": say(name, self._context.language),
                 "when": when,
             }
-            for name, when in self._recent[:LATEST]
+            for ref, name, when in self._recent[:LATEST]
         ]
 
     def _read_done(self, outcome: Any, number: int = 0) -> None:
@@ -504,9 +572,14 @@ class Experiments(Bridge):
         if offer is None:
             raise Refused(Problem("unknown-experiment", {"experiment": ref}))
         if offer.problem:
+            if offer.problem.code == "plugin-reading":  # no fault: said as it is
+                raise Refused(offer.problem)
             raise Refused(Problem("plugin-damaged", {"experiment": ref}))
         if self.on_open is not None:
             self.on_open(offer)
+        # opening is what cures "form-outdated": a folder changed on disk is read again, and
+        # a form made from the old one is dropped when the new offers come
+        self._recompute()
 
     @action("open", str)
     def open(self, ref: str) -> None:
@@ -524,8 +597,15 @@ class Experiments(Bridge):
 
     @action("prepare", str)
     def prepare(self, ref: str) -> None:
-        """Build the environment of the experiment's plugin, in a job."""
+        """Build the environment of the experiment's plugin, in a job; one that never loaded
+        is read again."""
         offer = self._found.get(ref)
+        if offer is not None and self._authors is not None:
+            home = _home(offer.folder)
+            found = copies.shown(home)
+            if found is not None and found.copy is None:  # an author's, not loaded yet
+                self._authors.read(str(home))
+                return
         if offer is None or offer.problem:
             raise Refused(Problem("unknown-experiment", {"experiment": ref}))
         plugin, folder = offer.plugin, Path(offer.folder)
@@ -537,9 +617,7 @@ class Experiments(Bridge):
         self._stops[plugin] = stop
         self._hub.set_building(plugin, True)
         self._preparing[plugin] = self.clock()
-        self._set_offers(
-            list(self._found.values()), self._preparing, self._last_used_name()
-        )
+        self._set_offers(list(self._found.values()), self._preparing, self.lastUsed)
         self.launch(
             f"prepare:{plugin}",  # one key a plugin: builds of other plugins run side by side
             lambda: environments.ensure(
@@ -552,10 +630,6 @@ class Experiments(Bridge):
     def on_progress(self, key: str, event: Any) -> None:
         if key in self._preparing:  # not a late word of a build that is over
             self.prepareProgress = {**self.prepareProgress, key: progress_map(event)}
-
-    def _last_used_name(self) -> str:
-        found = self._found.get(self.lastUsed)
-        return plain_text(found.name) if found is not None else ""
 
     @action("cancelPrepare", str)
     def cancelPrepare(self, ref: str) -> None:
@@ -582,9 +656,7 @@ class Experiments(Bridge):
             self.prepareFailed.emit(plugin, said(problem_of(error)))
         else:
             self.refusedProblem.emit("prepare", said(problem_of(error, (), "prepare")))
-        self._set_offers(
-            list(self._found.values()), self._preparing, self._last_used_name()
-        )
+        self._set_offers(list(self._found.values()), self._preparing, self.lastUsed)
         self._recompute()
 
     # The end.

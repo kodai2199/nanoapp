@@ -142,7 +142,7 @@ def test_live_source_function_never_switched(connect, model):
     channel = CHANNEL[model]
     fake.preset(channel, on=True, level=1.0)
     with pytest.raises(
-        RuntimeError, match="Switch the output off before using it as a voltmeter"
+        LiveOutputError, match="Switch the output off before using it as a voltmeter"
     ):
         meter.start_meter(channel, "voltmeter", 10.0)
     assert fake.writes == [] and fake.func[channel] == "VOLT"
@@ -333,3 +333,158 @@ def test_a_walk_too_long_for_the_steps_is_refused_and_nothing_is_written(connect
     ).wait()
     assert result.state == "failed" and "steps" in str(result.error)
     assert levels(fake) == []
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_a_level_set_with_no_meter_started_ends_at_zero(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False)
+
+    @experiment(name="Poke", columns={"v": "V"})
+    def poke(run, meter: DCMeter):
+        meter.set_voltage(0.1)
+
+    run(meter, channel, poke)
+    assert levels(fake)[-1] == 0.0
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_a_level_goes_on_under_the_channels_current_limit(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False)
+    fake.limit[channel] = 1.0  # as an earlier use left it
+    seen = []
+
+    @experiment(name="Poke", columns={"v": "V"})
+    def poke(run, meter: DCMeter):
+        meter.set_voltage(0.1)
+        seen.append((fake.output[channel], fake.limit[channel]))
+
+    run(meter, channel, poke, limits={"meter": {"current_limit": 1e-6}})
+    assert seen == [(True, 1e-6)]
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_a_meter_start_that_fails_mid_walk_still_ends_at_zero(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=True, level=3.0)
+    write, seen = fake.write, []
+
+    def second_step_lost(text):
+        if text.startswith((":SOUR:VOLT:LEV", "smua.source.levelv =")):
+            seen.append(text)
+            if len(seen) == 2:
+                raise OSError("bus")
+        write(text)
+
+    fake.write = second_step_lost
+
+    result = testing.start(
+        probe("ammeter", 1e-3),
+        roles={"meter": (meter, channel)},
+        limits={"meter": {"max_step": 1.0}},
+    ).wait()
+    assert result.state != "done"
+    assert levels(fake)[-1] == 0.0
+
+
+def break_once(meter, name, *, after=False):
+    """The next call of ``name`` raises, ``after`` doing what it does when asked."""
+    real = getattr(meter, name)
+
+    def broken(*args):
+        setattr(meter, name, real)
+        if after:
+            real(*args)
+        raise OSError("no reply")
+
+    setattr(meter, name, broken)
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_what_a_meter_must_undo_is_kept_until_it_is_undone(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    # the output is switched on, and the reply is lost
+    break_once(meter, "_output_on", after=True)
+    with pytest.raises(OSError):
+        meter.start_meter(channel, "voltmeter", 5.0)
+    meter.end_meter(channel)
+    assert (fake.output[channel], fake.func[channel]) == (False, "VOLT")
+    # switching it off fails: the next end_meter tries again
+    meter.start_meter(channel, "voltmeter", 5.0)
+    break_once(meter, "_output_off")
+    with pytest.raises(OSError):
+        meter.end_meter(channel)
+    assert fake.output[channel] is True
+    meter.end_meter(channel)
+    assert (fake.output[channel], fake.func[channel]) == (False, "VOLT")
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_a_run_on_a_new_connection_leaves_what_it_did_not_switch_on(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    meter.start_meter(channel, "voltmeter", 5.0)
+    meter.connect("GPIB0::24::INSTR")  # as a worker started again: no record
+    meter.end_meter(channel)  # 0 A: a person's Zero switches it off (test_states.py)
+    assert fake.output[channel] is True
+    fake.preset(channel, on=True, level=3.4)
+    before = len(fake.writes)
+    meter.end_meter(channel)
+    assert fake.output[channel] is True and len(fake.writes) == before
+    fake.preset(channel, on=True, func="CURR")
+    fake.ilevel[channel] = 1e-6  # a current somebody set: refused, said, left
+    with pytest.raises(LiveOutputError, match="switch it off at the instrument"):
+        meter.end_meter(channel)
+    assert fake.output[channel] is True and len(fake.writes) == before
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+@pytest.mark.parametrize(
+    "mode,volts",
+    [("as_is", 0.2), ("as_is", 2.0), ("as_is", float("nan")), (None, 500.0)],
+    ids=["a-meter", "bound", "bad-value", "envelope"],
+)
+def test_a_set_refused_before_anything_is_sent_moves_nothing(
+    connect, model, mode, volts
+):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=True, level=0.5)
+
+    @experiment(name="Refused", columns={"v": "V"})
+    def refused(run, meter: DCMeter):
+        if mode:
+            meter.start_meter(mode, None)
+        meter.set_voltage(volts)
+
+    result = testing.start(
+        refused,
+        roles={"meter": (meter, channel)},
+        limits={"meter": {"max_voltage": 1000.0 if mode is None else 1.0}},
+    ).wait()
+    assert result.state == "failed"
+    assert levels(fake) == []
+
+
+@pytest.mark.parametrize("model", ["2420", "2612"])
+def test_a_refused_set_after_one_that_returned_still_ends_at_zero(connect, model):
+    meter, fake = connect(model)
+    channel = CHANNEL[model]
+    fake.preset(channel, on=False)
+
+    @experiment(name="Poke twice", columns={"v": "V"})
+    def poke(run, meter: DCMeter):
+        meter.set_voltage(0.3)
+        meter.set_voltage(500.0)
+
+    testing.start(
+        poke,
+        roles={"meter": (meter, channel)},
+        limits={"meter": {"max_voltage": 1000.0}},
+    ).wait()
+    assert levels(fake) == [0.3, 0.0]

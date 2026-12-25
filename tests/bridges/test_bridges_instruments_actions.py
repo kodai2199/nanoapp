@@ -133,6 +133,20 @@ def test_a_refusal_says_its_words_in_both_languages_with_the_roles_as_the_screen
     assert told[-1]["facts"] == {"role": "gate"}
 
 
+@pytest.mark.parametrize("refused", [False, True])
+def test_a_zero_that_goes_holds_what_waits_in_the_queue(
+    instruments_set: Set, fake_live: FakeFactory, monkeypatch, refused: bool
+) -> None:
+    live = with_view(instruments_set, fake_live)
+    stops: list[bool] = []
+    queue = instruments_set.instruments.hub.queue
+    monkeypatch.setattr(queue, "stop", lambda: stops.append(True))
+    if refused:
+        live.refuse["zero"] = Refused(Problem("no-limits", {"role": "gate"}))
+    instruments_set.instruments.zero()
+    assert stops == ([] if refused else [True])
+
+
 def test_an_os_error_and_a_crash_are_refusals_and_are_logged(
     instruments_set: Set, fake_live: FakeFactory, caplog: pytest.LogCaptureFixture
 ) -> None:

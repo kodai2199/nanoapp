@@ -28,7 +28,11 @@ from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, blocker_said
 from nanoapp.bridges.run import Run
-from nanoapp.bridges.run.fields import _decls, _parameter, _role_map, _text
+from nanoapp.bridges.run.fields import (
+    _parameter,
+    _role_map,
+    _text,
+)
 from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.run")
@@ -229,6 +233,7 @@ class Queue(Bridge):
         )
         self._shut = False
         self._running = False
+        self._hold = 0  # `QueueView.hold` of the hold on screen
         self._place = (0, 0)  # the run and count the queue last said while on
         self._later: deque[tuple[str, Any, Callable[[], Any]]] = deque()
         self._feed = Feed(parent=self)
@@ -273,6 +278,7 @@ class Queue(Bridge):
     def _apply(self, view: Any) -> None:
         if view is None:
             self._place = (0, 0)
+            self._hold = 0
             self.assign(
                 entries=[],
                 waiting=0,
@@ -295,6 +301,7 @@ class Queue(Bridge):
             self._place = (0, 0)
         first = next((e.id for e in view.entries if e.kind == "run"), None)
         entries = [self._entry(entry, entry.id == first) for entry in view.entries]
+        self._hold = view.hold  # the hold on screen, which "Continue" answers
         self.assign(
             entries=entries,
             waiting=view.waiting,
@@ -318,30 +325,22 @@ class Queue(Bridge):
                 "next": False,
             }
         language = self._context.language
-        offer = self._experiments.offer(entry.request.experiment)
-        labels = (
-            {s.name: say(s.label, language) or s.name for s in offer.parameters}
-            if offer
-            else {}
-        )
-        shown = [_parameter(s, language) for s in offer.parameters] if offer else []
+        request = entry.request
+        offer = self._experiments.offer(request.experiment)
+        parameters, decls = self._described(request)
+        kinds = offer.kind_labels if offer else {}
+        labels = {s.name: say(s.label, language) or s.name for s in parameters}
+        shown = [_parameter(s, language) for s in parameters]
         choices = {
             p["name"]: dict(zip(p["choices"], p["choiceLabels"], strict=True))
             for p in shown
             if p["choices"]
         }
-        roles = {str(name) for name, _ in offer.roles} if offer else set()
-        form_roles = (  # the entry's own declaration, whichever form is open
-            {
-                str(r["name"]): r
-                for r in (
-                    _role_map(decl, (), language, offer.kind_labels)
-                    for decl in _decls(offer, self._experiments.spec(offer.ref))
-                )
-            }
-            if offer
-            else {}
-        )
+        roles = {decl.name for decl in decls}
+        form_roles = {  # the entry's own declaration, whichever form is open
+            str(r["name"]): r
+            for r in (_role_map(decl, (), language, kinds) for decl in decls)
+        }
         differs = [
             _row(name, value, unit, labels, roles, form_roles, language, choices)
             for name, value, unit in entry.differs
@@ -363,6 +362,12 @@ class Queue(Bridge):
             "series": dict(entry.request.series or {}),
             "next": first,
         }
+
+    def _described(self, request: Any) -> tuple[tuple, tuple]:
+        """`(parameters, roles)` of a request's experiment, as it was when its numbers were
+        typed."""
+        spec = request.described
+        return (spec.parameters, spec.roles) if spec else ((), ())
 
     def _control_moved(self, now: Any, before: Any) -> None:
         """A project opened or went: what jobs told of the other queue is dropped."""
@@ -446,6 +451,10 @@ class Queue(Bridge):
         if self._run.owed():  # the same wait as Start's
             self._refuse(action, "checks-running")
             return None
+        unlisted = self._run.unlisted  # before the check says so
+        if unlisted is not None:
+            self.refusedProblem.emit(action, said(unlisted))
+            return None
         own = self._run.ownBlocker
         # a form that cannot run is not lined up to wait for a set of instruments it does not get
         if own.get("code"):
@@ -464,31 +473,32 @@ class Queue(Bridge):
             self._refuse(action, "plugin-changing", plugin=name)
         return bool(name)
 
-    def _series_said(self, problem: Problem) -> dict[str, Any]:
+    def _series_said(self, problem: Problem, request: Any = None) -> dict[str, Any]:
         """A problem of a series, said; `not-numeric` names the parameter by its label."""
         if problem.code != "not-numeric":
             return said(problem)
         name = str(problem.facts["parameter"])
-        request = self._run.present_request()
-        offer = self._experiments.offer(request.experiment) if request else None
-        labels = {p.name: p.label for p in offer.parameters} if offer else {}
+        request = request or self._run.present_request()
+        parameters = self._described(request)[0] if request else ()
+        labels = {p.name: p.label for p in parameters}
         label = {
             language: say(labels.get(name), language) or name for language in LANGUAGES
         }
         return said(problem, parameter=label)
 
-    def _follows(self) -> bool:
-        """The form is another experiment's than the run that goes: Start waits for the run's
-        end, so what is lined up from here goes on after it."""
-        return self._run.view["busy"] and not self._run.runShown
-
-    @staticmethod
-    def _then_run(queue: Any, follow: bool, added: Any) -> Any:
-        """`added` (what the core gave), and the queue on when `follow` and it is not yet."""
-        view = queue.view()
-        if follow and not view.on and view.held is None:
-            queue.run()
-        return added
+    def _follows(self, queue: Any) -> int | None:
+        """What is lined up now goes on after the run that goes: the queue's `epoch` it is asked
+        for under (the core drops it at a Stop, a Clear or a bad ending meanwhile), or None. Only
+        from another experiment's form: Start waits for the run's end."""
+        control = self._hub.control
+        if control is None or not self._run.view["busy"] or self._run.runShown:
+            return None
+        epoch = queue.epoch  # read first: a bad ending after it is a newer one
+        now = control.view()
+        if self._hub.starting is not None and not now.busy:
+            return self._hub.starting_epoch  # the view is still the run before's
+        over = now.state in ("stopping", "stopped", "failed") or now.safe is False
+        return None if over else epoch
 
     @action("add")
     def add(self) -> None:
@@ -501,10 +511,8 @@ class Queue(Bridge):
         request = self._request("add") if queue is not None else None
         if request is None or (not asked and self._run.ask_add(request)):
             return
-        follow = self._follows()
-        self._submit(
-            "add", None, lambda: self._then_run(queue, follow, queue.add(request))
-        )
+        follow = self._follows(queue)
+        self._submit("add", None, lambda: queue.add(request, follow=follow))
 
     @action("addSeries", str, str, bool, "QVariantMap")
     def addSeries(
@@ -522,20 +530,17 @@ class Queue(Bridge):
         request = self._request("addSeries") if queue is not None else None
         if request is None:
             return
-        follow = self._follows()
+        follow = self._follows(queue)
         self._submit(
             "addSeries",
             target,
-            lambda: self._then_run(
-                queue,
-                follow,
-                queue.add_series(
-                    request,
-                    target,
-                    text,
-                    wait_between=bool(waitBetween),
-                    settle=settle,
-                ),
+            lambda: queue.add_series(
+                request,
+                target,
+                text,
+                wait_between=bool(waitBetween),
+                settle=settle,
+                follow=follow,
             ),
         )
 
@@ -602,14 +607,9 @@ class Queue(Bridge):
         if not chosen:
             return []
         language = self._context.language
-        offer = self._experiments.offer(chosen[0].request.experiment)
+        parameters, _ = self._described(chosen[0].request)
         names = queue.shared_targets([int(i) for i in ids])
-        found = {
-            p["name"]: p
-            for p in (
-                _parameter(s, language) for s in (offer.parameters if offer else ())
-            )
-        }
+        found = {p["name"]: p for p in (_parameter(s, language) for s in parameters)}
         return [self._target(name, found, language) for name in names]
 
     @staticmethod
@@ -676,7 +676,9 @@ class Queue(Bridge):
                 "count": len(values),
                 "runs": runs,
                 "values": [_text(v) for v in values[:PREVIEW_VALUES]],
-                "problem": {} if problem is None else self._series_said(problem),
+                "problem": {}
+                if problem is None
+                else self._series_said(problem, chosen[0].request),
             },
         )
 
@@ -753,9 +755,23 @@ class Queue(Bridge):
         if entry.kind == "hold":
             self._refuse("edit", "internal", detail="a hold point has nothing to edit")
             return
+        if "settle" in (entry.request.series or {}):  # the form would lose it
+            self._refuse("edit", "entry-temperature-step")
+            return
         ref = entry.request.experiment
-        if self._experiments.offer(ref) is None:
+        # a plugin that cannot be read now gives no form: its values stay in the queue
+        if broken := self._hub.control.problem(ref):
+            self.refusedProblem.emit("edit", said(broken))
+            return
+        offer = self._experiments.offer(ref)
+        if offer is None:
             self._refuse("edit", "unknown-experiment", experiment=ref)
+            return
+        # a list behind the folder would fill a form the next read drops, with its values
+        now = self._hub.control.spec(ref)
+        if now != self._experiments.spec(ref):
+            self._experiments.reload()
+            self._refuse("edit", "plugin-reading", plugin=offer.plugin)
             return
         try:
             request = queue.take(entry_id)
@@ -781,7 +797,7 @@ class Queue(Bridge):
         added the window is told `entry-lost`."""
 
         def work() -> Any:
-            entry = queue.add(request)
+            entry = queue.add(request, back=True)
             by = place - (len(queue.view().entries) - 1)
             if by:
                 queue.move(entry.id, by)
@@ -800,10 +816,13 @@ class Queue(Bridge):
 
     @action("run")
     def run(self) -> None:
-        """Switch the queue on: it starts the first entry now, or when the going run ends."""
+        """Switch the queue on: it starts the first entry now, or when the going run ends.
+        After a hold it is "Continue"."""
+        seen = self._hold  # as pressed, as `proceed`'s
         queue = self._ready("run")
         if queue is not None and not self._changing("run"):
-            self._submit("run", None, queue.run)
+            epoch = queue.epoch
+            self._submit("run", None, lambda: queue.run(seen, epoch))
 
     @action("setHoldAfter", bool)
     def setHoldAfter(self, on: bool) -> None:
@@ -817,9 +836,11 @@ class Queue(Bridge):
     @action("proceed")
     def proceed(self) -> None:
         """After a hold: look at the instruments again and go on with the next entry."""
+        seen = self._hold  # as pressed: the job may wait its turn
         queue = self._ready("proceed")
         if queue is not None and not self._changing("proceed"):
-            self._submit("proceed", None, queue.proceed)
+            epoch = queue.epoch
+            self._submit("proceed", None, lambda: queue.proceed(seen, epoch))
 
     def _direct(
         self, action: str, entry_id: int | str, call: Callable[[Any], None]
@@ -847,6 +868,7 @@ class Queue(Bridge):
     def _sync_busy(self) -> None:
         """`busy` while a job is out or waits its turn."""
         self.busy = self._running or bool(self._later)
+        self._hub.lining_up = self.busy
 
     def _begin(self, kind: str, key: Any, work: Callable[[], Any]) -> None:
         """Start a job now. One that feeds the core is checked again here: leaving may have
@@ -875,6 +897,8 @@ class Queue(Bridge):
         if self._later and not self._running:
             self._begin(*self._later.popleft())
         self._sync_busy()
+        if not self.busy:
+            self._hub.idle()  # a plugin folder change may have waited on the job
 
     def _ended(
         self, action: str, key: Any, outcome: Any, error: BaseException | None

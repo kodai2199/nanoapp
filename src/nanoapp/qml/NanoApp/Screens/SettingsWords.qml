@@ -60,8 +60,17 @@ QtObject {
 
     // A plugin's state: `{status, text}` for the dot and its word.
     function state(item, progress) {
-        if (Messages.has(item.problem)) {
+        // while it is prepared its problem still says "not read yet": the progress says more
+        if (Messages.has(item.problem) && !(item.reading === "preparing" && item.env === "preparing")) {
             switch (item.problem.code) {
+            case "plugin-reading":
+                return { status: "busy", text: qsTr("Reading…") }
+            case "plugin-mistake":
+            case "plugin-endless":
+            case "program-ended":
+                return { status: "bad", text: qsTr("Its code has a mistake") }
+            case "environment":
+                return { status: "bad", text: qsTr("Could not be prepared") }
             case "manifest":
                 return { status: "bad", text: qsTr("Its manifest cannot be read") }
             case "not-generated":
@@ -85,6 +94,9 @@ QtObject {
 
     // Why a plugin is not ready: its problem, or why its environment failed.
     function stateDetail(item) {
+        // "Reading…" and "Preparing…" say it all: nothing is wrong yet
+        if (item.problem.code === "plugin-reading")
+            return ""
         if (Messages.has(item.why))
             return Messages.said(item.why)
         return item.env === "failed" ? Messages.said(item.envProblem) : ""
@@ -123,11 +135,11 @@ QtObject {
         const entries = [{ id: "folder", text: qsTr("Show folder"), iconName: "folder-open" }] // lint-ok: folder, the id of a menu entry, not shown
         if (item.sourceKind === "git")
             entries.push({ id: "update", text: qsTr("Update"), iconName: "external-link" }) // lint-ok: update, the id of a menu entry, not shown
-        if (!Messages.has(item.problem))
+        if (!Messages.has(item.problem) && !item.author) // an author's: only its button, when it did not load
             entries.push({ id: "prepare", text: qsTr("Prepare again") }) // lint-ok: prepare, the id of a menu entry, not shown
         if (item.sourceKind === "shipped" || item.sourceKind === "checkout")
             entries.push({ id: item.hidden ? "show" : "hide", text: item.hidden ? qsTr("Show") : qsTr("Hide") }) // lint-ok: hide, the id of a menu entry, not shown
-        if (item.sourceKind === "git")
+        if (item.sourceKind === "git" || item.sourceKind === "user" && item.problem.code !== "plugins-folder")
             entries.push({ separator: true }, { id: "remove", text: qsTr("Remove"), iconName: "trash-2", danger: true }) // lint-ok: remove, the id of a menu entry, not shown
         if (item.sourceKind === "folder")
             entries.push({ separator: true }, { id: "forget", text: qsTr("Forget"), iconName: "x" }) // lint-ok: forget, the id of a menu entry, not shown
@@ -143,6 +155,8 @@ QtObject {
             return qsTr("Added the plugin from Git.")
         case "update":
             return qsTr("Updated.")
+        case "nothingNewer":
+            return qsTr("There is no newer version of this plugin.")
         case "remove":
             return qsTr("The plugin is out of the list. Its folder is in the trash.")
         case "forget":
@@ -236,6 +250,7 @@ QtObject {
         case "env-lock-outdated":
         case "env-lock-missing":
         case "env-uv-missing":
+        case "env-not-prepared":
             return { title: plugin, text: Messages.said(entry.problem) }
         case "env-unknown":
             return { title: plugin, text: qsTr("Its environment cannot be told from here.") }

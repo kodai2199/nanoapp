@@ -1,26 +1,26 @@
-"""The channels the instruments hold for the experiments that are open: what binds a role to one, their limits, and what the instruments know of each."""
+"""The channels the instruments hold for the experiments that are open and the run: what binds a role to one, their limits, and what the instruments know of each."""
 
 import contextlib
 import dataclasses
 import threading
 from collections.abc import Iterator, Mapping, Sequence
 
-from nanoapp_sdk.spec import KindSpec
+from nanoapp_sdk.spec import KindSpec, RoleSpec
 
 from nanoapp_core import instrument_files
+from nanoapp_core.instrument_files import known_limits
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
 from nanoapp_core.live.limits import (
-    _MAX_STEP_DELAY,
     _below_output,
     _Invalid,
+    _MAX_STEP_DELAY,
     _limit_error,
     _parse_limit,
 )
 from nanoapp_core.live.records import _Entry, _Held, _Kept, _RoleInfo, _Target
 from nanoapp_core.live.views import KeptChannel
-from nanoapp_core.names import plain_text
 from nanoapp_core.wiring import Candidate, fitting
 from nanoapp_sdk.problem import Problem
 
@@ -30,16 +30,9 @@ class Channels(Part):
 
     def __init__(self, lock: threading.RLock, warning_seconds):
         self._lock = lock
-        # experiment id (or run) -> role -> the channel(s) bound for it, while it is open
+        # experiment id, or "<experiment id>#run" -> role -> what is bound for it
         self.scopes: dict[str, dict[str, _Held]] = {}
         self.roles: list[_RoleInfo] = []
-        self.declared: dict[
-            str, tuple[str, tuple[str, ...]]
-        ] = {}  # role -> kind, needed_by
-        self.labels: dict[
-            str, str | dict
-        ] = {}  # role -> the label an experiment gives it
-        self.shapes: dict[str, tuple[int, int | None]] = {}  # list role -> (min, max)
         self.kinds: dict[str, KindSpec] = {}
         self._warning_seconds = warning_seconds
         self._readings: dict[str, dict[str, tuple[float | None, float]]] = {}
@@ -50,117 +43,115 @@ class Channels(Part):
         self._lost_why: dict[str, Problem] = {}  # role -> why, when not just "lost"
         # (instrument, channel) -> what a run left on there (M6.4 D6)
         self._kept: dict[tuple[str, str | None], _Kept] = {}
+        self._delays: dict[str, float] = {}  # role -> the step delay last given
+        self._known_as: dict[
+            str, str
+        ] = {}  # channel -> the kind of what is known of it
         self._accepted: set[str] = set()
         self._warned: dict[str, float] = {}
 
-    def read_roles(self) -> None:
-        """The roles every installed experiment asks for, in order of first appearance."""
-        found: dict[str, str] = {}
-        needed: dict[str, list[str]] = {}
-        conflicts: dict[str, list[str]] = {}
-        shapes: dict[str, tuple[int, int | None]] = {}  # list roles: (min, max)
-        labels: dict[str, str | dict] = {}
-        single: set[str] = set()  # roles an experiment asks as one channel
-        for plugin in self._connections.plugins:
-            for entry in plugin.entries:
-                if entry.kind != "experiment":
-                    continue
-                for item in entry.spec.roles:
-                    name, kind = item.name, item.kind
-                    if item.label and name not in labels:
-                        labels[name] = item.label
-                    if name not in found:
-                        found[name] = kind
-                    elif found[name] != kind:
-                        conflicts.setdefault(name, [found[name]])
-                        if kind not in conflicts[name]:
-                            conflicts[name].append(kind)
-                    if item.shape == "list":  # the tightest of what experiments ask
-                        low, high = shapes.get(name, (0, None))
-                        ceiling = (
-                            high
-                            if item.max is None
-                            else item.max
-                            if high is None
-                            else min(high, item.max)
-                        )
-                        shapes[name] = (max(low, item.min), ceiling)
-                    else:
-                        single.add(name)
-                    users = needed.setdefault(name, [])
-                    if plain_text(entry.name) not in users:
-                        users.append(plain_text(entry.name))
-        self.declared = {
-            name: (kind, tuple(needed[name])) for name, kind in found.items()
-        }
-        self.shapes = shapes
-        self.labels = labels
-        self._expand_roles()
-        for name, kinds in conflicts.items():
-            self._connections.add_problem(
-                Problem("role-kind-conflict", {"role": name, "kinds": list(kinds)})
-            )
-        for name, (low, high) in shapes.items():
-            if high is not None and low > high:
-                self._connections.add_problem(
-                    Problem(
-                        "list-shape-conflict",
-                        {"role": name, "low": low, "high": high},
-                    )
-                )
-            if name in single:
-                self._connections.add_problem(
-                    Problem("role-shape-conflict", {"role": name})
-                )
+    def _expanded(
+        self,
+        scopes: Mapping[str, Mapping[str, _Held]],
+        trial_run: str | None = None,
+    ) -> tuple[list[_RoleInfo], dict[str, KindSpec]]:
+        """The channels held under `scopes`: one per channel some scope binds a role to, and
+        any lent channel or one not at rest, which stays held until it is neither. Changes
+        nothing. A channel is named by its text, `"instrument:channel"`.
 
-    def _expand_roles(self) -> None:
-        """The channels the instruments hold: one per channel some scope binds a role to, and any
-        channel whose state is not settled (away from zero, lost, kept or walking), which
-        stays held until it is. A channel is named by its text, `"instrument:channel"`."""
-        uses: dict[str, list[tuple[str, str, int | None]]] = {}
-        kinds: dict[str, str] = {}
-        for scope, held in self.scopes.items():
+        Its kind is the run's while it is lent (`trial_run`: the scope a check reads as if
+        lent); else, while not at rest, the one it had; else the first scope's."""
+        uses: dict[str, list[tuple[tuple[str, str, int | None], _Held]]] = {}
+        for scope, held in scopes.items():
             for role, item in held.items():
-                declared = self.declared.get(role)
-                if declared is None:
-                    continue
                 texts = item.channels if item.is_list else (item.channel,)
                 for place, text in enumerate(texts):
-                    if text is None:
-                        continue
-                    key = self.channel_key(text)
-                    uses.setdefault(key, []).append(
-                        (scope, role, place if item.is_list else None)
-                    )
-                    kinds.setdefault(key, declared[0])
+                    use = (scope, role, place if item.is_list else None)
+                    uses.setdefault(self.channel_key(text), []).append((use, item))
         before = {info.name: info for info in self.roles}
+        loan = self._loans.loan
+        lent = set(loan.roles) if loan is not None else set()
         found: dict[str, _RoleInfo] = {}
         for key, items in uses.items():
-            needed = tuple(
-                dict.fromkeys(
-                    name for _, role, _ in items for name in self.declared[role][1]
-                )
-            )
-            found[key] = _RoleInfo(key, kinds[key], needed, tuple(items))
+            run = loan.scope if key in lent else trial_run
+            # the run's own use first: it names the channel
+            items.sort(key=lambda x: x[0][0] != run)
+            item = items[0][1]
+            kind = item.kind
+            if items[0][0][0] != run and key in before and self._unsettled(key):
+                kind = self._known_as.get(key, before[key].kind)
+            used = tuple(use for use, _ in items)
+            found[key] = _RoleInfo(key, kind, used, item.label, kind != item.kind)
         held_on = [
-            dataclasses.replace(info, uses=())
+            dataclasses.replace(
+                info,
+                uses=(),
+                kind=info.kind if key in lent else self._known_as.get(key, info.kind),
+            )
             for key, info in before.items()
-            if key not in found and self._unsettled(key)
+            if key not in found and (key in lent or self._unsettled(key))
         ]
-        self.roles = [*found.values(), *held_on]
+        roles = [*found.values(), *held_on]
         # A kind stays known after the last channel of it is let go: a zero still on its way
         # asks for it.
-        self.kinds |= {info.kind: self._kind_declared(info.kind) for info in self.roles}
+        kinds = self.kinds | {i.kind: self._kind_declared(i.kind) for i in roles}
+        return roles, kinds
+
+    def _changed(self, roles: list[_RoleInfo]) -> list[str]:
+        """The channels of `roles` at rest whose kind is no longer the one known."""
+        before = {info.name: info.kind for info in self.roles}
+        return [
+            i.name
+            for i in roles
+            if self._known_as.get(i.name, before.get(i.name, i.kind)) != i.kind
+            and not (i.name in before and self._unsettled(i.name))
+        ]
+
+    def _commit(self, scopes: dict[str, dict[str, _Held]]) -> None:
+        """Hold what `scopes` bind. All is worked out before any is kept, so an exception
+        leaves what there was. What was known of a channel at rest ends with its kind."""
+        roles, kinds = self._expanded(scopes)
+        changed = self._changed(roles)
+        # a level left on under the same setting is as true under the new kind
+        had = {i.name: i.kind for i in self.roles} | self._known_as
+        now = {i.name: i.kind for i in roles}
+        carried = {
+            at: kept
+            for at, kept in self._kept.items()
+            if kept.role in changed
+            and kinds[had[kept.role]].setting == kinds[now[kept.role]].setting
+        }
+        out = {
+            h.role: self._out[h.role] for h in carried.values() if h.role in self._out
+        }
+        self.scopes, self.roles, self.kinds = scopes, roles, kinds
+        self.forget(changed)
+        self._kept.update(carried)
+        self._out.update(out)
+
+    def refresh(self) -> None:
+        """A loan was just declared: the lent channels take the run's kind."""
+        self._commit(self.scopes)
 
     def release_settled(self) -> None:
-        """Let go of the channels no scope binds that are now at rest."""
-        if any(not i.uses and not self._unsettled(i.name) for i in self.roles):
-            self._expand_roles()
+        """Let go of the channels no scope binds that are now at rest, and give those that
+        kept a kind until then the one they are bound as."""
+        loan = self._loans.loan
+        lent = loan.roles if loan is not None else ()
+        if any(
+            (not i.uses or i.held_over)
+            and i.name not in lent
+            and not self._unsettled(i.name)
+            for i in self.roles
+        ):
+            self._commit(self.scopes)
 
     def _unsettled(self, key: str) -> bool:
         """The channel is not known to be at rest: the instruments keep it in view."""
+        target = self.target(key)
         return (
-            key in self._lost
+            (target is not None and self._zeroing.holds(target.instrument))
+            or key in self._lost
             or self.off(key, self._out.get(key))
             or any(h.role == key and h.blocking for h in self._kept.values())
             or self._walks.walking(key)
@@ -174,55 +165,85 @@ class Channels(Part):
         return (name or written) + colon + channel
 
     def bind_scope(
-        self, scope: str, roles: Mapping[str, str | Sequence[str] | None]
+        self,
+        scope: str,
+        roles: Mapping[str, str | Sequence[str] | None],
+        decls: Sequence[RoleSpec],
     ) -> None:
         """Bind the roles of `scope` (an experiment's page, a run) to channels for as long as
         it is open; it replaces what the scope had. A role takes a channel text, a list role
-        takes its channels in order, None leaves the role unbound. Two scopes may give one
-        role name different channels: what the instruments know of a channel is its own."""
+        takes its channels in order, None leaves the role unbound. `decls` are the scope's
+        own declarations: each binding keeps its kind and label (a role with none is refused
+        "not-found"). Two scopes may give one role name different channels, and one channel
+        different kinds: what the instruments know of a channel is its own."""
         with self._lock:
             self._life.check_open()
-            held = _held_of(roles)
+            held = _held_of(roles, decls)
             if held == self.scopes.get(scope, {}):
                 return
-            if held:
-                self.scopes[scope] = held
-            else:
-                self.scopes.pop(scope, None)
-            self._expand_roles()
-            for target in self.bound().values():
-                if target.instrument is None:
-                    continue
-                agent = self._walks.agents.get(target.instrument)
-                if agent is not None:
-                    agent.wake.set()
-                if (
-                    agent is not None
-                    and self._connections.state_of(target.instrument)
-                    is not State.CONNECTED
+            loan = self._loans.loan  # a run keeps what it was lent with to its end
+            if loan is not None and loan.scope == scope and scope.endswith("#run"):
+                raise Refused(Problem("lent"))
+            self._replace(scope, held)
+            bound = self.bound()
+            for text in _channels_of(held):
+                target = bound.get(self.channel_key(text))
+                agent = target and self._walks.agents.get(target.instrument)
+                if agent and (
+                    self._connections.state_of(target.instrument) is not State.CONNECTED
                 ):
                     self._connections.want_connected(agent)
-            self._notify.mark("roles", "ready", "readings")
+
+    def _replace(self, scope: str, held: dict[str, _Held]) -> None:
+        """`scope` binds `held` from here (nothing: it is let go). Caller holds the lock."""
+        scopes = {**self.scopes, scope: held}
+        if not held:
+            del scopes[scope]
+        self._commit(scopes)
+        for target in self.bound().values():
+            agent = self._walks.agents.get(target.instrument)
+            if agent is not None:
+                agent.wake.set()
+        self._notify.mark("roles", "ready", "readings")
 
     @contextlib.contextmanager
     def trying(
-        self, scope: str, roles: Mapping[str, str | Sequence[str] | None]
+        self,
+        scope: str,
+        roles: Mapping[str, str | Sequence[str] | None],
+        decls: Sequence[RoleSpec],
     ) -> Iterator[None]:
-        """Inside the block the instruments read as if `scope` had bound `roles`; nothing is
-        woken or connected, and what it held before comes back at the end."""
+        """Inside the block the instruments read as if `scope` had bound `roles` (a run's
+        scope: as if lent too); nothing is woken or connected, and what it held before comes
+        back at the end."""
         with self._lock:
-            scopes, found, kinds = self.scopes, self.roles, dict(self.kinds)
-            held = _held_of(roles)
-            self.scopes = {**scopes, scope: held} if held else scopes
+            before = self.scopes, self.roles, self.kinds
+            accepted = self._accepted
+            held = _held_of(roles, decls)
+            scopes = {**self.scopes, scope: held} if held else self.scopes
             try:
-                self._expand_roles()
+                roles, kinds = self._expanded(
+                    scopes, scope if scope.endswith("#run") else None
+                )
+                # as a bind would: an acceptance given under another kind is gone
+                self._accepted = accepted - set(self._changed(roles))
+                self.scopes, self.roles, self.kinds = scopes, roles, kinds
                 yield
             finally:
-                self.scopes, self.roles, self.kinds = scopes, found, kinds
+                self.scopes, self.roles, self.kinds = before
+                self._accepted = accepted
 
     def unbind_scope(self, scope: str) -> None:
-        """The roles of `scope` are no longer bound (its page closed, its run ended)."""
-        self.bind_scope(scope, {})
+        """The roles of `scope` are no longer bound (its page closed)."""
+        self.bind_scope(scope, {}, ())
+
+    def release_scope(self, scope: str) -> None:
+        """A run's scope is let go: at any time, also while closing, as often as asked.
+        It connects nothing."""
+        with self._lock:
+            loan = self._loans.loan
+            if scope in self.scopes and (loan is None or loan.scope != scope):
+                self._replace(scope, {})
 
     def scope_of(self, scope: str) -> dict[str, str | list[str]]:
         """The channels `scope` has bound, by role (those bound for scope "", every
@@ -359,7 +380,7 @@ class Channels(Part):
             )
             if kind is None:
                 raise Refused(Problem("no-setting", {"role": key}))
-            info = _RoleInfo(key, kind, ())
+            info = _RoleInfo(key, kind)
             self.roles.append(info)
             self.kinds[kind] = self._kind_declared(kind)
             self._notify.mark("roles")
@@ -393,9 +414,12 @@ class Channels(Part):
                 kind = self.kind_for(role)
                 limits = {}
                 if target.channel is not None:
-                    limits = dict(self.entry(role).limits)
-                if any(_limit_error(key, value) for key, value in limits.items()):
-                    continue  # a limit the instruments refuse: never sent to a driver
+                    limits = known_limits(kind, self.entry(role).limits)
+                # a delay no driver takes: the last good one, or the longest. A channel left out
+                # would be out of reach of Stop, Zero and the close
+                if _limit_error("step_delay", limits.get("step_delay")):
+                    limits["step_delay"] = self._delays.get(role, _MAX_STEP_DELAY)
+                self._delays[role] = limits.get("step_delay", 0.0)
                 found[role] = {
                     "name": role,
                     "channel": target.channel,
@@ -419,8 +443,6 @@ class Channels(Part):
     def rename_instrument(self, known: set[str], text: str) -> None:
         """Every channel written with one of the names in `known` (lower case) is written with
         `text`: the scopes' bindings and what the instruments know of each channel follow."""
-        for role in self.roles_on_names(known):
-            self._walks.check_still(role)
         moves = {
             info.name: self.moved_channel(info.name, known, text) for info in self.roles
         }
@@ -446,6 +468,8 @@ class Channels(Part):
         self._lost_why = carried(self._lost_why)
         self._readings = carried(self._readings)
         self._warned = carried(self._warned)
+        self._known_as = carried(self._known_as)
+        self._delays = carried(self._delays)
         self._accepted = {moves.get(key, key) for key in self._accepted}
         self._kept = {
             key: dataclasses.replace(h, role=moves.get(h.role, h.role))
@@ -481,6 +505,21 @@ class Channels(Part):
             return False
         return bool(ends) and "zero" not in ends
 
+    def holds(self, name: str) -> bool:
+        """Some channel of the instrument is lost, away from zero or left on. Caller holds
+        the lock."""
+        if any(instrument == name for instrument, _ in self._kept):
+            return True
+        lost = {
+            role
+            for role in self._lost
+            if (target := self.target(role)) is not None and target.instrument == name
+        }
+        return any(
+            self.away(role) or self.is_lost(role)
+            for role in lost.union(self.roles_on(name))
+        )
+
     def check_detach(self, names: Sequence[str]) -> None:
         """Nothing is taken from the channels of these instruments while one is not
         at zero: "busy" while it walks, "output-not-zero" while it is away from zero."""
@@ -504,7 +543,7 @@ class Channels(Part):
         clear a limit while the channel is away from zero; "below-output" for a
         maximum voltage under the voltage the channel is at.
         """
-        with self._lock:
+        with self._connections.saving(), self._lock:
             self._life.check_open()
             info = self.role_info(role)
             self._loans.check_lent_role(role)
@@ -520,7 +559,6 @@ class Channels(Part):
                 except _Invalid as error:
                     raise Refused(error.problem) from None
             self._walks.check_still(role)
-            out = self.out_of(role)
             if value is None and self.away(role):
                 raise Refused(
                     Problem(
@@ -528,13 +566,7 @@ class Channels(Part):
                         {"role": role, "value": self.away_value(role)},
                     )
                 )
-            if _below_output(self.kind_for(info.name), limit, value, out) or (
-                out is None  # lost, level not known: no bound can be checked against it
-                and self.is_lost(role)
-                and limit == self.kind_for(info.name).bound
-                and value is not None
-            ):
-                raise Refused(Problem("below-output", {"value": out}))
+            self._refuse_below(role, limit, value)
             target = self.target(role)
             if target is not None and target.usable:  # the channel carries its limits
                 self._connections.set_limit(
@@ -560,6 +592,21 @@ class Channels(Part):
             return fitting(shown, self._connections.plugins, kind)
 
     # what the instruments know of each channel's level, below
+    def _refuse_below(
+        self, role: str, limit: str, value: float | None, **named: str
+    ) -> None:
+        """Refused "below-output" for a maximum under what the role's channel is at."""
+        kind = self.kind_for(self.role_info(role).name)
+        out = self.out_of(role)
+        if _below_output(kind, limit, value, out) or (
+            out is None  # lost, level not known: no bound can be checked against it
+            and self.is_lost(role)
+            and limit == kind.bound
+            and value is not None
+            and not self.keep_only(role)  # no Zero: a new bound is its way out
+        ):
+            raise Refused(Problem("below-output", {"value": out, **named}))
+
     def set_channel_limit(
         self, instrument: str, channel: str | None, limit: str, text: str | None
     ) -> None:
@@ -568,7 +615,7 @@ class Channels(Part):
         on the channel `set_limit` decides (its refusals); otherwise the limit must be one a
         kind the channel plays declares: refused "not-found" if not, "invalid" for a bad
         number."""
-        with self._lock:
+        with self._connections.saving(), self._lock:
             self._life.check_open()
             for role, target in self.bound().items():
                 if target.instrument == instrument and target.channel == channel:
@@ -590,6 +637,13 @@ class Channels(Part):
                     value = _parse_limit(limit, text, units[limit])
                 except _Invalid as error:
                     raise Refused(error.problem) from None
+            if channel is None:  # it holds for every channel with none of its own
+                for role, target in self.bound().items():
+                    own = item.channel_limits.get(target.channel, {})
+                    if target.instrument == instrument and limit not in own:
+                        self._loans.check_lent_role(role)
+                        self._walks.check_still(role)
+                        self._refuse_below(role, limit, value, channel=target.channel)
             self._connections.set_limit(instrument, channel, limit, value)
             self._notify.mark("instruments", "roles", "ready")
 
@@ -637,20 +691,64 @@ class Channels(Part):
         return self._warned.get(role)
 
     # what the others change
+    def _note_kind(self, key: str) -> None:
+        if any(h.role == key for h in self._kept.values()):
+            return  # while kept it stays the keeper's: that kind can zero it
+        for info in self.roles:
+            if info.name == key:
+                self._known_as[key] = info.kind
+
     def lose(self, role: str, why: Problem | None = None) -> None:
         """The role's channel is not known to be at zero (it was `out`, if the instruments set it)."""
+        if not self._drives(role):
+            return
+        self._note_kind(role)
         self._lost[role] = self._out.get(role)
         if why is not None:
             self._lost_why[role] = why
 
     def lose_unknown(self, role: str, reason: Problem) -> None:
-        """A set raised: the level is not known, so it is not believed where it was."""
+        """A set or a `safe` failed, or a run left the level not known: it is not believed
+        where it was."""
+        if not self._drives(role):
+            return
+        if self.keep_only(role) and not self.kind_for(role).zeroable:
+            # no zero would ever clear it
+            self.keep_unknown(role, self.kind_for(role).setting[1], "")
+            return
+        self._note_kind(role)
         self._lost[role] = None
         self._lost_why[role] = reason
         self._out.pop(role, None)
 
+    def _drives(self, role: str) -> bool:
+        """The role's kind has a setting: one that only measures has driven nothing."""
+        try:
+            return self.kind_for(role).setting is not None
+        except Refused:
+            return True
+
+    def keep_unknown(self, role: str, unit: str, run: str) -> None:
+        """A channel only kept, at a level not known: listed, and in nobody's way."""
+        target = self.target(role)
+        self.keep(
+            _Kept(role, target.instrument, target.channel, None, unit, run, False)
+        )
+        self._out.pop(role, None)
+
+    def reconnected(self, name: str) -> None:
+        """Instrument `name` is back. No zero walks a kind that only keeps, so what was
+        lost on one is from now on kept, at a level not known."""
+        for role in self.roles_on(name):
+            if role in self._lost and self.keep_only(role):
+                del self._lost[role]
+                self._lost_why.pop(role, None)
+                self._zeroing.drop_not_safe(role)
+                self.keep_unknown(role, self.kind_for(role).setting[1], "")
+
     def keep(self, kept: _Kept) -> None:
         """A run left the channel on: remember it."""
+        self._note_kind(kept.role)
         self._kept[(kept.instrument, kept.channel)] = kept
 
     def drop_kept(self, role: str) -> None:
@@ -696,6 +794,7 @@ class Channels(Part):
 
     def set_out(self, role: str, value: float) -> None:
         with self._lock:
+            self._note_kind(role)
             self._out[role] = value
             if value == self.zero_of(role):
                 self._lost.pop(role, None)
@@ -762,6 +861,8 @@ class Channels(Part):
             self._warned.pop(role, None)
             self._readings.pop(role, None)
             self._out.pop(role, None)
+            self._known_as.pop(role, None)
+            self._delays.pop(role, None)
             for key in [k for k, h in self._kept.items() if h.role == role]:
                 del self._kept[key]
 
@@ -784,6 +885,7 @@ class Channels(Part):
                 raise Refused(Problem("limits-set", {"role": role}))
             if role in self._accepted:
                 return  # accepted already: nothing to count down
+            self._note_kind(role)
             self._warned[role] = self._walks.clock()
         self._notify.mark("roles")
 
@@ -816,14 +918,26 @@ class Channels(Part):
         self._notify.mark("roles")
 
 
-def _held_of(roles: Mapping[str, str | Sequence[str] | None]) -> dict[str, _Held]:
+def _held_of(
+    roles: Mapping[str, str | Sequence[str] | None], decls: Sequence[RoleSpec]
+) -> dict[str, _Held]:
     """What a scope's `roles` bind: a role with no channel (None) is left out."""
+    by_name = {decl.name: decl for decl in decls}
     held: dict[str, _Held] = {}
     for role, value in roles.items():
+        decl = by_name.get(role)
+        if decl is None:
+            raise Refused(Problem("not-found", {"name": role}))
         if value is None:
             continue
+        means = {"kind": decl.kind, "label": decl.label}
         if isinstance(value, str):
-            held[role] = _Held(value)
+            held[role] = _Held(value, **means)
         else:
-            held[role] = _Held(channels=tuple(value), is_list=True)
+            held[role] = _Held(channels=tuple(value), is_list=True, **means)
     return held
+
+
+def _channels_of(held: Mapping[str, _Held]) -> Iterator[str]:
+    for item in held.values():
+        yield from item.channels if item.is_list else (item.channel,)

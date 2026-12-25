@@ -182,10 +182,13 @@ Control {
         syncLines()
     }
     Component.onDestruction: {
-        for (const line of lines) {
-            if (line.feed)
-                line.feed.attach(null)
-        }
+        for (const line of lines)
+            detach(line.feed)
+    }
+
+    // A feed released under the plot (its page is being left) is still truthy, with nothing to call
+    function detach(feed): void {
+        feed?.attach?.(null)
     }
 
     // The size the feeds thin to: the plot area, and the screen's device pixels per logical one (the
@@ -221,8 +224,7 @@ Control {
                 kept.push(line)
                 continue
             }
-            if (line.feed)
-                line.feed.attach(null)
+            detach(line.feed)
             line.series.destroy()
         }
         for (const entry of drawn) {

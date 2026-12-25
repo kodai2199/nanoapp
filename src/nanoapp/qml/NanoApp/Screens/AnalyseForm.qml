@@ -43,8 +43,8 @@ AppDialog {
     readonly property alias pickers: pickers
     readonly property alias sampleCards: sampleCards
 
-    // The form of `ref` on `folders`, its settings filled from `given` ({name: value}, an earlier
-    // result's; the sample fields stay as remembered); false when it was refused (`error` says why).
+    // The form of `ref` on `folders`, its settings filled from `given` ({values, units}, an earlier
+    // result's, or null; the sample fields stay as remembered); false when it was refused (`error` says why).
     // `back` is the item that had focus before the sheet that chose this analysis.
     function show(ref: string, folders: var, back: var, keyboard: bool, given: var): bool {
         root.said = null
@@ -54,12 +54,7 @@ AppDialog {
         root.runIds = folders
         root.ref = found.ref
         root.form = found
-        const filled = Object.assign({}, found.values)
-        for (const field of found.parameters ?? []) {
-            if (!field.sample && given && given[field.name] !== undefined && given[field.name] !== null)
-                filled[field.name] = field.kind === "switch" ? given[field.name] === true : field.kind === "multi" ? given[field.name] : String(given[field.name])
-        }
-        root.values = filled
+        root.values = Object.assign({}, found.values, given ? Analyses.pastValues(ref, folders, given) : null)
         const picked = {}
         for (const column of found.columns)
             picked[column.name] = column.pick ?? ""
@@ -67,7 +62,7 @@ AppDialog {
         root.recheck()
         root.open()
         if (back) {
-            root.previousFocus = back
+            root.focusReturn.previous = back
             root.keyboard = keyboard
         }
         return true
@@ -138,9 +133,8 @@ AppDialog {
     // Defaults of the settings (not of the sample fields, those are what was remembered).
     function defaults(): void {
         const next = Object.assign({}, root.values)
-        const fresh = Analyses.formFor(root.ref, root.runIds)
         for (const field of root.settings)
-            next[field.name] = fresh.values[field.name]
+            next[field.name] = root.form.values[field.name]
         root.values = next
         root.recheck()
     }
@@ -152,7 +146,7 @@ AppDialog {
         if (!root.opened || root.ref === "")
             return
         const kept = root.said
-        const found = Analyses.formFor(root.ref, root.runIds)
+        const found = Analyses.formWords(root.ref, root.runIds)
         root.said = kept
         if (found.ref !== undefined)
             root.form = found
@@ -171,6 +165,10 @@ AppDialog {
 
     Connections {
         target: Analyses
+        function onPluginsChanged() {
+            if (root.opened)
+                root.recheck()
+        }
         function onRefusedProblem(action, problem) {
             if (action === "formFor" || action === "check" || action === "start")
                 root.said = problem

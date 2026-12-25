@@ -36,7 +36,14 @@ from nanoapp_core.datafolder import (
     User,
     is_run,
 )
-from nanoapp_core.record import RUN_FILE, RecordFormatError, check_format, read_record
+from nanoapp_core.record import (
+    RUN_FILE,
+    RecordFormatError,
+    check_format,
+    is_going,
+    read_record,
+    recording_in,
+)
 from nanoapp_core.store import Store, read_json, rename, resolved
 
 __all__ = [
@@ -61,8 +68,11 @@ class Refused(ValueError):
     line break or control character, longer than ``NAME_LIMIT``, a slash in a project
     name), ``name-taken`` (a project of that name exists, ignoring case), ``project-open``,
     ``not-a-project``, ``same-project``, ``os`` (the system refused; ``message`` holds its
-    reason). ``path`` is the run or project concerned, when there is one.
+    reason). ``path`` is the run or project concerned, when there is one. ``moved`` are the new
+    folders of the runs that ``move_runs`` had moved before, the first ones asked.
     """
+
+    moved: tuple[Path, ...] = ()
 
     def __init__(self, code: str, message: str, path: Path | None = None) -> None:
         super().__init__(message)
@@ -115,10 +125,6 @@ def _folder_name_of(record: Mapping, name: str) -> str:
         name,
         chosen,
     )
-
-
-def _is_active(folder: Path, active: Collection[Path]) -> bool:
-    return resolved(folder) in {resolved(Path(one)) for one in active}
 
 
 def _read_record(folder: Path) -> dict:
@@ -193,13 +199,14 @@ def trail(record: Mapping) -> list[dict]:
 def edit_run(
     run_folder: Path,
     *,
-    name: str,
-    sample: str,
-    notes: str,
+    name: str | None = None,
+    sample: str | None = None,
+    notes: str | None = None,
     active: Collection[Path] = (),
     now: Callable[[], datetime] = _now,
 ) -> Path:
-    """Change an ended run's name, sample and notes; return its folder (new when renamed).
+    """Change an ended run's name, sample and notes, those given (None: as the record has it);
+    return its folder (new when renamed).
 
     Name and sample are one line of at most ``NAME_LIMIT`` characters (``invalid-name``
     otherwise); leading and trailing spaces are dropped; any other character is allowed
@@ -213,12 +220,16 @@ def edit_run(
     left ``running`` and not active is completed first, as ``set_notes`` does.
     """
     folder = Path(run_folder)
-    if _is_active(folder, active):
+    if is_going(folder, {resolved(Path(one)) for one in active}):
         raise Refused("in-run", f"{folder} is a run going now.", folder)
     record = _read_record(folder)
-    name = _line(name, "name")
-    sample = _line(sample, "sample")
-    notes = str(notes)
+    new = {}
+    if name is not None:
+        new["name"] = _line(name, "name")
+    if sample is not None:
+        new["sample"] = _line(sample, "sample")
+    if notes is not None:
+        new["notes"] = str(notes)
     if record.get("state") == "running":  # not active, so left unfinished
         from nanoapp_core.table import open_run
 
@@ -230,7 +241,6 @@ def edit_run(
                 f"{folder}: the run cannot be completed ({error}).",
                 folder,
             ) from None
-    new = {"name": name, "sample": sample, "notes": notes}
     old = {key: str(record.get(key) or "") for key in new}
     before: dict = {}
     after: dict = {}
@@ -242,7 +252,7 @@ def edit_run(
     target = folder
     if "name" in after:
         try:
-            wanted = _folder_name_of(record, name)
+            wanted = _folder_name_of(record, new["name"])
         except (KeyError, TypeError, ValueError, OverflowError) as error:
             raise Refused(
                 "unreadable", f"{folder}: no usable start time ({error}).", folder
@@ -316,7 +326,7 @@ def move_runs(
         )
     records: list[dict] = []
     for run in runs:
-        if _is_active(run, active):
+        if is_going(run, {resolved(Path(one)) for one in active}):
             raise Refused("in-run", f"{run} is a run going now.", run)
         records.append(_read_record(run))
         if resolved(run.parent) == resolved(target):
@@ -345,11 +355,13 @@ def move_runs(
                 _restore(run, record)
                 raise
         except Refused as error:
-            raise Refused(
+            failed = Refused(
                 "os",
                 f"{len(moved)} of {len(runs)} runs moved; {error}",
                 run,
-            ) from None
+            )
+            failed.moved = tuple(moved)
+            raise failed from None
         moved.append(new)
     return moved
 
@@ -396,7 +408,7 @@ def rename_project(
     here = resolved(folder)
     if any(
         here == one or here in one.parents for one in map(resolved, map(Path, active))
-    ):
+    ) or recording_in(folder):
         raise Refused("in-run", f"A run is going in {project!r}.", folder)
     try:
         taken = any(

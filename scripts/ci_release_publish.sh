@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Moved out of ci.yml unchanged: runs from the repository root.
 set -eo pipefail
-# A draft first, so nothing half-uploaded is ever public. A re-run finds the release and uploads again
-# over it (--clobber).
+# A draft first, so nothing half-uploaded is ever public. A re-run finds the release: over a draft it
+# uploads everything again (--clobber), but a public file is never replaced, because installed apps and
+# the lock files of created plugins name it with its hash. There only the missing files are uploaded.
 tag="$GITHUB_REF_NAME"
 if [ "$STABLE" = true ]; then
   create=()
@@ -11,12 +12,20 @@ else
   create=(--prerelease --latest=false)
   publish=(--prerelease --latest=false)
 fi
-existing=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
-if grep -Fxq "$tag" <<< "$existing"; then
-  echo "release $tag exists: uploading over it"
+state=$(bash "$(dirname "$0")/ci_release_state.sh" "$tag")
+if [ "$state" = new ]; then
+  gh release create "$tag" --draft --verify-tag --generate-notes "${create[@]}" release-files/*
+elif [ "$state" = draft ]; then
+  echo "draft release $tag exists: uploading over it"
   gh release upload "$tag" release-files/* --clobber
 else
-  gh release create "$tag" --draft --verify-tag --generate-notes "${create[@]}" release-files/*
+  echo "release $tag is public: uploading only what it lacks"
+  gh release view "$tag" --json assets --jq '.assets[].name' > assets.txt
+  lacking=()
+  for file in release-files/*; do
+    grep -Fxq "$(basename "$file" | tr ' ' '.')" assets.txt || lacking+=("$file")
+  done
+  if [ "${#lacking[@]}" != 0 ]; then gh release upload "$tag" "${lacking[@]}"; fi
 fi
 # GitHub turns spaces in an asset's name into dots.
 gh release view "$tag" --json assets --jq '.assets[].name' | sort > assets.txt

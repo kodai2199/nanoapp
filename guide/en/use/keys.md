@@ -88,6 +88,7 @@ In the list of channels of a role it is the same.
 | <kbd>↵</kbd> | Open the experiment, or prepare its plugin the first time. |
 | <kbd>F3</kbd> | Go to **Filter experiments**{.ui}. <kbd>Esc</kbd> clears it, then returns to the list. |
 | <kbd>D</kbd> | The details of a plugin that cannot be opened. |
+| <kbd>C</kbd> | With the details of a plugin whose SDK is too old open: **Copy**{.ui} the lines it gives. |
 
 ### A run {#keys-run}
 

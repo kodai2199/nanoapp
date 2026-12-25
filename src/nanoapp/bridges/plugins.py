@@ -10,30 +10,40 @@ to read the plugins again after a change.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import re
 import shutil
 import stat
 import threading
+import time
 from datetime import date
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core import environments, plugins, sources, updates
+from nanoapp_core import (
+    copies,
+    create as making,
+    environments,
+    plugins,
+    sources,
+    updates,
+)
 from nanoapp_core import index as plugin_index
 from nanoapp_core.settings import plugin_folders
 from nanoapp_core.errors import Refused
-from nanoapp_core.plugins import environment_problem
+from nanoapp_core.plugins import environment_gone, environment_problem
 from nanoapp_core.problems import Problem
 from nanoapp_core.sources import Source, SourceError, git_command
 from nanoapp_core.store import resolved
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from nanoapp import __version__
 from nanoapp._shipped import shipped_index, shipped_plugins
 from nanoapp.bridges import trash
+from nanoapp.bridges.authors import Authors
 from nanoapp.bridges.base import (
     Bridge,
     action,
@@ -52,11 +62,13 @@ log = logging.getLogger("nanoapp.plugins")
 JOIN_WAIT = 5.0  # seconds closing the app waits for a job
 INDEX_CACHE = "plugins-index.json"  # in the settings folder
 GIT_TIMEOUT = 120.0  # seconds one Git command may take (the core's own limit)
+INCOMING_KEPT = 3600.0  # seconds a clone is left alone: another app may be making it
 
 
 def clear_incoming(settings: Path) -> None:
-    """Remove what an add that never ended left in `<settings>/plugins/.incoming`, where the core
-    clones first (a half-made clone is never on record). Only that folder is touched."""
+    """Remove what an add or update that never ended left in `<settings>/plugins/.incoming`,
+    where the core clones first (a half-made clone is never on record). Only that folder is
+    touched, and in it only what is older than `INCOMING_KEPT`."""
     root = settings / "plugins"
     incoming = root / ".incoming"
     try:
@@ -69,7 +81,12 @@ def clear_incoming(settings: Path) -> None:
             os.chmod(path, stat.S_IWRITE)  # Git's pack files are read-only on Windows
             function(path)
 
-        shutil.rmtree(incoming, onexc=writable)
+        for left in incoming.iterdir():
+            old = time.time() - left.lstat().st_mtime > INCOMING_KEPT
+            if old and left.is_dir() and not left.is_symlink():
+                shutil.rmtree(left, onexc=writable)
+        with contextlib.suppress(OSError):  # not empty: a clone still being made
+            incoming.rmdir()
     except OSError:
         log.exception("The leftovers of an unfinished add were not removed")
 
@@ -79,6 +96,8 @@ def _why(problem: Problem | None) -> dict[str, Any]:
     its why is only the reader's words; any other problem says all of itself."""
     if problem is None:
         return {}
+    if problem.code == "plugin-mistake":  # the state says the words; here, where
+        return said(Problem("mistake-place", {"detail": problem.facts.get("text")}))
     detail = problem.facts.get("detail")
     if problem.code == "manifest" and detail:
         return said(Problem("manifest-reader", {"detail": detail}))
@@ -99,14 +118,23 @@ def newest_tag(tags: list[str]) -> str:
 class Plugins(Bridge):
     """The plugins the app finds, and what can be done to them.
 
-    `items`: a map per plugin, sorted by `label`: name, label, version, `sourceKind`
-    ("shipped", "checkout", "folder", "git" or "user": <settings>/plugins by hand), path, url and
+    `items`: a map per plugin, sorted by `label`: name, label, version, `author` (the user's own
+    code, read once), `reading` (of an author's: "reading", "preparing", "mistake" or "ready";
+    else ""), `again` (it never loaded and nothing will read it by itself: `prepare` does),
+    `needsRefresh` (its driver waits for the instruments to open again), `sourceKind`
+    ("shipped", "checkout", "folder", "git" or "user": in <settings>/plugins), `link` (a "user"
+    row that stands for a link: `remove` takes the link alone), path, url and
     ref (Git), hidden, systems, `why` (what the row says under its state: `problem`, or only the manifest reader's words), `problem` (why it cannot be used, said: `{code, facts, words, short}`;
     `{}` for none), `notes` (what the core found out and is not wrong: a list of said problems),
     `env` ("ready", "to-prepare", "failed" or "preparing"), `envProblem` (why the environment
     failed, said; `{}` for none) and `updateTo` (a newer tag of a Git plugin, "" for none; only
     `checkUpdates` fills it). `busy` is true while a job runs (Git, an environment); `message` is
     the last refusal or failure, said, with the `action` that failed (an empty map for none).
+
+    `examples` is what `create` offers: `id`, `kind` ("experiment", "driver" or "analysis"),
+    `name` and `sentence` (by language). `nameProblem(name)` says why `name` cannot be a new
+    plugin ({} when it can) and `folderFor(name)` where it would be made ("" for none).
+    `create(example, name)` makes it, `creating` meanwhile; `done("create", path)` follows.
 
     `prepareProgress` says how a build is going, by plugin path, while `env` is "preparing": `step`
     ("resolving", "fetching", "python", "downloading", "installing" or "installed"), `name` and `size` of
@@ -116,12 +144,14 @@ class Plugins(Bridge):
     `entries` (id, name and description in each language, git, firstParty, minApp and `state`: "install",
     "installed", "builtin" or "needs"); `install(id)` adds an entry through `addGit`.
 
-    Slots: `addFolder(path)`, `addGit(url, ref)`, `update(path)`, `remove(path)` (a Git plugin, to
-    the trash), `forget(path)` (a folder plugin; the folder is never touched), `hide(path, hidden)`,
+    Slots: `addFolder(path)`, `addGit(url, ref)`, `update(path)`, `remove(path)` (a Git or "user"
+    plugin, to the trash), `forget(path)` (a folder plugin; the folder is never touched), `hide(path, hidden)`,
     `prepare(path)`, `showFolder(path)`, `refresh()` and `checkUpdates()`. A slot that did what it
     was asked emits `done(action, detail)`; one that could not emits `refusedProblem(action, said)`.
     Everything that changes a plugin is
     refused with `in-use` while a run or a queued entry uses it, and with `busy` while a job runs.
+    The app reads a plugin once, so `forget`, `remove` and `update` are also refused while an
+    analysis of it runs, and while it is not yet known what uses it.
     """
 
     items = state("QVariantList", [])
@@ -129,7 +159,11 @@ class Plugins(Bridge):
     message = state("QVariantMap", {})
     prepareProgress = state("QVariantMap", {})
     index = state("QVariantMap", {})
+    examples = state("QVariantList", [])
+    creating = state(bool, False)
     done = Signal(str, str)  # action, detail
+    # a plugin's folder: it was updated, removed or forgotten
+    replaced = Signal(str)
 
     def __init__(
         self,
@@ -137,9 +171,16 @@ class Plugins(Bridge):
         instruments: Instruments,
         experiments: Experiments,
         parent: QObject | None = None,
+        authors: Authors | None = None,
     ) -> None:
         super().__init__(context, parent)
+        self._authors = authors
+        self._follow = QTimer(self, singleShot=True, interval=100)
+        self._follow.timeout.connect(self._reload)
+        self._instruments = instruments
         self._hub = instruments.hub
+        # whether an analysis of a plugin runs: `make_bridges` gives the Analyses bridge's answer
+        self.analysing: Callable[[str], bool] = lambda name: False
         self._experiments: Experiments | None = experiments
         self._updates: dict[str, str] = {}  # plugin folder -> a newer tag
         # plugin folder -> why its environment failed (an `environment` problem)
@@ -157,6 +198,13 @@ class Plugins(Bridge):
             e.id: dict(e.name)
             for e in plugin_index.parse(shipped_index().read_text(encoding="utf-8"))
         }
+        self.examples = [
+            {"id": e.id, "kind": e.kind, "name": e.name, "sentence": dict(e.sentence)}
+            for e in making.EXAMPLES
+        ]
+        # drivers updated while the instruments were open
+        self._stale: set[str] = set()
+        instruments.activeChanged.connect(self._instruments_changed)
         self.refusedProblem.connect(self._remember)
         clear_incoming(context.folders.settings)  # an add that was cut short by a quit
         if experiments is not None:
@@ -172,9 +220,17 @@ class Plugins(Bridge):
             settings, self._context.app_root, shipped=shipped, include_hidden=True
         )
         records = [(resolved(record.path), record) for record in sources.read(settings)]
-        found = [self._item(p, records, shipped) for p in plugins.find(folders)]
+        hidden = {where for where, record in records if record.hidden}
+        found = [
+            self._item(p, records, shipped)
+            for p in plugins.find(folders, hidden=hidden)
+        ]
         found.sort(key=lambda item: (item["label"].casefold(), item["path"]))
         return found
+
+    def _names_held(self, but: str = "") -> set[str]:
+        """The names the plugins listed and not hidden answer to, but the one at `but`."""
+        return {i["name"] for i in self._read() if not i["hidden"] and i["path"] != but}
 
     def _item(
         self,
@@ -182,38 +238,62 @@ class Plugins(Bridge):
         records: list[tuple[Path, Source]],
         shipped: Path | None,
     ) -> dict[str, Any]:
-        folder = resolved(plugin.folder)
-        path = str(plugin.folder)
+        home = plugin.home or plugin.folder  # an author's own folder, never the copy
+        folder = resolved(home)
+        path = str(home)
         record = next((r for where, r in records if where == folder), None)
+        shown = copies.shown(home)  # None: not an author's
+        unread = None if shown is None or shown.copy else shown.problem
         if record is not None and record.kind in ("folder", "git"):
             kind = record.kind
         else:
             kind = self._kind_of(folder, shipped)
+        author = shown is not None
+        reading = self._authors.state(path) if author and self._authors else ""
+        problem, reader = plugin.problem, self._authors and self._authors.reader
+        # not read and nobody is going to: it waits for the button, it is not "reading"
+        waiting = unread is not None and unread.code == "plugin-reading"
+        idle = waiting and reader is not None and not reader.pending(home)
+        if idle:
+            reading, problem = "", None
+        hidden = bool(record is not None and record.hidden)
         failure: dict[str, Any] = {}
-        if path in self._preparing:
+        if path in self._preparing or reading == "preparing":
             env = "preparing"
-        elif self._is_ready(plugin):
+        elif not idle and self._is_ready(plugin):
             env = "ready"
         elif path in self._failed:
             env = "failed"
             failure = said(self._failed[path])
         else:
             env = "to-prepare"
+        waits = not hidden and self._waits(plugin, path, env)
+        why = _why(problem)
+        loaded = shown is not None and shown.copy
+        if env == "to-prepare" and loaded and problem is None:  # no button builds it
+            why = failure = said(environment_gone(plugin.name))
         return {
             "name": plugin.name,
+            "author": author,
+            "reading": reading,
+            "needsRefresh": waits,
+            # it never loaded: it can be read again
+            "again": unread is not None and (idle or not waiting),
             "label": _label(plugin.name),
             "names": self._names.get(
                 plugin.name, {}
             ),  # by language, from the shipped index
             "version": plugin.version,
             "sourceKind": kind,
+            "link": kind == "user"
+            and resolved(self._own_folder()) not in (folder, folder.parent),
             "path": path,
             "url": record.url if record is not None else "",
             "ref": record.ref if record is not None else "",
-            "hidden": bool(record is not None and record.hidden),
+            "hidden": hidden,
             "systems": list(plugin.systems),
-            "problem": said(plugin.problem),
-            "why": _why(plugin.problem),
+            "problem": said(problem),
+            "why": why,
             "notes": [said(note) for note in plugin.notes],
             "env": env,
             "envProblem": failure,
@@ -226,9 +306,33 @@ class Plugins(Bridge):
         root = self._context.app_root
         if root is not None and folder.is_relative_to(resolved(root / "plugins")):
             return "checkout"
-        if folder.is_relative_to(resolved(self._context.folders.settings / "plugins")):
+        settings = self._context.folders.settings
+        inside = folder.is_relative_to(resolved(settings / "plugins"))
+        if inside or sources.entries_to(settings, folder):  # or a link put there
             return "user"
         return "folder"
+
+    def _waits(self, plugin: plugins.Plugin, path: str, env: str) -> bool:
+        """Whether the open instruments do not have the driver of `plugin` as it is now."""
+        if not self._instruments.active or plugin.problem or env != "ready":
+            return False
+        if not any(entry.kind == "driver" for entry in plugin.entries):
+            return False
+        opened = self._hub.opened_plugins()
+        had = next(
+            (p for p in opened if p.name == plugin.name and p.problem is None), None
+        )
+        return (
+            had is None
+            or resolved(had.folder) != resolved(plugin.folder)  # read anew: a new copy
+            or (not plugin.code and had.entries != plugin.entries)
+            or path in self._stale
+        )
+
+    def _instruments_changed(self) -> None:
+        if not self._instruments.active:
+            self._stale.clear()
+        self.follow()
 
     @staticmethod
     def _is_ready(plugin: plugins.Plugin) -> bool:
@@ -240,8 +344,19 @@ class Plugins(Bridge):
     def _reload(self, changed: bool = False) -> None:
         """Read the list again; `changed`: a plugin was changed, so the instruments' offers are read
         again too (and the run control made for the new folders when they differ)."""
+        if changed and self._authors is not None:
+            self._authors.look()  # first: what it begins to read is listed as "reading"
         items = self._read()
         self.items = items
+        # the jobs' builds, and the ones of the readings
+        self.prepareProgress = {
+            **{k: v for k, v in self.prepareProgress.items() if k in self._preparing},
+            **{
+                i["path"]: self._authors.progress(i["path"])
+                for i in items
+                if i["reading"] == "preparing"
+            },
+        }
         if self._listing is not None:
             self.index = self._index_map(self._listing, items)
         if changed:
@@ -281,9 +396,17 @@ class Plugins(Bridge):
 
     @action("refresh")
     def refresh(self) -> None:
-        """Read the sources and the plugins' states again."""
+        """Read the sources and the plugins' states again, and the folders never read."""
         self.message = {}
+        if self._authors is not None:
+            self._authors.look()
         self._reload()
+        self._follow.stop()  # what `look` said is read already
+
+    def follow(self, *_: str) -> None:
+        """A reading moved on: read the list again soon (uv says a lot while it prepares)."""
+        if not self._shut and not self._follow.isActive():
+            self._follow.start()
 
     def _experiments_done(self, name: str, detail: str) -> None:
         """The Experiments bridge built an environment: the state shows here too."""
@@ -315,6 +438,28 @@ class Plugins(Bridge):
         if name and self._hub.instruments_uses_plugin(name):
             refuse("in-use")
 
+    def _needed(self, name: str) -> str:
+        """Why the loaded plugin `name` may not be dropped or replaced now: a code, or ""."""
+        hub = self._hub
+        if (
+            hub.uses_plugin(name)
+            or hub.instruments_uses_plugin(name)
+            or self.analysing(name)
+        ):
+            return "in-use"
+        # instruments opening or closing, or an entry on its way into the queue: who they use
+        # is unknown
+        instruments = self._instruments
+        if instruments.opening or instruments.closing or hub.lining_up:
+            return "plugins-busy"
+        return ""
+
+    def _free_to_drop(self, name: str, touches: bool = False) -> None:
+        """`_free`, and nothing keeps the plugin `name` loaded."""
+        self._free(name, touches)
+        if code := self._needed(name):
+            refuse(code)
+
     def _name_at(self, path: str) -> str:
         """The plugin's name at `path`, or what the core reads from the folder."""
         item = self._item_at(path)
@@ -327,6 +472,53 @@ class Plugins(Bridge):
             if resolved(record.path) == where:
                 return record
         return Source(kind, Path(path))
+
+    # --- a new plugin -------------------------------------------------------------------
+
+    def _own_folder(self) -> Path:
+        return self._context.folders.settings / "plugins"
+
+    @action("nameProblem", str, result="QVariantMap", nothing={})
+    def nameProblem(self, name: str) -> dict[str, Any]:
+        """Asked at each key, so of the list as it is."""
+        taken = [item["name"] for item in self.items]
+        return said(making.check_name(name, self._own_folder(), taken))
+
+    @action("folderFor", str, result=str, nothing="")
+    def folderFor(self, name: str) -> str:
+        slug = making.plugin_name(name)
+        return str(self._own_folder() / slug) if slug else ""
+
+    @action("create", str, str)
+    def create(self, example: str, name: str) -> None:
+        """Make `name` from `example` in the user's plugins folder. A job of its own: it waits
+        behind no install or update, and is not the one `busy` speaks of."""
+        self.message = {}
+        if self._shut or self.creating:
+            refuse("plugins-busy")
+        parent, taken = self._own_folder(), [item["name"] for item in self.items]
+        # here, not in the job: the record has no lock
+        if making.check_name(name, parent, taken) is None:
+            folder = parent / making.plugin_name(name)
+            self._still_needed(folder)
+            sources.drop_dead(self._context.folders.settings, folder)
+            self._drop_gone(folder)
+
+        def work() -> Path:
+            with contextlib.suppress(OSError):  # `create` says what is wrong with it
+                parent.mkdir(parents=True, exist_ok=True)
+            return making.create(example, name, parent, taken=taken)
+
+        def done(folder: Path) -> None:
+            self.creating = False
+            self._changed("create", str(resolved(folder)))
+
+        def failed(error: BaseException) -> None:
+            self.creating = False
+            raise error
+
+        self.creating = True
+        self.launch("create", work, done, failed)
 
     # --- changes made on the spot -------------------------------------------------------
 
@@ -342,40 +534,56 @@ class Plugins(Bridge):
     def forget(self, path: str) -> None:
         """Drop a folder plugin from the list; the folder is left as it is."""
         self.message = {}
-        self._free(self._name_at(path))
-        sources.forget(
-            self._context.folders.settings,
-            self._record(path, "folder"),
-            shipped=shipped_plugins(),
-        )
+        self._free_to_drop(self._name_at(path))
+        record, shown = self._record(path, ""), copies.shown(Path(path))
+        # one with no record that nothing leads to any more: its copy is all there is to drop
+        if record.kind or shown is None or shown.copy is None:
+            sources.forget(
+                self._context.folders.settings,
+                self._record(path, "folder"),
+                shipped=shipped_plugins(),
+            )
+        self._drop(path)
         self._updates.pop(str(Path(path)), None)
         self._changed("forget", path)
 
     @action("remove", str)
     def remove(self, path: str) -> None:
-        """Move a Git plugin's clone to the trash and drop it from the list, in a job. Whether
-        a run or the instruments use it is asked again, in the job, right before the folder moves."""
+        """Move a Git plugin's clone, or a plugin of the user's plugins folder, to the trash and
+        drop it from the list, in a job. Whether it is in use is asked again, in the job, right
+        before the folder moves."""
         self.message = {}
-        name = self._name_at(path)
-        self._free(name, touches=True)
-        settings, hub = self._context.folders.settings, self._hub
+        item = self._item_at(path)
+        if item is None:  # only what is listed goes to the trash
+            refuse("not-found", what="plugin")
+        # as listed: a link is another folder once it is gone
+        name, folder = item["name"], item["path"]
+        self._free_to_drop(name, touches=True)
+        settings = self._context.folders.settings
         record, shipped = self._record(path, "git"), shipped_plugins()
-        folder = str(Path(path))
 
-        def work() -> Any:
-            sources.remove(
-                settings,
-                record,
-                trash.move_to_trash,  # looked up at call time: tests replace it
-                in_use=lambda plugin: (
-                    hub.uses_plugin(plugin) or hub.instruments_uses_plugin(plugin)
-                ),
-                shipped=shipped,
-            )
+        def work() -> Problem | None:
+            try:
+                sources.remove(
+                    settings,
+                    record,
+                    trash.move_to_trash,  # looked up at call time: tests replace it
+                    # the loaded name: an author's manifest may say another by now
+                    in_use=lambda _: bool(self._needed(name)),
+                    shipped=shipped,
+                )
+            except OSError as error:  # only the record's write, the folder being gone
+                return Problem(
+                    "list-not-saved", {"detail": error.strerror or str(error)}
+                )
 
-        def done(_: Any) -> None:
+        def done(unsaved: Problem | None) -> None:
+            self._drop(folder)
             self._updates.pop(folder, None)
             self._failed.pop(folder, None)
+            if unsaved is not None:
+                self._reload(changed=True)
+                raise Refused(unsaved)
             self._changed("remove", folder)
 
         self._start("remove", folder, work, done, name)
@@ -388,6 +596,8 @@ class Plugins(Bridge):
         if item is None:
             refuse("not-found", what="plugin")
         self._free(item["name"])
+        if not hidden and item["name"] in self._names_held(item["path"]):
+            refuse("plugin-name-taken", name=item["name"])
         sources.hide(self._context.folders.settings, Path(item["path"]), hidden)
         self._changed("hide", path)
 
@@ -404,6 +614,26 @@ class Plugins(Bridge):
             refuse("cannot-open", path=item["path"])
         self.done.emit("showFolder", item["path"])
 
+    def _still_needed(self, folder: Path) -> None:
+        """Refuse to make `folder` anew while the plugin loaded from it may not go. One that
+        is there is not about to be made: its door says so itself."""
+        shown = None if os.path.lexists(folder) else copies.shown(folder)
+        if shown is None or shown.copy is None:
+            return
+        if code := self._needed(plugins.at(shown.copy.folder).name):
+            refuse(code)
+
+    def _drop_gone(self, folder: Path, made: bool = False) -> None:
+        """What was read of a plugin that was at `folder` is nothing of what is made there."""
+        if (made or not os.path.lexists(folder)) and copies.shown(folder):
+            self._drop(str(folder))
+
+    def _drop(self, path: str) -> None:
+        """Removed or forgotten: added again, it is read anew, and its forms are made anew."""
+        if self._authors is not None:
+            self._authors.forget(path)
+        self.replaced.emit(path)
+
     # --- jobs ---------------------------------------------------------------------------
 
     @action("addGit", str, str)
@@ -417,10 +647,21 @@ class Plugins(Bridge):
         self._free()
         settings, git = self._context.folders.settings, self.git
 
+        taken = self._names_held()
+
         def work() -> Any:
-            return sources.add_git(settings, url, ref, git=git, timeout=GIT_TIMEOUT)
+            return sources.add_git(
+                settings,
+                url,
+                ref,
+                git=git,
+                timeout=GIT_TIMEOUT,
+                taken=taken,
+                claim=self._still_needed,
+            )
 
         def done(source: Source) -> None:
+            self._drop_gone(source.path, made=True)
             self._changed("addGit", str(source.path))
 
         self._start("addGit", "", work, done)
@@ -463,31 +704,48 @@ class Plugins(Bridge):
 
     @action("update", str)
     def update(self, path: str) -> None:
-        """Fetch a Git plugin and check out its newest tag (or its branch's head), build its
-        environment again, in a job. When Git fails the previous commit is checked out again."""
+        """Put a Git plugin's newest tag (or its branch's head) in the place of its folder,
+        which goes to the trash, and build its environment, in a job."""
         self.message = {}
         item = self._item_at(path)
         name = item["name"] if item is not None else Path(path).name
-        self._free(name, touches=True)
+        self._free_to_drop(name, touches=True)
         settings, git = self._context.folders.settings, self.git
         source = self._record(path, "git")
         shipped = shipped_plugins()
         folder = Path(item["path"] if item is not None else path)
         stop, tell = self._stop, self.reporter(str(folder))
 
+        taken = self._names_held(path)
+
         def work() -> Any:
-            sources.update(
-                settings, source, git=git, timeout=GIT_TIMEOUT, shipped=shipped
+            newer = sources.update(
+                settings,
+                source,
+                trash.move_to_trash,  # looked up at call time: tests replace it
+                git=git,
+                timeout=GIT_TIMEOUT,
+                in_use=lambda plugin: bool(self._needed(plugin)),
+                shipped=shipped,
+                taken=taken,
             )
+            if not newer:
+                return "nothingNewer"
             try:
                 environments.ensure(name, folder, stop=stop, progress=tell)
             except environments.EnvironmentProblem as problem:
                 return problem  # the update worked; the environment says why not
             return None
 
-        def done(problem: environments.EnvironmentProblem | None) -> None:
+        def done(problem: environments.EnvironmentProblem | str | None) -> None:
             self._updates.pop(str(folder), None)
+            if isinstance(problem, str):
+                self._changed(problem, str(folder), reread=False)
+                return
             self._failed.pop(str(folder), None)
+            self.replaced.emit(str(folder))  # also when the new code cannot be prepared
+            if self._instruments.active:
+                self._stale.add(str(folder))
             if problem is None:
                 self._changed("update", str(folder))
                 return
@@ -507,6 +765,12 @@ class Plugins(Bridge):
         item = self._item_at(path)
         if item is None:
             refuse("not-found", what="plugin")
+        # an author's plugin is prepared by reading it, never built in its own folder
+        read = item["again"] or (item["author"] and not item["problem"])
+        if read and self._authors is not None:
+            self._authors.read(item["path"])
+            self._reload()
+            return
         if item["problem"]:  # it cannot be used: the plugin's own problem is the answer
             raise Refused(Problem.from_json(item["problem"]))
         self._free(item["name"], touches=True)
@@ -581,6 +845,8 @@ class Plugins(Bridge):
         self._changing = ""
 
     def _job_failed(self, kind: str, path: str, error: BaseException) -> None:
+        if isinstance(error, SourceError) and error.code == "update-lost":
+            self._reload(changed=True)  # it is in the trash: off every list
         try:
             if isinstance(error, SourceError) and error.code == "in-use":
                 # the job asked again whether a run uses the plugin: the code, not the core's words
@@ -610,6 +876,7 @@ class Plugins(Bridge):
     def shutdown(self) -> None:
         """Stop the build and wait for the job (the app is quitting)."""
         self._shut = True
+        self._follow.stop()
         self._stop.set()
         self._unchanging()
         if self.join_launches(JOIN_WAIT):

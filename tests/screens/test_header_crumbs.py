@@ -3,6 +3,7 @@ elide at the smallest window. Off-screen, real window; folders only under `tmp_p
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -114,8 +115,9 @@ def test_long_crumbs_elide_at_the_smallest_window_and_keep_their_prefix(
     boxes = crumb_boxes(app, section)
     first, second = (boxes[text] for text in boxes["texts"])
     assert boxes["texts"] == [user, prefix + project]
-    inset = app.find("windowButtons").width()
-    assert inset > 0
+    buttons = app.find("windowButtons")  # not on macOS, whose own are at the left
+    inset = buttons.width() if buttons.isVisible() else 0
+    assert inset > 0 or sys.platform == "darwin"
     header = boxes["header"]
     # inside the header minus the window buttons' inset, in order, apart
     assert header["left"] - SLACK <= first["left"]

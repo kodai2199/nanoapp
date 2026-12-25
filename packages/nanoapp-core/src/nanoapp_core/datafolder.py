@@ -21,12 +21,14 @@ from nanoapp_core.record import (
     RUN_FILE,
     RecordFormatError,
     check_format,
+    is_going,
     read_record,
 )
 from nanoapp_core.settings import (
     SETTINGS_FILE,
     UserSettings,
     read_settings,
+    save_change,
     write_settings,
 )
 from nanoapp_core.store import Store, read_json, resolved
@@ -210,9 +212,11 @@ def name_parts_of(record: Mapping) -> dict[str, object]:
     return {}
 
 
-def _entry(experiment: object) -> str:
-    ref = experiment.get("entry") if isinstance(experiment, dict) else None
-    return ref if isinstance(ref, str) else ""
+def _entry(made_by: object) -> str:
+    """The offer's ref of what a record says made it (`plugin:module:object`), or ""."""
+    made = made_by if isinstance(made_by, dict) else {}
+    plugin, entry = made.get("plugin"), made.get("entry")
+    return f"{plugin}:{entry}" if plugin and entry else ""
 
 
 def _seconds(started: str, ended: object) -> float | None:
@@ -245,7 +249,13 @@ def _read_summary(path: Path) -> tuple[bool, RunSummary | None]:
         return True, None
     try:
         return True, _summary(path, record)
-    except (ValueError, KeyError, TypeError, AttributeError) as error:
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        OverflowError,  # a number too big for its field
+    ) as error:
         log.warning("Run %s skipped, record unusable: %s", path, error)
         return True, None
 
@@ -327,13 +337,14 @@ class DataFolder:
         return self._load(user.folder)
 
     def save_settings(self, user: User, settings: UserSettings) -> User:
-        """Write ``settings`` into the user's folder and return the user with them.
+        """Write ``settings`` into the user's folder and return the user with them; only what
+        differs from ``user.settings`` is changed in the file.
 
         OSError when the folder is gone: a user removed behind our back is not brought back.
         """
         if not user.folder.is_dir():
             raise FileNotFoundError(f"{user.folder}: the user's folder is gone")
-        write_settings(user.folder, settings)
+        save_change(user.folder, user.settings, settings)
         return User(user.folder, settings)
 
     def projects(self, user: User) -> list[str]:
@@ -449,7 +460,7 @@ def last_parameters(project_folder: Path, experiment: str) -> Mapping | None:
     """What a form starts from: the newest run of `experiment` (not an analysis) directly in this project.
 
     `experiment` is the name the experiment declares. Folders below it are not looked at, nor are
-    runs whose record cannot be read. Returns `{"parameters": {name: value}, "sample": text}`,
+    runs whose record cannot be read. Returns `{"parameters": {name: value}, "units": {name: unit}, "sample": text}`,
     or None when the project has no such run.
     """
     best: tuple[str, str, dict] | None = None
@@ -471,11 +482,13 @@ def last_parameters(project_folder: Path, experiment: str) -> Mapping | None:
     if best is None:
         return None
     record = best[2]
-    parameters = {}
+    parameters, units = {}, {}
     for item in record.get("parameters") or ():
         if isinstance(item, dict) and "name" in item:
             parameters[str(item["name"])] = item.get("value")
-    return {"parameters": parameters, "sample": str(record.get("sample") or "")}
+            units[str(item["name"])] = item.get("unit")
+    sample = str(record.get("sample") or "")
+    return {"parameters": parameters, "units": units, "sample": sample}
 
 
 def set_notes(run_folder: Path, notes: str, *, active: Collection[Path] = ()) -> None:
@@ -489,7 +502,7 @@ def set_notes(run_folder: Path, notes: str, *, active: Collection[Path] = ()) ->
     """
     folder = Path(run_folder)
     path = folder / RUN_FILE
-    if resolved(folder) in {resolved(Path(one)) for one in active}:
+    if is_going(folder, {resolved(Path(one)) for one in active}):
         raise ValueError(
             f"{folder} is a run going now: change its notes through its writer"
         )

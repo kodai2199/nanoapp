@@ -12,12 +12,13 @@ from typing import Any
 
 from tools.fakes import run as run_fake
 from nanoapp_core.experiments import check_parameter_specs
-from nanoapp_core.runcontrol import Request
+from nanoapp_core.runcontrol import Described, Request
 from nanoapp_sdk.spec import spec_from_data
 
 from nanoapp.bridges.run import filereads as runmod
 from tests.bridges_support import until
 from tests.run_support import (
+    collect_refusals,
     LOCKIN_INSTRUMENTS,
     RunSet,
     open_lockin,
@@ -98,7 +99,9 @@ def test_a_read_landing_after_a_request_was_taken_back_is_not_taken_in(
         "data": data,
         "sha256": hashlib.sha256(data).hexdigest(),
     }
-    assert run_set.run.fill_form(Request(REF, {"table": given})) is None
+    then = Described("", run_set.experiments.offer(REF).parameters, ())
+    taken = Request(REF, {"table": given}, described=then)
+    assert run_set.run.fill_form(taken) is None
     landed(run_set, gate)
     assert run_set.run.files["table"]["name"] == "given.csv"
 
@@ -255,13 +258,14 @@ def test_numeric_choices_are_shown_as_text_and_the_core_takes_them(
 def test_a_waiting_use_values_is_dropped_by_a_load_that_lacks_it(
     run_set: RunSet,
 ) -> None:
-    run_set.controls.setup = lambda control: setattr(control, "offer_list", [])
+    run_set.controls.setup = lambda control: control.refuse.update(offers=OSError("x"))
     run = run_set.run
     control = open_project(run_set)
-    assert run_set.experiments.offers == []
-    run.useParametersWithRoles("plug:mod:exp", {}, "S9", None)
-    assert run._edit.wanted is not None  # nothing offered, no read under way
+    run.useParameters("plug:mod:exp", {"values": {}, "sample": "S9"})
+    assert run._edit.wanted is not None  # no list was read: the first one failed
     reads = len(control.called("offers"))
+    control.refuse.clear()
+    control.offer_list = []
     run_set.experiments.reload()
     until(lambda: len(control.called("offers")) > reads, what="the read")
     until(lambda: not run_set.experiments.loading, what="the load done")
@@ -270,6 +274,12 @@ def test_a_waiting_use_values_is_dropped_by_a_load_that_lacks_it(
     run_set.experiments.reload()
     until(lambda: run_set.experiments.offers, what="the offers")
     assert run.sample != "S9" and run.experiment == {}
+    seen = collect_refusals(run.refusedProblem)
+    control.offer_list = []
+    run_set.experiments.reload()
+    until(lambda: not run_set.experiments.offers, what="an empty list")
+    run.useParameters("plug:mod:exp", {"values": {}})  # read, and empty: no wait
+    assert [code for _, code, _ in seen] == ["unknown-experiment"]
 
 
 # A11: a confirmation the form outran says so

@@ -77,7 +77,11 @@ class Leave:
 
     def waiting(self, count: int = 3) -> None:
         self.fake.show(
-            entries=tuple(make_entry(i + 1) for i in range(count)),
+            entries=(  # a hold point between two runs is no run
+                *(make_entry(i + 1) for i in range(count)[:1]),
+                *(make_entry(99, kind="hold") for _ in range(count)[1:2]),
+                *(make_entry(i + 1) for i in range(count)[1:]),
+            ),
             on=count > 0,  # the core queue is off with nothing in it and nothing going
             position=1,
             total=count,
@@ -228,14 +232,13 @@ def test_confirm_with_a_run_that_ends_goes_on_through_the_instruments(
     assert leave.run.leaveFacts == facts(scene)
     order = leave.order
     if scene == BOTH:
-        assert order.index("queue cleared") < order.index("control stop")
-    assert leave.fake.called("clear") == [()]
+        assert order.index("queue held") < order.index("control stop")
+    assert leave.fake.called("stop") == [()]
     assert not_made(leave, way)
     assert leave.live.called("zero") == []  # the instruments are asked only afterwards
     leave.ends()
     until(lambda: way.made(leave), what="the way out")
     assert leave.run.leaving == "" and leave.run.leaveFacts == {}
-    assert order.index("queue cleared") < order.index("control stop")
     assert order.index("control begin_close") < order.index("live closing")
     assert order.index("queue closed") < order.index("control closed")
     live = leave.live
@@ -252,9 +255,9 @@ def test_confirm_with_entries_only_has_nobody_to_wait_for(
     assert leave.run.leaving == ""  # nothing busy: handed to the instruments at once
     until(lambda: way.made(leave), what="the way out")
     order = leave.order
-    assert order.index("queue cleared") < order.index("control stop")
+    assert order.index("queue held") < order.index("control stop")
     assert order.index("control begin_close") < order.index("live closing")
-    assert leave.fake.current.entries == ()
+    assert "queue closed" in order  # what waited goes with it, not before
 
 
 def test_the_windows_thread_never_waits_for_the_control(leave: Leave) -> None:
@@ -501,6 +504,16 @@ def test_the_question_follows_what_goes_and_what_waits(leave: Leave) -> None:
     assert leave.run.leaving == "" and leave.run.leaveFacts == {}
 
 
+def test_the_run_its_step_waits_for_is_counted_among_the_waiting(leave: Leave) -> None:
+    leave.waiting(1)
+    queue = leave.run._hub.queue
+    queue.show(
+        on=True, settling=Problem("settling", {"target": 80, "temperature": None})
+    )
+    _shell(leave).leaveProject()
+    assert leave.run.leaveFacts["waiting"] == 2
+
+
 # After a first "Leave anyway" the control is closed for good: a cancel at the zero sheet keeps
 # the project, so the hub makes another control and queue on the same live instruments (M6 step 8 fix X6).
 
@@ -569,7 +582,7 @@ def test_a_queue_that_is_on_between_two_runs_asks_before_leaving(
     }
     assert not_made(leave, way) and leave.live.called("zero") == []
     leave.run.leaveConfirm()
-    assert leave.fake.called("clear") == [()]
+    assert leave.fake.called("stop") == [()]
     until(lambda: way.made(leave), what="the way out")
 
 
@@ -668,6 +681,98 @@ def test_reload_is_refused_in_run_while_a_run_goes_or_the_queue_is_on(
     assert leave.run.leaving == ""  # and no question took the place of the person's own
 
 
+@pytest.mark.parametrize("on", [False, True])
+def test_nothing_reopens_the_instruments_while_runs_wait(
+    leave: Leave, on: bool
+) -> None:
+    base = leave.qs.rs.base
+    instruments = base.instruments
+    refused = collect_codes(instruments.refusedProblem)
+    leave.waiting()
+    leave.fake.show(entries=leave.fake.view().entries, on=on)
+    before = base.settings.showSimulated
+    instruments.reload()
+    base.settings.setShowSimulated(not before)
+    settle()
+    reload = "in-run" if on else "runs-waiting"
+    assert refused == [("reload", reload), ("setShowSimulated", "runs-waiting")]
+    assert base.settings.showSimulated == before
+    assert leave.live.called("zero") == [] and not instruments.closing
+    assert len(leave.qs.rs.live.made) == 1
+    assert leave.run.leaving == ""
+
+
+def _reopen(leave: Leave, way: str) -> None:
+    base = leave.qs.rs.base
+    if way == "reload":
+        base.instruments.reload()
+    else:
+        base.settings.setShowSimulated(not base.settings.showSimulated)
+    settle()
+
+
+# The switch of the simulated instruments opens the project again as Refresh does: it is refused
+# whenever Refresh is, so no sheet of a refresh can stop, stick on or abandon a run.
+@pytest.mark.parametrize("way", ["reload", "simulated"])
+@pytest.mark.parametrize("scene", ["run", "gap", "starting"])
+def test_no_refresh_and_no_switch_asks_about_a_run(
+    leave: Leave, way: str, scene: str
+) -> None:
+    base = leave.qs.rs.base
+    refused = collect_codes(base.instruments.refusedProblem)
+    if scene == "run":
+        leave.going()
+    elif scene == "gap":
+        leave.fake.show(entries=(), on=True, position=1, total=2)
+    else:  # its checks go: the control is not busy yet
+        leave.run._hub.starting = object()
+    before = base.settings.showSimulated
+    _reopen(leave, way)
+    action = "reload" if way == "reload" else "setShowSimulated"
+    assert refused == [(action, "in-run")]
+    assert leave.run.leaving == "" and base.settings.showSimulated == before
+    assert leave.live.called("zero") == [] and leave.control.called("stop") == []
+    assert len(leave.qs.rs.live.made) == 1
+
+
+@pytest.mark.parametrize("way", ["reload", "simulated"])
+def test_a_refresh_takes_no_leave_s_place_while_it_stops(
+    leave: Leave, way: str
+) -> None:
+    stopping(leave)
+    _reopen(leave, way)
+    assert leave.run.leaving == "stopping"
+    leave.ends()
+    until(lambda: _shell(leave).project == "", what="the leave, not a refresh")
+
+
+@pytest.mark.parametrize("way", ["reload", "simulated"])
+def test_a_refresh_asked_about_a_kept_output_keeps_its_words(
+    leave: Leave, way: str
+) -> None:
+    kept_output(leave)
+    _reopen(leave, way)
+    assert leave.run.leaving == "asking" and leave.run.leaveFacts["refresh"] is True
+    leave.fake.show(entries=(), on=False)
+    leave.run._hub.set_changing("plug", True)
+    settle()
+    assert leave.run.leaveFacts["refresh"] is True
+    # no run starts under the question, so its answer never stops one
+    refused = collect_codes(leave.run.refusedProblem)
+    assert leave.qs.queue.leaving()
+    leave.run.start()
+    until(lambda: refused, what="the start refused")
+    assert refused == [("start", "leaving")] and leave.control.called("start") == []
+    leave.run.leaveConfirm()
+    assert leave.run.leaving == "" and leave.control.called("abandon") == []
+
+
+def kept_output(leave: Leave) -> None:
+    instruments = leave.qs.rs.base.instruments
+    row = {"role": "gate", "instrument": "smu1", "channel": "a"}
+    instruments.kept_now = lambda: [{**row, "value": "1", "unit": "V", "run": "r"}]
+
+
 def test_quit_anyway_closes_and_a_job_that_ends_first_lets_it_through(
     leave: Leave,
 ) -> None:
@@ -694,7 +799,71 @@ def test_leave_anyway_abandons_off_the_window_thread_and_goes_on(leave: Leave) -
     assert leave.control.called("abandon") == [(app_reason(),)]
     assert leave.run.leaving == "" and not leave.run.leaveCanForce
     order = leave.order
-    assert order.index("queue cleared") < order.index("control stop")
+    assert order.index("queue held") < order.index("control stop")
     assert order.index("control stop") < order.index("control abandoned")
     assert order.index("control abandoned") < order.index("live closing")
     assert leave.live.closed.is_set()
+
+
+def test_reload_is_refused_while_a_start_makes_its_checks(leave: Leave) -> None:
+    instruments = leave.qs.rs.base.instruments
+    refused = collect_codes(instruments.refusedProblem)
+    leave.control.start_gate = threading.Event()
+    leave.run.start()
+    instruments.reload()
+    settle()
+    leave.control.start_gate.set()
+    until(lambda: not leave.run._hub.starting, what="the start answered")
+    assert ("reload", "in-run") in refused
+    assert leave.live.called("zero") == [] and len(leave.qs.rs.live.made) == 1
+    assert leave.run.leaving == ""
+
+
+def test_cancel_at_the_zero_sheet_keeps_the_waiting_runs(leave: Leave) -> None:
+    stuck_zero(leave)
+    leave.waiting()
+    leave_and_cancel(leave)
+    assert leave.fake.current.waiting == 3 and not leave.fake.current.on
+    assert leave.fake.called("clear") == []
+
+
+def test_closing_the_window_while_zeroing_does_not_ask_for_the_runs_again(
+    leave: Leave,
+) -> None:
+    stuck_zero(leave)
+    leave.waiting()
+    _shell(leave).leaveProject()
+    leave.run.leaveConfirm()
+    instruments = leave.qs.rs.base.instruments
+    until(lambda: instruments.stuck, what="the zero stuck")
+    _close_event(leave)
+    assert leave.run.leaving == ""
+    until(lambda: instruments.stuck, what="the zero tried again")
+    instruments.leaveAnyway()
+    until(lambda: leave.window.closed, what="the window closed")
+
+
+def test_a_cancel_keeps_the_cores_own_queue_and_starts_nothing(
+    real_queue_set: QueueSet,
+) -> None:
+    control = ready(real_queue_set)
+    queue, run = real_queue_set.queue, real_queue_set.rs.run
+    base = real_queue_set.rs.base
+    control.show(busy=True, state="running", title=TITLE, started=1.0, run="r1")
+    until(lambda: run.view["busy"], what="the run going")
+    for count in (1, 2):
+        run.setName(f"waiting {count}")
+        queue.add()
+        until(lambda: queue.waiting == count, what="the entry")
+    queue.run()
+    real_queue_set.rs.live.live.zero_not_safe = (
+        NotSafe("gate", "smu1:a", Problem("lost"), 2.0),
+    )
+    base.shell.leaveProject()
+    run.leaveConfirm()
+    control.show(busy=False, state="done", title=TITLE, started=1.0)
+    until(lambda: base.instruments.stuck, what="the zero stuck")
+    base.instruments.cancelLeave()
+    until(lambda: not base.instruments.closing, what="the sheet cancelled")
+    settle()
+    assert queue.waiting == 2 and control.called("start") == []

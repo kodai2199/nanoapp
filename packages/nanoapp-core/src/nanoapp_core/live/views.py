@@ -151,7 +151,6 @@ class RoleView:
 
     name: str
     kind: str
-    needed_by: tuple[str, ...]
     channel: str | None
     choices: tuple[Choice, ...]
     missing: tuple[str, str] | None  # ("not-on-this-pc" | "simulated-off", instrument)

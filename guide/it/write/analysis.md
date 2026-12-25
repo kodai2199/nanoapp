@@ -21,33 +21,14 @@ flowchart LR
 Le misure scelte dall’utente entrano nell’analisi come colonne, e le righe che l’analisi produce formano una nuova
 misura, che si apre, si esporta, si rinomina e si cerca come tutte le altre.
 
-## Scrivere un’analisi minima {#smallest}
+## Scrivere l’analisi più piccola {#smallest}
 
-L’esempio seguente prende le correnti più grandi di ogni misura e produce una riga per misura. È un file completo, da
-mettere in una cartella di plugin come si è fatto per la curva IV.
+In **Impostazioni**{.ui}, **Plugin**{.ui}, si preme **Nuovo plugin…**{.ui}, si sceglie **Peak current**, si scrive
+`My peaks` e si preme **Crea**{.ui}. L’analisi legge tensione e corrente di una o più curve IV e dà la corrente
+massima di ciascuna. `peak_current.py`, per intero:
 
 ```python
-from nanoapp_sdk import Param, Plot, Inputs, analysis, testing
-
-
-@analysis(
-    name="Corrente di picco",
-    columns={"run": "", "vds": "V", "peak": "A"},
-    plots=[Plot("vds", "peak")],
-)
-def peak(
-    run,
-    runs=Inputs(vg="V", ids="A", vds=("V", None), min=1),
-    top: int = Param(1, min=1, label="Letture mediate"),
-):
-    for r in runs:
-        largest = sorted(abs(i) for i in r["ids"])[-top:]
-        vds = r.value("vds")
-        run.emit(
-            run=r.name,
-            vds=vds if vds is not None else float("nan"),
-            peak=sum(largest) / len(largest),
-        )
+--8<-- "packages/nanoapp-core/src/nanoapp_core/examples/peak-current/peak_current.py"
 ```
 
 - `@analysis` prende il posto di `@experiment`. `name`, `columns`, `plots`, `in_name`, `check` e `layout` hanno lo
@@ -57,12 +38,21 @@ def peak(
 - Uno e un solo altro argomento ha come valore predefinito `Inputs(...)` (o `Input(...)`), con il nome che si preferisce; tutti gli
   altri sono `Param`. Un argomento strumento viene rifiutato, perché un’analisi non tocca alcuno strumento.
 
-Poi, come per un esperimento, si aggiunge il file a `entries` in `pyproject.toml` e si esegue
-`python -m nanoapp_sdk sync`.
+Nell’app compare quando è **Pronto**{.ui}; la si [prova](#app) con curve IV salvate. In un terminale, questo crea
+lo stesso plugin e ne stampa la cartella (si salta se lo si è creato nell’app):
+
+```sh
+nanoapp new peak-current "My peaks"
+```
+
+Dopo una modifica alla dichiarazione, come per un esperimento, si esegue `uv run python -m nanoapp_sdk sync` nella
+cartella del plugin.
 
 ## Dichiarare le colonne in ingresso {#columns}
 
 ```python
+from nanoapp_sdk import Inputs
+
 runs = Inputs(vg="V", ids="A", vds=("V", None), min=1, max=None)
 ```
 
@@ -151,12 +141,15 @@ Ecco come le analisi FET leggono la transconduttanza, uno sweep alla volta:
 Un parametro che descrive il campione, e non l’analisi, si dichiara con `remember="sample"`:
 
 ```python
+from nanoapp_sdk import Param
+
 length: float | None = Param(None, unit="m", label="Lunghezza del canale", remember="sample")
 ```
 
 In un’analisi l’app conserva il valore per ciascun utente e campione: quando si sceglie di nuovo lo stesso campione
 il campo si compila da solo, e quando si preme **Avvia**{.ui} quello che si è scritto viene salvato. Il campo è
-identificato dal suo nome, perciò due analisi con un campo omonimo ne condividono il valore. Con `None` come valore
+identificato dal nome e dall’unità di misura: due analisi con un campo dello stesso nome e unità ne condividono il
+valore, e un numero non viene mai letto in un’altra unità. Con `None` come valore
 predefinito il campo è facoltativo (va annotato `float | None`); senza valore predefinito, invece, il modulo non parte
 finché il campo non è compilato. Anche il `Param` di un esperimento accetta `remember="sample"`, ma per ora è solo il
 modulo delle analisi a compilarlo.
@@ -204,18 +197,14 @@ con le `columns`, come liste di numeri, e se servono `name`, `parameters` e `sam
 misura di un esperimento eseguita in precedenza, i cui punti diventano le colonne.
 
 ```python
+from nanoapp_sdk import testing
+
 result = testing.start(
-    peak,
-    runs=[
-        {
-            "name": "S12",
-            "columns": {"vg": [0.0, 1.0, 2.0], "ids": [1e-9, 3e-6, 2e-6]},
-            "parameters": {"vds": 0.1},
-        }
-    ],
+    peak_current,
+    runs=[{"name": "S12", "columns": {"v": [0.0, 0.5, 1.0], "i": [1e-9, 3e-6, 2e-6]}}],
 ).wait()
 assert result.state == "done"
-assert result.points == [{"run": "S12", "vds": 0.1, "peak": 3e-06}]
+assert result.points == [{"run": "S12", "v": 0.5, "peak": 3e-06}]
 ```
 
 Il risultato è lo stesso oggetto che si ottiene per un esperimento, e `points` contiene le righe. I test di
@@ -231,20 +220,6 @@ e poi confrontano i numeri ottenuti con quelli dati al modello:
 ```python
 --8<-- "plugins/fet-analyses/test_fet_analyses.py:test"
 ```
-
-Per analizzare misure salvate su disco, senza scrivere un test, si usa il comando dell’SDK:
-
-```sh
-uv run python -m nanoapp_sdk run --runs percorso/misura-1 percorso/misura-2
-```
-
-Ogni cartella contiene `run.json` e `points.csv`, cioè il CSV che **Esporta come CSV**{.ui} scrive nella cartella
-`exports` di una misura e che va copiato accanto a `run.json`. Il comando legge le colonne indicate dall’analisi e
-stampa le righe. Come per un esperimento, `--set NOME=VALORE` cambia un parametro, mentre
-`--field CARTELLA NOME=VALORE`, ripetibile, imposta un campo del campione per la misura di quella cartella; le misure
-con valori diversi vengono analizzate in chiamate separate. L’SDK non legge altri formati: per la tabella Parquet in
-cui l’app conserva i dati serve l’app, e chi lavora nel codice sorgente di NanoApp può leggerla con
-`python -m nanoapp_core analyse`.
 
 ## Un esempio completo: fet-analyses {#fet}
 
@@ -267,5 +242,31 @@ viene saltato: l’esperimento funziona comunque e `python -m nanoapp_core plugi
 
 ## Provare l’analisi nell’app {#app}
 
-Il plugin si aggiunge come descritto in [Il primo esperimento](first-experiment.md#sync-run). Poi, nella sezione
-**Misure**{.ui}, si seleziona una misura che contenga le colonne lette dall’analisi e si preme <kbd>Shift A</kbd>.
+In **Misure**{.ui} si selezionano una o più curve IV e si preme <kbd>Shift A</kbd>: l’elenco propone le analisi le
+cui colonne si trovano in quelle misure. Un plugin creato mentre l’app è aperta viene letto subito; dopo una
+modifica si chiude NanoApp e la si riapre.
+
+Dal terminale, si va nella cartella di **My peaks** e si salva questo come `diode.toml`:
+
+```toml title="diode.toml"
+[instruments.meter]
+plugin = "sim-source-meter"
+address = "SIM::1"
+limits = { max_voltage = 5, current_limit = 0.01 }
+
+[roles]
+smu = "meter:c"
+```
+
+Si salva una misura con `--data` (una cartella qualsiasi), si elencano le misure e si passa all’analisi la cartella
+della misura. `nanoapp run` la stampa dopo `run folder:`, relativa a dove si è scritto il comando; va scritta al
+posto di `RUN_FOLDER`:
+
+```sh
+nanoapp run diode-test --instruments diode.toml --data ../trial-data --user ada --project Diodes --set points=5
+nanoapp runs --data ../trial-data
+nanoapp analyse my-peaks RUN_FOLDER
+```
+
+Le righe dell’analisi vengono stampate e salvate come una misura nuova. `--set NOME=VALORE` cambia un parametro,
+come per un esperimento.

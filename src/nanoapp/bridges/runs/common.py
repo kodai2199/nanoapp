@@ -44,8 +44,9 @@ LATEST = 3  # the runs the Overview shows
 _WORD = re.compile(r"[\s=,;:()\[\]]+")
 
 
-def _is_active(folder: Path, active: Collection[Path]) -> bool:
-    return bool(active) and resolved(folder) in active
+def dotted(text: str) -> str:
+    """`text` with a lone comma between digits a point: "0,5" is found as 0.5, "0,5,10" is a list."""
+    return re.sub(r"(?<!\d)(?<!\d,)(\d+),(\d+)(?!,?\d)", r"\1.\2", text)
 
 
 def active_runs(context: AppContext) -> Collection[Path]:

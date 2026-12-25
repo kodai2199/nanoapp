@@ -9,6 +9,7 @@ Git is run as a process with no shell, no prompt and a time limit.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -17,18 +18,20 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from nanoapp_core import plugins
-from nanoapp_core.store import Store
+from nanoapp_core.store import Store, rename
 
 __all__ = [
     "SourceError",
     "Source",
     "add_folder",
     "add_git",
+    "authors",
+    "entries_to",
     "forget",
     "git_command",
     "hide",
@@ -41,7 +44,7 @@ __all__ = [
 
 RECORD_FILE = "plugins.toml"
 _INCOMING = ".incoming"
-_CLONE = "clone"
+_CLONE = ".clone"  # no plugin's folder starts with a dot
 _KINDS = ("folder", "git", "shipped")
 _TAIL = 400
 
@@ -50,8 +53,9 @@ class SourceError(Exception):
     """A plugin source could not be added, updated or removed.
 
     ``code`` is one of "no-manifest", "bad-manifest", "exists", "not-found", "git-missing",
-    "git-failed", "in-use", "not-git", "not-folder", "trash-failed" or "shipped"; ``detail`` is a
-    plain sentence.
+    "git-failed", "in-use", "update-files", "update-lost", "not-git", "not-folder", "added-folder", "trash-failed" or
+    "shipped";
+    ``detail`` is a plain sentence.
     """
 
     def __init__(self, code: str, detail: str):
@@ -81,12 +85,46 @@ def read(settings: Path) -> list[Source]:
     return _load(Path(settings))[0]
 
 
+def authors(
+    settings: Path,
+    *,
+    shipped: Path | None,
+    checkout: Path | None,
+    only: Path | None = None,
+) -> list[Path]:
+    """The folders of the authors' plugins: those in the user's plugins folder and those added
+    from a folder. Never a Git clone, nor what came with the app or a checkout. With `only`,
+    no other folder is looked into: [`only`] or []."""
+    settings = Path(settings)
+    kept = read(settings)
+    others = {_resolved(s.path) for s in kept if s.kind == "git"}
+    theirs = [_resolved(Path(root)) for root in (shipped, checkout) if root is not None]
+    try:
+        dropped = list((settings / "plugins").iterdir())
+    except OSError:
+        dropped = []
+    dropped = [path for path in dropped if not path.name.startswith(".")]
+    found = {}
+    for path in [*dropped, *(s.path for s in kept if s.kind == "folder")]:
+        folder = _resolved(path)
+        if (
+            (only is not None and folder != only)
+            or folder in others
+            or any(folder.is_relative_to(root) for root in theirs)
+            or not plugins._is_plugin(folder)
+        ):
+            continue
+        found[folder] = None
+    return sorted(found)
+
+
 def add_folder(settings: Path, folder: Path) -> Source:
-    """Record ``folder`` (a plugin folder) where it is; refused unless its manifest reads."""
+    """Record ``folder`` (a plugin folder) where it is; refused unless its manifest reads. It
+    need not be generated yet: the app reads an author's plugin from its code."""
     folder = Path(os.path.abspath(folder))
     if not folder.is_dir():
         raise SourceError("not-found", f"{folder} is not a folder.")
-    _plugin_in(folder)
+    _plugin_in(folder, ungenerated=True)
     sources = read(settings)
     if _find(sources, folder) is not None:
         raise SourceError("exists", f"{folder} is already on the list.")
@@ -102,19 +140,114 @@ def add_git(
     *,
     git: str = "git",
     timeout: float = 120.0,
+    taken: Collection[str] = (),
+    claim: Callable[[Path], None] = lambda folder: None,
 ) -> Source:
     """Clone ``url`` (at ``ref``: a tag or a branch; empty is the newest tag, else the head).
+
+    A plugin whose name is in `taken` is refused; `claim` hears the folder about to be made
+    and may raise to refuse it.
 
     The clone is made in ``<settings>/plugins/.incoming`` and moved to
     ``<settings>/plugins/<name>`` only when its manifest reads; on any failure nothing is left.
     """
     settings = Path(settings)
+    try:
+        with _release(settings, url, ref, git, timeout) as (clone, found):
+            name = found.name
+            dest = settings / "plugins" / name
+            if dest.exists():
+                raise SourceError("exists", f"{dest} already exists.")
+            if name in taken:
+                raise SourceError("plugin-name-taken", name)
+            claim(dest)
+            source = Source("git", dest, url, ref)
+            before = [one for one in read(settings) if one.path == dest]
+            # the record first: a clone moved into place by an app then killed, with no
+            # record, would be listed as the user's own plugin
+            _write(settings, [*_but(read(settings), dest), source])
+            try:
+                rename(clone, dest)  # never into a folder that appeared since the check
+            except OSError as error:
+                if not (dest / ".git").exists():  # else another app added it: on record
+                    _write(settings, [*_but(read(settings), dest), *before])
+                if dest.exists():
+                    raise SourceError("exists", f"{dest} already exists.") from error
+                raise
+            return source
+    except OSError as error:
+        raise SourceError("git-failed", f"Could not add the plugin: {error}") from error
+
+
+def update(
+    settings: Path,
+    source: Source,
+    trash: Callable[[Path], tuple[bool, str]],
+    *,
+    git: str = "git",
+    timeout: float = 120.0,
+    in_use: Callable[[str], bool] | None = None,
+    shipped: Path | None = None,
+    taken: Collection[str] = (),
+) -> bool:
+    """Get a Git plugin's newest tag (or its branch's head) as `add_git` does; then the folder
+    goes to ``trash`` whole and the new one takes its place. False, and nothing is changed, when it is what the folder already has.
+
+    The record decides what is updated, not ``source``, and neither it nor the folder's path
+    changes. Refused ("update-files": the url, then one name a line) while the folder holds
+    work of the user's. What fails leaves the folder as it was, but for "update-lost": it is in
+    the trash and the new one could not be put there. The environment is for the caller to
+    prepare again.
+    """
+    settings = Path(settings)
+    source = _need_git(settings, source, shipped)
+    folder = source.path
+    # replaced by hand: not the app's clone, and of a link only the link would move
+    link = folder.is_symlink() or folder.is_junction()
+    if link or not (folder / ".git").exists():
+        raise SourceError("not-git", f"{folder} is not a Git clone.")
+
+    _refuse_in_use(folder, in_use)
+    old = _name_of(folder)
+    try:
+        with _release(settings, source.url, source.ref, git, timeout) as release:
+            clone, found = release
+            if _head(git, clone, timeout) == _head(git, folder, timeout):
+                return False
+            if found.name != old and found.name in taken:
+                raise SourceError("plugin-name-taken", found.name)
+            _refuse_in_use(folder, in_use)  # again: the clone is slow
+            _refuse_users_work(git, folder, source.url, timeout)
+            done, detail = trash(folder)
+            if not done:
+                raise SourceError(
+                    "trash-failed", detail or f"Could not trash {folder}."
+                )
+            try:
+                rename(clone, folder)
+            except OSError as error:
+                raise SourceError(
+                    "update-lost", error.strerror or str(error)
+                ) from error
+    except OSError as error:
+        raise SourceError(
+            "git-failed", f"Could not update {folder}: {error}"
+        ) from error
+    return True
+
+
+@contextlib.contextmanager
+def _release(
+    settings: Path, url: str, ref: str, git: str, timeout: float
+) -> Iterator[tuple[Path, plugins.Plugin]]:
+    """A fresh clone of `url` on `ref` in a work folder of ``<settings>/plugins/.incoming``,
+    and the plugin read from it: what both `add_git` and `update` install. Yields
+    `(clone, plugin)`; a clone not moved to its place is removed after it."""
     plugins_dir = settings / "plugins"
     incoming = plugins_dir / _INCOMING
     created = not plugins_dir.exists()
     incoming.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(dir=incoming))
-    moved: Path | None = None
     try:
         clone = work / _CLONE
         _git(git, ["clone", "--quiet", "--", url, str(clone)], work, timeout)
@@ -125,78 +258,51 @@ def add_git(
             raise SourceError(
                 "bad-manifest", f"The plugin name {name!r} cannot be a folder."
             )
-        dest = plugins_dir / name
-        if dest.exists():
-            raise SourceError("exists", f"{dest} already exists.")
-        try:
-            os.rename(clone, dest)  # never into a folder that appeared since the check
-        except OSError as error:
-            if dest.exists():
-                raise SourceError("exists", f"{dest} already exists.") from error
-            raise
-        moved = dest
-        source = Source("git", dest, url, ref)
-        _write(settings, [*read(settings), source])
-        moved = None
-        return source
-    except OSError as error:
-        raise SourceError("git-failed", f"Could not add the plugin: {error}") from error
+        yield clone, found
     finally:
         _remove_tree(work)
-        if moved is not None:
-            _remove_tree(moved)
-        try:
+        with contextlib.suppress(OSError):  # not empty: other adds, the user's plugins
             incoming.rmdir()
             if created:
                 plugins_dir.rmdir()
-        except OSError:
-            pass  # not empty: other adds still going, or the user's plugins
 
 
-def update(
-    settings: Path,
-    source: Source,
-    *,
-    git: str = "git",
-    timeout: float = 120.0,
-    in_use: Callable[[str], bool] | None = None,
-    shipped: Path | None = None,
-) -> Source:
-    """Fetch a Git plugin and check out its newest tag (or its branch's head).
+def _head(git: str, folder: Path, timeout: float) -> str:
+    return _git(git, ["rev-parse", "HEAD"], folder, timeout).strip()
 
-    The record decides what is updated, not ``source``. The clone is the app's own: the checkouts
-    use ``--force``, so any edit made inside it is discarded. When anything fails the previous
-    commit is checked out again. The plugin's environment is for the caller to prepare again.
-    """
-    source = _need_git(settings, source, shipped)
-    folder = source.path
-    _refuse_in_use(folder, in_use)
-    before = _git(git, ["rev-parse", "HEAD"], folder, timeout).strip()
-    try:
-        _git(
-            git,
-            ["fetch", "--quiet", "--tags", "--force", "--prune", "origin"],
-            folder,
-            timeout,
+
+def _refuse_users_work(git: str, folder: Path, url: str, timeout: float) -> None:
+    """Refuse to update a clone the user has work in, edits or commits of their own: a
+    calibration that silently went back to the release's would give wrong measurements."""
+
+    def said(*args: str) -> list[str]:
+        out = _git(git, list(args), folder, timeout)
+        return [one for one in (one.strip("\n") for one in out.split("\0")) if one]
+
+    status = said(
+        "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"
+    )
+    names = {
+        line[3:]
+        for line in status
+        if not (line.startswith("??") and _not_work(line[3:]))
+    }
+    names.update(
+        said(
+            *("log", "-m", "--name-only", "--no-renames", "--format=", "-z"),
+            *("HEAD", "--branches", "--not", "--tags", "--remotes"),
         )
-        _check_out(git, folder, source.ref, timeout, remote=True)
-        _plugin_in(folder)
-    except (SourceError, OSError) as error:
-        try:
-            _git(
-                git,
-                ["checkout", "--quiet", "--force", "--detach", before],
-                folder,
-                timeout,
-            )
-        except SourceError:
-            pass  # the first error is the one to tell
-        if isinstance(error, SourceError):
-            raise
-        raise SourceError(
-            "git-failed", f"Could not update {folder}: {error}"
-        ) from error
-    return source
+    )
+    if names:
+        raise SourceError("update-files", "\n".join([url, *sorted(names)]))
+
+
+_NOT_WORK = (".venv", "__pycache__", ".DS_Store", "desktop.ini", "Thumbs.db")
+
+
+def _not_work(name: str) -> bool:
+    """Whether the untracked `name` is left by building the environment, or by a file manager."""
+    return any(p in _NOT_WORK or p.endswith(".egg-info") for p in Path(name).parts)
 
 
 def remove(
@@ -207,20 +313,77 @@ def remove(
     in_use: Callable[[str], bool] | None = None,
     shipped: Path | None = None,
 ) -> None:
-    """Move a Git plugin's clone to the trash (``trash`` says whether it worked) and drop its record.
+    """Move a plugin of ``<settings>/plugins`` to the trash (``trash`` says whether it worked)
+    and drop its record: a Git clone, or one the user made or put there. Where a link stands
+    there, the link alone is removed, never its target.
 
-    The record decides what is trashed, not ``source``: only a ``git`` record whose folder is
-    inside ``<settings>/plugins`` is a clone of the app's.
+    The record decides what is trashed, not ``source``: a folder added from elsewhere is
+    only ever forgotten.
     """
-    source = _need_git(settings, source, shipped)
+    settings = Path(settings)
+    recorded = _find(read(settings), source.path)
+    if recorded is not None and recorded.kind == "git":
+        source = _need_git(settings, source, shipped)
+        paths = [source.path]
+    else:
+        paths = _own(settings, source.path, recorded, shipped)
     _refuse_in_use(source.path, in_use)
-    if source.path.exists():
-        done, detail = trash(source.path)
-        if not done:
-            raise SourceError(
-                "trash-failed", detail or f"Could not trash {source.path}."
-            )
-    _drop(settings, source)
+    for path in paths:
+        if path.is_symlink() or path.is_junction():
+            try:
+                os.unlink(path)  # never a trash, which might take what it leads to
+            except OSError as error:
+                raise SourceError(
+                    "trash-failed", error.strerror or str(error)
+                ) from None
+        elif path.exists():
+            done, detail = trash(path)
+            if not done:
+                raise SourceError("trash-failed", detail or f"Could not trash {path}.")
+    if recorded is not None:
+        _drop(settings, source)
+
+
+def entries_to(settings: Path, folder: Path) -> list[Path]:
+    """What in ``<settings>/plugins`` leads to ``folder``: the folder itself, or links to it."""
+    here = _resolved(folder)
+    try:
+        inside = list((Path(settings) / "plugins").iterdir())
+    except OSError:
+        return []
+    return [
+        entry
+        for entry in inside
+        if not entry.name.startswith(".") and _resolved(entry) == here
+    ]
+
+
+def _own(
+    settings: Path, path: Path, recorded: Source | None, shipped: Path | None
+) -> list[Path]:
+    """What `remove` takes away for the plugin at ``path`` that is not a Git clone: empty
+    when it is one of the user's plugins folder and already gone from it."""
+    if recorded is not None and recorded.kind == "folder":
+        raise SourceError("added-folder", f"{path} was added from a folder; forget it.")
+    if shipped is not None and _is_under(path, shipped):
+        raise SourceError("shipped", f"{path} came with the app; hide it instead.")
+    entries = entries_to(settings, path)
+    # the plugins folder itself, and anything outside it, is never taken
+    if not entries and _resolved(path).parent != _resolved(Path(settings) / "plugins"):
+        code = "not-found" if recorded is None else "shipped"
+        raise SourceError(code, f"{path} is not in the plugins folder.")
+    if not entries and os.path.lexists(path):  # there, and not found in a listing
+        raise SourceError("trash-failed", "The plugins folder cannot be listed.")
+    return entries
+
+
+def drop_dead(settings: Path, folder: Path) -> None:
+    """Drop the records of ``folder`` when nothing is there: what is made there later takes
+    nothing over from them."""
+    kept = read(settings)
+    left = _but(kept, folder)
+    if left != kept and not os.path.lexists(folder):
+        _write(Path(settings), left)
 
 
 def forget(
@@ -258,7 +421,7 @@ def hide(settings: Path, path: Path, hidden: bool) -> None:
 # --- checks ---------------------------------------------------------------------------------
 
 
-def _plugin_in(folder: Path) -> plugins.Plugin:
+def _plugin_in(folder: Path, ungenerated: bool = False) -> plugins.Plugin:
     """The plugin in ``folder``, read as data; raise when there is none or it is unusable."""
     if not plugins._is_plugin(folder):
         raise SourceError(
@@ -266,8 +429,9 @@ def _plugin_in(folder: Path) -> plugins.Plugin:
             f"{folder} has no [tool.nanoapp] table in its pyproject.toml.",
         )
     found = plugins._read(folder, plugins.current_system())
-    if found.problem is not None:
-        raise SourceError("bad-manifest", found.problem)
+    problem = found.problem
+    if problem is not None and not (ungenerated and problem.code == "not-generated"):
+        raise SourceError("bad-manifest", problem)
     return found
 
 
@@ -334,6 +498,11 @@ def _find(sources: list[Source], path: Path) -> Source | None:
     return None
 
 
+def _but(sources: list[Source], folder: Path) -> list[Source]:
+    here = _resolved(folder)
+    return [source for source in sources if _resolved(source.path) != here]
+
+
 def _drop(settings: Path, source: Source) -> None:
     settings = Path(settings)
     sources = read(settings)
@@ -354,13 +523,20 @@ def git_command(git: str, args: list[str], cwd: Path, timeout: float) -> str:
     return _git(git, args, cwd, timeout)
 
 
+# they would point git at another repository than the folder it runs in
+_ELSEWHERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+
+
 def _git(git: str, args: list[str], cwd: Path, timeout: float) -> str:
     """Run git and return its standard output; ``SourceError`` when it cannot run or fails.
 
     No prompt of any kind (terminal, ssh, credential manager). Git runs in its own process group;
     on a timeout the whole tree is killed, children that hold the pipes included.
     """
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    env = {k: v for k, v in os.environ.items() if k not in _ELSEWHERE}
+    env |= {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    # a folder that is no clone any more must not reach a repository around it
+    env["GIT_CEILING_DIRECTORIES"] = str(_resolved(cwd).parent)
     if "GIT_SSH_COMMAND" not in env and "GIT_SSH" not in env:
         env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
     apart: dict = (
@@ -455,40 +631,23 @@ def newest_tag(tags: list[str]) -> str:
     return best
 
 
-def _check_out(
-    git: str, folder: Path, ref: str, timeout: float, *, remote: bool = False
-) -> None:
-    """Check out ``ref`` (a tag or a branch), or the newest tag, or the default branch's head.
-
-    ``remote`` after a fetch: a branch is then taken from ``origin``, as the local one is stale.
-    """
-    quiet = [
-        "-c",
-        "advice.detachedHead=false",
-        "checkout",
-        "--quiet",
-        "--force",
-        "--detach",
-    ]
+def _check_out(git: str, folder: Path, ref: str, timeout: float) -> None:
+    """Put a fresh clone on `ref` (a tag or a branch; a branch is `origin`'s), else on the
+    newest tag; with neither it is on the default branch's head already."""
     if ref.startswith("-"):
         raise SourceError("git-failed", f"{ref!r} cannot be a tag or a branch name.")
     if ref:
-        tag = _has(git, folder, f"refs/tags/{ref}", timeout)
-        if tag:
-            target = f"refs/tags/{ref}"
-        elif _has(git, folder, f"refs/remotes/origin/{ref}", timeout):
-            target = f"refs/remotes/origin/{ref}"
-        else:
+        names = (f"refs/tags/{ref}", f"refs/remotes/origin/{ref}")
+        target = next((n for n in names if _has(git, folder, n, timeout)), "")
+        if not target:
             raise SourceError("git-failed", f"There is no tag or branch {ref!r}.")
     else:
         newest = newest_tag(_git(git, ["tag", "--list"], folder, timeout).split())
-        if newest:
-            target = f"refs/tags/{newest}"
-        elif remote:
-            target = "refs/remotes/origin/HEAD"
-        else:
-            return  # a fresh clone is on the default branch's head already
-    _git(git, [*quiet, f"{target}^{{commit}}"], folder, timeout)
+        if not newest:
+            return
+        target = f"refs/tags/{newest}"
+    command = ["checkout", "--quiet", "--detach", "--force", f"{target}^{{commit}}"]
+    _git(git, command, folder, timeout)
 
 
 def _has(git: str, folder: Path, name: str, timeout: float) -> bool:
@@ -513,7 +672,7 @@ def _load(settings: Path) -> tuple[list[Source], bool]:
     """The sources, and whether the file is damaged (present but not usable)."""
     path = record_path(settings)
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except FileNotFoundError:
         return [], False
     except OSError, UnicodeDecodeError, tomllib.TOMLDecodeError:

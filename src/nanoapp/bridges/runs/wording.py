@@ -197,9 +197,10 @@ def _labelled(label: str) -> dict[str, str]:
 
 
 def _entry_ref(record: Mapping[str, Any]) -> str | None:
-    """The experiment entry a run's record names, or None."""
-    ref = read_record(record).made_by.get("entry")
-    return ref if isinstance(ref, str) and ref else None
+    """The offer's ref of the experiment a run's record names, or None."""
+    made = read_record(record).made_by
+    plugin, entry = made.get("plugin"), made.get("entry")
+    return f"{plugin}:{entry}" if plugin and entry else None
 
 
 def _labels_of(summary: RunSummary, language: str) -> str:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from collections.abc import Container, Mapping, Sequence
@@ -19,19 +20,22 @@ from nanoapp_core.record import (
     RUN_FILE,
     RecordFormatError,  # noqa: F401  (re-exported: it is raised by open_run)
     check_format,
+    is_recording,
+    drop_lock,
     now_iso,
     read_journal,
     read_log,
 )
 from nanoapp_core.errors import ProblemValueError
-from nanoapp_core.store import Store, read_json
+from nanoapp_core.store import Store, read_json, unlink
 from nanoapp_sdk.problem import Problem
 
 POINTS = "points.parquet"
 _RECORD_KEY = b"nanoapp.run"
 _TORN = "The last point was cut off when the app stopped; it was left out."
+UNENDED = "ending-refused"  # the log key of a run whose ending could not be written
 _INTERRUPTED = (
-    "The run was interrupted: the app stopped before it ended. "
+    "The run was interrupted: its ending was never written. "
     "Its points up to then are kept."
 )
 
@@ -92,13 +96,39 @@ def build_table(
 
 def _seal(folder: Path, record: Mapping) -> tuple[list[str], int]:
     points, torn = read_journal(folder / JOURNAL)
+    if not points and (folder / POINTS).exists():
+        # the journal went once this table held its points: never write nothing over them
+        unlink(folder / JOURNAL)
+        rows = pq.read_metadata(folder / POINTS).num_rows
+        return _short(rows, record), rows
+    aside = []
+    if (folder / POINTS).exists() and _damaged(folder / POINTS):
+        kept = Store(folder / POINTS, None).set_aside()
+        aside = [f"The points table was damaged: it is kept as {kept.name}."]
     table, warnings = build_table(points, record)
     if torn:
         warnings.insert(0, _TORN)
     with Store(folder / POINTS, None).writing() as part:
         pq.write_table(table, part)
-    (folder / JOURNAL).unlink(missing_ok=True)
-    return warnings, table.num_rows
+    unlink(folder / JOURNAL)
+    return [*aside, *warnings, *_short(table.num_rows, record)], table.num_rows
+
+
+def _short(rows: int, record: Mapping) -> list[str]:
+    recorded = record.get("points") or 0
+    if rows >= recorded:
+        return []
+    return [f"The points table holds {rows} of the {recorded} points recorded."]
+
+
+def _damaged(path: Path) -> bool:
+    """The table cannot be parsed. One that only cannot be read now raises OSError here."""
+    data = path.read_bytes()
+    try:  # from memory: an OSError of pyarrow is then a damaged page, not the disk
+        pq.read_table(pa.BufferReader(data))
+    except pa.ArrowInvalid, OSError:
+        return True
+    return False
 
 
 def seal(folder: Path, record: Mapping) -> list[str]:
@@ -112,13 +142,19 @@ def seal(folder: Path, record: Mapping) -> list[str]:
 
 
 def read_points(folder: Path) -> pa.Table:
-    """The run's points: ``points.parquet``, else built from the journal (not yet sealed)."""
+    """The run's points: ``points.parquet``, else built from the journal (not yet sealed).
+    `points-missing` when the record counts points and neither file is there."""
     folder = Path(folder)
     path = folder / POINTS
     if path.exists():
         return pq.read_table(path)
+    record = read_json(folder / RUN_FILE)
+    if record.get("points") and not (folder / JOURNAL).exists():
+        raise ProblemValueError(
+            Problem("points-missing", {"file": f"{folder.name}/{POINTS}"})
+        )
     points, _ = read_journal(folder / JOURNAL)
-    return build_table(points, read_json(folder / RUN_FILE))[0]
+    return build_table(points, record)[0]
 
 
 def numbers(data: pa.Table, column: str, power: int = 0) -> list[float | None]:
@@ -204,6 +240,9 @@ def _ended(folder: Path, record: Mapping) -> str:
     """When an interrupted run ended: the last point's elapsed, else the last log line, else its start."""
     started = record.get("started")
     points, _ = read_journal(folder / JOURNAL)
+    # sealed, and run.json not yet written
+    if not points and (folder / POINTS).exists():
+        points = pq.read_table(folder / POINTS).to_pylist()
     elapsed = points[-1].get("elapsed") if points else None
     if started and isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool):
         try:
@@ -218,7 +257,8 @@ def _ended(folder: Path, record: Mapping) -> str:
 
 
 def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
-    """Open a run folder. A run left ``running`` that is not in ``active`` is completed.
+    """Open a run folder. A run left ``running`` that is not in ``active``, and that no
+    process is recording, is completed.
 
     Completing it seals the journal, sets ``interrupted``, its end and point count, logs
     what happened and rewrites run.json. A finished run whose journal was never sealed is
@@ -228,6 +268,7 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
     """
     folder = Path(folder)
     path = folder / RUN_FILE
+    recording = is_recording(folder)  # before the record is read
     try:
         record = read_json(path)
     except FileNotFoundError:
@@ -236,15 +277,33 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
         ) from None
     check_format(record)
     if record.get("state") == "running":
-        if record.get("run") in active:
+        if recording or record.get("run") in active:
             return StoredRun(folder, record, False)
         ended = _ended(folder, record)
+        # its writer's last word, when run.json itself could not be written
+        refused = None
+        with contextlib.suppress(ValueError):  # a damaged log keeps no run from ending
+            log = read_log(folder / LOG)
+            refused = next((x for x in log if x.get("key") == UNENDED), None)
         warnings, rows = _seal(folder, record)
         record.update(state="interrupted", ended=ended, points=rows)
-        append_log(folder, [(_INTERRUPTED, "interrupted", {}), *warnings])
+        if refused is None:
+            warnings.insert(0, (_INTERRUPTED, "interrupted", {}))
+        else:
+            record.update(refused["args"])
+        if warnings:
+            append_log(folder, warnings)
         Store(path, None).write(record)
-        return StoredRun(folder, record, True)
-    if (folder / JOURNAL).exists() and not (folder / POINTS).exists():
+        drop_lock(folder)
+        return StoredRun(folder, record, refused is None)
+    if (
+        not recording
+        and (folder / JOURNAL).exists()
+        and (
+            not (folder / POINTS).exists()
+            or (_damaged(folder / POINTS) and read_journal(folder / JOURNAL)[0])
+        )
+    ):
         warnings, _ = _seal(folder, record)
         if warnings:
             append_log(folder, warnings)

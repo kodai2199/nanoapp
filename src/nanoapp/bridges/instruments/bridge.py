@@ -26,6 +26,7 @@ from nanoapp.bridges.base import Bridge, action, state
 from nanoapp.bridges.instruments.calls import Calls
 from nanoapp.bridges.instruments.feed import Feed
 from nanoapp.bridges.instruments.listing import Listing
+from nanoapp.bridges.authors import Authors
 from nanoapp.bridges.instruments.life import Life, Ports
 from nanoapp.bridges.instruments.problems import Problems
 from nanoapp.bridges.instruments.readiness import _told
@@ -54,6 +55,8 @@ class Instruments(Bridge):
     open instruments; `leaveAnyway()` closes it (each driver makes its own last attempt at zero) and
     makes the change. A close that then reports channels, or raises, is said once, after the
     change, as `refusedProblem("leave", problem)`.
+    A reload and the simulated switch open the same project again (`shell.Reopen`): no
+    `leaveAnyway()` then (`canLeaveAnyway` false), and waiting runs refuse them.
     """
 
     # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
@@ -63,6 +66,8 @@ class Instruments(Bridge):
 
     active = state(bool, False)
     opening = state(bool, False)
+    # While opening waits for a plugin's environment: how that goes (`progress_map`), else {}.
+    openingProgress = state("QVariantMap", {})
     closing = state(bool, False)
     stuck = state(bool, False)
     ready = state(bool, False)
@@ -90,15 +95,15 @@ class Instruments(Bridge):
     # channels bound without the limits their kind needs, by "instrument:channel":
     # {accepted, remaining: seconds the 10-second warning still takes, -1 none open}
     noLimits = state("QVariantMap", {})
-    # list roles, by role name: {kind, kindLabel, min, max (-1: no limit), neededBy, count, order
-    # (from 0: the place the experiments' declaration gives it), choices: the channels the list may still take};
-    # its channels are in `roles` as entries with `role` and an `index` from 0.
     # channels a run left on and the instruments have not taken back, the question asked when
     # leaving: [{instrument, channel, role, value, unit, run}].
     kept = state("QVariantList", [])
     # About how many seconds a zero in progress still takes, at most; -1 when none runs.
     zeroRemaining = state(int, -1)
     notSafe = state("QVariantList", [])
+    # False while the same project is to open again (a reload, the simulated switch): no
+    # "Leave anyway" then.
+    canLeaveAnyway = state(bool, True)
 
     def __init__(
         self,
@@ -106,6 +111,7 @@ class Instruments(Bridge):
         shell: Shell,
         settings: Settings,
         parent: QObject | None = None,
+        authors: Authors | None = None,
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
@@ -142,6 +148,7 @@ class Instruments(Bridge):
                 notify=self._notifier.core_changed,
             ),
             self,
+            authors=authors,
         )
         self._feed = Feed(
             context,
@@ -162,10 +169,22 @@ class Instruments(Bridge):
         )
         shell.gate = self.request
         settings.report = self._refuse
+        settings.reopen_refusal = self._life.reopen_refusal
         shell.projectChanged.connect(self._life.project_moved)
         shell.userChanged.connect(self._life.sync)
         settings.showSimulatedChanged.connect(self._life.sync)
         self._settings = settings
+        self._authors = authors
+        if authors is not None:
+            authors.changed.connect(self._show_preparing)
+
+    def _show_preparing(self) -> None:
+        task, authors = self._life.task, self._authors
+        if authors is None or task is None or task.kind != "open":
+            return
+        homes = [str(home) for home in list(task.waited)]
+        shown = (authors.progress(h) for h in homes if authors.state(h) == "preparing")
+        self.assign(openingProgress=next(shown, {}))
 
     # Where plugins are looked for (also folders that are not there yet), for the empty state.
     pluginFolders = Property(
@@ -237,7 +256,7 @@ class Instruments(Bridge):
         """Read the plugin folders again: the instruments are reopened through the usual gate
         (outputs zeroed first). Nothing happens while a way out is waiting, the instruments close or a job
         (an open, say) is running: pressed twice, it reloads once.
-        A run going or the queue on: refused `in-run`."""
+        A run going or the queue on: refused `in-run`; runs waiting: `runs-waiting`."""
         self._life.reload()
 
     @action("now", result=float, nothing=0.0)
@@ -286,6 +305,7 @@ class Instruments(Bridge):
 
     def _core_changed(self, gen: int) -> None:
         self._feed.core_changed(gen)
+        self._show_preparing()
 
     def _refresh(self) -> None:
         self._feed.refresh()
@@ -327,7 +347,8 @@ class Instruments(Bridge):
 
     @action("connectInstrument", str)
     def connectInstrument(self, name: str) -> None:
-        self._calls.act("connectInstrument", "connections.connect", name)
+        if not self._plugin_changing("connectInstrument", name):
+            self._calls.act("connectInstrument", "connections.connect", name)
 
     @action("disconnectInstrument", str)
     def disconnectInstrument(self, name: str) -> None:
@@ -335,7 +356,8 @@ class Instruments(Bridge):
 
     @action("connectAll")
     def connectAll(self) -> None:
-        self._calls.act("connectAll", "connections.connect", None)
+        if not self._plugin_changing("connectAll"):
+            self._calls.act("connectAll", "connections.connect", None)
 
     @action("disconnectAll")
     def disconnectAll(self) -> None:
@@ -379,11 +401,11 @@ class Instruments(Bridge):
             on,
         )
 
-    @action("setChannelLimit", str, str, str, str)
+    @action("setChannelLimit", str, str, str, str, result=bool, nothing=False)
     def setChannelLimit(
         self, instrument: str, channel: str, limit: str, text: str
-    ) -> None:
-        """Set one limit of a channel; empty clears it. A refusal stays in the field (as
+    ) -> bool:
+        """Set one limit of a channel; empty clears it: whether it was taken. A refusal stays in the field (as
         `discardLimit` forgets it), not in the banner."""
         key = f"{instrument}:{channel}"
         failure = self._calls.attempt(
@@ -399,6 +421,7 @@ class Instruments(Bridge):
         else:
             self._typed.limit_refused(key, limit, text, failure)
         self._refresh()
+        return failure is None
 
     def _shown_step(self, instrument: str, channel: str, limit: str) -> int:
         """The power of ten the limit's field is showing, from the view the screen has."""
@@ -422,6 +445,16 @@ class Instruments(Bridge):
     @action("cancelWarning", str)
     def cancelWarning(self, role: str) -> None:
         self._calls.act("cancelWarning", "channels.cancel_warning", role)
+
+    def _plugin_changing(self, action: str, name: str | None = None) -> bool:
+        """Refused: Settings is changing the plugin of the driver of `name` (None: of any)."""
+        view = self._feed.view
+        for item in view.instruments if view else ():
+            plugin = str(item.driver).partition(":")[0]
+            if name in (None, item.name) and self.hub.changing(plugin):
+                self._refuse(action, Problem("plugin-changing", {"plugin": plugin}))
+                return True
+        return False
 
     def _refuse(self, name: str, problem: Problem) -> None:
         """A refusal of the core, told with the roles in the screen's words."""
@@ -459,4 +492,7 @@ class Instruments(Bridge):
 
     @action("zero")
     def zero(self) -> None:
-        self._calls.act("zero", "zeroing.zero")
+        """All outputs to zero. Once accepted the queue holds: nothing waiting for a temperature,
+        or for the last run's end, drives them again before a person continues."""
+        queue = self.hub.queue
+        self._calls.act("zero", "zeroing.zero", done=queue and queue.stop)

@@ -19,6 +19,11 @@ AppCard {
     property string name
     property string sample
     property string notes
+    // Which run the card shows: its visit and its folder, a line each. Text typed for one run is said for that run
+    // before another's comes into the box; the same visit in another folder is a run that moved.
+    property string runKey
+    // The notes shown are on no disk yet: a write was refused, and leaving the box asks for it again.
+    property bool unsaved: false
     property string folderName
     // Under the folder name: what that name is (the page where the run starts says it).
     property string folderNote
@@ -26,6 +31,9 @@ AppCard {
     property bool notesEditable: true
     property bool locked: false
     property bool saved: false
+    // What the box was last filled with or said, and for which run (`runKey`): it was typed in since when it holds anything else.
+    property string filledNotes
+    property string filledKey
     readonly property alias notesField: notesArea
     readonly property alias runName: nameLabel
     readonly property alias runSample: sampleLabel
@@ -38,7 +46,8 @@ AppCard {
     readonly property alias folderNoteLine: folderNoteLabel
     signal nameEdited(string text)
     signal sampleEdited(string text)
-    signal notesCommitted(string text)
+    // `over` is what the box said before
+    signal notesCommitted(string folder, string text, string over)
     // Ctrl+Enter in Notes, after it committed (the page starts the run with it).
     signal startRequested
     // Ctrl+Shift+Enter in Notes, after it committed (the page adds the form to the queue).
@@ -50,18 +59,58 @@ AppCard {
     // a property keeps it.
     readonly property AppActions keys: AppActions {
         actions: [
-            { id: "add", key: "Ctrl+Shift+Return", silent: true, run: () => { root.commit(); root.addRequested() } }, // lint-ok: a key sequence, not shown
-            { id: "start", key: "Ctrl+Return", silent: true, run: () => { root.commit(); root.startRequested() } } // lint-ok: a key sequence, not shown
+            { id: "add", key: "Ctrl+Shift+Return", silent: true, run: () => { root.commit(true); root.addRequested() } }, // lint-ok: a key sequence, not shown
+            { id: "start", key: "Ctrl+Return", silent: true, run: () => { root.commit(true); root.startRequested() } } // lint-ok: a key sequence, not shown
         ]
     }
 
+    // The person came back to the box while its text was refused: leaving it again saves it, whatever the
+    // record says by then. A window that closes is not that.
+    property bool again: false
+
+    // The queue moved on in the middle of a sentence: it ends in the run it is about, and the box is the next
+    // run's once left.
+    property bool midSentence: false
+
     // The text of the notes field is what is kept: said once, when the field is left or Ctrl+Enter is pressed.
-    function commit() {
-        if (notesEditable && notesArea.text !== notes)
-            notesCommitted(notesArea.text)
+    function commit(leaving) {
+        const send = notesArea.text !== filledNotes || (leaving && again && unsaved)
+        again = false
+        if (notesEditable && send)
+            say()
+        if (filledKey !== runKey)
+            refill()
     }
-
-
+    function say() {
+        const over = filledNotes
+        filledNotes = notesArea.text
+        notesCommitted(filledKey.split("\n")[1] ?? "", notesArea.text, over)
+    }
+    function refill() {
+        const moved = runKey.split("\n")[0] === filledKey.split("\n")[0]
+        filledKey = runKey
+        midSentence = false
+        if (!moved)
+            fillNotes()
+    }
+    // Typing ends a binding of the text for good, so the box is filled by hand.
+    function fillNotes() {
+        filledNotes = notes
+        notesArea.text = notes
+    }
+    onRunKeyChanged: {
+        const other = runKey.split("\n")[0] !== filledKey.split("\n")[0]
+        const typed = notesArea.text !== filledNotes
+        if (other && editable && notesEditable && notesArea.field.activeFocus && (typed || midSentence)) {
+            midSentence = true
+            if (typed)
+                say() // what there is of it is safe now
+        } else if (other && typed)
+            commit(false)
+        else
+            refill()
+    }
+    onNotesChanged: if (filledKey === runKey && notesArea.text === filledNotes) fillNotes()
 
     // The note ("· optional") sits right after the title; it goes under the title when the two do not fit on one line.
     GridLayout {
@@ -181,16 +230,25 @@ AppCard {
         labelRole: "muted" // lint-ok: a role name, not shown
         readOnly: !root.notesEditable
     lively: root.locked && root.notesEditable
-        text: root.notes
         field.objectName: "runNotesInput"
-        field.onActiveFocusChanged: if (!field.activeFocus) root.commit()
+        field.onActiveFocusChanged: field.activeFocus ? root.again = root.unsaved : root.commit(true)
         field.Keys.onPressed: event => { event.accepted = root.keys.handle(event) }
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }
     AppLabel {
+        id: unsavedLabel
+        objectName: "notesUnsaved"
+        visible: root.unsaved
+        text: qsTr("Not saved yet: leave the box again to save")
+        color: Theme.danger
+        wrap: true
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+    }
+    AppLabel {
         id: savedLabel
-        visible: root.saved
+        visible: root.saved && !root.unsaved
         text: qsTr("Saved")
         role: "muted"
     }

@@ -1178,3 +1178,99 @@ def test_a_menu_with_a_long_note_fits_the_window_and_scrolls(
     assert menu.property("currentIndex") == 2
     flick = shown.find("menu").property("contentItem")
     assert flick.property("contentY") > 0
+
+
+TAKEN_OVER = """
+Item {
+    anchors.fill: parent
+    AppButton { objectName: "opener"; x: 40; y: 40; text: "Open"; onClicked: dialog.open() }
+    AppDialog {
+        id: dialog; objectName: "dialog"; title: "Sure?"
+        buttons: [AppButton { text: "Yes"; onClicked: dialog.close() }]
+        AppLabel { text: "Body" }
+    }
+    Popup {
+        objectName: "later"; focus: true; x: 300; y: 300
+        // as the queue's list does: its first item takes the focus before the fade ends
+        onAboutToShow: Qt.callLater(() => inLater.forceActiveFocus(Qt.TabFocusReason))
+        AppButton { id: inLater; objectName: "inLater"; text: "Here" }
+    }
+}
+"""
+
+
+TWO_DIALOGS = """
+Item {
+    anchors.fill: parent
+    AppButton { objectName: "opener"; x: 40; y: 40; text: "Open"; onClicked: dialog.open() }
+    AppDialog {
+        id: dialog; objectName: "dialog"; title: "Sure?"
+        buttons: [AppButton { text: "Yes"; onClicked: dialog.close() }]
+        AppLabel { text: "Body" }
+    }
+    AppDialog {
+        objectName: "second"; title: "Really?"
+        buttons: [AppButton { text: "Yes" }]
+        AppLabel { text: "Body" }
+    }
+}
+"""
+
+
+def test_a_dialog_that_fades_out_leaves_the_focus_to_a_popup_opened_since(
+    show_window: Callable[..., Any],
+) -> None:
+    from PySide6.QtCore import QMetaObject, Qt
+
+    shown = show_window(TAKEN_OVER, height=600)
+    dialog, later = shown.find("dialog"), shown.find("later")
+    shown.tab()
+    shown.key(Qt.Key.Key_Return)
+    shown.wait_until(lambda: bool(dialog.property("opened")), "the dialog")
+    QMetaObject.invokeMethod(dialog, "close")
+    QMetaObject.invokeMethod(later, "open")  # before the dialog's fade ends
+    assert dialog.property("visible"), "the dialog was still fading"
+    shown.wait_until(lambda: not dialog.property("visible"), "the dialog gone")
+    shown.settle()
+    assert shown.focus_name() == "inLater"
+
+
+def test_a_dialog_opened_and_shut_inside_anothers_fade_gives_the_focus_back(
+    show_window: Callable[..., Any],
+) -> None:
+    from PySide6.QtCore import QMetaObject, Qt
+
+    shown = show_window(TWO_DIALOGS, height=600)
+    first, second = shown.find("dialog"), shown.find("second")
+    shown.tab()
+    shown.key(Qt.Key.Key_Return)
+    shown.wait_until(lambda: bool(first.property("opened")), "the dialog")
+    QMetaObject.invokeMethod(first, "close")
+    QMetaObject.invokeMethod(second, "open")
+    assert first.property("visible"), "the first dialog was still fading"
+    QMetaObject.invokeMethod(second, "close")
+    shown.wait_until(
+        lambda: not first.property("visible") and not second.property("visible"),
+        "both gone",
+    )
+    shown.settle()
+    assert shown.focus_name() == "opener"
+
+
+def test_a_key_pressed_as_the_cards_are_made_again_still_moves_down(
+    show_window: Callable[..., Any],
+) -> None:
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QGuiApplication, QKeyEvent
+
+    shown = show_window(GRID.format(width=grid_width(2), height=600))
+    grid = shown.find("grid")
+    grid.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    shown.settle()
+    # the list arrives again (a refresh): new cards, not yet placed by their layout
+    grid.setProperty("model", [{"n": str(i)} for i in range(7)])
+    press = QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier
+    )
+    QGuiApplication.sendEvent(shown.window, press)
+    assert grid.property("currentIndex") == 2

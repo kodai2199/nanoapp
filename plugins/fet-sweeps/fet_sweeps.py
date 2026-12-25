@@ -1,6 +1,7 @@
 """FET sweeps: the transfer curve, the output curve and the gate-drain map, over one sweep core."""
 
 import math
+import re
 
 from nanoapp_sdk import (
     Column,
@@ -52,10 +53,30 @@ EXAMPLE = "for example 0, 5, 10"
 ESEMPIO = "per esempio 0, 5, 10"
 
 
+def two_ways(pieces):
+    """Whether commas may be decimal ones, by the rule of the app's series: with no space after
+    them they are a list only from three numbers up, or when every number has its point."""
+    tight = [not piece[:1].isspace() for piece in pieces[1:]]
+    if not any(tight) or all("." in piece for piece in pieces):
+        return False
+    grouped = any(re.match(r"0\d", piece) for piece in pieces[1:])  # 1,000,000
+    return not all(tight) or len(tight) == 1 or grouped
+
+
 def parse_gate_voltages(text):
-    """The numbers of a comma-separated list; GateListError says what is wrong with it."""
+    """The numbers of a list, separated by commas or by semicolons (then a comma may be the
+    decimal one); GateListError says what is wrong with it."""
     values = []
-    for piece in str(text).split(","):
+    pieces = str(text).split(";" if ";" in str(text) else ",")
+    if ";" not in str(text) and all(pieces) and two_ways(pieces):
+        listed = "; ".join(piece.strip() for piece in pieces)
+        whole = re.fullmatch(r"\s*[+-]?\d+,\d+\s*", str(text))
+        one = str(text).strip().replace(",", ".") if whole else "0.5"
+        raise GateListError(
+            f"'{text}' can be read in two ways: write {one} for one voltage, {listed} for a list",
+            f"'{text}' si può leggere in due modi: {one} è una tensione, {listed} una lista",
+        )
+    for piece in pieces:
         piece = piece.strip()
         if not piece:
             raise GateListError(
@@ -63,7 +84,7 @@ def parse_gate_voltages(text):
                 f"voce vuota: servono numeri separati da virgole, {ESEMPIO}",
             )
         try:
-            value = float(piece)
+            value = float(piece.replace(",", "."))
         except ValueError:
             raise GateListError(
                 f"'{piece}' is not a number: write numbers separated by commas, {EXAMPLE}",

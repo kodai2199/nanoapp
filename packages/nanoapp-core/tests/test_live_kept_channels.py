@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from nanoapp_core import experiments, plugins
 from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.live.channels import Channels
+from nanoapp_sdk.wire import Safe
 from core_support import live
 from core_support.kept import exp
 from core_support.lend import BOTH, until
@@ -218,6 +219,16 @@ def test_zero_walks_to_the_kinds_own_zero(make_rig, tmp_path, monkeypatch):
 
         monkeypatch.setattr(Channels, name, own_zero)
     instruments_ = two_rig(make_rig, tmp_path)
+    instruments = instruments_.live.connections.instruments
+    ask = instruments.ask
+
+    def own_reply(name, message, **kwargs):  # the driver's zero is the same one
+        reply = ask(name, message, **kwargs)
+        if isinstance(message, Safe):
+            reply["left"] = dict.fromkeys(reply.get("left", ()), 0.25)
+        return reply
+
+    monkeypatch.setattr(instruments, "ask", own_reply)
     assert instruments_.role("gate").zero == 0.25
     instruments_.live.walks.set("gate", "1.0")
     instruments_.wait_until(
@@ -355,24 +366,51 @@ def test_the_lent_roles_follow_the_picks_and_single_and_optional_roles_are_uncha
     make_rig, control
 ):
     b = control(lock_rig(make_rig))
-    _, entry = b.rc._find(SWEEP)
+    plugin, entry = b.rc._find(SWEEP)
+
+    def lent(roles):
+        request = sweep(roles)
+        held = b.rc._run_roles(plugin, entry, request)
+        return b.rc._lend_names(entry, held, request)
+
     picked = (Pick("lockin1:aux3"), Pick("lockin1:aux1"))
-    names = b.rc._lend_names(
-        f"{entry.plugin}:{entry.ref}", entry, sweep({"sources": picked})
-    )
+    names = lent({"sources": picked})
     assert names == ["lockin1:ref", "lockin1:aux3", "lockin1:aux1"]  # pick order
     more = {"lockin": Pick("lockin1:ref"), "sources": picked, "meter": None}
-    assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(more)) == names
-    assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(None)) == [
-        "lockin1:ref",
-        "lockin1:aux3",
-        "lockin1:aux1",
-    ]  # no picks: what the experiment has bound, as the last picks left it
+    assert lent(more) == names
+    saved = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
+    assert lent(None) == ["lockin1:ref", *saved]  # no picks: what the page has bound
     one = {"sources": (Pick("lockin1:aux2"),)}
-    assert b.rc._lend_names(f"{entry.plugin}:{entry.ref}", entry, sweep(one)) == [
-        "lockin1:ref",
-        "lockin1:aux2",
-    ]
+    assert lent(one) == ["lockin1:ref", "lockin1:aux2"]
+
+
+@pytest.mark.parametrize("at_end", ["zero", "keep"])
+def test_a_list_keeps_its_channels_when_the_page_closes_mid_run(
+    make_rig, control, at_end
+):
+    b = control(lock_rig(make_rig))
+    channels = b.rig.live.channels
+    lend = b.spy.lend
+
+    def close_after(roles, **kwargs):
+        loan = lend(roles, **kwargs)
+        channels.unbind_scope("")
+        shown = {r.name for r in b.rig.view().roles}
+        assert {"lockin1:ref", "lockin1:aux3", "lockin1:aux1"} <= shown
+        return loan
+
+    b.spy.lend = close_after
+    picks = tuple(Pick(f"lockin1:aux{n}", at_end=at_end) for n in (3, 1))
+    b.rc.start(sweep({"lockin": Pick("lockin1:ref"), "sources": picks}))
+    result = b.rc.wait(WAIT)
+    assert result.state is RunState.DONE and result.safe
+    lent = b.spy.lent[-1].instrument_set.lists["sources"]  # in pick order
+    assert lent == (("lockin1", "aux3"), ("lockin1", "aux1"))
+    until(lambda: not b.rig.view().lent, "the loan to end")
+    assert [s for s in channels.scopes if s.endswith("#run")] == []
+    kept = {k.role for k in channels.kept()}
+    assert kept == ({"lockin1:aux3", "lockin1:aux1"} if at_end == "keep" else set())
+    assert kept <= {r.name for r in b.rig.view().roles}
 
 
 # 2: one lock order, `_lock` before `plock`

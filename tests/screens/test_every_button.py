@@ -30,6 +30,8 @@ from PySide6.QtTest import QTest
 
 from tools import shots
 
+pytest_plugins = ("tests.bridges_support",)
+
 VIEWS = sorted(
     name for name, view in shots.VIEWS.items() if isinstance(view, shots.AppView)
 )
@@ -71,6 +73,10 @@ NOT_CLICKED: dict[str, str] = {
 
 # (view or "*", object name) -> why a click on it shows nothing the test can see.
 EXEMPT: dict[tuple[str, str], str] = {
+    (
+        "plugin-rows",
+        "pluginAgain",
+    ): "the rows are made up: there is no folder to prepare again",
     ("run-open", "useButton"): _NO_PLUGINS,
     ("run-open-interrupted", "useButton"): _NO_PLUGINS,
     ("run-open-notsafe", "useButton"): _NO_PLUGINS,
@@ -604,6 +610,7 @@ def test_every_button_of_the_view_does_something(
     qapp: Any,
     tmp_path: Path,
     opened_addresses: list[str],
+    trashed: list[Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("NANOAPP_SHOTS_TIMEOUT", "30")
@@ -625,3 +632,21 @@ def test_every_button_of_the_view_does_something(
     assert not unreached, f"{name}: never reachable by a click: " + ", ".join(
         f"{c.name}#{c.key[1]} {c.text!r}" for c in unreached
     )
+
+
+def test_a_file_chosen_for_a_view_is_still_there(qapp: Any, tmp_path: Path) -> None:
+    """The form looks at its files every two seconds: one that is gone is said to have changed."""
+    kept: list[bool] = []
+
+    def look(_window: Any, running: Any, _recorded: Any) -> None:
+        kept.extend(
+            Path(f["path"]).is_file() for f in running.bridges.run.files.values()
+        )
+
+    problems: list[str] = []
+    name = "run-pulses-confirm"
+    shots._draw_app(
+        shots.VIEWS[name], "light", "en", tmp_path, problems, name, inspect=look
+    )
+    assert not problems
+    assert kept and all(kept)

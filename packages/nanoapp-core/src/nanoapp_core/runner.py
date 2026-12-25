@@ -7,6 +7,8 @@ what the workers tell into events, and always makes the instruments safe at the 
 Nothing of a plugin is imported here.
 """
 
+import contextlib
+import functools
 import hashlib
 import importlib.metadata
 import platform
@@ -57,6 +59,7 @@ from nanoapp_core.errors import ProblemError
 from nanoapp_core.plugins import Plugin, PluginNotFound, environment_problem
 from nanoapp_core.problems import reason_text, sentence
 from nanoapp_core.record import (
+    RUN_FILE,
     INPUTS_DIR,
     Input,
     Inputs,
@@ -393,6 +396,8 @@ class _Run:
         self.kinds: dict[str, str] = {}  # binding name -> its kind
         # binding name -> {"value", "unit"} of a channel a driver left as it is at the end
         self.kept_channels: dict[str, dict] = {}
+        # binding name -> where `safe` left a channel: its zero, or None when not known
+        self.left_channels: dict[str, float | None] = {}
         self.started_kept: tuple[str, ...] = ()  # bindings taken over already kept
         self.problems: tuple[
             Mapping, ...
@@ -504,13 +509,16 @@ class Runner:
         worker_factory: Callable[..., WorkerProcess] | None = None,  # a seam for tests
         actor: Actor | None = None,
         steps: Sequence[str] | None = None,
+        found: Sequence[Plugin] | None = None,  # instead of looking in the folders
     ) -> None:
         if steps is not None and actor is None:
             raise ValueError("steps need an actor to share")
         self._instrument_set = instrument_set
         self._settings = settings
         self._on_event = on_event
-        self.plugins: list[Plugin] = plugins.find(plugin_folders)
+        self.plugins: list[Plugin] = (
+            plugins.find(plugin_folders) if found is None else list(found)
+        )
         self._worker_factory = worker_factory or WorkerProcess
         self._to_close = [True]  # the instruments are let go of once
         self._resources_closed = threading.Event()
@@ -824,9 +832,7 @@ class Runner:
             if save is not None:
                 missing = (
                     self._without_limits(
-                        bound,
-                        accept_no_limits,
-                        self._kinds_without_limits(entry, bound),
+                        bound, accept_no_limits, self._kind_decls(entry, bound)
                     )
                     if accept_no_limits
                     else []
@@ -981,13 +987,13 @@ class Runner:
             accepted = set()  # a string is not a collection of names
         else:
             accepted = set(accept_no_limits)
-        unlimited = self._kinds_without_limits(entry, roles)
+        decls = self._kind_decls(entry, roles)
         missing = instrument_set.without_limits_at(
-            target
+            (*target, decls[name][0] if name in decls else None)
             for name, target in roles.items()
             if target[1] is not None
             and name not in accepted
-            and name not in unlimited
+            and not (name in decls and not decls[name][0].limits)  # none to give
             and f"{target[0]}:{target[1]}" not in accepted
         )
         if missing:
@@ -1092,19 +1098,11 @@ class Runner:
                 )
             )
 
-    def _kinds_without_limits(self, entry, roles) -> set[str]:
-        """The roles whose kind has no limit to give (a lock-in, a voltmeter): none to set."""
-        return {
-            name
-            for name, (decl, _) in self._kind_decls(entry, roles).items()
-            if not decl.limits
-        }
-
     def _without_limits(
         self,
         roles: Mapping[str, tuple[str, str | None]],
         accept_no_limits: bool | Collection[str],
-        unlimited: Collection[str] = (),
+        decls: Mapping[str, tuple[KindSpec, str | None]],
     ) -> list[str]:
         """The `instrument:channel` texts the record names as accepted without limits:
         those with none at all, and any role named in `accept_no_limits` (a loan
@@ -1112,9 +1110,15 @@ class Runner:
         channeled = {
             name: target
             for name, target in roles.items()
-            if target[1] and name not in unlimited
+            # a kind with no limit to give (a lock-in, a voltmeter) has none to set
+            if target[1] and not (name in decls and not decls[name][0].limits)
         }
-        found = set(self._instrument_set.without_limits_at(channeled.values()))
+        found = set(
+            self._instrument_set.without_limits_at(
+                (*target, decls[name][0] if name in decls else None)
+                for name, target in channeled.items()
+            )
+        )
         if not isinstance(accept_no_limits, bool | str):
             for name, target in channeled.items():
                 text = f"{target[0]}:{target[1]}"
@@ -1188,6 +1192,8 @@ class Runner:
             run.lent = False  # nothing was lent
             raise
         for name in used:
+            item = self._instrument_set.instruments[name]
+            spec = plugins.resolve(self.plugins, item.driver, "driver").spec
             bindings = [
                 {
                     "name": argument,
@@ -1195,7 +1201,11 @@ class Runner:
                     "kind": kinds[argument],
                     # a whole-instrument role has no limits of its own to give
                     "limits": (
-                        self._instrument_set.instruments[name].limits_for(channel)
+                        instrument_files.known_limits(
+                            spec.kind_named(kinds[argument]),
+                            item.limits_for(channel),
+                            spec,
+                        )
                         if channel is not None
                         else {}
                     ),
@@ -1238,7 +1248,9 @@ class Runner:
         self._actor.send(WorkerSpawned(run.id))  # a Stop now arms the grace
         hello = worker.start(self._settings.hello_timeout)
         self._update_record(run, "made_by", {"sdk": hello.sdk})
-        worker.check_declared(entry.spec, timeout=self._settings.hello_timeout)
+        worker.check_declared(
+            entry.spec, self._settings.hello_timeout, plugin=entry.plugin
+        )
         sent = (
             {
                 "roles": roles_payload(
@@ -1416,7 +1428,10 @@ class Runner:
             instrument = self._instrument_set.instruments[name]
             driver = plugins.resolve(self.plugins, instrument.driver, "driver")
             limits = {
-                argument: instrument.limits_for(channel)
+                argument: instrument_files.known_limits(
+                    driver.spec.kind_named(kinds[argument]),
+                    instrument.limits_for(channel),
+                )
                 for argument, (owner, channel) in run.roles.items()
                 if owner == name and channel is not None
             }
@@ -1425,6 +1440,7 @@ class Runner:
                     "name": name,
                     "plugin": driver.plugin,
                     "version": self._plugin(driver.plugin).version,
+                    **_code_of(self._plugin(driver.plugin)),
                     "sdk": None,
                     "address": instrument.address,
                     "identity": None,
@@ -1453,6 +1469,7 @@ class Runner:
                 "kind": entry.kind,
                 "plugin": entry.plugin,
                 "version": plugin.version,
+                **_code_of(plugin),
                 "entry": entry.ref,
                 "name": entry.name,
                 "sdk": None,
@@ -1591,8 +1608,16 @@ class Runner:
                     "instrument": owner,
                     "channel": channel,
                     "wired_to": wired.wired_to.get(channel or "", "") if wired else "",
-                    "limits": wired.limits_for(channel) if wired else {},
+                    "limits": instrument_files.known_limits(
+                        kind_decl[0] if kind_decl else None,
+                        wired.limits_for(channel) if wired else {},
+                    ),
                     "settings": settings,
+                    "units": {
+                        s.name: s.unit
+                        for s in items[argument].settings
+                        if s.unit and s.name in settings
+                    },
                     "at_end": at_end,
                     "limit_units": dict(kind_decl[0].limit_units) if kind_decl else {},
                     "kept": None,
@@ -1640,6 +1665,24 @@ class Runner:
             run.writer.update(**{key: {**run.writer.record[key], **fields}})
         except RecordError as exc:
             self._save_failed(run, exc)
+
+    def _unended(self, run: _Run, record: dict, failure: RecordError) -> None:
+        """A write of the run's record or points failed: the run failed, whatever the ending
+        said. The log line lets the run be completed as failed when run.json cannot be
+        written at all. On the io lane."""
+        if run.save_error is None:
+            points = failure.path.name != RUN_FILE  # else the ending itself
+            run.save_error = (_unsaved if points else _unended)(failure)
+        if record.get("state") != "failed":
+            record.pop("error_code", None)
+            record.pop("error_facts", None)
+            record.update(state="failed", error=run.save_error)
+        assert run.folder is not None
+        for keys in (_ENDING, ("state", "ended", "error")):  # a full disk: what fits
+            ending = {k: record[k] for k in keys if k in record}
+            with contextlib.suppress(OSError):
+                table.append_log(run.folder, [(run.save_error, table.UNENDED, ending)])
+                return
 
     def _save_problem(self, run: _Run) -> str | None:
         """The message of a failed write in `run`, if any (after every write emitted so far)."""
@@ -1802,6 +1845,9 @@ class Runner:
                 )
             }
         )
+        folder = run.folder
+        assert folder is not None
+        writer.unended = functools.partial(self._unended, run)
         record = writer.close(
             state=state,
             ended=now_iso(),
@@ -1811,14 +1857,13 @@ class Runner:
             ran=not run.unstarted(),
             **({"problems": [dict(p) for p in run.problems]} if run.problems else {}),
         )
-        folder = run.folder
-        assert folder is not None
+        warnings = []
         try:
-            warnings = table.seal(folder, record)
+            warnings += table.seal(folder, record)
         except Exception as exc:  # the journal stays; the run's outcome does not change
-            warnings = [
+            warnings.append(
                 f"The points table could not be made: {exc}. The journal is kept."
-            ]
+            )
         if warnings:
             try:
                 table.append_log(folder, warnings)
@@ -1915,9 +1960,9 @@ class Runner:
             writer.update(notes=text)
         except RecordError as exc:
             self._save_failed(run, exc)
-        else:
-            if writer.failed is not None or writer.record.get("notes") != text:
-                raise Refused(Problem("notes-not-written"))
+            raise Refused(Problem("notes-not-written")) from exc
+        if writer.failed is not None or writer.record.get("notes") != text:
+            raise Refused(Problem("notes-not-written"))
 
     def log(self, text: str, *, level: str = "info") -> None:
         """Add a line from the core to the log of the run that is going (and its events).
@@ -2151,6 +2196,7 @@ class Runner:
                 not_safe=unsafe,
                 folder=run.folder,
                 kept=dict(run.kept_channels),
+                left=dict(run.left_channels),
                 keep_zeroed=tuple(
                     argument
                     for argument, _decl, at_end in _brought_to_zero(run)
@@ -2177,6 +2223,13 @@ class Runner:
                     result = replace(result, points=run.writer.points_written)
             except Exception as exc:
                 self._note(run, notes, f"could not close the record: {exc}")
+            if run.save_error is not None and result.state is not RunState.FAILED:
+                result = replace(
+                    result,
+                    state=RunState.FAILED,
+                    error=run.save_error,
+                    error_detail={"type": "RecordError", "message": run.save_error},
+                )
         finally:
             run.result = result
             self._record_closed(run)
@@ -2185,11 +2238,12 @@ class Runner:
     def _make_safe(self, run: _Run, notes: list[str] | None = None) -> tuple[str, ...]:
         """`safe` on each instrument that began, each on its own; the texts of failures.
 
+        Those that answer go first: they would wait for the time-outs of one that does not.
         Nothing an instrument (or the bookkeeping around it) raises keeps `safe` from the
         ones after it.
         """
         not_safe: list[Problem | str] = []
-        for name in run.safe_targets():
+        for name in sorted(run.safe_targets(), key=lambda n: self._silent(run, n)):
             try:
                 not_safe += self._safe_one(run, name)
             except Exception as exc:
@@ -2197,6 +2251,15 @@ class Runner:
                 not_safe.append(text)
                 self._note(run, notes if notes is not None else [], text)
         return tuple(not_safe)
+
+    def _silent(self, run: _Run, name: str) -> bool:
+        """`name` is known not to answer."""
+        if name in run.lost_names:
+            return True
+        try:
+            return self._instruments.status(name).state is not State.CONNECTED
+        except Exception:  # not known: asked in its turn
+            return False
 
     def _kind_decls(
         self,
@@ -2308,6 +2371,7 @@ class Runner:
         results = reply.get("results") if isinstance(reply, dict) else None
         if isinstance(reply, dict):  # channels the driver left as they are (step 3b-2)
             run.kept_channels.update(reply.get("kept") or {})
+            run.left_channels.update(reply.get("left") or {})
         texts = []
         for argument, message in (results or {}).items():
             if message is None:
@@ -2399,6 +2463,7 @@ class Runner:
                     name, RunBegin(run=run.id, bindings=run.bindings[name])
                 )
                 texts = self._ask_safe(run, name)
+                texts += self._unseen(run, name, texts)
                 self._instruments.ask(name, RunEnd(run=run.id))
             except InstrumentLost as exc:
                 problem = str(exc)
@@ -2428,6 +2493,38 @@ class Runner:
             args={"name": name, "problem": problem},
         )
         return [text]
+
+    def _unseen(self, run: _Run, name: str, said: list[Problem]) -> list[Problem]:
+        """The outputs a started-again driver gave no level for: a meter it has no record of,
+        or one only read. It moved nothing there, so they are not known, and a zero finds out."""
+        found = []
+        failed = {problem.facts.get("role") for problem in said}
+        for argument, (owner, channel) in run.roles.items():
+            decl = run.kind_decls.get(argument)
+            if owner != name or decl is None or decl[0].setting is None:
+                continue
+            if decl[0].at_end and "zero" not in decl[0].at_end:
+                continue  # only ever kept: no `safe` walks it, and it blocks nothing
+            if argument in run.left_channels or argument in failed:
+                continue
+            where = _channel_text(name, channel)
+            facts = {"role": argument, "where": where}
+            problem = Problem("level-unknown", {**facts, "instrument": name})
+            self._emit(
+                "log",
+                run.id,
+                source="core",
+                text=f"{where}: could not be brought to its safe state: {sentence(problem)}",
+                key="not-safe",
+                args={
+                    "name": where,
+                    "problem": sentence(problem),
+                    "problemCode": problem.code,
+                    "problemFacts": facts,
+                },
+            )
+            found.append(problem)
+        return found
 
     def _remember(self, run: _Run) -> None:
         """The model's effects name a run by id: keep the current and the previous one, and
@@ -2639,11 +2736,25 @@ def _input_name(name: str, taken: set[str]) -> str:
     return found
 
 
+def _code_of(plugin: Plugin) -> dict[str, str]:
+    """An author edits many times under one version: the record names the copy too."""
+    return {"code": plugin.code} if plugin.code else {}
+
+
 def _core_version() -> str:
     try:
         return importlib.metadata.version("nanoapp-core")
     except importlib.metadata.PackageNotFoundError:
         return "unknown"
+
+
+# what the record says of a run's ending
+_ENDING = ("state", "ended", "source", "error", "error_code", "error_facts")
+_ENDING += ("ran", "problems")
+
+
+def _unended(exc: RecordError) -> str:
+    return f"The run's ending could not be written: {exc}. Its points are kept."
 
 
 def _unsaved(exc: RecordError) -> str:

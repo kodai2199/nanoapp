@@ -94,6 +94,7 @@ chiude. Lo stesso vale nell’elenco dei canali di un ruolo.
 | <kbd>↵</kbd> | Apre l’esperimento oppure, la prima volta, prepara il plugin che lo contiene. |
 | <kbd>F3</kbd> | Porta a **Filtra gli esperimenti**{.ui}. Qui <kbd>Esc</kbd> prima svuota il filtro, poi torna all’elenco. |
 | <kbd>D</kbd> | Mostra i dettagli di un plugin che non si riesce ad aprire. |
+| <kbd>C</kbd> | Con aperti i dettagli di un plugin con l’SDK troppo vecchio: **Copia**{.ui} le righe che indica. |
 
 ### Una misura {#keys-run}
 

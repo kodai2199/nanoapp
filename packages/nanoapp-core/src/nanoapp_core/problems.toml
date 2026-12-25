@@ -58,19 +58,52 @@ none = "almeno {min:short}"
 some = "almeno {min:short} {unit}"
 
 [below-output]
-by = "value"
+by = "value,channel"
 
 [below-output.en]
 none = "Below what the channel is at now."
 some = "Below what the channel is at now ({value:short})."
+"none+some" = "Below what channel {channel} is at now."
+"some+some" = "Below what channel {channel} is at now ({value:short})."
 
 [below-output.it]
 none = "Sotto il valore attuale del canale."
 some = "Sotto il valore attuale del canale ({value:short})."
+"none+some" = "Sotto il valore attuale del canale {channel}."
+"some+some" = "Sotto il valore attuale del canale {channel} ({value:short})."
+
+[address-held]
+en = "“{name}” has the same address and is using this instrument. Only one of the two connects at a time: disconnect “{name}”, then press Connect again."
+it = "“{name}” ha lo stesso indirizzo e sta usando questo strumento. Se ne connette uno solo alla volta: disconnettere “{name}”, poi premere Connetti di nuovo."
+short_en = "Address used by {name}"
+short_it = "Indirizzo usato da {name}"
+
+[instrument-in-use]
+en = "Another NanoApp process is still using this instrument, or is bringing its outputs to zero. Wait, then press Connect again."
+it = "Un altro processo di NanoApp sta ancora usando questo strumento, o ne sta portando le uscite a zero. Attendere, poi premere Connetti di nuovo."
+short_en = "In use by NanoApp"
+short_it = "Usato da NanoApp"
+
+[instrument-lock]
+en = "NanoApp cannot reserve this instrument for itself, so it did not connect: {detail}"
+it = "NanoApp non riesce a riservare per sé lo strumento, quindi non si è collegato: {detail}"
+short_en = "Cannot reserve it"
+short_it = "Impossibile riservarlo"
 
 [instruments-busy]
 en = "The instruments are busy"
 it = "Gli strumenti sono occupati"
+
+[beyond-bound]
+by = "way"
+
+[beyond-bound.en]
+none = "It reads {value:short} {unit}, beyond the limit of {max:short} {unit}. Raise the limit, or change the value at the instrument."
+zero = "It reads {value:short} {unit}, beyond the limit of {max:short} {unit}. Press All outputs to 0 V to bring it to 0."
+
+[beyond-bound.it]
+none = "Legge {value:short} {unit}, oltre il limite di {max:short} {unit}. Alzare il limite o cambiare il valore sullo strumento."
+zero = "Legge {value:short} {unit}, oltre il limite di {max:short} {unit}. Premere Tutte le uscite a 0 V per portarlo a 0."
 
 [beyond-limit]
 en = "Beyond the safety limit ({value:short})."
@@ -245,6 +278,10 @@ it = "La misura precedente viene ancora portata allo stato sicuro: una misura al
 en = "The entry could not be put back into the queue and is lost"
 it = "La voce non si è potuta rimettere in coda ed è andata persa"
 
+[entry-temperature-step]
+en = "This run is a step of a series over the temperature, and the form does not hold a temperature. Remove it and add the series again."
+it = "Questa misura è un passo di una serie sulla temperatura, e il modulo non tiene una temperatura. Rimuoverla e aggiungere di nuovo la serie."
+
 [environment]
 by = "cause,detail"
 
@@ -259,8 +296,15 @@ no-connection = "No connection to the package index."
 network-timeout = "The download timed out."
 "network-timeout+some" = "The download timed out. uv says: “{detail:tool}”"
 build-failed = "The plugin’s environment could not be built."
+not-prepared = "The plugin’s environment is gone. Close NanoApp and open it again to prepare it."
 "build-failed+some" = "The plugin’s environment could not be built. uv says: “{detail:tool}”"
+not-written = "A file of the plugin’s environment could not be read or written: {detail}"
 cancelled = "Preparing was stopped."
+own-workspace = "The plugin in {detail} declares a uv workspace ([tool.uv.workspace]), which NanoApp cannot run. Remove that table and put the code in the plugin itself, for example under src/."
+workspace-source = "This plugin takes the package “{detail}” from a uv workspace, which NanoApp cannot run. Put that code in the plugin itself, for example under src/."
+source-inside = "This plugin takes a package from the folder “{detail}” inside it, which NanoApp cannot run. Put that code in the plugin itself, for example under src/."
+source-left-out = "This plugin takes a package from the file “{detail}”, which a copy of the plugin would not use. Put the file in a normal folder of the plugin, for example vendor/, and give its path relative to the plugin."
+workspace-member = "This plugin is a member of the uv workspace in {detail}, which NanoApp cannot run. Move the plugin out of that folder, or list it under exclude in that workspace."
 other = "The plugin “{plugin}” could not be prepared. {detail}"
 
 [environment.it]
@@ -274,8 +318,15 @@ no-connection = "Nessuna connessione all’indice dei pacchetti."
 network-timeout = "Il download è scaduto."
 "network-timeout+some" = "Il download è scaduto. uv riporta: “{detail:tool}”"
 build-failed = "Non si è potuto costruire l’ambiente del plugin."
+not-prepared = "L’ambiente del plugin non c’è più. Chiudere e riaprire NanoApp per prepararlo."
 "build-failed+some" = "Non si è potuto costruire l’ambiente del plugin. uv riporta: “{detail:tool}”"
+not-written = "Non si è potuto leggere o scrivere un file dell’ambiente del plugin: {detail}"
 cancelled = "Preparazione interrotta."
+own-workspace = "Il plugin in {detail} dichiara un workspace uv ([tool.uv.workspace]), che NanoApp non può eseguire. Togliere quella tabella e mettere il codice nel plugin stesso, per esempio in src/."
+workspace-source = "Questo plugin prende il pacchetto “{detail}” da un workspace uv, che NanoApp non può eseguire. Mettere quel codice nel plugin stesso, per esempio in src/."
+source-inside = "Questo plugin prende un pacchetto dalla cartella “{detail}” al suo interno, che NanoApp non può eseguire. Mettere quel codice nel plugin stesso, per esempio in src/."
+source-left-out = "Questo plugin prende un pacchetto dal file “{detail}”, che una copia del plugin non userebbe. Mettere il file in una cartella normale del plugin, per esempio vendor/, e indicarne il percorso relativo al plugin."
+workspace-member = "Questo plugin fa parte del workspace uv in {detail}, che NanoApp non può eseguire. Spostare il plugin fuori da quella cartella, o elencarlo in exclude in quel workspace."
 other = "Il plugin “{plugin}” non si è potuto preparare. {detail}"
 
 [environment.short_en]
@@ -285,6 +336,7 @@ lock-missing = "No lock file"
 build-timeout = "Build took too long"
 no-connection = "No connection to the package index"
 network-timeout = "The download timed out"
+not-prepared = "Environment not prepared"
 other = "Environment not built"
 
 [environment.short_it]
@@ -294,6 +346,7 @@ lock-missing = "Manca il file di blocco"
 build-timeout = "Costruzione troppo lunga"
 no-connection = "Nessuna connessione all’indice dei pacchetti"
 network-timeout = "Il download è scaduto"
+not-prepared = "Ambiente non pronto"
 other = "Ambiente non costruito"
 
 [error]
@@ -346,6 +399,10 @@ short_it = "richiede almeno {count} misure"
 en = "The form check is closed."
 it = "Il controllo del modulo è chiuso."
 
+[entry-changed]
+en = "The plugin changed since this run was added: edit it or remove it"
+it = "Il plugin è cambiato da quando l’esecuzione è in coda: modificala o rimuovila"
+
 [held-failed]
 en = "Failed: {error}"
 it = "Fallita: {error}"
@@ -365,6 +422,10 @@ it = "Non si può avviare"
 [held-stopped]
 en = "Stopped by you"
 it = "Fermata a mano"
+
+[series-temperature-step]
+en = "These runs are steps of a series over the temperature, and a run belongs to one series. Queue the series over the other parameter first, then repeat it over the temperature."
+it = "Queste misure sono passi di una serie sulla temperatura, e una misura sta in una sola serie. Accodare prima la serie sull’altro parametro, poi ripeterla sulla temperatura."
 
 [series-invalid]
 en = "Not a valid series"
@@ -483,10 +544,6 @@ it = "{role} ha limiti incompleti"
 en = "{role} has limits already."
 it = "{role} ha già dei limiti."
 
-[list-shape-conflict]
-en = "Experiments disagree on how many channels {role} takes ({low} to {high}). Change one of them."
-it = "Gli esperimenti non concordano su quanti canali prende {role} (da {low} a {high}). Cambiare uno dei due."
-
 [list-too-long]
 en = "{role} takes at most {max} channels; the instruments give {have}"
 it = "{role} accetta al massimo {max} canali; gli strumenti ne danno {have}"
@@ -494,6 +551,14 @@ it = "{role} accetta al massimo {max} canali; gli strumenti ne danno {have}"
 [list-too-short]
 en = "{role} needs at least {min} channels; the instruments give {have}"
 it = "{role} richiede almeno {min} canali; gli strumenti ne danno {have}"
+
+[level-unknown]
+en = "Its level is not known: a command to it failed."
+it = "Il suo livello non è noto: un comando è fallito."
+
+[lost-unknown]
+en = "The level of {role} on {instrument} is not known: check it at the instrument"
+it = "Il livello di {role} su {instrument} non è noto: controllarlo sullo strumento"
 
 [lost]
 en = "Its instrument was lost while it was not at zero."
@@ -517,8 +582,8 @@ en = "The manifest reader says: “{detail:tool}”"
 it = "Il lettore del manifesto riporta: “{detail:tool}”"
 
 [manifest-differs]
-en = "The manifest of “{name}” no longer matches its code (differs in: {fields:commas}). Run “python -m nanoapp_sdk sync” in {folder}."
-it = "Il manifesto di “{name}” non corrisponde più al suo codice (differisce in: {fields:commas}). Va eseguito “python -m nanoapp_sdk sync” in {folder}."
+en = "The manifest of “{name}” no longer matches its code (differs in: {fields:commas}). Run “uv run python -m nanoapp_sdk sync” in {folder}."
+it = "Il manifesto di “{name}” non corrisponde più al suo codice (differisce in: {fields:commas}). Va eseguito “uv run python -m nanoapp_sdk sync” in {folder}."
 short_en = "Manifest out of date"
 short_it = "Manifesto non aggiornato"
 
@@ -703,8 +768,8 @@ thing = "Questo elemento non c’è più. È stato spostato o rimosso fuori da N
 plugin = "Quel plugin non è più nell’elenco. Cercarlo di nuovo."
 
 [not-generated]
-en = "{ref} is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in {folder}."
-it = "{ref} non è nella parte generata del manifesto. Eseguire “python -m nanoapp_sdk sync” in {folder}."
+en = "{ref} is not in the generated part of its manifest. Run “uv run python -m nanoapp_sdk sync” in {folder}."
+it = "{ref} non è nella parte generata del manifesto. Eseguire “uv run python -m nanoapp_sdk sync” in {folder}."
 short_en = "Manifest not synced"
 short_it = "Manifesto non sincronizzato"
 
@@ -739,6 +804,19 @@ it = "NON in sicurezza: {role} potrebbe essere ancora sotto tensione"
 en = "Nothing was changed: the file could not be written ({detail})."
 it = "Non è stato modificato nulla: non è stato possibile scrivere il file ({detail})."
 
+[saving-elsewhere]
+en = "Nothing was changed: another window is saving the instruments. Try again."
+it = "Non è stato modificato nulla: un’altra finestra sta salvando gli strumenti. Riprovare."
+
+[changed-elsewhere]
+en = "{name} was changed in another window. Nothing was done: open the project again."
+it = "{name} è stato modificato in un’altra finestra. Non è stato fatto nulla: riaprire il progetto."
+
+
+[unreadable-instruments]
+en = "Nothing was done: the instruments file cannot be read ({detail}). Put the file right, or let this user read it, then try again."
+it = "Non è stato fatto nulla: non è possibile leggere il file degli strumenti ({detail}). Correggere il file, o consentire a questo utente di leggerlo, e riprovare."
+
 
 [not-warned]
 en = "Read the warning first."
@@ -770,6 +848,10 @@ it = "Gli strumenti sono in pausa per una misura."
 [picks]
 en = "The channels chosen do not fit: see the form"
 it = "I canali scelti non vanno bene: si veda il modulo"
+
+[points-missing]
+en = "The run’s data file ({file}) is missing. It was moved or removed outside NanoApp."
+it = "Manca il file dei dati della misura ({file}). È stato spostato o rimosso fuori da NanoApp."
 
 [plugin-missing]
 by = "nearest"
@@ -824,6 +906,10 @@ some = "The plugin’s process ended (exit code {exit_code}). Its last line: “
 none = "Il processo del plugin è terminato (codice di uscita {exit_code})."
 some = "Il processo del plugin è terminato (codice di uscita {exit_code}). Ultima riga: “{last}”"
 
+[no-plots]
+en = "This experiment draws no plots: there is no picture to export."
+it = "Questo esperimento non disegna grafici: non c’è alcuna immagine da esportare."
+
 [project-closing]
 en = "The project is closing"
 it = "Il progetto si sta chiudendo"
@@ -845,14 +931,6 @@ it = "Il registro è in un formato che questa versione non legge ({found})."
 [role-driver]
 en = "{role} points at {instrument}, whose driver cannot be used: {cause}"
 it = "{role} indica {instrument}, il cui driver non si può usare: {cause}"
-
-[role-kind-conflict]
-en = "{role} is declared as two different kinds: {kinds:commas}."
-it = "Per {role} sono dichiarati due tipi diversi: {kinds:commas}."
-
-[role-shape-conflict]
-en = "{role} is one channel in one experiment and a list in another. Change one of them."
-it = "{role} è un canale in un esperimento e un elenco in un altro. Cambiare uno dei due."
 
 [run-active]
 by = "experiment"
@@ -904,6 +982,17 @@ some = "{value:short} {unit} is below the lowest value, {min:short} {unit}"
 [series-below-min.it]
 none = "{value:short} è sotto il valore minimo, {min:short}"
 some = "{value:short} {unit} è sotto il valore minimo, {min:short} {unit}"
+
+[series-ambiguous]
+by = "decimal"
+
+[series-ambiguous.en]
+none = "“{value}” is not clear: write {list} for separate values; a thousands mark is not read"
+some = "“{value}” can be read two ways: write {decimal} for decimals, or {list} for separate values"
+
+[series-ambiguous.it]
+none = "“{value}” non è chiaro: scrivere {list} per valori separati; il separatore delle migliaia non viene letto"
+some = "“{value}” si può leggere in due modi: scrivere {decimal} per i decimali, oppure {list} per valori separati"
 
 [series-empty]
 en = "Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)"
@@ -987,6 +1076,10 @@ it = "{name} pesa {size:bytes}, oltre il limite di {max_kb:kb}"
 [settle-below-min]
 en = "{name} must be at least {min:short} {unit}"
 it = "{name} deve essere almeno {min:short} {unit}"
+
+[settle-limit]
+en = "The time limit must be longer than the dwell ({dwell:short} s)"
+it = "Il tempo massimo deve superare la permanenza ({dwell:short} s)"
 
 [settling]
 by = "temperature"
@@ -1314,6 +1407,18 @@ it = "Formato non riconosciuto"
 en = "The project is being left"
 it = "Si sta lasciando il progetto"
 
+[temperature-lost]
+en = "The temperature can no longer be read: {instrument} was disconnected, and keeps the last temperature it was given. Check that it is connected, then press Continue."
+it = "Non si legge più la temperatura: {instrument} si è scollegato e mantiene l’ultima temperatura impostata. Controllare che sia collegato, poi premere Continua."
+
+[temperature-set]
+en = "The temperature controller was set, stopped, refused a set point or was connected again while the queue waited for {target:short} K. Once its set point has stopped moving, press Continue to set {target:short} K again."
+it = "Il controllore di temperatura è stato impostato, fermato o ricollegato, o ha rifiutato un valore, mentre la coda aspettava {target:short} K. Quando la temperatura impostata non cambia più, premere Continua per impostare di nuovo {target:short} K."
+
+[runs-waiting]
+en = "Runs are waiting in the queue, and refreshing the instruments would lose them. Run them or clear the queue first."
+it = "Ci sono misure in coda, e aggiornando gli strumenti andrebbero perse. Prima eseguirle o svuotare la coda."
+
 [queue-on]
 en = "The queue is on"
 it = "La coda è attiva"
@@ -1456,6 +1561,20 @@ it = "Nome e Campione sono una sola riga di al massimo 80 caratteri."
 en = "“{path}” could not be opened. Check that it is still there."
 it = "“{path}” non si è potuto aprire. Controllare che ci sia ancora."
 
+[notes-changed]
+en = "Somebody changed the notes of this run meanwhile, in another NanoApp or outside it, and saving these replaces that text."
+it = "Nel frattempo le note di questa misura sono state modificate altrove (un altro NanoApp, o all’esterno): salvare queste sostituisce quel testo."
+
+[notes-held]
+en = "The notes of {name} are not saved yet. {reason} They are kept here while NanoApp is open: leave the Notes box again to save them."
+short_en = "The notes of {name} are not saved yet"
+it = "Le note di {name} non sono ancora salvate. {reason} Restano qui finché NanoApp è aperto: uscire di nuovo dal campo Note per salvarle."
+short_it = "Le note di {name} non sono ancora salvate"
+
+[notes-wait]
+en = "{name} is going: its notes are kept, and saved when it ends."
+it = "{name} è in corso: le sue note sono conservate e verranno salvate quando finisce."
+
 [being-written]
 en = "The file is still being written."
 it = "Il file è ancora in scrittura."
@@ -1501,21 +1620,44 @@ it = "Git non ci è riuscito: {detail}"
 en = "This plugin did not come from Git, so it has nothing to update."
 it = "Questo plugin non viene da Git, quindi non c’è nulla da aggiornare."
 
+[update-files]
+by = "more"
+
+[update-files.en]
+none = "Not updated: you changed or added files in the plugin’s folder: {names}. Copy your changes elsewhere, then remove the plugin (its folder goes to the trash) and add it again from {url}"
+some = "Not updated: you changed or added files in the plugin’s folder: {names} and {more} more. Copy your changes elsewhere, then remove the plugin (its folder goes to the trash) and add it again from {url}"
+
+[update-files.it]
+none = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names}. Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo da {url}"
+some = "Non aggiornato: nella cartella del plugin ci sono file modificati o aggiunti: {names} (e {more} in più). Copiare altrove le modifiche, poi rimuovere il plugin (la sua cartella va nel cestino) e aggiungerlo di nuovo da {url}"
+
+[update-lost]
+en = "The new version could not be put in the plugin’s place: {detail}. The old folder is in the trash: restore it from there, open this page again, then Update again."
+it = "Non si è potuta mettere la nuova versione al posto del plugin: {detail}. La vecchia cartella è nel cestino: ripristinarla da lì, riaprire questa pagina, poi Aggiorna di nuovo."
+
+[added-folder]
+en = "This plugin is in a folder you added, so it is not removed. Use Forget: the folder stays as it is."
+it = "Questo plugin è in una cartella aggiunta, quindi non si rimuove. Usare Dimentica: la cartella resta com’è."
+
+[list-not-saved]
+en = "The plugin was removed, its folder to the trash (of a link, only the link), but the list of plugins could not be saved ({detail}). Check the disk and the settings folder. Nothing else needs doing."
+it = "Il plugin è stato rimosso, la cartella nel cestino (di un collegamento, solo il collegamento), ma non si è potuto salvare l’elenco dei plugin ({detail}). Controllare il disco e la cartella delle impostazioni. Non occorre altro."
+
 [not-folder]
 en = "This plugin was not added from a folder, so it cannot be forgotten."
 it = "Questo plugin non è stato aggiunto da una cartella, quindi non si può dimenticare."
 
 [trash-failed]
-en = "Its folder could not be moved to the trash, so it stays: {detail}"
-it = "Non si è potuta spostare la sua cartella nel cestino, quindi resta: {detail}"
+en = "Its folder could not be moved to the trash, so it stays ({detail}). Close what holds it and try again."
+it = "Non si è potuta spostare la sua cartella nel cestino, quindi resta ({detail}). Chiudere ciò che la tiene occupata e riprovare."
 
 [shipped]
 en = "A plugin that comes with NanoApp cannot be removed. Hide it instead."
 it = "Un plugin incluso in NanoApp non si può rimuovere. Nasconderlo."
 
 [in-use]
-en = "A run or the queue is using this plugin. Try again when it ends."
-it = "Una misura o la coda sta usando questo plugin. Riprovare quando finisce."
+en = "A run, the queue, an analysis or an instrument is using this plugin. Try again when it ends."
+it = "Una misura, la coda, un’analisi o uno strumento sta usando questo plugin. Riprovare quando finisce."
 
 [plugins-busy]
 en = "Something else is still being done. Try again when it ends."
@@ -1561,6 +1703,10 @@ it = "Un’analisi è in corso: attendere che finisca."
 en = "The analysis was stopped before it began."
 it = "L’analisi è stata fermata prima di iniziare."
 
+[run-not-begun]
+en = "The run was stopped before it began."
+it = "La misura è stata fermata prima di iniziare."
+
 [no-column-picked]
 en = "choose a column"
 it = "scegliere una colonna"
@@ -1568,3 +1714,102 @@ it = "scegliere una colonna"
 [not-a-column]
 en = "not a column of these runs"
 it = "non è una colonna di queste misure"
+
+[name-no-letter]
+en = "Use at least one letter from a to z, or a digit."
+it = "Serve almeno una lettera dalla a alla z, o una cifra."
+
+[name-reserved]
+en = "“{name}” is a reserved name. Choose another."
+it = "“{name}” è un nome riservato. Sceglierne un altro."
+
+[name-taken]
+en = "There is already a plugin named “{name}”. Choose another name."
+it = "Esiste già un plugin di nome “{name}”. Scegliere un altro nome."
+
+[plugin-name-taken]
+en = "Another plugin here is already called “{name}”. In Settings, Plugins: remove, forget or hide that one first."
+it = "Un altro plugin qui si chiama già “{name}”. In Impostazioni, Plugin: prima rimuovere, dimenticare o nascondere quello."
+
+[plugins-folder]
+en = "The folder {folder} could not be read, so its plugins are missing here. Check its permissions, then open NanoApp again. The system says: “{detail:tool}”"
+it = "Non si è potuta leggere la cartella {folder}: i suoi plugin mancano da qui. Controllarne i permessi, poi riaprire NanoApp. Il sistema riporta: “{detail:tool}”"
+
+[folder-exists]
+en = "The folder {folder} already exists. Nothing was written. Choose another name."
+it = "La cartella {folder} esiste già. Non è stato scritto nulla. Scegliere un altro nome."
+
+[disk-full]
+en = "The disk is full. Nothing was created. Free some space and try again."
+it = "Il disco è pieno. Non è stato creato nulla. Liberare spazio e riprovare."
+
+[cannot-create]
+en = "{folder} cannot be written: {detail}. Nothing was created. Check that folder, then try again."
+it = "Non si può scrivere in {folder}: {detail}. Non è stato creato nulla. Controllare la cartella, poi riprovare."
+
+[folder-too-big]
+en = "The folder has more than 2,000 files and folders, or 20 MB, too much to read. Move the data out of it, or give it to the experiment as a file. A large package file may stay beside the folder instead of in it."
+it = "La cartella ha più di 2.000 file e cartelle, o 20 MB, troppo per leggerla. Spostare altrove i dati, o darli all’esperimento come file. Un pacchetto grande può stare accanto alla cartella anziché dentro."
+
+[form-outdated]
+en = "{plugin} changed since this was filled in. Open the experiment again."
+it = "{plugin} è cambiato da quando il modulo è stato compilato. Riaprire l’esperimento."
+
+[driver-replaced]
+en = "The driver of “{plugin}” was replaced. Refresh the instruments to use it."
+it = "Il driver di “{plugin}” è stato sostituito. Aggiornare gli strumenti per usarlo."
+
+[plugin-reading]
+en = "{plugin} is still being read. Try again in a moment."
+it = "{plugin} è ancora in lettura. Riprovare tra un momento."
+
+[kept-changing]
+en = "What {plugin} depends on kept changing while its environment was being made. Save the files, then prepare it again."
+it = "Le dipendenze di {plugin} continuavano a cambiare mentre si preparava il suo ambiente. Salvare i file, poi prepararlo di nuovo."
+
+[plugin-mistake]
+en = "Its code has a mistake: {text:tool}\nCorrect the file, then press Prepare again."
+it = "Il suo codice ha un errore: {text:tool}\nCorreggere il file, poi premere Prepara di nuovo."
+
+[mistake-place]
+en = "{detail:tool}\nCorrect the file, then press Prepare again."
+it = "{detail:tool}\nCorreggere il file, poi premere Prepara di nuovo."
+
+[plugin-endless]
+en = "{file} did not finish loading in {seconds} seconds. Look for a loop outside a function. Correct the file, then press Prepare again."
+it = "{file} non ha finito di caricarsi in {seconds} secondi. Cercare un ciclo fuori da una funzione. Correggere il file, poi premere Prepara di nuovo."
+
+[entry-missing]
+en = "pyproject.toml, line {line}: “{entry}” is not in the plugin. If you renamed it, write the new name there."
+it = "pyproject.toml, riga {line}: “{entry}” non è nel plugin. Se è stato rinominato, scrivere lì il nome nuovo."
+
+[sdk-old]
+en = "This plugin uses an SDK older than this NanoApp. In its pyproject.toml, put each line under the table named after #, in place of the old one (add the table if it is missing), save, and press Prepare again: {lines}"
+it = "Questo plugin usa un SDK più vecchio di questo NanoApp. Nel suo pyproject.toml, mettere ogni riga sotto la tabella indicata dopo #, al posto di quella vecchia (aggiungere la tabella se manca), salvare e premere Prepara di nuovo: {lines}"
+
+[sdk-old-elsewhere]
+en = "Its plugin uses an old SDK: see Settings, Plugins."
+it = "Il plugin usa un SDK vecchio: vedere Impostazioni, Plugin."
+
+[copy-path]
+en = "“{name}” holds the path of a file beside the code, which is right on one computer only. Read the file from the code, beside it, instead of putting its path in the form."
+it = "“{name}” contiene il percorso di un file accanto al codice, che vale su un solo computer. Leggere il file dal codice, accanto ad esso, invece di mettere il percorso nel modulo."
+
+[folder-unread]
+en = "This plugin’s folder could not be read or copied: {detail}. Close what holds it, then prepare it again."
+it = "Non è stato possibile leggere o copiare la cartella del plugin: {detail}. Chiudere ciò che la tiene occupata, poi prepararlo di nuovo."
+
+[program-ended]
+by = "detail"
+
+[program-ended.en]
+none = "{file}: the program ended while loading (exit {code}). Correct the file, then press Prepare again."
+some = "{file}: the program ended while loading (exit {code}). {detail:tool}\nCorrect the file, then press Prepare again."
+
+[program-ended.it]
+none = "{file}: il programma è terminato durante il caricamento (uscita {code}). Correggere il file, poi premere Prepara di nuovo."
+some = "{file}: il programma è terminato durante il caricamento (uscita {code}). {detail:tool}\nCorreggere il file, poi premere Prepara di nuovo."
+
+[sdk-new]
+en = "This plugin uses an SDK newer than this NanoApp. Update NanoApp."
+it = "Questo plugin usa un SDK più nuovo di questo NanoApp. Aggiornare NanoApp."

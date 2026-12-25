@@ -16,6 +16,8 @@ from tests.harness.entries import experiment_entry
 from core_support import filemeter
 from core_support import live as support
 from core_support.lend_run import two_rig
+from core_support import roles
+from nanoapp_core.live.records import _Kept
 from core_support.lend import refusal
 
 
@@ -248,6 +250,17 @@ def test_closing_leaves_a_keep_only_kind_where_it_is_and_reports_nothing(
     assert sent(tmp_path)[-1] == ("aux", "set_level", 0.0)
 
 
+def test_a_gone_keep_only_channel_is_not_named(make_rig, tmp_path):
+    rig = probe_rig(make_rig, tmp_path, KEEP_ONLY)
+    support.kill(rig.live.pids()[0])
+    rig.wait_until(
+        lambda v: any(i.state == "not responding" for i in v.instruments), what="gone"
+    )
+    named = [entry.role for entry in rig.live.close()]
+    assert named and rig.live.channels.target("osc").text not in named
+    assert "osc" not in named
+
+
 # M2: the blocker uses the kind's own zero
 
 
@@ -398,3 +411,58 @@ def test_a_set_that_cannot_be_walked_in_steps_is_refused_not_made_a_jump(
     )
     assert sent(tmp_path) == []
     assert [n.role for n in view.zero.not_safe] == ["probe:odd"]
+
+
+def test_a_kept_reference_stays_kept_when_the_channel_is_bound_as_a_lock_in(
+    make_rig,
+):
+    built = make_rig(
+        instruments=[roles.lockin()],
+        roles=Roles({"ref": Role("lockin1:ref", {})}),
+        waits=support.Waits("real"),
+        simulated=True,
+    ).open()
+    built.connected("lockin1")
+    live = built.live
+    channels = live.channels
+    channels.bind_scope(
+        "a", {"f": "lockin1:ref"}, [RoleSpec("f", "FrequencySource", ())]
+    )
+    with channels._lock:
+        channels.keep(_Kept("lockin1:ref", "lockin1", "ref", 100.0, "Hz", "r1", False))
+        channels.set_out("lockin1:ref", 100.0)
+    channels.unbind_scope("a")
+    channels.bind_scope("b", {"f": "lockin1:ref"}, [RoleSpec("f", "LockIn", ())])
+    assert channels.role_info("lockin1:ref").kind == "LockIn"
+    assert channels.kept_for("lockin1:ref").value == 100.0
+    assert channels.out_of("lockin1:ref") == 100.0
+
+
+def test_a_sine_output_whose_set_failed_is_still_brought_to_its_lowest(
+    make_rig, tmp_path, monkeypatch
+):
+    """Kept at a run's end, and yet a zero walks it (to its floor): it is lost, like any output."""
+    rig = probe_rig(make_rig, tmp_path, {})
+    channels, walks, key = rig.live.channels, rig.live.walks, "probe:floor"
+    spec = RoleSpec("floored", "FloorSource")
+    channels.bind_scope("page", {"floored": key}, (spec,))
+    channels.set_channel_limit("probe", "floor", "max_step", "1")
+    channels.set_channel_limit("probe", "floor", "step_delay", "0")
+    walks.set(key, "0.5")
+    rig.wait_until(lambda v: channels.out_of(key) == 0.5, what="up")
+    call = walks.call
+
+    def refuse(a, role, method, *args):
+        if method != "_look" and args == (1.0,):
+            raise OSError("no reply")
+        return call(a, role, method, *args)
+
+    monkeypatch.setattr(walks, "call", refuse)
+    walks.set(key, "1.0")
+    rig.wait_until(
+        lambda v: any(p.code == "set-failed" for p in v.problems), what="the failure"
+    )
+    channels.unbind_scope("page")  # another experiment is opened
+    channels.release_settled()
+    assert rig.live.close(timeout=10.0) == ()
+    assert [v for c, _, v in sent(tmp_path) if c == "floor"][-1] == 0.004

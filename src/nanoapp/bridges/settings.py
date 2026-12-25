@@ -12,11 +12,11 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 
-from nanoapp_core.settings import MIN_SHARE, write_settings
+from nanoapp_core.settings import MIN_SHARE, save_change
 from nanoapp_core.problems import Problem
 from nanoapp.bridges.base import Bridge, action, problem_of, reason, refuse, said
 from nanoapp.bridges.context import AppContext, no_writer
-from nanoapp.bridges.shell import Shell
+from nanoapp.bridges.shell import Reopen, Shell
 from nanoapp.bridges.users import Users
 
 
@@ -102,6 +102,8 @@ class Settings(Bridge):
         context.write_setting = self.write
         # Where a refusal the Instruments can show goes: (action, problem); the Instruments sets it.
         self.report: Callable[[str, Problem], None] | None = None
+        # why the instruments may not be opened again now ("" they may); Instruments sets it
+        self.reopen_refusal: Callable[[], str] | None = None
 
     def release(self) -> None:
         """Cut the context's hold on this bridge (the app closing)."""
@@ -166,7 +168,8 @@ class Settings(Bridge):
             after = before.with_value(name, value)
             if after == before:
                 return
-            write_settings(self._context.folders.settings, after)
+            folder = self._context.folders.settings
+            save_change(folder, before, after)
             self._context.settings = after
         elif scope == "user":
             user = self._shell.current_user()
@@ -243,11 +246,19 @@ class Settings(Bridge):
         """Offer simulated instruments (or not); saved in the app settings first.
 
         With a set of instruments open it closes first (see `Shell.gated`) and reopens with the new value.
-        If the save fails nothing changes and it is reported as ``refused`` to the Instruments.
+        If the save fails nothing changes and it is reported as ``refused`` to the Instruments;
+        so are `runs-waiting`, while runs wait in the queue, and `in-run`, while a run goes or
+        the queue is on.
         """
         if value == self._context.settings.simulated:
             return
-        if self._shell.gated(lambda: self._save_simulated(value)):
+        refusal = self.reopen_refusal() if self.reopen_refusal is not None else ""
+        if refusal:
+            if self.report is not None:  # set with `reopen_refusal`
+                self.report("setShowSimulated", Problem(refusal))
+            return
+        save = Reopen("setShowSimulated", lambda: self._save_simulated(value))
+        if self._shell.gated(save):
             return
         self._save_simulated(value)
 

@@ -9,6 +9,7 @@ Items are found through the `InstrumentsScreen` handles; nothing here keeps a wr
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -140,8 +141,7 @@ def test_stay_goes_back_to_the_instruments_where_the_zero_goes_on(
         assert not at_the_projects(screen) and count_close(screen) == 0
         assert screen.instruments.zeroing and screen.instruments.zeroRemaining == 12
         assert (
-            screen.handle("header.zeroButton").property("text")
-            == "All outputs to 0 V · about 12 s"
+            screen.handle("header.zeroButton").property("text") == "To 0 V · about 12 s"
         )
         assert screen.handle("header.zeroButton").property("enabled") is False
         gate.set()
@@ -173,7 +173,11 @@ def test_the_banner_for_an_instrument_that_is_back_says_what_to_do_and_offers_it
         screen.handle("banners.notSafeMessage.actionButton").property("text")
         == "Try again"
     )
-    screen.show(instruments_fake.back_view())
+    back = instruments_fake.back_view()
+    unknown = replace(back.zero.not_safe[0], value=None)
+    screen.show(replace(back, zero=replace(back.zero, not_safe=(unknown,))))
+    assert "is back" in screen.handle("banners.notSafeMessage").property("text")
+    screen.show(back)
     assert (
         screen.handle("banners.notSafeMessage").property("text")
         == "smu1 is back. Bring outputs to zero to clear this."

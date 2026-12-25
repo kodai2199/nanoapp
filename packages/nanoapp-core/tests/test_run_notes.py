@@ -105,6 +105,7 @@ def test_last_values_is_the_newest_run_of_that_experiment(tmp_path) -> None:
     )
     assert last_parameters(project, "Transfer curve") == {
         "parameters": {"vds": 0.5},
+        "units": {"vds": "V"},
         "sample": "S9",
     }
     assert last_parameters(project, "Output curve")["parameters"] == {"vds": 0.1}
@@ -141,6 +142,7 @@ def test_last_values_does_not_look_in_subprojects_or_at_broken_records(
     put(project / "good", record("2026-01-01T00:00:00.000+00:00", sample=None))
     assert last_parameters(project, "Transfer curve") == {
         "parameters": {"vds": 0.1},
+        "units": {"vds": "V"},
         "sample": "",
     }
 

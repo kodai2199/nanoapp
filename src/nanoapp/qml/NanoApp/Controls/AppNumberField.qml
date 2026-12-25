@@ -35,14 +35,18 @@ ColumnLayout {
     signal edited
     signal stepped(string text)
 
+    // a number under 1e-6 is written with an exponent ("1.5e-7" has 8 decimals)
     function decimals(number: real): int {
-        return (String(number).split(".")[1] ?? "").length
+        const [digits, exponent] = String(number).split("e") // lint-ok: a number's notation, not shown
+        return Math.max(0, (digits.split(".")[1] ?? "").length - Number(exponent ?? 0))
     }
-    // asks for the value one step up (1) or down (-1) from the one typed, rounded to the digits of either
-    function stepBy(direction: int): bool {
-        const now = parseFloat(input.text.replace(",", "."))
+    // asks for the value so many steps up (1) or down (-1) from the one typed, rounded to the digits of either
+    function stepBy(steps: int): bool {
+        const typed = input.text.trim().replace(",", ".")
+        // only a whole number: "100 ms" is not 100
+        const now = /^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$/.test(typed) ? Number(typed) : NaN
         if (step > 0 && isFinite(now))
-            stepped(String(Number(Math.min(Math.max(now + direction * step, lower), upper).toFixed(Math.max(decimals(now), decimals(step))))))
+            stepped(String(Number(Math.min(Math.max(now + steps * step, lower), upper).toFixed(Math.max(decimals(now), decimals(step))))))
         return step > 0
     }
     component Arrow: AbstractButton {
@@ -115,8 +119,17 @@ ColumnLayout {
         Keys.onUpPressed: event => event.accepted = root.stepBy(1)
         Keys.onDownPressed: event => event.accepted = root.stepBy(-1)
         WheelHandler {
+            // a touchpad sends a notch (120) in many small parts
+            property real turned: 0
             enabled: input.activeFocus && root.step > 0
-            onWheel: event => root.stepBy(event.angleDelta.y > 0 ? 1 : -1)
+            onEnabledChanged: turned = 0
+            onWheel: event => {
+                turned += event.angleDelta.y
+                const steps = Math.trunc(turned / 120)
+                turned -= steps * 120
+                if (steps !== 0)
+                    root.stepBy(steps)
+            }
         }
         onAccepted: {
             textAtFocus = text

@@ -7,6 +7,7 @@ only sleeps are the ones where the assertion is that nothing happens.
 
 import importlib.util
 import json
+import os
 import signal
 import sys
 import threading
@@ -16,12 +17,13 @@ import pytest
 from nanoapp_sdk import __version__, driver, kinds, testing
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.transport.driver_dispatch import READINGS_EVERY
-from nanoapp_sdk.wire import PROTOCOL, RemoteError
+from nanoapp_sdk.wire import LOCK_WAIT, lock_file, unlock, PROTOCOL, RemoteError
 from worker_core import WAIT, Core
 
 DRIVER = '''
 import json
 import os
+import sys
 import time
 
 from nanoapp_sdk import OutputOff, Switch, driver, kinds
@@ -77,6 +79,9 @@ class FileMeter(kinds.SourceMeter):
         self._check("set_voltage", channel)
         self.volts[channel] = volts
         self._write({"ch": channel, "v": volts})
+        if flags().get("chatty"):
+            print("set", volts, file=sys.__stderr__, flush=True)
+            sys.stdout.buffer.write(b"set")
 
     def measure_voltage(self, channel):
         self._check("measure_voltage", channel)
@@ -239,7 +244,7 @@ def meter(start, folder):
     core = start("file_meter:FileMeter")
     core.hello()
     path = folder / "volts.jsonl"
-    core.request("connect", address=str(path))
+    core.request("connect", address=str(path), lock=None)
     return core, path
 
 
@@ -322,7 +327,9 @@ def test_connect_identifies_and_calls_work_within_limits(start, folder):
     core = start("file_meter:FileMeter")
     core.hello()
     path = folder / "volts.jsonl"
-    assert core.request("connect", address=str(path)) == {"identity": "fake,file-meter"}
+    assert core.request("connect", address=str(path), lock=None) == {
+        "identity": "fake,file-meter"
+    }
     assert core.request("identify") == {"identity": "fake,file-meter"}
     begin(core, binding("out", max_voltage=5.0, max_step=0.25))
     reply = core.request("call", run=1, name="out", method="set_voltage", args=[1.0])
@@ -338,7 +345,7 @@ def test_jump_and_check_level_reach_the_driver(start, folder):
     core = start("file_meter:FileMeter")
     core.hello()
     path = folder / "volts.jsonl"
-    core.request("connect", address=str(path))
+    core.request("connect", address=str(path), lock=None)
     begin(core, binding("out", max_voltage=5.0, max_step=0.25, max_edge=2.0))
     call = {"run": 1, "name": "out"}
     assert core.request("call", **call, method="check_level", args=[3.0]) == {
@@ -358,7 +365,7 @@ def test_a_failing_connect_leaves_the_worker_up_and_not_connected(start, folder)
         json.dumps({"fail": {"connect:": "no cable"}}), encoding="utf-8"
     )
     with pytest.raises(RemoteError) as caught:
-        core.request("connect", address=str(folder / "v.jsonl"))
+        core.request("connect", address=str(folder / "v.jsonl"), lock=None)
     assert caught.value.type == "RuntimeError" and caught.value.message == "no cable"
     assert caught.value.where.startswith(str(folder / "file_meter.py") + ":")
     with pytest.raises(RemoteError) as caught:
@@ -380,7 +387,7 @@ def test_a_switch_reaches_the_driver_and_an_output_off_comes_back_by_role(
 ):
     core = start("file_meter:Checked")
     core.hello()
-    core.request("connect", address=str(folder / "volts.jsonl"))
+    core.request("connect", address=str(folder / "volts.jsonl"), lock=None)
     call = {"run": 1, "name": "out", "method": "measure_voltage", "args": []}
     begin(core, {**binding("out"), "switches": {"check": False}})
     assert core.request("call", **call) == {"value": 0.0}
@@ -448,7 +455,10 @@ def test_stop_inside_a_ramp_aborts_it_and_safe_walks_back(meter):
     assert caught.value.type == "Aborted"
     stopped = volts(path)
     assert 2 <= len(stopped) < 50 and stopped[-1] < 5.0
-    assert core.request("safe", run=1) == {"results": {"out": None}}
+    assert core.request("safe", run=1) == {
+        "results": {"out": None},
+        "left": {"out": 0.0},
+    }
     sent = volts(path)
     assert sent[-1] == 0.0 and len(sent) > len(stopped)
     assert max(steps_of(sent)) <= 0.1 + 1e-9
@@ -495,6 +505,7 @@ def test_a_sign_of_life_in_a_long_ramp_but_none_from_a_hung_driver(meter, folder
         json.dumps({"hang": "set_voltage:b"}), encoding="utf-8"
     )
     begin(core, binding("out", "b"), run=2)
+    core.request("call", run=2, name="out", method="_look")  # the calls before it
     mark = core.mark()
     future = core.later("call", run=2, name="out", method="set_voltage", args=[1.0])
     time.sleep(0.5)
@@ -514,7 +525,10 @@ def test_safe_reports_each_channel_on_its_own(meter, folder):
         json.dumps({"fail": {"set_voltage:a": "channel a is stuck"}}), encoding="utf-8"
     )
     reply = core.request("safe", run=1)
-    assert reply == {"results": {"ga": "channel a is stuck", "gb": None}}
+    assert reply == {
+        "results": {"ga": "channel a is stuck", "gb": None},
+        "left": {"gb": 0.0},
+    }
     assert volts(path, "b")[-1] == 0.0
     assert max(steps_of(volts(path, "b"))) <= 0.25 + 1e-9
 
@@ -820,7 +834,7 @@ def test_discover_is_refused_with_busy_while_a_run_is_active(start, folder):
     core = start("file_meter:Finder")
     core.hello()
     finds(folder, found=["A"])
-    core.request("connect", address="somewhere")
+    core.request("connect", address="somewhere", lock=None)
     begin(core, binding("out"))
     with pytest.raises(RemoteError) as caught:
         core.request("discover")
@@ -952,3 +966,200 @@ def test_the_end_of_input_with_a_notice_waiting_makes_safe_and_leaves_quietly(me
     assert core.exit_code() == 0
     assert volts(path)[-1] == 0.0
     assert core.stderr == ""
+
+
+# --- the app dies while the worker makes a run safe (M10, J2) --------------------------------
+
+SLOW = """
+import threading
+
+from nanoapp_sdk import driver, kinds
+from nanoapp_sdk.transport import driver_dispatch
+
+driver_dispatch._QUIET_WAIT = 0.5  # the walks here take 2 s
+
+
+@driver(name="Slow", channels=("a",))
+class Slow(kinds.SourceMeter):
+    stick = False  # the first command downwards returns in the middle of another's walk
+
+    def connect(self, address):
+        self.path, self.level, self.top, self.stuck = address, 0.0, 0.0, None
+        self.others, self.back = 0, threading.Event()
+
+    def set_voltage(self, channel, volts):
+        me, down = threading.get_ident(), volts < self.top
+        self.level, self.top = volts, max(self.top, volts)
+        with open(self.path, "a") as file:
+            file.write(f"{me} {volts}\\n")
+        if self.stick and down and self.stuck is None:
+            self.stuck = me
+            self.back.wait(20)  # silent: given up
+        elif self.stuck not in (None, me):
+            self.others += 1
+            if self.others == 3:
+                self.back.set()
+
+    def measure_voltage(self, channel):
+        return self.level
+
+    def measure_current(self, channel):
+        return 0.0
+
+    def set_current_limit(self, channel, amps):
+        pass
+
+
+class Sticking(Slow):
+    stick = True
+"""
+
+
+@pytest.mark.parametrize("entry", ["slow:Slow", "slow:Sticking"])
+def test_the_app_killed_while_a_run_is_made_safe_leaves_one_writer(
+    start, folder, entry
+):
+    (folder / "slow.py").write_text(SLOW, encoding="utf-8")
+    core, path = start(entry), folder / "sent"
+    core.hello()
+    core.request("connect", address=str(path), lock=None)
+    begin(core, binding("out", max_step=0.1, step_delay=0.2))
+    core.request("call", run=1, name="out", method="set_voltage", args=[1.0])
+
+    def sent():
+        return [line.split() for line in path.read_text("utf-8").splitlines()]
+
+    up = len(sent())
+    core.later("safe", run=1)
+    deadline = time.monotonic() + WAIT
+    while len(sent()) == up:  # a file: no event to wait on
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+    core.close_input()
+    assert core.exit_code(30) == 0
+    down = sent()[up:]
+    writers = [who for who, _ in down]
+    runs = [who for n, who in enumerate(writers) if n == 0 or writers[n - 1] != who]
+    assert len(runs) == len(set(runs)), down  # no thread comes back after another
+    levels = [1.0] + [float(volts) for _, volts in down]
+    assert all(0 <= a - b <= 0.1 + 1e-9 for a, b in zip(levels, levels[1:])), levels
+    assert levels[-1] == 0.0
+
+
+# --- one worker at a time on an instrument (M10, J2) -----------------------------------------
+
+
+@pytest.fixture
+def worker(start):
+    def make():
+        core = start("file_meter:FileMeter")
+        core.hello()
+        return core
+
+    return make
+
+
+def connect(core, folder, lock):
+    address = str(folder / "v.jsonl")
+    return core.request(
+        "connect", address=address, lock=None if lock is None else str(lock)
+    )
+
+
+def refusal(core, folder, lock):
+    with pytest.raises(RemoteError) as caught:
+        connect(core, folder, lock)
+    with pytest.raises(RemoteError) as after:  # the driver's connect never ran
+        core.request("identify")
+    assert after.value.type == "NotConnected"
+    return caught.value.type
+
+
+def test_a_held_instrument_is_refused_and_a_killed_worker_frees_it(worker, folder):
+    lock = folder / "lock"
+    first, second = worker(), worker()
+    connect(first, folder, lock)
+    assert refusal(second, folder, lock) == "InstrumentHeld"
+    first.proc.kill()
+    first.proc.wait(WAIT)
+    assert connect(second, folder, lock) == {"identity": "fake,file-meter"}
+
+
+FORKS = """
+import os, time
+from file_meter import FileMeter
+
+class Forking(FileMeter):
+    def identify(self):
+        pid = os.fork()
+        if not pid:
+            os.closerange(0, 3)  # else the core would wait for the end of its output
+            time.sleep(300)
+            os._exit(0)
+        return str(pid)
+"""
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="no fork on Windows")
+def test_a_child_the_driver_forked_does_not_keep_the_lock(start, worker, folder):
+    (folder / "forks.py").write_text(FORKS, encoding="utf-8")
+    first, lock = start("forks:Forking"), folder / "lock"
+    first.hello()
+    child = int(connect(first, folder, lock)["identity"])
+    try:
+        first.proc.kill()
+        first.proc.wait(WAIT)
+        assert connect(worker(), folder, lock)
+        os.kill(child, 0)  # it is still there
+    finally:
+        os.kill(child, signal.SIGKILL)
+
+
+def test_the_lock_is_kept_through_disconnect_and_taken_once(worker, folder):
+    lock = folder / "lock"
+    core = worker()
+    for _ in range(3):
+        connect(core, folder, lock)
+        core.request("disconnect")
+    assert lock_file(lock) is None  # still held: the process has not ended
+
+
+def test_no_lock_asked_takes_none(worker, folder):
+    for core in (worker(), worker()):
+        assert connect(core, folder, None)
+
+
+def test_a_holder_that_lets_go_in_time_is_waited_for(worker, folder):
+    lock = folder / "lock"
+    held = lock_file(lock)
+    core = worker()
+    timer = threading.Timer(LOCK_WAIT / 3, unlock, (held,))
+    timer.start()
+    try:
+        assert connect(core, folder, lock)
+    finally:
+        timer.join()
+
+
+def test_a_lock_that_cannot_be_taken_fails_the_connect(worker, folder):
+    assert refusal(worker(), folder, folder / "none" / "lock") == "LockFailed"
+
+
+def test_a_driver_that_prints_is_walked_to_zero_when_nobody_reads_it(folder):
+    # the app died: the pipe of the worker's stderr has no reader left
+    (folder / "flags.json").write_text('{"print": "set", "chatty": true}')
+    reader, writer = os.pipe()
+    core = Core(folder, "file_meter:FileMeter", stderr=writer)
+    os.close(writer)
+    try:
+        core.hello()
+        path = folder / "volts.jsonl"
+        core.request("connect", address=str(path), lock=None)
+        begin(core, binding("out", max_step=0.5))
+        os.close(reader)
+        core.request("call", run=1, name="out", method="set_voltage", args=[2.0])
+        core.close_input()
+        assert core.exit_code() == 0
+    finally:
+        core.kill()
+    assert volts(path) == [0.5, 1.0, 1.5, 2.0, 1.5, 1.0, 0.5, 0.0]

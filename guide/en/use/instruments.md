@@ -82,6 +82,9 @@ experiments that used the instrument ask for a channel again. Nothing can be cha
     **Address**{.ui} as the instrument's standard writes it (for example `GPIB0::24::INSTR`), type a **Name**{.ui}
     and press **Add**{.ui}. A name takes letters, digits, - and _, at most 40, and is unique on the PC ignoring case. The same
     address may be used by instruments of different models, but not twice by the same model.
+    Only one of them connects at a time: an instrument listed under two names, or open in another NanoApp, is refused the
+    second time. NanoApp cannot hold back other programs (LabVIEW, VISA consoles), another PC, another user account, or a
+    second spelling of the address (`GPIB0::24` and `GPIB0::24::INSTR`).
 
     An instrument already on the page is marked **already here**{.ui} in the sheet; **Search again**{.ui} repeats the search.
     **Search details**{.ui}, once the search is over, opens **What each driver found**{.ui}: every driver with its answer, either the
@@ -128,6 +131,22 @@ NanoApp does not retry a failure by itself: fix the cause (cable, power, address
 reason is one step away: rest the pointer on the line, or open the card's menu. See
 [An instrument does not answer](problems.md#instruments-instruments).
 
+## Refresh the instruments {#refresh}
+
+**Refresh**{.ui}, beside the line that says whether the instruments are ready, closes the instruments and opens them again, and
+lists the drivers installed since they were opened. A driver installed meanwhile also offers **Refresh**{.ui} on its plugin's
+row in **Settings**{.ui}, **Plugins**{.ui}. Refresh reads no plugin's code again: after you edit a driver, close NanoApp and
+open it again.
+
+It first brings every output to 0 V. If a run kept a channel on, it asks first (**Refresh the instruments now?**{.ui}, with
+**Cancel**{.ui} and **Refresh**{.ui}). If an output cannot be brought to zero, the instruments stay
+open and nothing is reconnected: choose **Try again**{.ui}; or **Cancel**{.ui}, connect the lost instrument again, bring its
+output to zero and refresh.
+
+Refresh is refused while a run goes, and while runs wait in the queue, since closing the instruments would lose them: run them
+or clear the queue first. Turning simulated instruments on or off reopens the instruments too, and is refused the same way.
+With runs waiting, the message offers **Open the queue**{.ui}.
+
 ## Give the channels a word and limits {#wired-to}
 
 Each channel row has a box **Wired to**{.ui}: your own word for what the channel is connected to, typed once ("back gate",
@@ -150,7 +169,8 @@ experiment's connection (case aside) is chosen for it the first time, so the usu
 
 Every channel that can be set (a source meter, a voltage source) has **Set to**{.ui} under its fields: type a value and press
 **Set**{.ui} or <kbd>↵</kbd>. The channel goes there under its own limits, by its largest jump and its wait between steps; the row
-says "going to 1 V · about 4 s" and **Set**{.ui} becomes **Stop**{.ui}, which brings the channel back to zero. A value the
+says "going to 1 V · about 4 s" and **Set**{.ui} becomes **Stop**{.ui}, which brings the channel back to zero (a
+temperature or a frequency has no zero to go to: it stays where it had got). A value the
 limits refuse (beyond the maximum voltage, not a number) is said in words under the field and nothing moves; <kbd>Esc</kbd>
 brings back the previous text and clears the words. The controls are off while a run uses the instruments and while the
 instrument is not connected; rest the pointer on them for the reason. A channel that only reads has none.
@@ -178,6 +198,7 @@ A channel that only reads (a meter, a lock-in input) needs none and never blocks
 
 Small numbers read with SI prefixes: a current limit shows as **1 µA**, never 0.000001 A. You can type them the same way:
 `1 µA`, `1u`, `5 mV` or `10 ms` (a number, an optional prefix and the field's own unit; a unit that is not the field's is refused).
+A number alone takes the unit shown in the box: in a box that shows µA, `10 mA` needs its unit.
 
 Type the values and press **Confirm limits**{.ui}, which sends all the fields of that channel at once; <kbd>↵</kbd> or leaving a field sends
 that field alone, and <kbd>Esc</kbd> restores the last accepted value. An empty field (an amber dash) is a missing limit: an experiment
@@ -243,6 +264,10 @@ run is refused ("Sources 1 kept on at 0.500 V: zero it on the instruments"), and
 
 **All outputs to 0 V**{.ui} (in the title line) brings every channel that can be zeroed back to zero, in steps of at most
 **Largest jump**{.ui}, with a time estimate. A channel that can only be kept on, like a lock-in reference, is skipped.
+The queue is put on hold: no waiting run drives the outputs again until you press **Continue**{.ui}.
+
+Do not touch an instrument while a run goes: the app may not notice. A higher current limit on an output held at its
+limit lets the voltage rise. To switch an output off by hand, bring it to zero in the app first, then use the panel.
 
 Leaving the project does the same (**Bringing outputs to zero…**{.ui}). If a channel cannot be made safe, the sheet "Some
 outputs are not at zero" offers **Stay**{.ui}, **Try again**{.ui} and **Leave anyway**{.ui}, which releases the

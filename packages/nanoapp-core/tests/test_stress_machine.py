@@ -25,7 +25,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from nanoapp_core import instrument_files, environments
+from nanoapp_core import instrument_files, environments, plugins
 from nanoapp_core import runner as runner_module
 from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import Loan
@@ -132,7 +132,10 @@ class FakeChannels:
     def scope_of(self, scope):
         return {}
 
-    def bind_scope(self, scope, roles):
+    def bind_scope(self, scope, roles, decls):
+        pass
+
+    def release_scope(self, scope):
         pass
 
     def channel_key(self, text):
@@ -152,11 +155,18 @@ class FakeLive:
         self._lock = threading.Lock()
         self.out: list[int] = []  # loans not yet taken back
         self.channels = FakeChannels()
+        self.connections = SimpleNamespace(plugins=plugins.find([PLUGINS]))
         self.loans = self  # run control reaches `lend` and `reclaim` through the part
         self.lent = 0
         self.taken = 0
         self.reclaims = 0
         self.problems: list[str] = []
+
+    def peek(self, scope, roles, decls):
+        view = self.view()
+        for role in view.roles:
+            role.uses = ((scope, role.name, None),)
+        return view
 
     def view(self):
         """The instruments as a start reads it: two roles on one fake instrument, so a start
@@ -452,7 +462,7 @@ class ControlIteration:
         elif op == "resume":
             control.resume()
         elif op == "notes":
-            control.set_notes(f"notes {rng.randrange(1000)}")
+            control.set_notes(control.view().folder, f"notes {rng.randrange(1000)}")
         elif op == "exports":
             self.kinds = rng.choice([[], ["csv"], ["csv", "nothing-like-it"]])
         elif op == "crash":
@@ -761,11 +771,11 @@ class QueueIteration(ControlIteration):
             elif op == "qclear":
                 queue.clear()
             elif op == "qrun":
-                queue.run()
+                queue.run(queue.view().hold)
             elif op == "qhold_after":
                 queue.hold_after(rng.random() < 0.6)
             elif op == "qproceed":
-                queue.proceed()
+                queue.proceed(queue.view().hold)
             elif op == "qstop":
                 queue.stop()
             elif op == "qview":

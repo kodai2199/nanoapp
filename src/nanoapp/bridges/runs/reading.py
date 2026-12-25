@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -186,6 +186,19 @@ def _roles(record: Mapping[str, Any], names_without_limits: set[str]) -> list[di
     return found
 
 
+def _values_of(record: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """`{values, units}`: the parameters a record says, by name."""
+    rows = [
+        item
+        for item in record.get("parameters") or ()
+        if isinstance(item, Mapping) and "name" in item
+    ]
+    return {
+        "values": {str(item["name"]): item.get("value") for item in rows},
+        "units": {str(item["name"]): item.get("unit") for item in rows},
+    }
+
+
 def _picks_of(record: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
     """The record's roles in the run form's `picks` shape: role -> [{channel, settings,
     atEnd}], a list role's items in order (`sources[0]`, `sources[1]` are `sources`)."""
@@ -196,11 +209,12 @@ def _picks_of(record: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
         owner, channel = row.get("instrument"), row.get("channel")
         if not owner:
             continue
-        settings = row.get("settings")
+        settings, units = row.get("settings"), row.get("units")
         found.setdefault(str(row["name"]).partition("[")[0], []).append(
             {
                 "channel": str(owner) if channel is None else f"{owner}:{channel}",
                 "settings": dict(settings) if isinstance(settings, Mapping) else {},
+                "units": dict(units) if isinstance(units, Mapping) else {},
                 "atEnd": str(row.get("at_end") or ""),
             }
         )
@@ -318,6 +332,24 @@ def _worded_choice(
     if not label:
         return item
     return {**item, "text": label, "shown": label, "shownUnit": ""}
+
+
+# what of a record a person changes after the run (`set_notes`, `edit_run`)
+_DETAILS = frozenset({"name", "sample", "notes", "name_parts", "changes"})
+
+
+def _read_changed(
+    folder: Path, seen: Mapping[str, Any], read: Callable[[], dict[str, Any]]
+) -> dict[str, Any]:
+    """The run in `folder` against the record `seen` of it: its `record` alone when no more than
+    its details changed, all that `read` says of it otherwise."""
+    record = read_record(read_json(folder / RUN_FILE)).raw
+    if any(
+        record.get(key) != seen.get(key)
+        for key in (record.keys() | seen.keys()) - _DETAILS
+    ):
+        return {"folder": str(folder), **read()}
+    return {"folder": str(folder), "record": record}
 
 
 def _read_opened(
@@ -474,6 +506,7 @@ def _read_opened(
     parameters = declared_parameters(found.made_by, plugins)
     return {
         "opened": opened,
+        "record": record,
         "declared": parameters if found.kind == "analysis" else [],
         "choices": _choice_labels_of(parameters),
         "plots": plots,

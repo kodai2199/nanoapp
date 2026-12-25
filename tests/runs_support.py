@@ -45,6 +45,7 @@ class _RunsModules:
         "common",
         "labels",
         "listing",
+        "notes",
         "opened",
         "reading",
         "rowlist",
@@ -121,6 +122,9 @@ def record_of(
     series: dict | None = None,
 ) -> dict[str, Any]:
     """A record with the fields the runner writes (what the core's tests and its writer know)."""
+    plugin = "scenarios"
+    if entry.count(":") == 2:  # an offer's ref: the runner records its two halves
+        plugin, _, entry = entry.partition(":")
     record = {
         "run": f"id-{started}",
         "name": name,
@@ -130,7 +134,7 @@ def record_of(
         "project": PROJECT,
         "made_by": {
             "kind": "experiment",
-            "plugin": "scenarios",
+            "plugin": plugin,
             "entry": entry,
             "name": experiment,
         },

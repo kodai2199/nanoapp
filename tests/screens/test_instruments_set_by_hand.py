@@ -4,6 +4,8 @@ during a run and while the instrument is not connected, with the reason. Meters 
 
 from __future__ import annotations
 
+import time
+
 from dataclasses import replace
 from typing import Any
 
@@ -49,6 +51,7 @@ def test_an_output_channel_goes_to_the_value_typed_and_shows_it_on_its_way(
     assert (field.property("unit"), button.property("text")) == ("V", "Set")
     assert parts(screen, "smu1:b")[0].shown()  # every output channel has its own
     screen.type_into(field, "1")
+    pressed = time.monotonic()
     screen.shown.click(button)
     until(lambda: ("smu1:a", "1") in screen.live.called("set"), what="the set call")
     assert field.property("text") == ""
@@ -58,7 +61,14 @@ def test_an_output_channel_goes_to_the_value_typed_and_shows_it_on_its_way(
     )
     assert note.property("text") == "going to 1 V · about 3 s"
     screen.shown.click(button)
-    until(lambda: ("smu1:a",) in screen.live.called("stop"), what="the stop call")
+    if time.monotonic() - pressed < 0.3:  # the second press of a double click
+        assert screen.live.called("stop") == []
+
+    def stopped() -> bool:
+        screen.shown.click(button)
+        return ("smu1:a",) in screen.live.called("stop")
+
+    until(stopped, what="the stop call")
     screen.show(at(1.0), lambda: button.property("text") == "Set")
     assert note.property("text") == "set to 1.000 V"
     assert screen.row("smu1:a").part("nowLabel").property("text") == "now 1.000 V"

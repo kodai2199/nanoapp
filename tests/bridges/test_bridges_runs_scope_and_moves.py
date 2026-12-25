@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import threading
 from pathlib import Path
 
@@ -227,9 +228,17 @@ def test_editing_the_details_renames_the_folder_and_the_row_the_selection_and_th
     assert project.open(old) == []
     project.runs.select(str(old))
     refused, done = signals(project.runs)
-    project.runs.editDetails(str(old), " New name ", "chip 9", "fresh\nnotes")
+    noted: list[tuple[str, str]] = []
+    project.runs.noted.connect(lambda *told: noted.append(told))
+    moved: list[tuple[str, str]] = []
+    project.runs.moved.connect(lambda *told: moved.append(told))
+    project.runs.editDetails(
+        str(old), {"name": " New name ", "sample": "chip 9", "notes": "fresh\nnotes"}
+    )
+    assert noted == [(str(old), "fresh\nnotes")]
     assert refused == [] and len(done) == 1 and done[0][0] == "edit"
     new = Path(done[0][1])
+    assert moved == [(str(old), str(new))]
     assert new.parent == project.project and new != old and new.is_dir()
     assert not old.exists() and "New name" in new.name
     (row,) = [row for row in project.runs.rows if row["folder"] == str(new)]
@@ -248,15 +257,30 @@ def test_editing_the_details_renames_the_folder_and_the_row_the_selection_and_th
     assert names_of(project) == [new.name]
 
 
+def test_a_run_removed_outside_leaves_the_list_when_an_edit_finds_it_gone(rig) -> None:
+    project = rig()
+    gone, stays = project.real("gone"), project.real("stays")
+    project.reload()
+    assert project.runs.total == 2
+    shutil.rmtree(gone)
+    refused, _ = signals(project.runs)
+    project.runs.editDetails(str(gone), {"name": "new", "sample": "", "notes": ""})
+    assert [item[:2] for item in refused] == [("edit", "not-found")]
+    until(lambda: project.runs.total == 1, what="the list read again")
+    assert names_of(project) == [stays.name]
+
+
 def test_editing_a_run_that_is_going_or_unknown_is_refused(rig, tmp_path) -> None:
     project = rig()
     going = project.real("going", state="running", ended=None)
     project.active.add(going)
     project.reload()
     refused, done = signals(project.runs)
-    project.runs.editDetails(str(going), "new", "", "")
-    project.runs.editDetails(str(quick_run(tmp_path / "x")), "new", "", "")
-    project.runs.editDetails("", "new", "", "")
+    project.runs.editDetails(str(going), {"name": "new", "sample": "", "notes": ""})
+    project.runs.editDetails(
+        str(quick_run(tmp_path / "x")), {"name": "new", "sample": "", "notes": ""}
+    )
+    project.runs.editDetails("", {"name": "new", "sample": "", "notes": ""})
     assert [item[:2] for item in refused] == [
         ("edit", "in-run"),
         ("edit", "not-found"),
@@ -376,6 +400,7 @@ def test_move_to_new_makes_the_project_and_moves_into_it(rig) -> None:
         ("WAFER-B", "exists"),
         ("G", "exists"),
         ("..", "invalid-value"),
+        ("...", "invalid-value"),  # a folder "unnamed" otherwise
     ],
 )
 def test_move_to_new_refuses_a_bad_name_and_makes_no_project(
@@ -476,7 +501,7 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     assert wanted == []
     project.runs.useParameters(str(here))  # in this project: as always
     until(lambda: wanted, what="the values")
-    assert [item[0] for item in wanted] == [REF] and wanted[0][2] == "chip 1"
+    assert [item[0] for item in wanted] == [REF] and wanted[0][1]["sample"] == "chip 1"
     assert project.runs.useBlocked(str(there)) is True
     assert project.runs.useBlocked(str(here)) is False
     assert project.runs.useBlocked(str(there) + "-nope") is False
@@ -484,7 +509,7 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     assert project.runs.useBlocked(str(there)) is False
     project.runs.useParameters(str(there))
     until(lambda: len(wanted) == 2, what="the values")
-    assert [item[2] for item in wanted] == ["chip 1", "chip 7"]
+    assert [item[1]["sample"] for item in wanted] == ["chip 1", "chip 7"]
     assert len(refused) == 1
 
 
@@ -538,7 +563,9 @@ def test_a_list_job_in_flight_cannot_undo_an_edit(
     project.runs.reload()
     until(started.is_set, what="the list job")
     _, done = signals(project.runs)
-    project.runs.editDetails(str(folder), "newer", "chip 4", "")
+    project.runs.editDetails(
+        str(folder), {"name": "newer", "sample": "chip 4", "notes": ""}
+    )
     assert done and Path(done[0][1]).is_dir()
     gate.set()
     project.settle()
@@ -558,7 +585,7 @@ def test_a_list_job_in_flight_cannot_undo_a_move_or_new_notes(
     until(started.is_set, what="the list job")
     project.runs.move([str(a)], "wafer-b")
     _, done = signals(project.runs)
-    project.runs.setNotes("later")
+    project.runs.setNotes(project.runs.opened["folder"], "later")
     until(lambda: done, what="the notes")
     gate.set()
     project.settle()
@@ -594,20 +621,20 @@ def test_a_run_being_written_cannot_be_edited_moved_or_trashed(
     gate = held(
         {
             "export": "_write_export",
-            "setNotes": "_write_notes",
+            "setNotes": "set_notes",
             "exportList": "_write_list",
         }[kind]
     )
     if kind == "export":
-        project.runs.export("csv")
+        project.runs.export(str(a), "csv")
     elif kind == "setNotes":
-        project.runs.setNotes("words")
+        project.runs.setNotes(str(a), "words")
     else:
         project.runs.exportList("csv")
     until(gate.started.is_set, what="the write")
     refused, done = signals(project.runs)
     user = project.bridges.shell.current_user().folder
-    project.runs.editDetails(str(a), "renamed", "", "")
+    project.runs.editDetails(str(a), {"name": "renamed", "sample": "", "notes": ""})
     project.runs.move([str(a)], "wafer-b")
     project.runs.moveToNew([str(a)], "fresh")
     project.runs.trashMany([str(a)])
@@ -622,7 +649,7 @@ def test_a_run_being_written_cannot_be_edited_moved_or_trashed(
     gate.let_go()
     until(lambda: done, what="the write to end")
     refused.clear()
-    project.runs.editDetails(str(a), "renamed", "", "")
+    project.runs.editDetails(str(a), {"name": "renamed", "sample": "", "notes": ""})
     assert refused == [] and done[-1][0] == "edit"
 
 
@@ -775,7 +802,7 @@ def test_the_newest_use_values_request_wins_over_an_older_slower_one(
     new = project.run("b", sample="NEW")
     settled(project)
     wanted: list[str] = []
-    project.runs.parametersWanted.connect(lambda *a: wanted.append(a[2]))
+    project.runs.parametersWanted.connect(lambda *a: wanted.append(a[1]["sample"]))
     gate = threading.Event()
     real = runs_module.is_run
 

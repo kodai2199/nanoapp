@@ -1,6 +1,6 @@
 [project]
 name = "sim-cryostat"
-version = "0.3.1"
+version = "0.4.0"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
@@ -33,7 +33,7 @@ kind = "driver"
 format = 4
 name = { en = "Simulated cryostat", it = "Criostato simulato" }
 kinds = [
-  { name = "TemperatureController", label = { en = "Temperature controller", it = "Controllore di temperatura" }, methods = ["set_temperature", "read_temperature"], limits = ["max_temperature", "max_rate"], limit_units = { max_temperature = "K", max_rate = "K/min" }, readings = [["temperature", "K", "read_temperature"]], setting = ["temperature", "K", "set_temperature"], level = "read_temperature", bound = "max_temperature", zero = 0.0, at_end = ["keep"] },
+  { name = "TemperatureController", label = { en = "Temperature controller", it = "Controllore di temperatura" }, methods = ["set_temperature", "read_temperature", "read_setpoint"], limits = ["max_temperature", "max_rate"], limit_units = { max_temperature = "K", max_rate = "K/min" }, readings = [["temperature", "K", "read_temperature"]], setting = ["temperature", "K", "set_temperature"], level = "read_setpoint", bound = "max_temperature", zero = 0.0, at_end = ["keep"] },
 ]
 channels = [
   { name = "sample", kinds = ["TemperatureController"] },

@@ -1,5 +1,6 @@
 """The Experiments bridge: what the open project's instruments can run (M6 step 8a)."""
 
+import json
 import threading
 from pathlib import Path
 
@@ -94,6 +95,14 @@ def test_last_used_is_the_experiment_of_the_projects_newest_run(
     record_run(folder / "new", "Beta", "2026-05-02T10:00:00+02:00")
     run_set.experiments.reload()
     until(lambda: run_set.experiments.lastUsed == "p:m:b", what="the last used")
+    record_run(folder / "fit", "Mean current", "2026-05-03T10:00:00+02:00")
+    path = folder / "fit" / "run.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["made_by"] = {"kind": "analysis", "plugin": "p", "entry": "p:mean"}
+    path.write_text(json.dumps(record), encoding="utf-8")
+    record_run(folder / "newer", "Alpha", "2026-05-02T11:00:00+02:00")
+    run_set.experiments.reload()  # an analysis is no experiment
+    until(lambda: run_set.experiments.lastUsed == "p:m:a", what="the last measured")
 
 
 def test_latest_is_the_distinct_experiments_of_the_newest_runs_three_at_most(

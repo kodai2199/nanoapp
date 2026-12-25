@@ -72,7 +72,9 @@ def _variant(value: object, options: Mapping[str, str] = {}) -> str:
 
 def _own_words(value: object, language: str) -> object:
     """An author's `{en, it}` map as its text in `language` (English when it lacks it), and a
-    problem inside a fact (`Problem.to_json()`) as its own sentence."""
+    problem inside a fact (itself or its `to_json()`) as its own sentence."""
+    if isinstance(value, Problem):
+        return words(value)[language]
     if isinstance(value, Mapping) and "code" in value:
         return words(Problem.from_json(value))[language]
     if isinstance(value, Mapping) and value and set(value) <= set(LANGUAGES):

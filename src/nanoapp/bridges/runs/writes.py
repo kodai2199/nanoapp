@@ -27,6 +27,8 @@ class Writes:
         self._launching = launching
         self._refuse = refuse
         self._writing: dict[str, frozenset[Path]] = {}  # launch key -> folders it holds
+        # the run just ended, while the core writes its exports
+        self.exporting: Path | None = None
 
     def launch(
         self,
@@ -56,7 +58,8 @@ class Writes:
         self._writing = {
             key: paths for key, paths in self._writing.items() if self._launching(key)
         }
-        return {path for paths in self._writing.values() for path in paths}
+        exporting = {self.exporting} if self.exporting is not None else set()
+        return exporting.union(*self._writing.values())
 
     def refuse_busy(self, action: str, paths: Collection[Path]) -> bool:
         """Refuse (`busy`) when a run in `paths` is being written."""

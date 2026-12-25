@@ -10,13 +10,15 @@ import hashlib
 import sys
 import threading
 import tomllib
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from nanoapp_core import copies
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.languages import APP_LANGUAGES, DEFAULT_LANGUAGE
 from nanoapp_core.errors import ProblemError
+from nanoapp_core.store import resolved
 from nanoapp_sdk.problem import Problem
 
 from nanoapp_sdk.spec import (
@@ -41,6 +43,7 @@ __all__ = [
     "Plugin",
     "PluginNotFound",
     "current_system",
+    "at",
     "find",
     "resolve",
     "suggested_refs",
@@ -57,7 +60,9 @@ _SYSTEMS = {
 # the plugin or None when the folder is not one); a re-sync changes the file and so the stamp
 _cache: dict[tuple[Path, str], tuple[tuple[int, int, bytes], Plugin | None]] = {}
 _cache_lock = threading.Lock()
-_SYNC = 'Run "python -m nanoapp_sdk sync" in {folder} to write the generated part.'
+_SYNC = (
+    'Run "uv run python -m nanoapp_sdk sync" in {folder} to write the generated part.'
+)
 
 
 @dataclass(frozen=True)
@@ -96,7 +101,8 @@ class Plugin:
     (`plugin`, `system`, `systems`) or ``environment`` (`plugin`, `cause`, `detail`: see
     `environment_problem`). ``notes`` are not warnings: nothing is wrong with the plugin, a
     suggestion or a text just goes unused (``plugin-missing``, ``analysis-missing``,
-    ``language``)."""
+    ``language``). Of an author's plugin `folder` is the copy and `home` the author's folder,
+    `code` the copy's hash."""
 
     name: str
     version: str
@@ -109,6 +115,8 @@ class Plugin:
     notes: tuple[
         Problem, ...
     ] = ()  # what `find` found out about the suggested analyses
+    home: Path | None = None
+    code: str = ""
 
     @property
     def analyses(self) -> tuple[AnalysisSpec, ...]:
@@ -136,6 +144,12 @@ def environment_problem(error: EnvironmentProblem) -> Problem:
     )
 
 
+def environment_gone(plugin: str) -> Problem:
+    """Why a loaded plugin whose environment is gone cannot run: the app builds it at a start."""
+    facts = {"plugin": plugin, "cause": "not-prepared", "detail": ""}
+    return Problem("environment", facts)
+
+
 def wrong_system(plugin: Plugin, system: str) -> Problem | None:
     """Why `plugin` is not for `system` (``wrong-system``: `plugin`, `system`, `systems`), or None."""
     if system in plugin.systems:
@@ -153,42 +167,72 @@ def current_system() -> str:
     return _SYSTEMS.get(sys.platform, sys.platform)
 
 
-def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
+def find(
+    folders: Iterable[Path],
+    system: str | None = None,
+    hidden: Collection[Path] = (),
+) -> list[Plugin]:
     """Return the plugins in the sub-folders of ``folders`` (or the folder, if a plugin), by name.
 
     A sub-folder is a plugin when its ``pyproject.toml`` has a ``[tool.nanoapp]`` table; a
     plugin that cannot be used is listed with its ``problem`` set. The plugin's code is
     never imported. What was read is kept until the folder's ``pyproject.toml`` changes (its
     mtime, size or a hash of its bytes), so calling this on every form parses nothing.
+    A plugin of a folder in `hidden` holds no name: it hides none, and is no duplicate.
     """
     system = system or current_system()
-    found: list[Plugin] = []
-    seen: dict[str, Plugin] = {}
+    listed: dict[Path, Plugin] = {}  # by home: a link and its target are one
     for root in folders:
         root = Path(root).resolve()  # workers start in the plugin folder
-        if not root.is_dir():
+        # a folder given as itself a plugin (added from a folder, in place) is that plugin
+        # alone, also when it is away and runs from its copy
+        alone = [root] if _used(root, system) is not None else None
+        if alone is None and not root.is_dir():
             continue
-        # a folder given as itself a plugin (added from a folder, in place) is that plugin alone
-        alone = [root] if _cached(root, system) is not None else None
-        for folder in alone or sorted(root.iterdir(), key=lambda path: path.name):
-            if folder.name.startswith(".") or not folder.is_dir():
+        try:
+            inside = alone or sorted(root.iterdir(), key=lambda path: path.name)
+        except OSError as error:  # said as a plugin of its own; the other folders go on
+            why = Problem("plugins-folder", {"folder": str(root), "detail": str(error)})
+            listed[root] = Plugin(root.name, "", root, (), (), (), why, ())
+            continue
+        for folder in inside:
+            if not alone and (folder.name.startswith(".") or not folder.is_dir()):
                 continue
-            plugin = _cached(folder, system)
-            if plugin is None:
-                continue
-            other = seen.get(plugin.name)
-            if other is not None:
-                plugin = dataclasses.replace(
-                    plugin,
-                    entries=(),
-                    problem=Problem(
-                        "duplicate", {"name": plugin.name, "other": str(other.folder)}
-                    ),
-                )
-            else:
-                seen[plugin.name] = plugin
-            found.append(plugin)
+            plugin = _used(folder, system)
+            if plugin is not None:
+                listed.setdefault(plugin.home or resolved(folder), plugin)
+    # a loaded plugin stays when no folder given leads to it any more
+    for home in copies.loaded():
+        if home not in listed and (plugin := _used(home, system)):
+            listed[home] = plugin
+    # who holds a name: a plugin that is not copied (it came with the app, Git, a checkout),
+    # then the author's one loaded or asked first, then the first listed
+    holders: dict[str, Path] = {}
+    for home, plugin in listed.items():
+        if plugin.home is None and home not in hidden:
+            holders.setdefault(plugin.name, home)
+    for home in copies.claimed():
+        if home in listed and home not in hidden:
+            holders.setdefault(listed[home].name, home)
+    found: list[Plugin] = []
+    for home, plugin in listed.items():
+        other = home if home in hidden else holders.setdefault(plugin.name, home)
+        if other != home:
+            facts = {"name": plugin.name, "other": str(other)}
+            plugin = dataclasses.replace(
+                plugin, entries=(), problem=Problem("duplicate", facts)
+            )
+        found.append(plugin)
     return sorted(_checked(found), key=lambda plugin: plugin.name)
+
+
+def at(copy: Path) -> Plugin:
+    """The plugin of the copy in `copy`: nothing is looked for in any folder."""
+    copy = resolved(copy)
+    gone = Problem("plugin-reading", {"plugin": copy.name})
+    return _cached(copy, current_system()) or Plugin(
+        copy.name, "", copy, (), (), (), gone, ()
+    )
 
 
 def find_experiment(
@@ -355,6 +399,24 @@ def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> PluginEntry:
     )
 
 
+def _used(folder: Path, system: str) -> Plugin | None:
+    """The plugin of `folder` as it is used: an author's one through its copy."""
+    found = copies.shown(folder)
+    if found is None:
+        return _cached(folder, system)
+    if found.copy is not None:
+        return _cached(found.copy.folder, system) or at(found.copy.folder)
+    plain = _cached(folder, system)
+    return plain and dataclasses.replace(
+        plain,
+        entries=(),
+        problem=found.problem,
+        warnings=(),
+        notes=(),
+        home=resolved(folder),
+    )
+
+
 def _cached(folder: Path, system: str) -> Plugin | None:
     """The plugin in ``folder`` (None: it is not one), read again only when its manifest file
     changed."""
@@ -379,8 +441,9 @@ def _cached(folder: Path, system: str) -> Plugin | None:
 def _is_plugin(folder: Path) -> bool:
     path = folder / "pyproject.toml"
     try:
-        text = path.read_bytes().decode("utf-8")
-    except OSError, UnicodeDecodeError:
+        # a byte that is not UTF-8 is a mistake to report, not the end of the plugin
+        text = path.read_bytes().decode("utf-8-sig", errors="replace")
+    except OSError:
         return False
     try:
         tool = tomllib.loads(text).get("tool")
@@ -391,9 +454,18 @@ def _is_plugin(folder: Path) -> bool:
 
 
 def _read(folder: Path, system: str) -> Plugin:
+    copy = copies.copy_of(folder)
+    plugin = _read_manifest(folder, system, copy.home if copy else folder)
+    if copy is None:
+        return plugin
+    return dataclasses.replace(plugin, home=copy.home, code=copy.code)
+
+
+def _read_manifest(folder: Path, system: str, home: Path) -> Plugin:
+    """`home` is the folder the problems name: the one the author knows."""
     try:
         found = Manifest.read(folder)
-    except ManifestError as error:
+    except (ManifestError, UnicodeDecodeError) as error:
         return Plugin(
             folder.name,
             "",
@@ -424,8 +496,8 @@ def _read(folder: Path, system: str) -> Plugin:
                     "not-generated",
                     {
                         "ref": ref,
-                        "file": str(folder / "pyproject.toml"),
-                        "folder": str(folder),
+                        "file": str(home / "pyproject.toml"),
+                        "folder": str(home),
                     },
                 )
             )

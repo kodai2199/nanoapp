@@ -62,7 +62,7 @@ def manifest_labels(
     try:
         spec = plugins_module.resolve(
             plugins_module.find(plugin_folders_of(context)),
-            entry,
+            f"{plugin}:{entry}",
             str(found.get("kind") or "experiment"),
         ).spec
     except plugins_module.PluginNotFound:

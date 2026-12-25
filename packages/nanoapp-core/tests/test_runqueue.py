@@ -64,7 +64,8 @@ def test_a_parameter_problem_refuses_the_add_and_adds_nothing(made):
     [
         ("0,1; 0,2", floats(0.1, 0.2)),
         ("0.1, 0.2", floats(0.1, 0.2)),
-        ("0,1, 0,2", floats(0, 1, 0, 2)),  # a list of four: that is what is counted
+        ("1,2,3", floats(1, 2, 3)),  # three or more, all tight: a list
+        ("0.5, 1.5", floats(0.5, 1.5)),
         ("0.1;0.2;0.3", floats(0.1, 0.2, 0.3)),
         ("-0.5, 0.5", floats(-0.5, 0.5)),
         ("0.1", floats(0.1)),
@@ -100,6 +101,28 @@ def test_a_series_is_a_list_or_a_range(made, text, expected):
 def test_a_series_that_cannot_be_read_is_a_problem(made, text, code):
     values, problem = made().series_values(sweep(), "stop", text)
     assert values == () and problem.code == code
+
+
+@pytest.mark.parametrize(
+    "text, decimal, listed",
+    [
+        ("0,5", "0.5", "0; 5"),
+        ("0,1, 0,5", "0.1; 0.5", "0; 1; 0; 5"),
+        ("1,2, 3", "1.2; 3", "1; 2; 3"),
+        ("1.000,5", None, "1.000; 5"),  # a thousand and a half in Italian, or a list
+        ("1,000,000", None, "1; 000; 000"),  # a million
+    ],
+)
+def test_a_series_never_guesses_what_a_comma_means(made, text, decimal, listed):
+    values, problem = made().series_values(sweep(), "stop", text)
+    facts = {"value": text, "list": listed, "decimal": decimal}
+    assert values == () and problem == Problem("series-ambiguous", facts)
+    assert made().series_values(sweep(), "stop", listed)[1] is None
+
+
+def test_numbers_with_a_point_are_a_list_whatever_the_spaces(made):
+    values, problem = made().series_values(sweep(), "stop", "0.5,1.5")
+    assert values == floats(0.5, 1.5) and problem is None
 
 
 def test_a_series_has_at_most_200_values(made):
@@ -295,7 +318,7 @@ def test_edits_while_a_run_ends_and_the_next_starts_lose_nothing(fake, made):
     with pytest.raises(KeyError):
         queue.take(second.id)
     queue.run()  # a second feeder meets the first one: no second start
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     view = queue.view()
     assert view.on and (view.position, view.total) == (2, 4)
     assert [e.id for e in view.entries] == [added.id, third.id]
@@ -375,17 +398,17 @@ def test_a_refusal_at_the_turn_keeps_the_entry_first_and_proceed_tries_again(
     fake.end()
     assert queue.view().held == hold((Problem("no-limits", {"role": "gate"}),))
     assert [e.id for e in queue.view().entries] == [second.id]
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     assert queue.view().held == hold((Problem("no-limits", {"role": "gate"}),))
     fake.blockers = (Problem("not-safe", {"role": "a", "channel": "b"}),)
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     assert queue.view().held == hold(
         (Problem("not-safe", {"role": "a", "channel": "b"}),),
         code="held-not-safe",
         names=["a"],
     )
     fake.blockers = ()
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     assert len(fake.started) == 2 and queue.view().on and queue.view().held is None
 
 
@@ -604,5 +627,5 @@ def test_a_kept_channel_holds_the_queue_with_its_blocker(control, queue):
     assert queue.view().held == hold((kept,))
     assert len(queue.view().entries) == 1  # nothing dropped
     control.blockers = ()
-    queue.proceed()
+    queue.proceed(queue.view().hold)
     assert len(control.started) == 1

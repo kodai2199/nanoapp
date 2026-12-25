@@ -8,6 +8,7 @@ from __future__ import annotations
 import dataclasses
 import random
 
+import pytest
 from nanoapp_core import queuestate as qs
 from nanoapp_core import runstate as rs
 from nanoapp_core.queuestate import QueueState, transition
@@ -110,7 +111,8 @@ def test_a_stop_in_the_gap_holds_the_queue_unless_nothing_waits():
     kept, answer, _ = step(last, qs.QStop())  # nothing waits: nothing to hold (PR #90)
     assert answer is True and kept.held is None and kept.on
     off, answer, _ = step(filled(2), qs.QStop())
-    assert answer is False and off == filled(2)
+    assert answer is False
+    assert off == dataclasses.replace(filled(2), epoch=1)  # an add on its way waits
 
 
 def test_a_stop_while_an_entry_is_in_hand_is_kept_for_its_answer():
@@ -161,6 +163,18 @@ def test_an_ending_that_comes_while_an_entry_is_in_hand_is_taken_up_after_its_an
     assert answer.item.id == first.item.id and not queue.busy
 
 
+@pytest.mark.parametrize("press", [qs.QStop, qs.QClear])
+def test_a_stop_after_a_run_was_over_and_before_its_answer_holds_the_rest(press):
+    queue, first, _ = step(filled(2), qs.QRun())
+    queue, _, _ = step(queue, qs.QEnded(result()))
+    queue, _, _ = step(queue, press())
+    if press is qs.QClear:
+        queue, _, _ = step(queue, qs.QAdd("later", "request"))
+    queue, answer, _ = step(queue, qs.EntryOutcome(first.item.id, "started"))
+    assert answer.item is None and queue.feeding is None and not queue.on
+    assert queue.held.code == "held-stopped" and len(queue.items) == 1
+
+
 def test_a_refused_entry_goes_back_to_the_top_and_holds_the_queue():
     queue, first, _ = step(filled(2), qs.QRun())
     detail = Problem(
@@ -173,7 +187,9 @@ def test_a_refused_entry_goes_back_to_the_top_and_holds_the_queue():
     queue, answer, _ = step(queue, qs.EntryOutcome(first.item.id, "held", detail))
     assert answer == qs.Next() and queue.held == detail and not queue.on
     assert [i.ref for i in queue.items] == ["e0", "e1"] and queue.started == 0
-    queue, answer, _ = step(queue, qs.QProceed())  # Continue: the same entry again
+    queue, answer, _ = step(
+        queue, qs.QProceed(seen=queue.hold)
+    )  # Continue: the same entry again
     assert answer.item.ref == "e0" and queue.held is None
 
 
@@ -275,7 +291,7 @@ def _events(rng: random.Random, queue: QueueState):
         lambda: qs.QRun(),
         lambda: qs.QRun(settle=False),
         lambda: qs.QSettle(),
-        lambda: qs.QProceed(),
+        lambda: qs.QProceed(seen=queue.hold),
         lambda: qs.QStop(),
         lambda: qs.QFreed(),
         lambda: qs.QEnded(
@@ -312,9 +328,10 @@ def test_random_walks_keep_the_queue_consistent_and_answer_every_ticket():
             if queue.closed:
                 assert not queue.on, seed  # entries may still be added
             if before.held is not None and queue.held is None:
+                gone = (qs.QRemove, qs.QRemoveSeries, qs.QTake)
                 assert isinstance(
                     event, (qs.QRun, qs.QProceed, qs.QClear, qs.QClose)
-                ), (seed, event)
+                ) or (isinstance(event, gone) and not queue.items), (seed, event)
             if before.feeding is None and queue.feeding is not None:
                 assert any(isinstance(e, qs.StartEntry) for e in effects), seed
             assert queue.awake == (queue.on and not queue.closed), (seed, event)
@@ -325,3 +342,12 @@ def test_unfed_holds_while_no_entry_is_in_hand():
     assert not qs.holds(qs.QueueCond.UNFED, queue)
     queue, _, _ = step(queue, qs.EntryOutcome(first.item.id, "started"))
     assert qs.holds(qs.QueueCond.UNFED, queue)
+
+
+def test_a_continue_that_names_another_hold_clears_nothing():
+    """The model's own check, the atomic one: the queue may hold again between the look and it."""
+    queue, _, _ = step(filled(2), qs.QRun())
+    queue, _, _ = step(queue, qs.EntryOutcome(queue.feeding.id, "started"))
+    held, _, _ = step(queue, qs.QStop())
+    after, answer, _ = step(held, qs.QProceed(seen=held.hold - 1))
+    assert answer == qs.Next() and after.held == held.held and not after.on

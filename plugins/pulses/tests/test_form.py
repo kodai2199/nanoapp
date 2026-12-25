@@ -275,15 +275,20 @@ def test_only_two_tables_are_kept(monkeypatch):
 def test_a_file_just_under_10_mb_is_read_well_inside_the_hook_limit():
     import time
 
+    from nanoapp_sdk.transport.run_dispatch import CHECK_LIMIT
+
     n = 1_350_000
     body = "".join(f"{(i % 2001 - 1000) / 200:.4f}\n" for i in range(n))
     file = csv("vg\n" + body)
     assert 9 * 2**20 < len(file["data"]) < 10 * 2**20
     start = time.perf_counter()
     found = fields(file)
+    read = time.perf_counter()
     applied = {k: v["value"] for k, v in found.items()}
     assert problems(file, **applied) == {}
-    assert time.perf_counter() - start < 3.0  # the SDK's CHECK_LIMIT is 5 s per hook
+    # each hook has the SDK's limit of its own; half of it is left for a slow lab PC
+    assert read - start < CHECK_LIMIT / 2
+    assert time.perf_counter() - read < CHECK_LIMIT / 2
 
 
 @pytest.mark.parametrize(

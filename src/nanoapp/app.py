@@ -16,11 +16,10 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from nanoapp_core.environments import keep_outside
 from nanoapp_core.names import system_folders
 from nanoapp_core.settings import setup_app_log
 
-from nanoapp._shipped import envs_folder, repair_zip_envs, shipped_plugins
+from nanoapp._shipped import app_plugin_folders, author_root, register_shipped
 
 if TYPE_CHECKING:
     from nanoapp.bridges import AppContext
@@ -292,12 +291,12 @@ def _make_gate_class() -> Any:
             def eventFilter(self, watched: Any, event: Any) -> bool:
                 if self._mouse_button(watched, event):
                     return True
-                if event.type() == QEvent.Type.Close and self._ask(
-                    self._later, hold=True
-                ):
-                    event.ignore()
-                    return True
-                return False
+                if event.type() != QEvent.Type.Close:
+                    return False
+                if not self._ask(self._later, True):
+                    return False
+                event.ignore()
+                return True
 
             def _mouse_button(self, window: Any, event: Any) -> bool:
                 """The mouse's back button is Esc and its forward button the Forward key,
@@ -326,6 +325,15 @@ def _make_gate_class() -> Any:
 
         _gate_class = Gate
     return _gate_class
+
+
+def _ask_to_quit(window: Any, gate: Any, change: Any, hold: bool) -> bool:
+    """A way out that quits (the window's close, the update): what is typed in a box and not
+    left yet is asked about too."""
+    target = window()
+    if target is not None:
+        target.commitNotes()
+    return gate(change, hold)
 
 
 def _close_gate(window: Any, ask: Any) -> Any:
@@ -493,6 +501,7 @@ def _create(
         app = QApplication([sys.argv[0] if sys.argv else "nanoapp"])
     if context is None:
         context = AppContext.load(folders)
+        context.author_root = author_root()
     app.setWindowIcon(QIcon(str(logo.BRAND_DIR / "mark.svg")))
     engine = QQmlApplicationEngine()
     warnings: list[str] = []
@@ -541,7 +550,12 @@ def _create(
     if real_start and bridges.health is not None:
         bridges.health.start()  # a job: the window is not held, an offline machine is silent
     if running.window is not None:
-        running._gate = _close_gate(running.window, bridges.run.gate)
+        ask = functools.partial(
+            _ask_to_quit, weakref.ref(running.window), bridges.run.gate
+        )
+        running._gate = _close_gate(running.window, ask)
+        if bridges.health is not None:
+            bridges.health.gate = ask
     return running
 
 
@@ -558,12 +572,7 @@ def create(
     With `context` given nothing outside it is read or written. An application that exists already is
     reused. The automatic garbage collector is off until `Running.close()` (see `GC_INTERVAL_MS`).
     """
-    # An installed app's plugins are read-only files in its install: their environments go to the
-    # user's app data, registered before any bridge looks for a plugin.
-    shipped = shipped_plugins()
-    if shipped is not None:
-        keep_outside(shipped, envs_folder())
-        repair_zip_envs(shipped)
+    register_shipped()  # before any bridge looks for a plugin
     collector = _Collector()  # before anything makes a thread
     try:
         running = _create(
@@ -610,8 +619,24 @@ def _shortcuts(rest: list[str]) -> int:
     return 0
 
 
+_ALONE = (
+    "Without a command, NanoApp opens its window. Options without a command: --version; "
+    "--check (load the window and end); --self-test (a simulated run, from start to end); "
+    "--shortcuts (make the shortcuts of the app), --shortcuts remove."
+)
+
+
 def _commands(args: list[str]) -> int | None:
     """The commands that need no window, run before any is made; None when `args` has none."""
+    # A first word is a command of the core, or a mistake it names. A system adds options and
+    # whole paths (a file dropped on the program), which open the window.
+    helps = args[:1] in (["-h"], ["--help"])
+    if helps or (args and not args[0].startswith("-") and not os.path.isabs(args[0])):
+        from nanoapp_core import cli
+
+        cli.utf8_streams()
+        folders = app_plugin_folders(system_folders().settings)
+        return cli.main(args, plugins=folders, program="nanoapp", epilog=_ALONE)
     if "--version" in args:
         from nanoapp import __version__
 
@@ -634,6 +659,8 @@ def _commands(args: list[str]) -> int | None:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the app. `--check` loads the window and returns at once, without an event loop.
 
+    `nanoapp new`, `nanoapp run` and the core's other commands go to `nanoapp_core.cli` on the
+    app's plugins, without a window.
     `--version`, `--shortcuts [remove]` and `--self-test` do their one thing and return 0, or 1 with a
     line on stderr, before any window or application exists.
     """

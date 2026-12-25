@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
 
 from tools.fakes import run as run_fake
 
@@ -367,3 +367,20 @@ def test_a_family_in_the_card_grows_a_curve_at_a_time_and_the_plot_shown_stays(
 def entries_in(plot: Any) -> list[Any]:
     found = [i for i in walk(plot, "legend") if i.objectName() == "legendEntry"]
     return sorted(found, key=lambda i: i.mapToScene(QPointF(0, 0)).y())
+
+
+@pytest.mark.parametrize("leave", ["the plot goes", "the curves go"])
+def test_a_plot_left_after_its_feeds_were_released_says_nothing(show_window, leave):
+    bundle = curves_of(["ids"], by="vg")
+    bundle.append_rows(family_rows([0.0, 1.0]))
+    shown = show(show_window, bundle)
+    bundle.deleteLater()  # as a page releases them, before its plot is gone
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    if leave == "the plot goes":
+        shown.find("plot").deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    else:
+        shown.window.setProperty("feed", None)
+        shown.window.setProperty("curves", [])
+    shown.settle()
+    assert shown.warnings == []

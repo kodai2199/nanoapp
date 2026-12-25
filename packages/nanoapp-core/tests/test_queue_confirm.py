@@ -102,10 +102,46 @@ def test_a_queued_run_whose_summary_changed_is_refused_at_its_turn():
             problems={
                 "": Problem(
                     "confirm-changed",
-                    {"shown": ("Sources go to 1 V",), "now": ("Sources go to 2 V",)},
+                    {
+                        "entry": queue.view().entries[0].id,
+                        "shown": ("Sources go to 1 V",),
+                        "now": ("Sources go to 2 V",),
+                    },
                 )
             }
         )
         assert len(queue.view().entries) == 1  # it waits, not dropped
+    finally:
+        queue.close()
+
+
+def _held_as_changed(control, runs: int = 1):
+    queue = _queue(control)
+    for _ in range(runs):
+        queue.add(queue_requests.request("fixed"))
+    control.lines = ("Sources go to 2 V",)
+    queue.run()
+    assert control.started == []
+    return queue
+
+
+@pytest.mark.parametrize("button", ["proceed", "run"])
+def test_continue_and_run_accept_only_the_summary_the_hold_showed(button):
+    control = Turn()
+    queue = _held_as_changed(control, runs=2)
+    press = getattr(queue, button)
+    try:
+        first, second = queue.view().hold, queue.view().entries[1]
+        control.lines = ("Sources go to 3 V",)
+        press(first)  # changed again: held again, on other lines
+        held = queue.view().held.facts["problems"][""]["facts"]
+        assert list(held["shown"]) == ["Sources go to 2 V"]
+        assert list(held["now"]) == ["Sources go to 3 V"]
+        press(first)  # pressed on the card that is gone
+        assert control.started == []
+        press(queue.view().hold)
+        assert [r.confirmation for r in control.started] == [("Sources go to 3 V",)]
+        (waiting,) = queue.view().entries
+        assert waiting.confirmation == second.confirmation == ("Sources go to 1 V",)
     finally:
         queue.close()

@@ -16,6 +16,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtQml import QJSValue, QQmlEngine, qmlRegisterSingletonType
 
 from nanoapp.bridges.analyses import Analyses
+from nanoapp.bridges.authors import Authors
 from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.context import AppContext, log
@@ -41,6 +42,7 @@ from nanoapp.plot import PlotFeed, register_type
 __all__ = [
     "Analyses",
     "AppContext",
+    "Authors",
     "Instruments",
     "Bridges",
     "Experiments",
@@ -90,10 +92,18 @@ class Bridges:
     compare: Compare | None = None
     navigator: Navigator | None = None
     experimentconnections: ExperimentConnections | None = None
+    authors: Authors | None = None
 
     def close(self, run_wait: float | None = None) -> None:
         """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
         live instruments and wait for it: no worker process outlives the app."""
+        try:
+            self._end_work(run_wait)
+        finally:  # last, when no worker holds a copy; also after a bridge that failed
+            if self.authors is not None:
+                self.authors.shutdown()
+
+    def _end_work(self, run_wait: float | None) -> None:
         if self.health is not None:
             self.health.shutdown()
         if self.plugins is not None:
@@ -171,21 +181,33 @@ _NAMES = (
 
 
 def _follow_tidying(
-    projects: Projects, runs: Runs, finder: Finder, language: Language
+    projects: Projects,
+    users: Users,
+    runs: Runs,
+    experiments: Experiments,
+    finder: Finder,
+    language: Language,
 ) -> None:
     """What a change of a run or a project does to the other bridges."""
     # The runs bridge learns of a rename of a project it shows (once it knows how).
     renamed = getattr(runs, "project_renamed", None)
     if renamed is not None:
         runs.listen(projects.renamed, renamed)
+        runs.listen(projects.trashed, runs.folder_trashed)
+        runs.listen(users.trashed, runs.folder_trashed)
     projects.renamed.connect(lambda *_: finder.refresh())
 
     def done(action: str, *_: str) -> None:
         finder.refresh()
-        if action in ("move", "trash"):  # the run counts of the projects change
+        if action in (
+            "move",
+            "trash",
+        ):  # the projects' run counts, the last experiments
             projects.refresh()
+            experiments.refresh()
 
     runs.done.connect(done)
+    runs.refusedProblem.connect(done)  # a move or a trash may have done a part of it
     language.languageChanged.connect(finder.refresh)  # the runs' experiment names
 
 
@@ -202,33 +224,50 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         raise RuntimeError(
             "this engine already has bridges: one engine, one set of bridges"
         )
+    authors = Authors(context)  # first: no bridge may look at an author's folder itself
     shell = Shell(context)
     users = Users(context, shell)
     projects = Projects(context, shell)
     settings = Settings(context, shell, users)
     language = Language(context, shell, Path(i18n_dir))
     finder = Finder(context, shell, users, projects)
-    instruments = Instruments(context, shell, settings)
+    instruments = Instruments(context, shell, settings, authors=authors)
     runs = Runs(context, shell)
-    experiments = Experiments(context, shell, instruments)
+    experiments = Experiments(context, shell, instruments, authors=authors)
     runs.declared_from(experiments)
     run = Run(context, shell, instruments, experiments, runs)
     connections = ExperimentConnections(context, shell, instruments, experiments)
     run.use_connections(connections)
     queue = Queue(context, shell, instruments, experiments, run)
     notifier = Notifier(lambda: context.settings)
-    plugins = Plugins(context, instruments, experiments)
+    plugins = Plugins(context, instruments, experiments, authors=authors)
     health = Health(context, plugins, instruments)
-    analyses = Analyses(context, shell)
+    analyses = Analyses(context, shell, hub=instruments.hub)
+    plugins.analysing = analyses.uses_plugin
     compare = Compare(context, shell)
     navigator = Navigator(
         context, shell, users, settings, instruments, run, experiments, runs
     )
+    hub = instruments.hub
+    hub.on_result = lambda: bool(
+        navigator.screen == "experiment" and run.runShown and run.view["folder"]
+    )
+    navigator.screenChanged.connect(hub.idle)
     health.gate = run.gate  # the update leaves through the same question as any way out
-    _follow_tidying(projects, runs, finder, language)
+    _follow_tidying(projects, users, runs, experiments, finder, language)
     analyses.finished.connect(
         lambda *_: runs.reload()
     )  # the result is a record in the list
+    authors.changed.connect(experiments.refresh)
+    authors.changed.connect(analyses.pluginsChanged)
+    authors.changed.connect(plugins.follow)
+    plugins.replaced.connect(run.drop_forms)
+
+    def listed(action: str, _: str) -> None:  # a change of the list of folders
+        if action in ("addFolder", "create", "forget", "hide", "remove"):
+            authors.look()
+
+    plugins.done.connect(listed)
     language.engine = engine
     # the author texts they show, the compare view's axes and legend
     for shown in (instruments, runs, experiments, run, queue, compare, connections):
@@ -255,6 +294,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         compare,
         navigator,
         connections,
+        authors,
     )
     if engine is not None:
         _register_types()
@@ -292,4 +332,5 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         engine.setProperty(TOKEN, key)
         _by_engine[key] = bridges
         engine.destroyed.connect(lambda *_: _by_engine.pop(key, None))
+    authors.start()  # once every bridge listens
     return made

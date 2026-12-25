@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nanoapp_core import compare as core_compare
-from nanoapp_core.errors import Refused
-from nanoapp_core.problems import Problem
+from nanoapp_core.errors import ProblemError, Refused
+from nanoapp_core.problems import Problem, words
 from nanoapp_core.datafolder import is_run, name_parts_of
 from nanoapp_core.record import RUN_FILE, RecordFormatError, read_record
 from nanoapp_core.store import read_json
@@ -129,6 +129,8 @@ def _problem_of(error: BaseException) -> Problem:
         return Problem("record-format", {"found": error.found})
     if isinstance(error, FileNotFoundError):
         return Problem("not-found", {"what": "thing"})
+    if isinstance(error, ProblemError):
+        return error.problem
     return Problem("unreadable", {"reason": one_line(error)})
 
 
@@ -182,10 +184,13 @@ class Compare(Bridge):
         """What the core left out of the figure, in sentences (plots it could not compare)."""
         found = getattr(self._comparison, "notes", None) or []
         facts = getattr(self._comparison, "clashes", None) or []
+        gaps = getattr(self._comparison, "gaps", None) or []
         notes = []
         left_out = getattr(self._comparison, "left_out", None) or []
         for n, note in enumerate(found):
             note_facts = facts[n] if n < len(facts) else None
+            if 0 <= n - len(facts) < len(gaps):  # in the window's language
+                note = words(gaps[n - len(facts)])[self._context.language]
             notes.append(
                 {
                     "text": str(note),
@@ -399,6 +404,9 @@ class Compare(Bridge):
             refuse("nothing-compared")
         if self.launching(name):
             refuse("being-written")
+        # renamed or removed outside the app: its folder must not come back with only this in it
+        if not target.parent.is_dir():
+            refuse("not-found", what="folder", name=target.parent.name)
 
         def done(paths: list[str]) -> None:
             self._exported = target

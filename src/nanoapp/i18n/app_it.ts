@@ -157,6 +157,10 @@
         </translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation>Prepara di nuovo</translation>
+    </message>
+    <message>
         <source>No analysis is installed.</source>
         <translation>Nessuna analisi è installata.</translation>
     </message>
@@ -192,6 +196,13 @@
     <message>
         <source>Drag to change the width · double-click for the default</source>
         <translation>Trascina per cambiare la larghezza · doppio clic per quella predefinita</translation>
+    </message>
+</context>
+<context>
+    <name>AppCopyButton</name>
+    <message>
+        <source>Copy</source>
+        <translation>Copia</translation>
     </message>
 </context>
 <context>
@@ -461,6 +472,10 @@
 </context>
 <context>
     <name>CompareView</name>
+    <message>
+        <source>Exporting…</source>
+        <translation>Esportazione…</translation>
+    </message>
     <message>
         <source>Runs</source>
         <translation>Misure</translation>
@@ -1147,6 +1162,10 @@
         <translation>Completamento…</translation>
     </message>
     <message>
+        <source>Reading…</source>
+        <translation>Lettura…</translation>
+    </message>
+    <message>
         <source>Preparing plugin (first time only)</source>
         <translation>Preparazione del plugin (solo la prima volta)</translation>
     </message>
@@ -1239,6 +1258,13 @@
         <source>The queue is on; leaving switches it off.</source>
         <translation>La coda è attiva; uscendo viene disattivata.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n channel(s) are kept on by a run. Refreshing brings them to zero.</source>
+        <translation>
+            <numerusform>%n&#xa0;canale è lasciato acceso da una misura. Aggiornando viene azzerato.</numerusform>
+            <numerusform>%n&#xa0;canali sono lasciati accesi da una misura. Aggiornando vengono azzerati.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Nothing to confirm</source>
         <translation>Niente da confermare</translation>
@@ -1250,6 +1276,14 @@
     <message>
         <source>A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.</source>
         <translation>Un plugin è in modifica: %1. Uscendo ora il lavoro si ferma e resta incompleto.</translation>
+    </message>
+    <message>
+        <source>These runs’ notes are not saved, and are lost if you quit: %1.</source>
+        <translation>Le note di queste misure non sono salvate e chiudendo si perdono: %1.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
     </message>
     <message>
         <source>Stop and leave</source>
@@ -1346,6 +1380,10 @@
         <translation>dettagli</translation>
     </message>
     <message>
+        <source>copy</source>
+        <translation>copia</translation>
+    </message>
+    <message>
         <source>Experiments</source>
         <translation>Esperimenti</translation>
     </message>
@@ -1369,8 +1407,24 @@
         <translation>Svuota il filtro</translation>
     </message>
     <message>
+        <source>Order by</source>
+        <translation>Ordina per</translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation>Ultimo uso</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
         <source>No experiments installed yet</source>
         <translation>Nessun esperimento installato</translation>
+    </message>
+    <message>
+        <source>New plugin…</source>
+        <translation>Nuovo plugin…</translation>
     </message>
     <message>
         <source>Open folder</source>
@@ -1399,6 +1453,10 @@
     <message>
         <source>Details</source>
         <translation>Dettagli</translation>
+    </message>
+    <message>
+        <source>Prepare again</source>
+        <translation>Prepara di nuovo</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1474,6 +1532,10 @@
     <message>
         <source>New user</source>
         <translation>Nuovo utente</translation>
+    </message>
+    <message>
+        <source>New plugin…</source>
+        <translation>Nuovo plugin…</translation>
     </message>
     <message>
         <source>Help</source>
@@ -1688,6 +1750,10 @@
         <translation>Apertura degli strumenti…</translation>
     </message>
     <message>
+        <source>Preparing…</source>
+        <translation>Preparazione…</translation>
+    </message>
+    <message>
         <source>No instrument models to choose from</source>
         <translation>Nessun modello di strumento tra cui scegliere</translation>
     </message>
@@ -1745,8 +1811,20 @@
         <translation>Non pronto</translation>
     </message>
     <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Bringing outputs to zero…</source>
+        <translation>Uscite a zero in corso…</translation>
+    </message>
+    <message>
         <source>All outputs to 0 V · %1</source>
         <translation>Tutte le uscite a 0 V · %1</translation>
+    </message>
+    <message>
+        <source>To 0 V · %1</source>
+        <translation>A 0 V · %1</translation>
     </message>
     <message>
         <source>All outputs to 0 V</source>
@@ -1853,6 +1931,10 @@
     <message>
         <source>zero</source>
         <translation>azzera</translation>
+    </message>
+    <message>
+        <source>Open the queue</source>
+        <translation>Apri la coda</translation>
     </message>
     <message>
         <source>open</source>
@@ -2228,8 +2310,16 @@
         <translation>Uscire adesso?</translation>
     </message>
     <message>
+        <source>Refresh the instruments now?</source>
+        <translation>Aggiornare ora gli strumenti?</translation>
+    </message>
+    <message>
         <source>Stay</source>
         <translation>Resta</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Leave anyway</source>
@@ -2718,6 +2808,10 @@
         <translation>Serie %1 · passo %2 di %3, %4</translation>
     </message>
     <message>
+        <source>What changed</source>
+        <translation>Cosa è cambiato</translation>
+    </message>
+    <message>
         <source>Continue</source>
         <translation>Continua</translation>
     </message>
@@ -2886,6 +2980,10 @@
     <message>
         <source>Notes</source>
         <translation>Note</translation>
+    </message>
+    <message>
+        <source>Not saved yet: leave the box again to save</source>
+        <translation>Non ancora salvate: uscire di nuovo dal campo per salvarle</translation>
     </message>
     <message>
         <source>Saved</source>
@@ -3483,8 +3581,8 @@
         <translation>L’esperimento non si è fermato entro %1 s: il processo viene terminato.</translation>
     </message>
     <message>
-        <source>The run was interrupted: the app stopped before it ended. Its points up to then are kept.</source>
-        <translation>Misura interrotta: l’app si è chiusa prima della fine. I punti fino ad allora sono conservati.</translation>
+        <source>The run was interrupted: its ending was never written. Its points up to then are kept.</source>
+        <translation>Misura interrotta: la sua conclusione non è mai stata scritta. I punti fino ad allora sono conservati.</translation>
     </message>
     <message>
         <source>Older lines are in the log file only.</source>
@@ -4139,6 +4237,53 @@
     </message>
 </context>
 <context>
+    <name>SettingsNewPluginDialog</name>
+    <message>
+        <source>New plugin</source>
+        <translation>Nuovo plugin</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation>Creazione…</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Crea</translation>
+    </message>
+    <message>
+        <source>Start from an example. It works as it is; then change it.</source>
+        <translation>Si parte da un esempio. Funziona così com’è; poi lo si modifica.</translation>
+    </message>
+    <message>
+        <source>Example</source>
+        <translation>Esempio</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Folder: %1</source>
+        <translation>Cartella: %1</translation>
+    </message>
+    <message>
+        <source>instrument driver</source>
+        <translation>driver di strumento</translation>
+    </message>
+    <message>
+        <source>analysis</source>
+        <translation>analisi</translation>
+    </message>
+    <message>
+        <source>experiment</source>
+        <translation>esperimento</translation>
+    </message>
+</context>
+<context>
     <name>SettingsPlugins</name>
     <message numerus="yes">
         <source>%n plugin</source>
@@ -4150,6 +4295,10 @@
     <message>
         <source>Working</source>
         <translation>In corso</translation>
+    </message>
+    <message>
+        <source>New plugin…</source>
+        <translation>Nuovo plugin…</translation>
     </message>
     <message>
         <source>Add from a folder…</source>
@@ -4172,6 +4321,22 @@
         <translation>Chiudi</translation>
     </message>
     <message>
+        <source>Created “%1”. Open its folder to edit it, then reopen NanoApp to use the changes.</source>
+        <translation>Creato “%1”. Aprire la cartella per modificarlo, poi riaprire NanoApp per usare le modifiche.</translation>
+    </message>
+    <message>
+        <source>It is listed with the simulated instruments.</source>
+        <translation>È elencato tra gli strumenti simulati.</translation>
+    </message>
+    <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>Show simulated instruments</source>
+        <translation>Mostra gli strumenti simulati</translation>
+    </message>
+    <message>
         <source>No plugins yet. Add one from a folder or from Git.</source>
         <translation>Ancora nessun plugin. Aggiungerne uno da una cartella o da Git.</translation>
     </message>
@@ -4192,6 +4357,46 @@
         <translation>Altro su %1</translation>
     </message>
     <message>
+        <source>Prepare again</source>
+        <translation>Prepara di nuovo</translation>
+    </message>
+    <message>
+        <source>Show folder</source>
+        <translation>Mostra cartella</translation>
+    </message>
+    <message>
+        <source>Removed. The folder it leads to was not touched.</source>
+        <translation>Rimosso. La cartella a cui porta non è stata toccata.</translation>
+    </message>
+    <message>
+        <source>New; refresh the instruments to list it</source>
+        <translation>Nuovo; aggiornare gli strumenti per elencarlo</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Remove plugin</source>
+        <translation>Rimuovi plugin</translation>
+    </message>
+    <message>
+        <source>Remove “%1”? Its link in your plugins folder goes. The folder it leads to, with your code, stays.</source>
+        <translation>Rimuovere “%1”? Il collegamento nella cartella dei plugin viene tolto. La cartella a cui porta, con il codice, resta.</translation>
+    </message>
+    <message>
+        <source>Remove “%1”? Its folder, with your code, goes to the trash.</source>
+        <translation>Rimuovere “%1”? La cartella, con il codice, va nel cestino.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
         <source>Choose the plugin’s folder</source>
         <translation>Scegliere la cartella del plugin</translation>
     </message>
@@ -4201,6 +4406,10 @@
     <message>
         <source>Settings</source>
         <translation>Impostazioni</translation>
+    </message>
+    <message>
+        <source>Open the queue</source>
+        <translation>Apri la coda</translation>
     </message>
     <message>
         <source>Close</source>
@@ -4306,6 +4515,14 @@
         <translation>Mostra cartella</translation>
     </message>
     <message>
+        <source>Reading…</source>
+        <translation>Lettura…</translation>
+    </message>
+    <message>
+        <source>Its code has a mistake</source>
+        <translation>Il suo codice ha un errore</translation>
+    </message>
+    <message>
         <source>List from %1</source>
         <translation>Elenco del %1</translation>
     </message>
@@ -4364,6 +4581,10 @@
     <message>
         <source>Updated.</source>
         <translation>Aggiornato.</translation>
+    </message>
+    <message>
+        <source>There is no newer version of this plugin.</source>
+        <translation>Non c’è una versione più recente di questo plugin.</translation>
     </message>
     <message>
         <source>The plugin is out of the list. Its folder is in the trash.</source>
@@ -4791,6 +5012,10 @@
 <context>
     <name>WindowShell</name>
     <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
         <source>All outputs to 0 V</source>
         <translation>Tutte le uscite a 0 V</translation>
     </message>
@@ -4855,12 +5080,24 @@
         <translation>“Resta” torna agli strumenti: le uscite continuano ad andare a zero lì.</translation>
     </message>
     <message>
+        <source>“Cancel” goes back to the instruments: the outputs keep going to zero there.</source>
+        <translation>“Annulla” torna agli strumenti: le uscite continuano ad andare a zero.</translation>
+    </message>
+    <message>
         <source>The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the instruments, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.</source>
         <translation>Gli strumenti sono ancora connessi. “Riprova” porta di nuovo le uscite a zero, “Resta” torna agli strumenti e “Esci comunque” si scollega dagli strumenti: ciascuno tenterà un’ultima volta di portarsi a zero.</translation>
     </message>
     <message>
+        <source>Nothing was reconnected. Connect the instrument again and bring its output to zero, then try again.</source>
+        <translation>Non è stato riconnesso nulla. Connettere di nuovo lo strumento e portare l’uscita a zero, poi riprovare.</translation>
+    </message>
+    <message>
         <source>Stay</source>
         <translation>Resta</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Try again</source>

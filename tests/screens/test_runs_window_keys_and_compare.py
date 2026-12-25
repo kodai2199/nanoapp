@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import shutil
 import threading
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
@@ -142,6 +143,38 @@ def test_leaving_the_comparison_lets_the_bridge_go_of_it(runs_screen: Make) -> N
     screen.wait(lambda: compare.count == 0, "the comparison let go")
 
 
+def test_the_comparison_is_there_again_after_another_section(runs_screen: Make) -> None:
+    screen = runs_screen(world)
+    two_chosen(screen)
+    screen.key(Qt.Key.Key_C)
+    compare = screen.shown.bridges.compare
+    screen.wait(lambda: compare.count == 2 and not compare.loading, "two runs read")
+    screen.handle("").item().setProperty("visible", False)
+    screen.wait(lambda: compare.count == 0, "let go while out of sight")
+    screen.handle("").item().setProperty("visible", True)
+    screen.wait(lambda: compare.count == 2 and compare.plots, "read again")
+
+
+def test_a_comparison_left_open_does_not_follow_into_another_project(
+    runs_screen: Make,
+) -> None:
+    def two_projects(project: Path) -> None:
+        world(project)
+        (project.parent / "Other").mkdir()
+
+    screen = runs_screen(two_projects)
+    two_chosen(screen)
+    screen.key(Qt.Key.Key_C)
+    compare, shell = screen.shown.bridges.compare, screen.shown.bridges.shell
+    screen.wait(lambda: compare.count == 2 and not compare.loading, "two runs read")
+    shell.leaveProject()
+    screen.wait(lambda: not shell.project, "the projects")
+    assert shell.chooseProject("Other")
+    shell.setSection("runs")
+    screen.settle_list()
+    assert not comparing(screen) and compare.count == 0
+
+
 def test_the_compare_button_and_the_menu_entry_need_two_runs_and_open_the_comparison(
     runs_screen: Make,
 ) -> None:
@@ -179,3 +212,25 @@ def test_a_result_saved_in_another_project_opens_and_closes_a_comparison_under_i
     screen.wait(lambda: screen.is_opened(), "the result opened")
     assert screen.runs.opened["folder"] == str(other)
     assert not comparing(screen)
+
+
+def test_tab_in_the_comparison_reaches_the_exports_and_the_plot(
+    runs_screen: Make, lab: None
+) -> None:
+    screen = runs_screen(world)
+    two_chosen(screen)
+    screen.key(Qt.Key.Key_C)
+    compare = screen.shown.bridges.compare
+    screen.wait(lambda: compare.count == 2 and not compare.loading, "two runs read")
+    screen.focus_on(screen.handle("compareView.exportPng").item())
+    names = []
+    while screen.focus_name() != "settingsRow" and len(names) < 20:
+        screen.key(Qt.Key.Key_Tab)
+        item = screen.shown.window.activeFocusItem()
+        names.append(item.property("text") or screen.focus_name())
+    assert names[:2] == ["Export CSV", "Logarithmic scale"]
+    assert names[-1] == "settingsRow"
+    last = names[-2]
+    screen.key(Qt.Key.Key_Backtab)  # and back
+    item = screen.shown.window.activeFocusItem()
+    assert (item.property("text") or screen.focus_name()) == last

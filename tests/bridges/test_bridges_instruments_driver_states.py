@@ -279,3 +279,19 @@ def test_lent_mirrors_the_core_view_and_says_when_it_changes(
     assert told and instruments.lent is True
     show(live, lent=False)
     assert instruments.lent is False and len(told) == 2
+
+
+def test_a_driver_with_an_old_sdk_sends_the_person_to_settings_plugins() -> None:
+    old = Problem("sdk-old", {"lines": "requires = 1  # [a]"})
+    data = convert(
+        blank_view(
+            drivers=(DriverInfo("p", "d", "D", (), (), False, True, old),),
+            instruments=(replace(instrument(), problem=old),),
+        ),
+        {},
+    )
+    for found in (data["drivers"][0]["problem"], data["instruments"][0]["problem"]):
+        assert found["words"] == {
+            "en": "Its plugin uses an old SDK: see Settings, Plugins.",
+            "it": "Il plugin usa un SDK vecchio: vedere Impostazioni, Plugin.",
+        }

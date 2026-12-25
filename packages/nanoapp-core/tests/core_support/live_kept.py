@@ -8,7 +8,10 @@ from core_support.lend import until
 from core_support.roles import LIMITS, REF_LIMITS, lockin, lockin_plugins
 
 
-def result(kept, *, safe=True):
+def result(kept, *, safe=True, left=None):
+    """A run's result; by default both source meters not kept were walked to 0."""
+    if left is None:
+        left = {name: 0.0 for name in ("gate", "drain") if name not in kept}
     return RunResult(
         run="r1",
         state=RunState.DONE,
@@ -17,6 +20,7 @@ def result(kept, *, safe=True):
         safe=safe,
         not_safe=(),
         kept=kept,
+        left=left,
     )
 
 

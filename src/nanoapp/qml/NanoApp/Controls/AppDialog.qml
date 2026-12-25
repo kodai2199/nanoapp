@@ -28,7 +28,7 @@ Popup {
     property real bodyShare: 0.6
     // The item that gets focus when the dialog opens; the first one in Tab order if empty.
     property Item initialFocus
-    property Item previousFocus
+    readonly property FocusReturn focusReturn: FocusReturn { popup: root }
     // The ring comes back to the opener if the keyboard opened the dialog or is how it is left.
     property bool keyboard: false
 
@@ -58,16 +58,23 @@ Popup {
     function hasRing(item: var): bool {
         return item?.visualFocus === true
     }
+    // a text field has no visualFocus: the reason of its focus says it
+    function reachedByKeys(item: var): bool {
+        return hasRing(item) || item?.focusReason === Qt.TabFocusReason || item?.focusReason === Qt.BacktabFocusReason
+    }
 
     onAboutToShow: {
-        previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
-        keyboard = hasRing(previousFocus)
+        focusReturn.save()
+        keyboard = hasRing(focusReturn.previous)
         lastInside = null
+        up = true
     }
     onAboutToHide: {
+        up = false
         const inside = root.parent ? root.parent.Window.activeFocusItem : null
         if (hasRing(inside))
             keyboard = true
+        focusReturn.closing()
     }
     onOpened: {
         const first = initialFocus ? initialFocus : contentItem.nextItemInFocusChain(true)
@@ -77,13 +84,16 @@ Popup {
             first.forceActiveFocus(Qt.TabFocusReason)
         }
     }
-    // A popup that closed a moment ago gives its focus back late (when its fade ends), and that can
-    // land on an item behind this dialog while it is open, so that the keys miss it. The focus
-    // then goes back to where it was in the dialog.
+    // A popup that closed a moment ago gives its focus back late (when its fade ends), and so does a
+    // page still coming in: that can land on an item behind this dialog, also while it fades in, so
+    // that the keys miss it (Esc would leave the page). The focus then goes back to where it was in
+    // the dialog.
     property Item lastInside
-    function holds(item: var): bool {
+    property bool up: false // from the start of its fade in to the start of its fade out
+
+    function holds(item: var, ancestor: var): bool {
         for (let p = item; p; p = p.parent) {
-            if (p === root.contentItem)
+            if (p === ancestor)
                 return true
         }
         return false
@@ -97,30 +107,25 @@ Popup {
     }
     function keepFocus(): void {
         const item = root.parent ? root.parent.Window.activeFocusItem : null
-        if (root.opened && root.lastInside && !holds(item) && !inAPopup(item))
-            root.lastInside.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
+        if (root.up && !holds(item, root.contentItem) && !inAPopup(item))
+            (root.lastInside ?? root.contentItem).forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
     }
     Connections {
         target: root.parent ? root.parent.Window.window : null
         function onActiveFocusItemChanged() {
-            if (!root.opened)
-                return
             const item = root.parent.Window.activeFocusItem
-            if (root.holds(item))
+            if (!root.up)
+                return
+            if (root.holds(item, root.contentItem)) {
                 root.lastInside = item
-            else if (!root.inAPopup(item))
+                // reached by keyboard below the fold (or above it): brought into sight
+                if (root.reachedByKeys(item) && root.holds(item, contentColumn))
+                    Qt.callLater(root.reveal, item)
+            } else if (!root.inAPopup(item))
                 Qt.callLater(root.keepFocus)
         }
     }
-    onClosed: {
-        const back = root.previousFocus
-        root.previousFocus = null
-        if (back) {
-            // Qt may have given the focus back already, with its own reason: take it and give it again.
-            back.focus = false
-            back.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
-        }
-    }
+    onClosed: focusReturn.restore(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
 
     enter: Transition {
         NumberAnimation {

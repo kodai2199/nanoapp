@@ -14,7 +14,8 @@ and plan of the milestone in hand (`specs/m<N>_*.html`).
   queues and analyses: `plugins`, `environments`, `worker`, `live/` (the instruments), `runner`, `runcontrol`,
   `runqueue`, `runstate`, `actor`, `cli`.
 - Plugins are NOT workspace members: each is a standalone project with its own lock file and environment.
-  First-party: `plugins/transfer-curve`, `output-curve`, `fet-analyses`, `sim-source-meter`, `sim-lock-in`.
+  First-party, in `plugins/`: `fet-sweeps`, `fet-analyses`, `lock-in`, `pulses`; drivers `keithley`, `sr830`,
+  `hp34401a`; simulated `sim-source-meter`, `sim-lock-in`, `sim-cryostat`.
   Test-only plugins live in `packages/nanoapp-core/tests/plugins/`.
 - `tests/` holds tests that cross packages, by area: `bridges/`, `screens/`, `core/`, `packaging/`, `rules/`
   (guards) and `harness/` (screen handles). Each package has its own `tests/`; the core's shared test
@@ -48,7 +49,7 @@ and plan of the milestone in hand (`specs/m<N>_*.html`).
   translations: `uv run python scripts/translations.py --check`; guide: `uv run python scripts/guide.py
   check` (pictures: `guide.py pictures`, once per milestone).
 - Run: `uv run nanoapp` (`nanoapp.app:main`). Do not launch the GUI headless.
-- Release: a `vX.Y.Z` tag on `master` (app, now 0.2.0) or `sdk-vX.Y.Z` (SDK, now 0.8.0) runs `full.yml`,
+- Release: a `vX.Y.Z` tag on `master` (app, now 0.4.0) or `sdk-vX.Y.Z` (SDK, now 0.13.0) runs `full.yml`,
   which publishes only when everything passes.
 
 ## Traps

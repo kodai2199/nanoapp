@@ -8,8 +8,10 @@ came from the keyboard) and that no QML warning was logged. Nothing waits a fixe
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
+from PySide6.QtCore import QObject, Qt
 
 from nanoapp_core.datafolder import DataFolder
 from tests.bridges_support import settle
@@ -25,7 +27,11 @@ from tests.screens.test_screens import (
     wait_project,
 )
 
-pytest_plugins = ("tests.bridges_support", "tests.harness.instruments")
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.harness.instruments",
+    "tests.harness.experiments",
+)
 
 OVERLAYS = (
     "newUserDialog",
@@ -457,3 +463,47 @@ def test_the_focus_is_always_usable_walking_the_instruments_and_its_overlays(
         )
         good(f"{name} closed")
         assert "instrumentGrid" in app.focus_names() or app.focus_item() is not None
+
+
+def test_tab_from_the_last_item_reaches_settings_after_every_change_of_section(
+    experiments_screen: Any,
+) -> None:
+    screen = experiments_screen(size=(1280, 800), section="experiments")
+    shown = screen.shown
+    for section in ("experiments", "runs", "instruments", "experiments", "runs"):
+        shown.bridges.shell.setSection(section)
+        for _ in range(3):
+            screen.settle()
+        screen.focus_on(screen.find("settingsRow"))
+        shown.key(Qt.Key.Key_Backtab)
+        assert shown.focus_name() != "settingsRow"
+        shown.key(Qt.Key.Key_Tab)
+        assert shown.focus_name() == "settingsRow", section
+
+
+@pytest.mark.parametrize("where", ["project", "users"])
+def test_shift_tab_from_the_top_of_the_side_bar_goes_to_its_bottom(
+    experiments_screen: Any, where: str
+) -> None:
+    screen = experiments_screen(size=(1280, 800), section="experiments")
+    shown = screen.shown
+    top = "userProjectCard"
+    if where == "users":
+        shown.bridges.shell.leaveProject()
+        screen.wait(
+            lambda: (
+                not shown.bridges.shell.project
+                and not shown.window.findChild(QObject, "zeroingSheet").property(
+                    "visible"
+                )
+            ),
+            "the project left",
+        )
+        top = "newUserPlus"
+    for _ in range(3):
+        screen.settle()
+    screen.focus_on(screen.find(top))
+    shown.key(Qt.Key.Key_Backtab)
+    assert shown.focus_name() == "schemeSwitch"
+    shown.key(Qt.Key.Key_Tab)
+    assert shown.focus_name() == top

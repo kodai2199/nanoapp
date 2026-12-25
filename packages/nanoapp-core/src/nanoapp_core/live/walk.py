@@ -1,6 +1,8 @@
 """The instrument threads and the walks: one thread per instrument runs its instruments run, reads
 its channels and takes every voltage to where it was asked, one step at a time."""
 
+import math
+import contextlib
 import itertools
 import sys
 import threading
@@ -9,7 +11,7 @@ import traceback
 from collections.abc import Callable, Mapping, Sequence
 
 from nanoapp_sdk.errors import LimitError
-from nanoapp_sdk.kinds import Stepper, pace, paced_by, usable_level
+from nanoapp_sdk.kinds import BeyondBound, Stepper, pace, paced_by, usable_level
 from nanoapp_sdk.spec import KindSpec
 from nanoapp_sdk.wire import Call, RunBegin, RunEnd
 
@@ -30,17 +32,14 @@ from nanoapp_sdk.problem import Problem
 def _why(error: BaseException) -> Problem:
     """Why a step or a zero failed: the driver's words, the worker's, or the cause an
     instrument was lost for."""
+    if isinstance(error, BeyondBound | Refused) and getattr(error, "problem", None):
+        return error.problem  # the core's own words
     told = getattr(error, "message", None)
     if told:  # the driver's own words: the app labels them as the plugin's
         return Problem("driver-said", {"detail": told})
     if isinstance(error, InstrumentLost):
         return error.reason or Problem("not-connected", {"instrument": error.name})
     return said(error)
-
-
-class _BeyondBound(LimitError):
-    """A zero finds the channel past its bound: the SDK's bounded setter would refuse
-    every step, so the core sends none and leaves it to the worker's `safe`."""
 
 
 class _Walk:
@@ -65,6 +64,7 @@ class _Walk:
         # before (a first step that fails keeps it)
         self.takes_over = takes_over
         self.plan: list | None = None  # [start, delta, steps, done]
+        self.held: dict[str, float] | None = None  # `limits` before a slower pace
 
 
 class _Agent:
@@ -80,16 +80,25 @@ class _Agent:
         self.wake = threading.Event()
         self.want = False  # the instrument should be connected
         self.ops = 0  # connect, disconnect and replace operations queued or running (the instruments' lock)
+        # disconnects and address changes queued or running: no output is raised meanwhile
+        self.parting = 0
         self.stop = False
         self.dead = False
         self.thread: Service | None = None
         self.run_id: str | None = None
         self.signature: tuple | None = None
-        self.failed: tuple | None = None  # a signature the driver refused
+        # `(signature, link)` the driver refused: of that link only, not of the next one
+        self.failed: tuple | None = None
+        self.retry = False  # ... because the run before had not ended there yet
+        self.link = 0  # how many times it has connected (the instruments' lock)
         self.bindings: dict[str, dict] = {}
         self.last_set: dict[str, float] = {}  # what this run knows of each channel
         self.due: dict[str, float] = {}  # earliest clock time of a role's next set
+        self.slower: dict[str, float] = {}  # what a slower pace another app saved added
         self.walks: dict[str, _Walk] = {}
+        self.asked: dict[
+            str, _Walk
+        ] = {}  # the last walk asked of each role, ended or not
         self.zero_requested = False
         self.zero_active = False
         self.zero_failed: dict[str, str] = {}
@@ -98,7 +107,10 @@ class _Agent:
         self.walk_errors: dict[str, Problem] = {}
         self.run_error: tuple[str, Problem] | None = None
         self.broken: Problem | None = None  # the thread met an unexpected error
+        self.sending: str | None = None  # the role a set is on the way to (plock)
         self.beginning = False  # a set of instruments run is being begun (guarded by the instruments' lock)
+        self.answered = False  # it has connected at the address it has now
+        self.vanished = False  # it stopped answering and has not connected since
         self.ready = threading.Event()  # `Instruments` has the instrument
         self.ready.set()
 
@@ -121,6 +133,11 @@ class Walks(Part):
         operation counted on it. Caller holds the lock."""
         agent = self.agents.pop(name)
         agent.name = text
+        with agent.plock:  # what was asked of its channels is still asked
+            agent.asked = {
+                f"{text}:{role.partition(':')[2]}" if ":" in role else role: walk
+                for role, walk in agent.asked.items()
+            }
         self.agents[text] = agent
         agent.ops += 1
         return agent
@@ -176,6 +193,15 @@ class Walks(Part):
         instruments')."""
         agent.want = False
 
+    def count_parting(self, agent: _Agent) -> None:
+        """A disconnect or an address change is coming. Caller holds the lock."""
+        agent.parting += 1
+
+    def parted(self, agent: _Agent) -> None:
+        with self._lock:
+            agent.parting -= 1
+        self._notify.mark("roles", "ready")
+
     def mark_dead(self, agent: _Agent) -> None:
         """The instrument is removed: the agent's thread ends and nothing connects it
         again. Caller holds the agent's `lock`."""
@@ -195,6 +221,8 @@ class Walks(Part):
         """A zero is asked of the agent: its walks and their errors are dropped. Takes
         `plock`."""
         with agent.plock:
+            for role in agent.walks:  # not on its way any more to what was asked
+                agent.asked[role] = object()
             agent.walks.clear()
             agent.walk_errors.clear()
             agent.zero_requested = True
@@ -249,6 +277,7 @@ class Walks(Part):
         """The next set of `role` is due `delay` seconds from now. The agent's own thread
         calls it, without `plock`."""
         agent.due[role] = self.clock() + delay
+        agent.slower.pop(role, None)
 
     def clear_walk_error(self, agent: _Agent, role: str) -> None:
         """`role` has no problem to report. Takes `plock`."""
@@ -359,7 +388,11 @@ class Walks(Part):
                 return None
             wanted = self._channels.bindings(a.name)
             signature = self._channels.signature(wanted)
-            if signature != (a.signature or ()) and signature != a.failed:
+            again = a.tick and a.retry
+            if signature != (a.signature or ()) and (
+                again or (signature, a.link) != a.failed
+            ):
+                a.tick = False
                 self._rebind(a, wanted, signature)
                 return 0.0
             if a.zero_requested:
@@ -372,6 +405,13 @@ class Walks(Part):
                 a.tick = False
                 self._read_all(a)
             return delay
+
+    def gone(self, name: str) -> bool:
+        """`name` cannot be read or set any more: not connected, lost, or going."""
+        agent = self.agents.get(name)
+        if agent is None or agent.parting:
+            return True
+        return self._connections.state_of(name) is not State.CONNECTED
 
     def status_state(self, a: _Agent) -> State:
         try:
@@ -387,6 +427,9 @@ class Walks(Part):
         self._clear_readings(a)
         self._zeroing.finish_early(a)
         self._loans.check_paused()
+        if a.run_error is not None:  # the link went: the refusal is no longer news
+            a.failed = a.run_error = None
+            self._notify.mark("problems", "roles", "ready")
 
     def _clear_readings(self, a: _Agent) -> None:
         with self._lock:
@@ -402,7 +445,10 @@ class Walks(Part):
 
     def call(self, a: _Agent, role: str, method: str, *args: object) -> object:
         reply = self._connections.instruments.ask(
-            a.iname, Call(run=a.run_id, name=role, method=method, args=list(args))
+            a.iname,
+            Call(run=a.run_id, name=role, method=method, args=list(args)),
+            # may walk to zero itself: no time limit while it moves
+            quiet=self._zeroing.call_timeout(a) if method == "_look" else None,
         )
         return reply.get("value") if isinstance(reply, dict) else reply
 
@@ -415,7 +461,7 @@ class Walks(Part):
         for role, old in a.bindings.items():
             now = wanted.get(role)
             if now is not None and now["channel"] == old["channel"]:
-                if role in a.last_set:
+                if now["kind"] == old["kind"] and role in a.last_set:
                     keep[role] = a.last_set[role]
             else:
                 a.due.pop(role, None)
@@ -430,6 +476,7 @@ class Walks(Part):
                     a.walks[role].plan = None  # start again from where the run is
         self.drop_run(a, polite=True)
         a.failed = None
+        a.retry = False
         a.run_error = None
         if not wanted:
             self._notify.mark("roles", "ready", "problems")
@@ -442,6 +489,7 @@ class Walks(Part):
             # `beginning` tells `_check_paused` that a run is on its way.
             paused = self._loans.paused
             a.beginning = not paused
+            link = a.link
         if paused:
             if self.seam is not None:
                 self.seam("instruments-paused", a.name)
@@ -461,7 +509,8 @@ class Walks(Part):
                         self._connections.instruments.release([a.iname])
                     except KeyError:
                         pass
-                a.failed = signature
+                a.failed = (signature, link)
+                a.retry = getattr(error, "type", None) == "Busy"
                 a.run_error = (a.name, _why(error))
                 self._notify.mark("problems", "roles", "ready")
                 return
@@ -509,6 +558,8 @@ class Walks(Part):
             try:
                 value = self.call(a, role, method)
                 number = float(value) if isinstance(value, int | float) else None
+                if number is not None and not math.isfinite(number):
+                    number = None  # no sensor, over range: nothing was read
             except InstrumentLost:
                 raise
             except Exception:
@@ -527,6 +578,16 @@ class Walks(Part):
             self._channels.set_readings(role, values)
         self._notify.mark("readings")
 
+    def asked(self, role: str) -> object:
+        """The last set asked of the channel `role`, as `set` gave it: another one once anybody
+        sets it again, or the instrument connects again. No scope needs to bind it."""
+        name = self._connections.names().get(role.partition(":")[0].casefold())
+        agent = self.agents.get(name) if name else None
+        if agent is None:
+            return None
+        with agent.plock:
+            return agent.asked.get(role), agent.link
+
     def walking(self, role: str) -> bool:
         """The role has a walk (by hand, stopping or zeroing) in progress."""
         target = self._channels.target(role)
@@ -534,7 +595,7 @@ class Walks(Part):
         if agent is None:
             return False
         with agent.plock:
-            return role in agent.walks
+            return role in agent.walks or role == agent.sending
 
     def steps_left(self, a: _Agent, role: str, walk: _Walk) -> int:
         """Steps a walk has still to send. Before its first step, from the last voltage the
@@ -564,17 +625,29 @@ class Walks(Part):
     def _walk_round(self, a: _Agent) -> float | None:
         """One step of every walk that is due; the delay before the next one is."""
         now = self.clock()
+        if self._life.closing:  # it has a deadline: the pace held here
+            for role, added in a.slower.items():
+                a.due[role] = a.due.get(role, 0.0) - added
+            a.slower.clear()
         with a.plock:
             current = list(a.walks.items())
         sent = False
         delay: float | None = None
         for role, walk in current:
+            if walk.held is not None and self._life.closing:
+                walk.limits, walk.held, walk.plan = walk.held, None, None
             due = a.due.get(role, 0.0)
             if due > now:
                 left = due - now
                 delay = left if delay is None else min(delay, left)
                 continue
-            more = self._advance(a, role, walk)
+            with a.plock:
+                # until the answer the output may be on, whatever happens to the walk
+                a.sending = role
+            try:
+                more = self._advance(a, role, walk)
+            finally:
+                a.sending = None
             sent = True
             with a.plock:
                 if a.walks.get(role) is walk and not more:
@@ -604,16 +677,19 @@ class Walks(Part):
     def _advance(self, a: _Agent, role: str, walk: _Walk) -> bool:
         """Send the walk's next step; True while more steps are left."""
         binding = a.bindings.get(role)
-        if binding is None:
-            return False
-        kind = self._channels.kind_for(role, binding["kind"])
         try:
+            if binding is None:  # the new run of a re-bind was refused: say so
+                raise Refused(Problem("no-run-begun"))
+            kind = self._channels.kind_for(role, binding["kind"])
             return self._step(a, role, walk, kind)
         except Exception as error:
             reason = _why(error)
             with a.plock:
+                if a.walks.get(role) is not walk:
+                    return False  # a Stop or a zero took over: its own walk says how it went
                 a.walk_errors[role] = reason
-                if isinstance(error, _BeyondBound):
+                a.asked[role] = object()  # it stops short of what was asked
+                if isinstance(error, BeyondBound):
                     a.beyond.add(role)
                 if walk.zero or a.zero_active:
                     a.zero_failed.setdefault(role, reason)
@@ -624,30 +700,42 @@ class Walks(Part):
         setting, _, method = kind.setting
         limits = walk.limits
         if walk.plan is None:
-            start = a.last_set.get(role)
-            read = start is None
-            if read:
-                if kind.level is None:
-                    raise RuntimeError(f"{kind.name} declares no level to start from")
-                # a walk to zero goes down wherever the channel is; any other keeps the bound
-                bound = None if walk.state == "stopping" else limits.get(kind.bound)
-                words = dict(
-                    who=f"{kind.level}() ",
-                    unit=kind.setting[1],
-                    name=setting,
-                    bound=kind.bound or "",
-                )
+            start = known = a.last_set.get(role)
+            if known is None and kind.level is None:
+                raise RuntimeError(f"{kind.name} declares no level to start from")
+            if kind.level is not None:
+                # read as a new run would; refused: nothing is lost
+                to_zero = walk.target == self._channels.zero_of(role)
+                value = self.call(a, role, "_look", to_zero)
+                # Stop and a set to zero go down anyway: no bound holds them back
+                down = to_zero and not walk.zero
                 try:
-                    raw = self.call(a, role, kind.level)
-                    start = usable_level(raw, bound, **words)
-                    if walk.zero:
-                        try:
-                            usable_level(raw, limits.get(kind.bound), **words)
-                        except LimitError as past:
-                            raise _BeyondBound(*past.args) from None
-                except LimitError as error:
-                    self._lose_unknown(a, role, error)  # nothing sent: level unknown
+                    start = usable_level(
+                        value,
+                        None if down else limits.get(kind.bound),
+                        who=f"{kind.level}() ",
+                        unit=kind.setting[1],
+                        name=setting,
+                        bound=kind.bound or "",
+                    )
+                except LimitError as error:  # nothing sent: level unknown
+                    if isinstance(error, BeyondBound):
+                        facts = {"value": float(value), "max": limits[kind.bound]}
+                        if kind.zeroable:  # else Zero is no way out: it has none
+                            facts["way"] = "zero"
+                        error.problem = Problem(
+                            "beyond-bound", {**facts, "unit": kind.setting[1]}
+                        )
+                    self.lose_unknown(a, role, _why(error))
                     raise
+            # a slower pace another app saved is taken, but a close could not wait for it
+            if walk.state == "stopping" and not self._life.closing:
+                channel = a.bindings[role]["channel"]
+                slower = self._connections.tightened(a.name, channel, limits)
+                with contextlib.suppress(LimitError):  # too many steps: as held
+                    Stepper(start, walk.target, pace(slower)[0])
+                    walk.held, limits = walk.limits, slower
+                    walk.limits = slower
             try:
                 walk.plan = Stepper(
                     start,
@@ -657,11 +745,18 @@ class Walks(Part):
                     unit=kind.setting[1],
                 )
             except LimitError as error:  # never shortened into a jump
-                if read:
-                    self._lose_unknown(a, role, error)
+                if known is None:
+                    self.lose_unknown(a, role, _why(error))
                 raise
+        with a.plock:
+            if a.walks.get(role) is not walk:
+                return False  # dropped since the round listed it, or while it looked
         plan = walk.plan
-        if plan.delta == 0 and plan.done == 0:  # already there: nothing to send
+        believed = a.last_set.get(role, self._channels.out_of(role))
+        sure = not self._channels.is_lost(role) and believed in (None, plan.start)
+        # already there: send nothing. A set point is sent: a controller whose loop is off
+        # answers the measured temperature, and the set switches the loop on
+        if plan.delta == 0 and plan.done == 0 and sure and kind.zeroable:
             a.last_set[role] = walk.target
             self._channels.set_out(role, walk.target)
             if walk.takes_over or walk.target == self._channels.zero_of(role):
@@ -673,11 +768,13 @@ class Walks(Part):
         except Exception as error:
             # the instrument may have applied it before the reply failed: the level is
             # not known, as for a channel lost
-            self._lose_unknown(a, role, error)
+            self.lose_unknown(a, role, _why(error))
             raise
         plan.advance()
         a.last_set[role] = value
-        a.due[role] = self.clock() + pace(limits)[1]
+        delay = pace(limits)[1]
+        a.due[role] = self.clock() + delay
+        a.slower[role] = delay - pace(walk.held)[1] if walk.held is not None else 0.0
         self._channels.set_out(role, value)
         if walk.takes_over or (
             not plan.left and walk.target == self._channels.zero_of(role)
@@ -689,20 +786,27 @@ class Walks(Part):
         self._read_role(a, role)
         return plan.left > 0
 
-    def _lose_unknown(self, a: _Agent, role: str, error: Exception) -> None:
-        """A set raised: the channel's level is not known, so it is not safe and is not
+    def lose_unknown(self, a: _Agent, role: str, why: Problem) -> None:
+        """A set or `safe` failed: the channel's level is not known, so it is not safe and is not
         believed where it was. A zero that reaches it clears it (`_set_out`)."""
         with self._lock:
-            self._channels.lose_unknown(role, _why(error))
+            self._channels.lose_unknown(role, why)
         a.last_set.pop(role, None)
         self._notify.mark("roles", "zero", "ready")
 
-    def set(self, role: str, text: str) -> None:
-        """Walk the role's channel to a voltage, under its limits; returns at once."""
+    def set(self, role: str, text: str) -> object:
+        """Walk the role's channel to a voltage, under its limits; returns at once, with what
+        `asked` says until the next set."""
         with self._lock:
             self._life.check_open()
             self._loans.check_lent(self._channels.channel_key(role).partition(":")[0])
             info = self._channels.hold(role)
+            target = self._channels.target(role)
+            if target is None or target.instrument is None:  # renamed or removed since
+                name = role.partition(":")[0]
+                raise Refused(Problem("not-found", {"what": "none", "name": name}))
+            # the limits in the file now
+            self._connections.reread(target.instrument)
             self._loans.check_lent_role(role)
             why = self.why_not_set(info)
             if why is not None:
@@ -719,14 +823,18 @@ class Walks(Part):
             with (
                 agent.plock
             ):  # under the instruments' lock: a zero or a rebind cannot slip in
-                agent.walks[role] = _Walk(value, "walking", limits, takes_over=True)
+                walk = _Walk(value, "walking", limits, takes_over=True)
+                agent.walks[role] = agent.asked[role] = walk
+                asked = walk, agent.link
                 agent.walk_errors.pop(role, None)
         agent.wake.set()
         self._notify.mark("roles", "problems")
+        return asked
 
     def stop(self, role: str) -> None:
         """Bring the channel back to zero: a walk ends and walks back; a channel the
-        instruments left away from zero is walked there; otherwise nothing is done."""
+        instruments left away from zero is walked there; otherwise nothing is done. A set
+        point has no zero (0 K is none): its walk ends where it is."""
         with self._lock:
             self._life.check_open()
             self._channels.role_info(role)
@@ -741,9 +849,15 @@ class Walks(Part):
                 return
             with agent.plock:
                 current = agent.walks.get(role)
-                if current is not None:
+                if current is not None and not self._channels.kind_for(role).zeroable:
+                    del agent.walks[role]
+                    agent.asked.pop(role, None)  # it goes there no more
+                    acted = True
+                elif current is not None:
                     agent.walks[role] = _Walk(
-                        self._channels.zero_of(role), "stopping", current.limits
+                        self._channels.zero_of(role),
+                        "stopping",
+                        current.limits if current.held is None else current.held,
                     )
                     acted = True
                 else:
@@ -761,10 +875,13 @@ class Walks(Part):
                     raise Refused(
                         Problem("not-connected", {"instrument": target.instrument})
                     )
-                limits = (self._channels.entry(role) or _Entry()).limits
+                # as the instruments have them: the file may hold one they refuse
+                given = self._channels.bindings(agent.name).get(role, {})
                 with agent.plock:
                     agent.walks[role] = _Walk(
-                        self._channels.zero_of(role), "stopping", limits
+                        self._channels.zero_of(role),
+                        "stopping",
+                        given.get("limits", {}),
                     )
         agent.wake.set()
         self._notify.mark("roles")
@@ -786,7 +903,11 @@ class Walks(Part):
             return Problem("not-bound", {"role": info.name})
         if self._zeroing.running or self._loans.paused:
             return Problem("busy", {"name": info.name})
-        if self._connections.state_of(target.instrument) is not State.CONNECTED:
+        # a disconnect on its way would leave the output where it is raised to
+        agent = self.agents.get(target.instrument)
+        leaving = agent is not None and (agent.parting or not agent.want)
+        state = self._connections.state_of(target.instrument)
+        if leaving or state is not State.CONNECTED:
             return Problem("not-connected", {"instrument": target.instrument})
         limits, state = self._viewing.limits_state(info)
         if any(limit.error for limit in limits):

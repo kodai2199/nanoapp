@@ -37,10 +37,10 @@ from nanoapp_core.formcheck import (
     FormResult,
     PlanResult,
 )
-from nanoapp_core.runcontrol import LeftBehind, Request
+from nanoapp_core.runcontrol import Described, LeftBehind, Request
 from nanoapp_core.runsnapshot import RunSnapshot
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
-from nanoapp_core.plugins import ExperimentSpec, ParamSpec
+from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec
 from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 
@@ -1292,6 +1292,24 @@ def inputs_offer() -> Offer:
     )
 
 
+def diode_offer() -> Offer:
+    """The IV curve example as a first experiment names it, for the guide's picture of its form."""
+    volts = {"type": "float", "unit": "V", "min": -100.0, "max": 100.0}
+    values = (
+        {"name": "start", **volts, "default": -1.0, "label": "Start voltage",
+         "help": "Voltage of the first point."},
+        {"name": "stop", **volts, "default": 0.9, "label": "Stop voltage",
+         "help": "Voltage of the last point."},
+        {"name": "points", "type": "int", "default": 39, "min": 2, "max": 10000, "label": "Points",
+         "help": "How many voltages to measure, the first and the last included."},
+    )  # fmt: skip
+    return make_offer(
+        "Diode test", "diode-test", "iv_curve:iv_curve", parameters=values,
+        roles=(("smu", "SourceMeter"),), columns={"v": "V", "i": "A"}, plots=(["v", "i"],),
+        in_name=(),
+    )  # fmt: skip
+
+
 STATES: dict[str, Callable[[], Scene]] = {
     "none": lambda: Scene(()),
     "list": lambda: Scene(_listed(transfer_offer())),
@@ -1300,6 +1318,9 @@ STATES: dict[str, Callable[[], Scene]] = {
     ),
     "form": lambda: _form(),
     "inputs-form": lambda: Scene((inputs_offer(), resistance_offer()), opened=INPUTS),
+    "iv-form": lambda: Scene(
+        (diode_offer(),), opened="diode-test:iv_curve:iv_curve", instruments="diode"
+    ),
     "lockin-form": lambda: Scene(
         (lockin_offer(), resistance_offer()),
         opened=LOCKIN,
@@ -1518,6 +1539,9 @@ class FakeControl:
     def spec(self, ref: str) -> ExperimentSpec | None:
         return self.specs.get(ref)
 
+    def problem(self, ref: str) -> None:
+        return None
+
     def form(self, request: Request) -> FormResult:
         self._do("form", request)
         if self.form_hook is not None:
@@ -1577,8 +1601,13 @@ class FakeControl:
         self.order.append("control stop")
         return True
 
-    def set_notes(self, notes: str) -> None:
-        self._do("set_notes", notes)
+    def set_notes(self, folder: Path, notes: str) -> None:
+        self._do("set_notes", folder, notes)
+        if not self.current.busy or self.current.folder != folder:
+            raise RunRefused("no run goes there")
+
+    def follow(self, old: Path, new: Path) -> None:
+        self._do("follow", old, new)
 
     def view(self) -> RunSnapshot:
         return self.current
@@ -1601,6 +1630,10 @@ class FakeControl:
         self._do("abandon", *((reason, "force") if force else (reason,)))
         self.closed = True
         self.order.append("control abandoned")
+        # as the core's: the run it gave up is not busy before the answer is back
+        self.current = replace(self.current, busy=False, state="failed")
+        if "on_change" in self.kwargs:
+            self.kwargs["on_change"]()
         return True
 
     def left_behind(self) -> LeftBehind:
@@ -1688,6 +1721,9 @@ class StillControl(FakeControl):
             self._do("plan", request)
             return real_lockin_plan(request)
         return super().plan(request)
+
+    def problem(self, ref: str) -> None:
+        return None
 
     def spec(self, ref: str) -> ExperimentSpec | None:
         """The scene's manifest, or the roles alone of the offer (the connections open on a spec)."""
@@ -1778,6 +1814,33 @@ class StillControl(FakeControl):
                 self.on_log(run, dict(text))
 
 
+def _described(
+    request: Request, offers: Sequence[Offer], spec: Any = None
+) -> Described | None:
+    """What the core's queue keeps of a run without a copy as it is added."""
+    ref = request.experiment
+    for offer in offers:
+        if offer.ref == ref and offer.problem is None:
+            block = spec(ref) if spec else None
+            name = names.plain_text(offer.name)
+            roles = (RoleSpec(n, kind, ()) for n, kind in offer.roles)
+            roles = block.roles if block else tuple(roles)
+            return Described(name, offer.parameters, offer.in_name, roles)
+    return None
+
+
+def _stamped(view: QueueView, offers: Sequence[Offer], spec: Any) -> QueueView:
+    """`view` as the core has it: each run keeps the description it was added under."""
+    found = []
+    for entry in view.entries:
+        request = entry.request
+        if request and request.described is None:
+            described = _described(request, offers, spec)
+            entry = replace(entry, request=replace(request, described=described))
+        found.append(entry)
+    return replace(view, entries=tuple(found))
+
+
 class FakeQueue:
     """A `RunQueue` that says what it was asked. Calls land in `calls` as `(name, *args)`."""
 
@@ -1796,6 +1859,19 @@ class FakeQueue:
         self.order: list[str] = []
         self.gate: threading.Event | None = None  # `add` and `run` wait for it when set
         self._ids = itertools.count(1)
+        self.epoch = 0
+
+    def renew(self) -> int:
+        self.epoch += 1
+        return self.epoch
+
+    def _added(self, entries: list[QueueEntry], follow: int | None) -> None:
+        """As the core: the queue goes on with them when `follow` says so and nothing waited."""
+        now = self.current
+        alone = not (now.entries or now.on or now.held)
+        on = now.on or (alone and follow == self.epoch)
+        self._put([*now.entries, *entries], on=on)
+        self._changed()
 
     def _do(self, name: str, *args: Any) -> None:
         self.threads[name] = threading.current_thread().name
@@ -1827,14 +1903,15 @@ class FakeQueue:
             **{**self._kept(), **more, "entries": tuple(entries)}
         )
 
-    def add(self, request: Request) -> QueueEntry:
+    def add(
+        self, request: Request, *, back: bool = False, follow: int | None = None
+    ) -> QueueEntry:
         self._do("add", request)
         if self.gate is not None:
             assert self.gate.wait(30)
         value = request.values.get("vds")
         entry = make_entry(next(self._ids), value, request.experiment, request=request)
-        self._put([*self._entries(), entry])
-        self._changed()
+        self._added([entry], follow)
         return entry
 
     def series_values(
@@ -1854,6 +1931,7 @@ class FakeQueue:
         *,
         wait_between: bool = False,
         settle: Any = None,
+        follow: int | None = None,
     ) -> tuple[QueueEntry, ...]:
         self._do("add_series", request, parameter, text, wait_between, settle)
         entries = tuple(
@@ -1865,8 +1943,7 @@ class FakeQueue:
             if wait_between and mixed:
                 mixed.append(make_hold(next(self._ids)))
             mixed.append(entry)
-        self._put([*self._entries(), *mixed])
-        self._changed()
+        self._added(mixed, follow)
         return entries
 
     def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
@@ -1943,7 +2020,17 @@ class FakeQueue:
         if index is None:
             raise KeyError(entry_id)
         entries = self._entries()
-        entries.insert(max(0, min(len(entries) - 1, index + by)), entries.pop(index))
+        # as the core's: a run trades places with a run, and holds stay where they are
+        slots = [
+            n
+            for n, entry in enumerate(entries)
+            if entry.kind == "run" or entries[index].kind == "hold"
+        ]
+        at = slots.index(index)
+        moving = [entries[n] for n in slots]
+        moving.insert(max(0, min(len(slots) - 1, at + by)), moving.pop(at))
+        for n, entry in zip(slots, moving, strict=True):
+            entries[n] = entry
         self._put(entries)
         self._changed()
 
@@ -1962,7 +2049,7 @@ class FakeQueue:
         index = self._index(entry_id)
         if index is None:
             raise KeyError(entry_id)
-        entries = self._entries()
+        entries = list(self.view().entries)  # as added: with their descriptions
         entry = entries.pop(index)
         self._put(entries)
         self._changed()
@@ -1970,11 +2057,14 @@ class FakeQueue:
 
     def clear(self) -> None:
         self._do("clear")
+        self.renew()
         self.order.append("queue cleared")
         self._put([], held=None, on=False, position=None, total=None)
         self._changed()
 
-    def run(self) -> None:
+    def run(self, seen: int = 0, epoch: int | None = None) -> None:
+        if epoch not in (None, self.epoch):
+            return
         self._do("run")
         if self.gate is not None:
             assert self.gate.wait(30)
@@ -1984,20 +2074,29 @@ class FakeQueue:
 
     def stop(self) -> bool:
         self._do("stop")
-        return False
+        self.renew()
+        if not self.current.on:
+            return False
+        self.order.append("queue held")
+        self._put(self._entries(), held=Problem("held-stopped"), on=False)
+        self._changed()
+        return True
 
     def hold_after(self, on: bool) -> None:
         self._do("hold_after", on)
         self._put(self._entries(), hold_after=on)
         self._changed()
 
-    def proceed(self) -> None:
+    def proceed(self, seen: int = 0, epoch: int | None = None) -> None:
+        if epoch not in (None, self.epoch):
+            return
         self._do("proceed")
         self._put(self._entries(), held=None, on=True)
         self._changed()
 
     def view(self) -> QueueView:
-        return self.current
+        control = self.control
+        return _stamped(self.current, control.offer_list, control.spec)
 
     def close(self) -> None:
         self._do("close")
@@ -2022,13 +2121,21 @@ class StillQueue:
         self._control = control
         self.calls: list[tuple[Any, ...]] = []
         self.begun = False
+        self.epoch = 0
         self.shared: tuple[str, ...] = ("vds",)  # `shared_targets` answers
         self.note: Problem | None = None  # `series_note` answers
 
-    def view(self) -> QueueView:
-        return self.scene.queue if self.begun else make_queue_view()
+    def renew(self) -> int:
+        return self.epoch
 
-    def add(self, request: Request) -> QueueEntry:
+    def view(self) -> QueueView:
+        if not self.begun:
+            return make_queue_view()
+        return _stamped(self.scene.queue, self.scene.offers, self._control.spec)
+
+    def add(
+        self, request: Request, *, back: bool = False, follow: int | None = None
+    ) -> QueueEntry:
         self.calls.append(("add", request))
         return entries(float(request.values.get("vds", 0.1)))[0]  # type: ignore[arg-type]
 
@@ -2044,20 +2151,14 @@ class StillQueue:
     # through `_spec_of`, the instruments' controllers through `_control`)
     _series_spec = RunQueue._series_spec
     _setting_spec = RunQueue._setting_spec
+    _block = RunQueue._block
     _over_temperature = RunQueue._over_temperature
     sets_temperature = RunQueue.sets_temperature
     controllers = RunQueue.controllers
     series_runs = RunQueue.series_runs
 
-    def _spec_of(self, ref: str) -> tuple[str, Any, Any] | None:
-        offer = next(
-            (o for o in self.scene.offers if o.ref == ref and o.problem is None), None
-        )
-        return (
-            None
-            if offer is None
-            else (names.plain_text(offer.name), offer.parameters, offer.in_name)
-        )
+    def _spec_of(self, request: Request) -> Described | None:
+        return request.described or _described(request, self.scene.offers)
 
     def add_series(
         self,
@@ -2067,6 +2168,7 @@ class StillQueue:
         *,
         wait_between: bool = False,
         settle: Any = None,
+        follow: int | None = None,
     ) -> tuple:
         self.calls.append(
             ("add_series", request, parameter, text, wait_between, settle)
@@ -2102,7 +2204,8 @@ class StillQueue:
 
     def take(self, entry_id: int) -> Request:
         self.calls.append(("take", entry_id))
-        for entry in self.scene.queue.entries:
+        found = _stamped(self.scene.queue, self.scene.offers, self._control.spec)
+        for entry in found.entries:
             if entry.id == entry_id:
                 return entry.request
         raise KeyError(entry_id)
@@ -2119,7 +2222,7 @@ class StillQueue:
     def clear(self) -> None:
         self._record("clear")
 
-    def run(self) -> None:
+    def run(self, seen: int = 0, epoch: int | None = None) -> None:
         self._record("run")
 
     def stop(self) -> bool:
@@ -2129,7 +2232,7 @@ class StillQueue:
     def hold_after(self, on: bool) -> None:
         self._record("hold_after", on)
 
-    def proceed(self) -> None:
+    def proceed(self, seen: int = 0, epoch: int | None = None) -> None:
         self._record("proceed")
 
     def close(self) -> None:

@@ -14,12 +14,16 @@ never a bridge, so a thread never drops the last reference to a QObject.
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import weakref
 from collections.abc import Callable, Collection, Mapping
+from errno import ENOENT
 from pathlib import Path
 from typing import Any
 
+from nanoapp_core.errors import Refused
+from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.runqueue import RunQueue
@@ -33,11 +37,6 @@ log = logging.getLogger("nanoapp.run")
 
 LEAVE_WAIT = 75.0  # longest a closing instruments wait for a run to end (the core's own bound is 70)
 ABANDON_REASON = "The run did not end in time and was abandoned."
-INSTRUMENTS_RUNNING = (
-    "connected",
-    "connecting",
-    "preparing",
-)  # an instrument's worker is there
 
 
 def _sentence(error: BaseException) -> str:
@@ -154,6 +153,7 @@ class RunHub:
         self.unavailable = ""  # why there is no control or queue, when the core said
         self._abandoned: Any = None
         self._ending: list[Any] = []  # let go of, but maybe still ending a run
+        self._enders: list[threading.Thread] = []  # closing the controls replaced
         self._live: Any = None
         self._folders: list[Path] = []  # the plugin folders the control was made for
         self._gate = (
@@ -165,8 +165,14 @@ class RunHub:
         self._changing: set[str] = set()  # plugins a Plugins job is changing
         # Run's: told when that set changes, so a quit question open can follow it.
         self.on_changing: Callable[[], None] | None = None
+        self.on_stay: Callable[[], None] | None = None  # Run's: a way out was given up
         self._building: set[str] = set()  # plugins Experiments is preparing
         self.checking: Any = None  # the request of a form check in flight (Run bridge)
+        self.starting: Any = None  # the request of a start the control has not taken up
+        self.starting_epoch: int | None = None  # the queue's `epoch` under that start
+        self.lining_up = False  # a job of the Queue bridge goes or waits its turn
+        # The window's: the page of a run that ended is open, its notes maybe being typed.
+        self.on_result: Callable[[], bool] = lambda: False
         self._retry = False  # a plugin folders change waits for the hub to go idle
         self._retrying = False  # that retry is scheduled
 
@@ -180,7 +186,8 @@ class RunHub:
     def release(self) -> None:
         """Cut what the hub keeps to itself: the listeners and the shell (see `Instruments.release`)."""
         self._listeners.clear()
-        self.on_changing = None
+        self.on_changing = self.on_stay = None
+        self.on_result = lambda: False
         self._shell = None
 
     def _set(self, control: Any) -> None:
@@ -208,11 +215,22 @@ class RunHub:
         self._live = live
         self._build(live)
 
+    def closed(self) -> None:
+        """The instruments closed cleanly: nothing of theirs is on or loaded any more. Not said
+        after a forced or late close, whose set goes on answering for what it lost (R19)."""
+        self._live = None
+
+    def stayed(self) -> None:
+        """A way out was given up, or failed: the app goes on, and the next one asks again."""
+        if self.on_stay is not None:
+            self.on_stay()
+
     def renew(self) -> None:
-        """The instruments stay open (a cancel at the outputs-to-zero sheet) after the run bridge
+        """The instruments stay open (a cancel of the way out) after the run bridge
         abandoned the control: that one is closed for good, so, with the queue first, it is
         closed and another control and queue are made on the same live instruments (never two at
         once). Nothing happens for a control that was not abandoned."""
+        self.stayed()
         before = self._control
         if before is None or before is not self._abandoned or self._live is None:
             return
@@ -222,7 +240,8 @@ class RunHub:
         """The plugin folders changed (a folder added or forgotten, the first Git plugin): the
         control, which looks in the folders it was made with, is replaced by one made for the
         present list, on the same live instruments. Only while nothing goes, nothing waits in the
-        queue and no check is out (the form stays; the queue would be lost). True when it was
+        queue, no check is out (the form stays; the queue would be lost) and no ended run's page
+        is open (it would empty under the hands, and its notes be nobody's). True when it was
         replaced; when it was not for that reason, `idle()` tries again once the hub is idle.
         A plugin that changed inside a folder already listed needs nothing: the core reads it
         again each time."""
@@ -232,7 +251,7 @@ class RunHub:
         if self._plugin_folders() == self._folders:
             self._retry = False
             return False
-        if self.has_work():
+        if self.has_work() or self.on_result():
             self._retry = True
             return False
         self._retry = False
@@ -240,13 +259,14 @@ class RunHub:
         return True
 
     def idle(self) -> None:
-        """A bridge saw the run or the queue change (GUI thread): a plugin folders change that had
-        to wait is made now when nothing goes, waits or is being checked any more."""
+        """The run, the queue or the page shown changed (GUI thread): a plugin folders change that
+        had to wait is made now when nothing holds it any more (see `reread_plugins`)."""
         if (
             self._retry
             and not self._retrying
             and not self._shut
             and not self.has_work()
+            and not self.on_result()
         ):
             self._retrying = True
             QTimer.singleShot(0, self._reread_later)
@@ -273,16 +293,29 @@ class RunHub:
             before.begin_close()
         except Exception:
             log.exception("The abandoned run control did not close")
+        # its threads and its form's workers go too, off the GUI thread
+        ender = threading.Thread(
+            target=self._end,
+            args=(before, LEAVE_WAIT, before is self._abandoned),
+            name="nanoapp-control-swap",
+        )
+        self._enders = [t for t in self._enders if t.is_alive()] + [ender]
+        ender.start()
         self._build(self._live)
         if self._control is None and not self.unavailable:
             self._announce(None, before)
 
     def uses_plugin(self, name: str) -> bool:
-        """True while a run going (or ending), an entry waiting in the queue or being started,
-        or a form check in flight uses the plugin `name`: its experiment, or the driver of an
+        """True while a run starting, going or ending, an entry waiting in the queue or being
+        started, or a form check in flight uses the plugin `name`: its experiment, or the driver of an
         instrument it picked or has lent. A run whose request is not known counts as using every
-        plugin."""
-        instruments = self._instruments()
+        plugin, and so does anything that cannot be read."""
+        live = self._live
+        try:
+            instruments = tuple(live.view().instruments) if live else ()
+        except Exception:
+            log.exception("The instruments were not asked about a plugin")
+            return True
         drivers = {i.name: str(i.driver).partition(":")[0] for i in instruments}
         lent = [i.name for i in instruments if i.in_use]
         for control in [self._control, *self._ending]:
@@ -291,15 +324,17 @@ class RunHub:
             try:
                 view = control.view()
             except Exception:
-                continue
+                log.exception("The run was not read")
+                return True
             if not view.busy:
                 continue
             if view.request is None or _request_uses(view.request, name, drivers):
                 return True
             if any(drivers.get(one) == name for one in lent):
                 return True
-        if self.checking is not None and _request_uses(self.checking, name, drivers):
-            return True
+        for request in (self.checking, self.starting):
+            if request is not None and _request_uses(request, name, drivers):
+                return True
         queue = self.queue
         if queue is not None:
             if self._queue_starting():
@@ -308,7 +343,7 @@ class RunHub:
                 entries = queue.view().entries
             except Exception:
                 log.exception("The run queue was not read")
-                return False
+                return True
             for entry in entries:
                 if entry.request is not None and _request_uses(
                     entry.request, name, drivers
@@ -317,12 +352,14 @@ class RunHub:
         return False
 
     def instruments_uses_plugin(self, name: str) -> bool:
-        """True while an instrument of the open project's live instruments, whose driver comes from the
-        plugin `name`, is connected (or connecting): its worker runs in the plugin's environment."""
-        return any(
-            str(i.driver).partition(":")[0] == name and i.state in INSTRUMENTS_RUNNING
-            for i in self._instruments()
-        )
+        """The open project's instruments need the plugin `name` (see `LiveInstruments.uses`).
+        Asked off the GUI thread too."""
+        live = self._live
+        try:
+            return live is not None and bool(live.uses(name))
+        except Exception:
+            log.exception("The instruments were not asked about a plugin")
+            return True  # not knowing, it says yes
 
     def _queue_starting(self) -> bool:
         """The queue is checking or starting an entry it popped (`RunQueue.starting`)."""
@@ -335,12 +372,16 @@ class RunHub:
     def has_work(self) -> bool:
         """True while a run goes (or ends), an entry waits in the queue or is being started, or a
         form check is out: the app may not be replaced then."""
-        if self.active_runs() or self.checking is not None:
+        if self.active_runs() or self.checking is not None or self.starting is not None:
             return True
+        return self.queue_has_work()
+
+    def queue_has_work(self) -> bool:
+        """True while an entry waits in the queue, or is being lined up or started."""
         queue = self.queue
         if queue is None:
             return False
-        if self._queue_starting():
+        if self.lining_up or self._queue_starting():
             return True
         try:
             return bool(queue.view().entries)
@@ -400,10 +441,16 @@ class RunHub:
                     return found
         return ""
 
+    def opened_plugins(self) -> Collection[Any]:
+        """The plugins the open instruments were made with."""
+        connections = getattr(self._live, "connections", None)
+        return getattr(connections, "plugins", ())
+
     def _instruments(self) -> tuple[Any, ...]:
         """The instruments the live instruments show (none when it cannot say)."""
+        live = self._live  # one read: a clean close drops it, also while a job asks
         try:
-            return tuple(self._live.view().instruments) if self._live else ()
+            return tuple(live.view().instruments) if live else ()
         except Exception:
             return ()
 
@@ -425,6 +472,9 @@ class RunHub:
         who = {"folder": user.folder.name, "name": user.settings.name}
 
         def save(request: Any) -> SaveTo:
+            if not project_folder.is_dir():  # renamed outside the app: not made again
+                gone = {"project": str(project_folder), "why": os.strerror(ENOENT)}
+                raise Refused(Problem("save-folder", gone))
             return SaveTo(
                 project_folder,
                 who,
@@ -507,8 +557,11 @@ class RunHub:
         self._set(None)
         control.begin_close()
         gone = control is self._abandoned
+        enders = self._enders
 
         def finish() -> None:
+            for ender in enders:
+                ender.join()
             RunHub._end(control, LEAVE_WAIT, gone)
 
         return finish
@@ -535,6 +588,8 @@ class RunHub:
         abandoned by force (a few seconds more, bounded by the core). False when it had to be
         abandoned."""
         self._shut = True
+        for ender in self._enders:
+            ender.join()
         control = self._control
         if control is None:
             return True

@@ -25,7 +25,6 @@ Item {
     // The form of an analysis was refused: what it said (`AnalyseForm.said`), as data, for the screen to word.
     signal analysisRefused(var said)
     signal compareRequested
-    signal exportChosen(string kind, string folder)
     signal analysisOpened(string folder)
 
     function rowLabel(row) {
@@ -79,12 +78,13 @@ Item {
         moveSheet.ask(folders, own)
     }
 
-    // The sheet of a run's details: from a list row (`row`, its run is not opened) or from the opened run's page.
-    function askEdit(row) {
+    // The sheet of a run's details: from a list row (`row`, its run is not opened) or from the opened run's page
+    // (`notes`: its box, which may say more than what is saved yet).
+    function askEdit(row, notes) {
         if (row)
             editSheet.editRow(row)
         else
-            editSheet.edit(Runs.opened.folder, Runs.opened.name ?? "", Runs.opened.sample ?? "", Runs.opened.notes ?? "")
+            editSheet.edit(Runs.opened.folder, Runs.opened.name ?? "", Runs.opened.sample ?? "", notes, Runs.opened.notes ?? "")
     }
 
     // Whether any of the rows named is still being measured.
@@ -150,15 +150,15 @@ Item {
         } else if (id === "trash") {
             root.askTrash(root.targetsOf(root.menuIndex))
         } else {
-            root.exportChosen(id, row.folder)
+            Runs.export(row.folder, id)
         }
     }
 
     // Use these parameters on an analysis result: the Analyse form of its analysis, on the runs it read.
     Connections {
         target: Runs
-        function onAnalysisWanted(ref, folders, values) {
-            if (!analyseForm.show(ref, folders, null, false, values))
+        function onAnalysisWanted(ref, folders, record) {
+            if (!analyseForm.show(ref, folders, null, false, record))
                 root.analysisRefused(analyseForm.said)
         }
     }
@@ -209,9 +209,9 @@ Item {
         id: analyseSheet
         // the form of the analysis chosen; the sheet stays, with the reason, when it is refused.
         onChosen: item => {
-            const back = analyseSheet.previousFocus
+            const back = analyseSheet.focusReturn.previous
             const keyboard = analyseSheet.keyboard
-            if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard, {}))
+            if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard, null))
                 analyseSheet.close()
             else
                 analyseSheet.said = analyseForm.said

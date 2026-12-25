@@ -3,11 +3,11 @@
 One file, ``samples.json``, beside the user's projects (in the user's folder)::
 
     {"format": 1,
-     "samples": {"<sample>": {"<field>": value, ...}, ...},
+     "samples": {"<sample>": {"<field> [<unit>]": value, ...}, ...},
      "mappings": {"<experiment>": {"<analysis>": {"<input column>": "<run column>"}}}}
 
 ``samples`` holds what a ``Param(remember="sample")`` field was last given for that sample
-(its name is its identity across analyses). ``mappings`` holds, per experiment, the run
+(its name and unit are its identity across analyses: a number is never read in another unit). ``mappings`` holds, per experiment, the run
 column each analysis input was last read from, and keeps the analyses in order of use
 (newest last). The file is written whole or not at all; one that cannot be read is kept
 aside as ``samples.json.damaged`` before a new one is written, so nothing is lost silently.
@@ -72,18 +72,31 @@ def _store(user_folder: Path | str) -> Store:
     return Store(Path(user_folder) / SAMPLES_FILE, _FORMAT)
 
 
-def remembered(user_folder: Path | str, sample: str) -> dict[str, object]:
-    """The fields remembered for `sample` ({} for none, or for an empty sample name)."""
+def _key(name: str, unit: str | None) -> str:
+    return f"{name} [{unit}]" if unit else name
+
+
+def remembered(
+    user_folder: Path | str, sample: str, units: Mapping[str, str | None]
+) -> dict[str, object]:
+    """What is remembered for `sample` of the fields in `units` (their names, each with its
+    unit); {} for none, or for an empty sample name."""
     if not sample:
         return {}
     found = _load(_store(user_folder))[0]["samples"].get(sample)
-    return dict(found) if isinstance(found, dict) else {}
+    kept = found if isinstance(found, dict) else {}
+    keys = {name: _key(name, unit) for name, unit in units.items()}
+    return {name: kept[key] for name, key in keys.items() if key in kept}
 
 
 def remember(
-    user_folder: Path | str, sample: str, values: Mapping[str, object]
+    user_folder: Path | str,
+    sample: str,
+    values: Mapping[str, object],
+    units: Mapping[str, str | None],
 ) -> None:
     """Keep `values` for `sample`, over what was kept; a value of None forgets its field.
+    `units` has the unit of each.
 
     Nothing is written for an empty sample name, or when nothing changes.
     """
@@ -96,10 +109,11 @@ def remember(
         fields = dict(kept) if isinstance(kept, dict) else {}
         before = dict(fields)
         for name, value in values.items():
+            key = _key(name, units[name])
             if value is None:
-                fields.pop(name, None)
+                fields.pop(key, None)
             else:
-                fields[name] = value
+                fields[key] = value
         if fields == before and not unusable and store.path.exists():
             return
         if fields:

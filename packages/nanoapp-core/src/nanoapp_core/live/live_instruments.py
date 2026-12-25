@@ -22,10 +22,10 @@ pause) until it has been brought to zero.
 
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 
-from nanoapp_core.instruments import Instruments
+from nanoapp_core.instruments import Instruments, State
 from nanoapp_core.live.channels import Channels
 from nanoapp_core.live.connections import Connections
 from nanoapp_core.live.life import Lifecycle
@@ -37,8 +37,15 @@ from nanoapp_core.live.walk import Walks
 from nanoapp_core.live.zero import Zeroing
 from nanoapp_core.plugins import Plugin
 from nanoapp_core.problems import Problem
+from nanoapp_sdk.spec import RoleSpec
 
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
+_THERE = (  # states in which an instrument's worker is, or may be, there
+    State.CONNECTED,
+    State.CONNECTING,
+    State.PREPARING,
+    State.NOT_RESPONDING,
+)
 
 
 class LiveInstruments:
@@ -73,16 +80,19 @@ class LiveInstruments:
         clock: Callable[[], float] = time.monotonic,
         env: Mapping[str, object] | None = None,
         wait: Callable[[threading.Event, float], bool] | None = None,
+        changing: Collection[str] = (),
     ):
         """`wait(event, seconds)` is every pause of the instruments' threads (the tick between
         two readings, the delay between two steps of a walk): it returns True when the
         event was set. `clock` times the steps and the 10-second rule. Tests inject
-        their own; real time is the default."""
+        their own; real time is the default. An instrument whose driver's plugin is in
+        `changing` (being replaced on disk) is opened not connected, and says so."""
 
         self._lock = (
             threading.RLock()
         )  # shared by the parts; never held across a call out
 
+        self._changing = frozenset(changing)
         self._notify = Notifier(self._lock, on_change=on_change)
         self._life = Lifecycle(self._lock)
         self.channels = Channels(
@@ -114,13 +124,17 @@ class LiveInstruments:
 
     def _open(self) -> None:
         self.connections.load()
-        self.channels.read_roles()
         shown = self.connections.open()
         self._notify.start()
         for name in shown:
             self.walks.start_agent(name)
-        for name in shown:
-            self.connections.want_connected(self.walks.agents[name])
+        for name, item in shown.items():
+            plugin = str(item.driver).partition(":")[0]
+            if plugin in self._changing:
+                why = Problem("plugin-changing", {"plugin": plugin})
+                self.connections.hold_back(name, why)
+            else:
+                self.connections.want_connected(self.walks.agents[name])
         self._notify.mark("instruments", "roles", "ready", "problems")
 
     def view(self) -> InstrumentsView:
@@ -128,10 +142,13 @@ class LiveInstruments:
         return self._viewing.view()
 
     def peek(
-        self, scope: str, roles: Mapping[str, str | Sequence[str] | None]
+        self,
+        scope: str,
+        roles: Mapping[str, str | Sequence[str] | None],
+        decls: Sequence[RoleSpec],
     ) -> InstrumentsView:
         """What `view` would say with `scope` bound to `roles`; nothing is bound."""
-        return self._viewing.peek(scope, roles)
+        return self._viewing.peek(scope, roles, decls)
 
     def _wire_parts(self) -> None:
         """Tell each part the others, to call."""
@@ -152,6 +169,19 @@ class LiveInstruments:
     def instruments(self) -> Instruments:
         """The instruments, for the run screen: it runs on the same connections."""
         return self.connections.instruments
+
+    def uses(self, plugin: str) -> bool:
+        """An instrument whose driver is of `plugin` is connected, connecting, preparing or
+        not responding, or has a channel lost, away from zero or left on."""
+        with self._lock:
+            return any(
+                str(item.driver).partition(":")[0] == plugin
+                and (
+                    self.connections.state_of(name) in _THERE
+                    or self.channels.holds(name)
+                )
+                for name, item in self.connections.file.items()
+            )
 
     def pids(self) -> list[int]:
         """The process ids of the driver workers running (for diagnostics and tests)."""
@@ -216,6 +246,8 @@ class LiveInstruments:
             self.channels.end_notices()
         searching = self.connections.end_search()
         agents = self.walks.stand_down()
+        for agent in agents:  # a walk waiting out a slower pace goes on at the held one
+            agent.wake.set()
         with self._lock:
             running = self.zeroing.running
         if not running:

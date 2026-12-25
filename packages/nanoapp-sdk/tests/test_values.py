@@ -32,6 +32,12 @@ def test_convert_values_reports_what_is_wrong_and_fills_what_is_missing():
     assert convert_values([COUNT], {"m": 1})[1]["m"].code == "unknown-parameter"
 
 
+def test_an_optional_number_left_empty_in_a_form_is_none():
+    spec = ParamSpec("x", "float", default=None, optional=True)
+    assert convert_values([spec], {"x": " "}) == ({"x": None}, {})
+    assert convert_values([spec], {"x": ""}, form=False)[1]["x"].code == "wrong-type"
+
+
 def test_shown_values_counts_a_bad_value_as_the_default():
     assert shown_values([COUNT], {"n": -1}) == {"n": 1}
     assert shown_values([USE, VALUE], {"use": "inner"}) == {"use": "inner"}

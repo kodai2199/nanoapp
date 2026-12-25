@@ -34,7 +34,8 @@ from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import (
     Bridge,
     action,
-    one_line,
+    problem_of,
+    said,
     state,
 )
 from nanoapp.bridges.instruments import Instruments
@@ -52,15 +53,13 @@ from nanoapp.bridges.run.fields import (
 from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
+from nanoapp.bridges.run.notes import RunNotes
 from nanoapp.bridges.run.parts import IDLE, Face, cut
 from nanoapp.bridges.run.plan import RunPlan
 from nanoapp.bridges.run.plots import RunPlots
 from nanoapp.bridges.run.start import RunStart
 from nanoapp.bridges.run.view import RunView
-from nanoapp.bridges.runs import (
-    Runs,
-    _write_export,
-)
+from nanoapp.bridges.runs import Runs
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
 
@@ -117,6 +116,8 @@ class Run(Bridge):
     name = state(str, "")
     sample = state(str, "")
     notes = state(str, "")
+    notesRun = state(str, "")
+    nextNotes = state(str, "")
     folderName = state(str, "")
     canStart = state(bool, False)
     unavailable = state(str, "")
@@ -144,6 +145,8 @@ class Run(Bridge):
     plan = state("QVariantMap", {})
     drawings = state("QVariantMap", {})
     nextOpen = state(bool, False)
+    sheetOpen = state(bool, False)
+    nextWas = state("QVariantMap", {})  # the values when that copy opened
     log = Property(QObject, lambda s: s._log.model, constant=True)
 
     def __init__(
@@ -194,10 +197,13 @@ class Run(Bridge):
             used_roles=self._used_roles,
             instruments_roles=lambda: self._instruments_roles(),
             spec=self._spec,
+            open_control=lambda: self._hub.control is not None,
             not_locked=self._not_locked,
             locked_for=self._locked_for,
-            record_notes=self._record_notes,
+            running=lambda ref: self.locked and self._is_run_of(ref),
+            next_notes=lambda: self.nextNotes,
             problems=lambda: self.problems,
+            own_blocker=lambda: self.ownBlocker,
             refused=self._refuse,
             launch=self.launch,
             launching=self.launching,
@@ -213,6 +219,7 @@ class Run(Bridge):
             instruments_roles=lambda: self._instruments_roles(),
             form=lambda: self._form,
             offer=lambda: self._offer,
+            unlisted=lambda: self._edit.unlisted,
             request=self._edit.request,
             off_instruments=self._edit.picks.off_instruments,
             refresh_roles=self._edit.refresh_roles,
@@ -257,6 +264,7 @@ class Run(Bridge):
             face=face,
             launch=self.launch,
             refused=self._refuse,
+            notes=self._runs.keeper,
             apply=lambda view: self._watch.apply(view),
             on_changed=lambda: self._watch.on_changed(),
         )
@@ -273,7 +281,6 @@ class Run(Bridge):
             own_run=self._own_run,
             used_roles=self._used_roles,
             starting=lambda: self._start.going,
-            ran=self._edit.ran,
             ended=lambda state: self.ended.emit(state),
         )
         self._start = RunStart(
@@ -285,6 +292,7 @@ class Run(Bridge):
             request=self._edit.request,
             spec=lambda: self._spec(self._offer),
             offer=lambda: self._offer,
+            unlisted=lambda: self._edit.unlisted,
             view=self._view,
             launch=self.launch,
             refused=self._refuse,
@@ -294,7 +302,7 @@ class Run(Bridge):
             sync_can_start=self._sync_can_start,
             on_changed=lambda: self._watch.on_changed(),
             own_run=self._own_run,
-            ran=self._edit.ran,
+            began=lambda request: self._notes.began(request),
             shown_started=lambda: self._watch.shown.started,
         )
         self.ask_add = self._start.ask_add  # the queue's Add: the sheet first
@@ -302,12 +310,11 @@ class Run(Bridge):
         self._asks = RunAsk(
             hub=self._hub,
             get=lambda name: getattr(self, name),
-            launch=self.launch,
             done=lambda action, detail: self.done.emit(action, detail),
             data_folder=lambda: self._context.data_folder.path,
             # looked up at call time: tests replace them
             show_folder=lambda folder, root: show_folder(folder, root),
-            write_export=lambda folder, kind: _write_export(folder, kind),
+            export=self._export,
             copy=lambda text: copy_text(text),
             view=self._view,
             record=lambda paths, view: self._watch.exported(paths, view),
@@ -324,12 +331,27 @@ class Run(Bridge):
             self.gate
         )  # every way out of a project asks here first, then the instruments
         experiments.on_open = self._edit.open
-        experiments.on_listed = self._edit.resolve_wanted
+        experiments.on_listed = self._edit.offers_changed
         experiments.offersChanged.connect(self._edit.offers_changed)
-        experiments.loadingChanged.connect(self._edit.resolve_wanted)
-        runs.parametersWanted.connect(self.useParametersWithRoles)
+        experiments.loadingChanged.connect(self._edit.offers_changed)
+        runs.parametersWanted.connect(self.useParameters)
+        self._notes = RunNotes(
+            face=face,
+            edit=self._edit,
+            keep=runs.setNotes,
+            starting=lambda: self._start.going,
+        )
+        self.viewChanged.connect(self._notes.follow)
+        self.viewChanged.connect(self._run_moved_on)
+        hub = self._hub
+        runs.keeper.control = lambda: hub.control
+        runs.heldNotesChanged.connect(self._leave.refresh, queued)
+        runs.noted.connect(self._notes.noted)
+        runs.moved.connect(self._moved_in_runs)
+        runs.trashed.connect(self._watch.trashed)
         self._hub.subscribe(self._watch.control_moved)
         self._hub.on_changing = self._leave.refresh
+        self._hub.on_stay = runs.keeper.stayed
         closing = getattr(instruments, "closingChanged", None)
         if closing is not None:  # the instruments zeroing or closing: nothing may start
             closing.connect(self._sync_can_start)
@@ -370,22 +392,29 @@ class Run(Bridge):
 
     def _set(self, **changes: Any) -> None:
         """Change what differs and tell it (see `assign`; the form shapes its own fields).
-        `folderName` is never taken as given: the check's is a preview, kept for `_folder_name`."""
+        `folderName` is never taken as given: the check's is a preview, kept for `_folder_name`;
+        nor are `notes` (see `_box`)."""
         if "folderName" in changes:
             self._preview = changes.pop("folderName")
-        self.assign(**self._edit.shaped(changes), folderName=self._folder_name())
+        changes.pop("notes", None)
+        self.assign(
+            **self._edit.shaped(changes),
+            **self._notes.box(),
+            folderName=self._folder_name(),
+        )
         if "canStart" not in changes:
             self._sync_can_start()
 
     def _folder_name(self) -> str:
         """The `folderName` shown: the run's own folder, fixed at its start, while the form is
-        the run's (going, or as the run left it: `since_run`, until typing); else the check's
+        the run's (going, or as the run left it: until it is edited); else the check's
         preview, which changes only when the form's inputs do (see `RunCheck`)."""
         start = getattr(self, "_start", None)
+        form = self._edit.page_form
         if (
             self.view["folder"]
             and self.runShown
-            and (self.locked or self._edit.since_run)
+            and (self.locked or (form is not None and form.of_run))
             and not (start is not None and start.going)
         ):
             return Path(self.view["folder"]).name
@@ -397,6 +426,8 @@ class Run(Bridge):
         there is a control. Computed from the views, so a queue start or a leave clears it too."""
         can = (
             self._check.form_ok
+            and self._offer is not None
+            and self._edit.unlisted is None
             and not (
                 self.view["busy"] or self.locked or self.confirming or self._start.going
             )
@@ -404,6 +435,10 @@ class Run(Bridge):
             and not self.queue_on()
         )
         self._set(canStart=can)
+
+    def drop_forms(self, path: str) -> None:
+        """The plugin in `path` was updated or replaced in Settings (see `RunForm`)."""
+        self._edit.drop_forms(path)
 
     def queue_moved(self) -> None:
         """The queue bridge says it went on or off: `canStart` follows."""
@@ -525,7 +560,7 @@ class Run(Bridge):
     def _locked_for(self, ref: str) -> bool:
         """A run goes and the form of `ref` is its own. Another experiment's form stays free, to
         set up the next measurement: editing a form touches no instrument."""
-        if not self.locked or self.nextOpen:
+        if not self.locked or self._edit.held:
             return False
         return self._is_run_of(ref)
 
@@ -545,9 +580,34 @@ class Run(Bridge):
 
     @action("setNext", bool)
     def setNext(self, on: bool) -> None:
-        """While a run goes, open its form for the next run (`on`) or shut it again: edits then
-        reach the form, never the run, which went with the request it started from."""
+        """While a run goes, open its form for the next run on the page (`on`) or shut it again:
+        edits then reach the form, never the run, which went with the request it started from."""
         self.assign(nextOpen=bool(on))
+        self._set_up_next("page", on, self.runRef)
+
+    @action("setSheet", bool)
+    def setSheet(self, on: bool) -> None:
+        """The "Next run" sheet opened (`on`) or closed: as `setNext`, a run going or not."""
+        self.assign(sheetOpen=bool(on))
+        self._set_up_next("sheet", on, self.runRef if self.locked else None)
+
+    def _run_moved_on(self) -> None:
+        """The run the page's copy was opened over is over, or another experiment's goes: the copy
+        is the form again, with what was typed in it."""
+        over = not self.view["busy"] or self._edit.outlived("page", self.runRef)
+        if self.nextOpen and over:
+            self.assign(nextOpen=False)
+            self._edit.let_go("page", keep=True, asking=self.confirming)
+            self._set()
+
+    def _set_up_next(self, who: str, on: bool, run_ref: str | None) -> None:
+        if on:
+            self._edit.hold(who, run_ref)
+        else:
+            self._edit.let_go(who)
+        self._set()  # what the next run's notes are
+        if on and self.owed():  # an answer dropped while the form was locked
+            self._check.schedule()
 
     @action("setValue", str, "QVariant")
     def setValue(self, name: str, value: Any) -> None:
@@ -562,42 +622,28 @@ class Run(Bridge):
     def setSample(self, text: str) -> None:
         self._edit.set_sample(text)
 
-    @action("setNotes", str)
-    def setNotes(self, text: str) -> None:
-        """Set the notes: of the form, and, while a run goes or the form is as the last run left
-        it, of the run's record (through the control)."""
-        self._edit.set_notes(text)
+    @action("setNotes", str, str, str)
+    def setNotes(self, folder: str, text: str, over: str | None = None) -> None:
+        """Set the notes typed in the box while it was that of `folder` (as `notesRun` said, or `form:` or `next:`
+        and the experiment); `over` is what the box said before."""
+        self._notes.typed(folder, text, over)
 
-    def _record_notes(self, text: str) -> None:
-        control = self._hub.control
-        if control is None or not (
-            self.runShown
-            and (self.locked or (self._edit.since_run and self._watch.shown.ended))
-        ):
-            return
-        try:
-            control.set_notes(text)
-        except ValueError as error:
-            raise Refused(Problem("not-saved", {"detail": one_line(error)})) from error
+    def _moved_in_runs(self, old: str, new: str) -> None:
+        if self._hub.control is not None:
+            self._hub.control.follow(Path(old), Path(new))
 
     @action("defaults")
     def defaults(self) -> None:
         """Put the declared defaults in the fields."""
         self._edit.defaults()
 
-    @action("useParameters", str, "QVariantMap", str)
-    def useParameters(self, ref: str, values: Mapping, sample: str) -> None:
-        """Open the experiment `ref` with these parameters and sample (what a past run used)."""
-        self._edit.use_parameters(ref, values, sample, None)
-
-    @action("useParameters", str, "QVariantMap", str, "QVariantMap")
-    def useParametersWithRoles(
-        self, ref: str, values: Mapping, sample: str, roles: Mapping | None
-    ) -> None:
-        """`useParameters`, and the picks of the run too: role -> [{channel, settings, atEnd}]
-        (the form's `picks` shape). A channel the instruments no longer has is dropped and the form
-        says `not-on-instruments`. None or empty leaves the picks as they are."""
-        self._edit.use_parameters(ref, values, sample, roles)
+    @action("useParameters", str, "QVariantMap")
+    def useParameters(self, ref: str, record: Mapping) -> None:
+        """Open the experiment `ref` with what the record of a past run says: `{values, units,
+        sample, picks}`, each role's picks a list of `{channel, settings, units, atEnd}`. A field it has
+        no value for, or one in another unit, takes its default. A channel the instruments no
+        longer has is dropped and the form says `not-on-instruments`."""
+        self._edit.use_parameters(ref, record)
 
     def relabel(self) -> None:
         """The app's language changed: the shown experiment again, its texts in it."""
@@ -654,6 +700,11 @@ class Run(Bridge):
         """The form as a request (what the queue adds), or None with no experiment open."""
         return self._edit.request()
 
+    @property
+    def unlisted(self) -> Problem | None:
+        """Why the form on show has no offer in the list any more."""
+        return self._edit.unlisted
+
     def fill_form(self, request: Request) -> Problem | None:
         """Give the form a request taken back from the queue and show its experiment.
         Answers None when done, else the problem that refused (`locked`, `unknown-experiment`)."""
@@ -662,6 +713,14 @@ class Run(Bridge):
     def refusal(self, error: BaseException) -> dict[str, Any]:
         """A refused start as the page says it (`said`), for a bridge that starts runs."""
         return self._start.refusal(error)
+
+    def _export(
+        self, folder: Path, kind: str, done: Callable[[list[str]], None]
+    ) -> None:
+        def failed(error: BaseException) -> None:
+            self._refuse("export", said(problem_of(error, (), "export")))
+
+        self._runs.launch_export(folder, kind, done, failed, by="page")
 
     def _refuse(self, action: str, told: dict[str, Any]) -> None:
         """Say that `action` was refused, from a launch's end (`told`: the problem as `said`)."""
@@ -691,7 +750,7 @@ class Run(Bridge):
 
     @action("leaveConfirm")
     def leaveConfirm(self) -> None:
-        """Leave: the queue off and cleared, the run going asked to end."""
+        """Leave: the queue off and held, the run going asked to end."""
         self._leave.confirm()
 
     @action("leaveAnyway")
@@ -729,6 +788,9 @@ class Run(Bridge):
     @action("stop")
     def stop(self) -> None:
         """Ask the run to stop (never lost, even while it starts)."""
+        queue = self._hub.queue
+        if queue is not None:  # nor does what is still being added go on after it
+            queue.renew()
         self._asks.stop()
 
     @action("showFolder")
@@ -801,6 +863,7 @@ class Run(Bridge):
             self._watch,
             self._start,
             self._asks,
+            self._notes,
         ):
             part.release()
         self.plots = []
@@ -811,8 +874,12 @@ class Run(Bridge):
         for signal in (feed.changed, feed.points, feed.lines, feed.layout, feed.queue):
             cut(signal)
         cut(self._experiments.offersChanged, self._edit.offers_changed)
-        cut(self._experiments.loadingChanged, self._edit.resolve_wanted)
-        cut(self._runs.parametersWanted, self.useParametersWithRoles)
+        cut(self._experiments.loadingChanged, self._edit.offers_changed)
+        cut(self._runs.parametersWanted, self.useParameters)
+        cut(self._runs.noted, self._notes.noted)
+        cut(self._runs.heldNotesChanged, self._leave.refresh)
+        cut(self._runs.moved, self._moved_in_runs)
+        cut(self._runs.trashed, self._watch.trashed)
         if self._connections is not None:
             cut(self._connections.rolesChanged, self._check.instruments_moved)
             cut(self.experimentChanged, self._follow_experiment)

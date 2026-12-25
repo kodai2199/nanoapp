@@ -16,9 +16,11 @@ from PySide6.QtCore import Qt
 from nanoapp.bridges import AppContext
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
+from nanoapp_core.store import read_json
 from tests.bridges_support import enter_project, gone, real_factory, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.harness.keys import Keys
+from tests.plugins_support import make_plugin
 from tests.bridges.test_bridges_run_real import LIMITS, REF, real_control
 
 pytest_plugins = ("tests.bridges_support",)
@@ -78,7 +80,7 @@ def ready_instruments(shown: ShownApp, ctx: AppContext) -> Any:
 
 def focus_card(keys: Keys, name: str) -> None:
     """Arrow over the grid from its first card to the one `name` is on: down by rows, then right."""
-    offers = keys.bridges.experiments.offers
+    offers = keys.bridges.experiments.shown
     target = next(i for i, o in enumerate(offers) if o["name"] == name)
 
     def index() -> Any:
@@ -171,6 +173,25 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
         ),
         "Done again",
     )
+
+    # a plugin folder added now waits: this page, with its notes, stays while it is open
+    hub = instruments.hub
+    control, name = hub.control, "extra"
+    make_plugin(tmp_path / name, name)
+    shown.bridges.plugins.addFolder(str(tmp_path / name))
+    keys.wait(lambda: not shown.bridges.plugins.busy, "the folder added")
+    shown.settle()
+    assert hub.control is control and run.view["state"] == "done"
+    last = Path(run.view["folder"])
+    keys.tab_to("details.notesField.field")
+    shown.type("gate leaked")
+    keys.ctrl(Qt.Key.Key_1)  # from the box itself, to a screen that asks no instrument
+    keys.wait(lambda: hub.control not in (control, None), "the plugins read on leaving")
+    keys.wait(
+        lambda: read_json(last / "run.json")["notes"] == "gate leaked", "its notes"
+    )
+    keys.key(Qt.Key.Key_2)
+    keys.wait(lambda: keys.page_shown() and run.canStart, "the page again")
 
     # a long one: -10 V to 10 V in 1 mV steps, typed from the first field. It must outlast
     # the keys to the Pause button on a slow machine, which the run does not wait for.

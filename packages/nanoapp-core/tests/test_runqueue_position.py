@@ -66,7 +66,7 @@ def test_stopping_the_last_run_does_not_hold_an_empty_queue(fake, made):
     assert (
         view.held == Problem("held-stopped") and view.waiting == 1 and view.on is False
     )
-    q.proceed()
+    q.proceed(q.view().hold)
     fake.end(RunState.STOPPED)
     view = q.view()
     assert (view.on, view.held, view.position, view.total) == (False, None, None, None)

@@ -126,8 +126,9 @@ AppDialog {
     AppLabel {
         id: waitingExplanation
         visible: root.waiting && !root.stuck
-        text: root.late ? qsTr("It is taking long. “Stay” goes back to the instruments, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.")
-            : qsTr("“Stay” goes back to the instruments: the outputs keep going to zero there.")
+        text: root.late && Instruments.canLeaveAnyway ? qsTr("It is taking long. “Stay” goes back to the instruments, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.")
+            : Instruments.canLeaveAnyway ? qsTr("“Stay” goes back to the instruments: the outputs keep going to zero there.")
+            : qsTr("“Cancel” goes back to the instruments: the outputs keep going to zero there.")
         wrap: true
         color: Theme.textSecondary
         Layout.fillWidth: true
@@ -135,7 +136,8 @@ AppDialog {
     AppLabel {
         id: stuckExplanation
         visible: root.stuck
-        text: qsTr("The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the instruments, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.")
+        text: Instruments.canLeaveAnyway ? qsTr("The instruments are still connected. “Try again” brings the outputs to zero once more, “Stay” goes back to the instruments, and “Leave anyway” lets the instruments go: each one makes its own last attempt at zero.")
+            : qsTr("Nothing was reconnected. Connect the instrument again and bring its output to zero, then try again.")
         wrap: true
         color: Theme.textSecondary
         Layout.fillWidth: true
@@ -146,7 +148,8 @@ AppDialog {
             id: stayButton
             objectName: "stayButton"
             visible: root.stuck || root.waiting
-            text: qsTr("Stay")
+            // a refresh that cannot go on is cancelled: there is nothing to stay in or leave
+            text: Instruments.canLeaveAnyway ? qsTr("Stay") : qsTr("Cancel")
             variant: "quiet"
             onClicked: root.stay()
         },
@@ -158,7 +161,7 @@ AppDialog {
         },
         AppButton {
             id: leave
-            visible: root.stuck || (root.waiting && root.late)
+            visible: Instruments.canLeaveAnyway && (root.stuck || (root.waiting && root.late))
             text: qsTr("Leave anyway")
             variant: "danger"
             onClicked: Instruments.leaveAnyway()

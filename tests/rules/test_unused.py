@@ -67,9 +67,7 @@ for _member in ("unavailable runTitle noLimits simulated ended useParameters").s
 
 MEMBERS["Run.usedRoles"] = "the bridge tests read which roles a run used"
 
-for _member in (
-    "Run.pluginError Run.useParametersWithRoles Queue.seriesTargets"
-).split():
+for _member in ("Run.pluginError Queue.seriesTargets").split():
     MEMBERS[_member] = "M6.4 step 7 (QML) reads it"
 
 for _member in (
@@ -255,7 +253,8 @@ def test_every_bridge_member_has_a_caller() -> None:
         if kind == "Signal":
             handler = "on" + member[0].upper() + member[1:]
             used = re.search(rf"\b{handler}\b", qml) is not None or python_calls(
-                singleton, f"{member}\\.connect"
+                singleton,
+                f"{member}(\\.connect|, )",  # `listen(x.member, slot)` too
             )
         else:
             used = re.search(

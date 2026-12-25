@@ -219,6 +219,8 @@ Control {
             event.accepted = false
             return
         }
+        // the arrows go by where the cards are: cards made a moment ago are placed first
+        grid.ensurePolished()
         const n = count
             const here = currentIndex
         let to = here

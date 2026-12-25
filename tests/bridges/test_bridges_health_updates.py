@@ -195,7 +195,7 @@ def test_a_switch_that_cannot_be_saved_changes_nothing_and_says_why(
     def refuse(*_: Any) -> None:
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr(settings_module, "write_settings", refuse)
+    monkeypatch.setattr(settings_module, "save_change", refuse)
     kit.bridge.setEnabled(False)
     assert kit.bridge.enabled is True
     assert kit.seen == [("not-writable", {"reason": "Permission denied"})]

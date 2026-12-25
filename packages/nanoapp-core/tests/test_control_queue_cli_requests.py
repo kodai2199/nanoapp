@@ -52,7 +52,7 @@ def make():
     made = []
 
     def build(**keys):
-        check = FormCheck(FOLDERS, offered=lambda: OFFERED, env=ENV, **keys)
+        check = FormCheck(FOLDERS, offered=lambda entry: OFFERED, env=ENV, **keys)
         made.append(check)
         return check
 

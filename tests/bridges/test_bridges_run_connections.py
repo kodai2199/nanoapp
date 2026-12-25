@@ -61,7 +61,7 @@ def roles(rs: RunSet) -> dict[str, dict[str, Any]]:
 
 def bound(live: Any) -> dict[str, Any]:
     """The roles the last `bind_scope` call asked the instruments to hold."""
-    scope, held = live.called("bind_scope")[-1]
+    scope, held, _decls = live.called("bind_scope")[-1]
     assert scope == LOCKIN
     return held
 

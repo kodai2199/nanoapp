@@ -22,7 +22,7 @@ kind = "experiment"
 format = 4
 name = "Read temperature"
 roles = [
-  { name = "controller", kind = "TemperatureController", methods = ["set_temperature", "read_temperature"] },
+  { name = "controller", kind = "TemperatureController", methods = ["set_temperature", "read_temperature", "read_setpoint"] },
 ]
 columns = [
   { name = "temperature", unit = "K", label = "Temperature" },

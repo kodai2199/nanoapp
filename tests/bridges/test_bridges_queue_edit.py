@@ -39,6 +39,19 @@ def test_edit_while_a_run_goes_is_refused_locked_before_the_entry_is_taken(
     assert queue_set.rs.run.name != "later" and queue_set.rs.run.values == before
 
 
+def test_a_step_of_a_temperature_series_is_not_edited(queue_set: QueueSet) -> None:
+    """The form holds no temperature: the step would come back without it."""
+    ready(queue_set)
+    series = {"id": "s", "step": 1, "of": 2, "settle": {"channel": "cryo:sample"}}
+    request = Request(FORM_REF, {"vds": "0.7"}, series=series)
+    queue_set.fake.show(entries=(make_entry(1, request=request),))
+    until(lambda: queue_set.queue.waiting == 1, what="the view")
+    seen = refusals(queue_set.queue)
+    queue_set.queue.edit(1)
+    assert seen == [("edit", "entry-temperature-step", {})]
+    assert queue_set.fake.called("take") == [] and queue_set.queue.waiting == 1
+
+
 def test_fill_form_leaves_a_locked_form_alone(queue_set: QueueSet) -> None:
     _going(queue_set)
     run = queue_set.rs.run
@@ -66,7 +79,7 @@ def test_a_fill_that_fails_puts_the_entry_back_in_its_place(
     queue_set.queue.edit(2)
     assert seen == [("edit", "unknown-experiment", {"experiment": FORM_REF})]
     until(
-        lambda: queue_set.fake.current.entries[1].request is request,
+        lambda: queue_set.fake.current.entries[1].request == request,
         what="the entry moved to its place",  # the core cannot insert: add, then move
     )
     assert len(queue_set.fake.current.entries) == 3

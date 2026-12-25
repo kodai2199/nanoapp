@@ -303,7 +303,7 @@ def test_the_stay_button_by_mouse_and_tab_reaches_both_buttons(
     assert run_of(screen).leaving == ""
 
 
-def test_leave_with_only_entries_waiting_clears_them_and_goes(
+def test_leave_with_only_entries_waiting_closes_the_queue_and_goes(
     experiments_screen: Make,
 ) -> None:
     screen = going(experiments_screen, "queue-idle")
@@ -311,7 +311,7 @@ def test_leave_with_only_entries_waiting_clears_them_and_goes(
     shown_sheet(screen)
     screen.shown.click(screen.one("leavingConfirm"))
     until(lambda: at_the_projects(screen), what="the project to go")
-    assert ("clear",) in screen.seams.queues[-1].calls
+    assert ("close",) in screen.seams.queues[-1].calls  # what waited goes with it
     until(lambda: closed(screen), what="the sheet to close")
 
 
@@ -447,7 +447,7 @@ def test_when_the_run_ends_the_sheet_goes_and_the_project_follows(
     until(lambda: at_the_projects(screen), what="the project to go")
     until(lambda: closed(screen), what="the sheet to close")
     assert run_of(screen).leaving == ""
-    assert ("clear",) in screen.seams.queues[-1].calls
+    assert ("close",) in screen.seams.queues[-1].calls  # what waited goes with it
 
 
 def test_the_project_change_follows_a_run_that_ends_for_a_finder_choice(

@@ -7,8 +7,9 @@ import json
 from pathlib import Path
 
 import pytest
+from nanoapp_core import record
 from nanoapp_core.record import RECORD_FORMAT
-from nanoapp_core.store import read_json
+from nanoapp_core.store import lock_file, read_json, unlock
 from PySide6.QtCore import QCoreApplication, QEvent
 
 from tests.bridges_support import until
@@ -262,10 +263,13 @@ def test_a_run_that_is_going_is_opened_as_it_is(rig) -> None:
 
 def test_notes_are_written_to_the_record_and_read_back(rig) -> None:
     project, folder = opened_rig(rig, notes="first")
+    noted: list[tuple[str, str]] = []
+    project.runs.noted.connect(lambda *told: noted.append(told))
     refused, done = signals(project.runs)
-    project.runs.setNotes("second line\nsmudge")
+    project.runs.setNotes(str(folder), "second line\nsmudge")
     until(lambda: refused or done, what="the notes")  # a job: the answer comes later
     assert refused == [] and done == [("setNotes", str(folder))]
+    assert noted == [(str(folder), "second line\nsmudge")]
     assert project.runs.opened["notes"] == "second line\nsmudge"
     assert read_json(folder / "run.json")["notes"] == "second line\nsmudge"
     assert project.runs.rows[0]["notes"] == "second line"
@@ -276,28 +280,29 @@ def test_notes_are_written_to_the_record_and_read_back(rig) -> None:
     assert project.runs.opened["notes"] == "second line\nsmudge"
 
 
-def test_notes_of_the_run_that_is_going_are_refused(rig) -> None:
+def test_notes_of_the_run_that_is_going_wait_for_its_end(rig) -> None:
     project = rig()
     folder = project.real("going", state="running", ended=None, notes="mine")
     project.active.add(folder)
     project.reload()
     assert project.open(folder) == []
     refused, done = signals(project.runs)
-    project.runs.setNotes("changed")
-    assert refused == [("setNotes", "in-run", {})] and done == []
+    project.runs.setNotes(str(folder), "changed")
+    until(lambda: refused, what="the refusal")
+    assert refused == [("setNotes", "notes-wait", {"name": "going"})] and done == []
     assert read_json(folder / "run.json")["notes"] == "mine"
 
 
-def test_notes_with_no_opened_run_are_refused(rig) -> None:
+def test_notes_of_no_run_are_refused(rig) -> None:
     project = rig()
     refused, _ = signals(project.runs)
-    project.runs.setNotes("x")
+    project.runs.setNotes("", "x")
     assert refused == [("setNotes", "not-found", {"what": "thing"})]
 
 
 def exported(project, kind: str) -> list[str]:
     refused, done = signals(project.runs)
-    project.runs.export(kind)
+    project.runs.export(project.runs.opened["folder"], kind)
     until(lambda: refused or done, what=f"the {kind} export")
     assert refused == [], refused
     return [item[1] for item in done]
@@ -333,13 +338,48 @@ def test_a_png_export_of_two_plots_says_the_folder(rig) -> None:
 def test_an_export_that_cannot_be_made_is_refused(rig) -> None:
     project = rig()
     refused, done = signals(project.runs)
-    project.runs.export("csv")  # nothing opened
-    project.runs.export("pdf")
+    project.runs.export("", "csv")  # no run
+    project.runs.export("", "pdf")
     assert [item[:2] for item in refused] == [
         ("export", "not-found"),
         ("export", "unknown-format"),
     ]
     assert done == []
+
+
+def test_the_list_of_a_project_renamed_outside_is_not_written(rig) -> None:
+    project = rig()
+    project.run("r0")
+    project.reload()
+    refused, done = signals(project.runs)
+    project.project.rename(project.project.with_name("renamed by hand"))
+    project.runs.exportList("csv")
+    until(lambda: refused or done, what="the answer")
+    assert done == [] and refused[0][:2] == ("exportList", "not-found")
+    assert not project.project.exists()
+
+
+def test_a_decimal_comma_in_the_filter_finds_the_number(rig) -> None:
+    project = rig()
+    project.run("half", name="half", notes="step 0.5")
+    project.run("comma", name="comma", notes="step 0,5")
+    project.run("other", name="other", notes="from 0 to 5")
+    project.reload()
+    for typed in ("0,5", "0.5"):
+        project.runs.filter = typed
+        assert sorted(row["name"] for row in project.runs.rows) == ["comma", "half"]
+    project.runs.filter = "0, 5"
+    assert "other" in [row["name"] for row in project.runs.rows]
+
+
+def test_a_list_typed_tight_in_the_filter_finds_the_list(rig) -> None:
+    project = rig()
+    project.run("gates", name="gates", notes="gates 0, 5, 10, 15")
+    project.run("other", name="other", notes="step 0.5")
+    project.reload()
+    for typed in ("0,5,10", "0,5,10,15"):
+        project.runs.filter = typed
+        assert [row["name"] for row in project.runs.rows] == ["gates"]
 
 
 def test_the_run_list_is_exported_into_the_project_with_a_free_name(rig) -> None:
@@ -455,7 +495,9 @@ def test_use_values_asks_for_the_form_with_the_values_and_the_sample(rig) -> Non
     project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     project.runs.useParameters(str(folder))
     until(lambda: wanted, what="the values")
-    (ref, values, sample, picks) = wanted[0]
+    (ref, record) = wanted[0]
+    values, sample, picks = record["values"], record["sample"], record["picks"]
+    assert set(record["units"]) == set(values)
     assert len(wanted) == 1
     assert (ref, values, sample) == (
         "scenarios:scenarios:tagged",
@@ -509,3 +551,24 @@ def test_the_current_limit_of_an_old_record_is_in_amperes() -> None:
     limits["current_limit"] = 1e-6
     [role] = _roles(record, set())
     assert {i["name"]: i["unit"] for i in role["limitItems"]}["current_limit"] == "A"
+
+
+def test_a_run_another_app_is_recording_is_going_here_too(rig, trashed) -> None:
+    """Not in `active_runs`: its writer's lock alone says so."""
+    project = rig()
+    folder = project.real("going", state="running", points=2, ended=None)
+    held = lock_file(folder / record.LOCK)
+    try:
+        project.reload()
+        assert project.runs.rows[0]["outcome"] == "running"
+        assert project.open(folder) == []
+        assert not project.runs.opened["interrupted"]
+        refused, done = signals(project.runs)
+        project.runs.setNotes(str(folder), "changed")
+        until(lambda: refused, what="the refusal")
+        project.runs.trash(str(folder))
+        assert [code for _, code, _ in refused] == ["notes-wait", "in-run"]
+        assert done == [] and trashed == []
+        assert read_json(folder / "run.json")["state"] == "running"
+    finally:
+        unlock(held)

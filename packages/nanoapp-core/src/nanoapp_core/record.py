@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import json
 import os
+import sys
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Container, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO
 
-from nanoapp_core.store import Store, read_json
+from nanoapp_core.store import Store, lock_file, read_json, resolved, unlink, unlock
 
 RECORD_FORMAT = 5
 PREVIOUS_FORMAT = 4  # still read: its role rows lack `wired_to`
@@ -62,6 +64,82 @@ class RecordError(Exception):
         super().__init__(f"Could not write {path}: {cause.strerror or cause}")
         self.path = path
         self.cause = cause
+
+
+# Held by a run's writer, on a file of its own that nobody reads or writes (a lock may refuse
+# the IO of others), so that every process knows the run is going; the system frees it when
+# the process dies.
+LOCK = "points.lock"
+
+
+def _lock(fd: int) -> bool:
+    """Look without waiting; False when the writer holds it. OSError from a disk that cannot."""
+    try:
+        if sys.platform == "win32":  # it has no shared lock
+            import msvcrt
+
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError, PermissionError:
+        return False
+    return True
+
+
+def _hold(folder: Path) -> int | None:
+    """The writer's lock on its run; None where the disk cannot lock."""
+    try:
+        for _ in range(3):  # one looking at this moment holds it briefly
+            if (fd := lock_file(folder / LOCK)) is not None:
+                return fd
+            time.sleep(0.01)
+    except OSError:
+        pass
+    drop_lock(folder)
+    return None
+
+
+def drop_lock(folder: Path) -> None:
+    """Remove the lock file of a run that nobody records; one that cannot go is left."""
+    with contextlib.suppress(OSError):
+        unlink(folder / LOCK)
+
+
+def is_recording(folder: Path) -> bool:
+    """Whether a process, this one or another, is writing the run in `folder` now.
+
+    Ask before reading run.json: a record read first may be older than the answer.
+    """
+    try:
+        fd = os.open(Path(folder) / LOCK, os.O_RDONLY)
+    except FileNotFoundError, NotADirectoryError:
+        return False
+    except OSError:  # it is there: a run that may be going is left alone
+        return True
+    for _ in range(3):  # on Windows two who look at once hold each other off
+        try:
+            if _lock(fd):
+                unlock(fd)
+                return False
+        except OSError:
+            os.close(fd)
+            return False
+        time.sleep(0.01)
+    os.close(fd)
+    return True
+
+
+def is_going(folder: Path, active: Container[Path]) -> bool:
+    """Whether a run is going in `folder`: one of ours (`active`, resolved paths), or one
+    another process records."""
+    return (bool(active) and resolved(folder) in active) or is_recording(folder)
+
+
+def recording_in(folder: Path) -> bool:
+    """Whether any run below `folder` is being recorded, readable record or not."""
+    return any(is_recording(found.parent) for found in Path(folder).rglob(LOCK))
 
 
 def now_iso() -> str:
@@ -403,6 +481,7 @@ class RecordWriter:
         self._failed: RecordError | None = None
         self._written = 0
         self._closed = False
+        self.unended: Callable[[dict, RecordError], None] | None = None
         self._outs: list[_Out] = []
         self._record: dict = {
             "state": "running",
@@ -410,21 +489,24 @@ class RecordWriter:
             "format": RECORD_FORMAT,
             "points": 0,
         }
-        path = self._folder / RUN_FILE
+        self._held: int | None = None
+        path = self._folder / JOURNAL
         try:
-            Store(path, None).write(self._record)
-            path = self._folder / JOURNAL
             self._journal = _Out(path, clock())
             self._outs.append(self._journal)
             path = self._folder / LOG
             self._log = _Out(path, clock())
             self._outs.append(self._log)
+            path = self._folder / RUN_FILE
+            self._held = _hold(self._folder)  # before run.json says a run is here
+            Store(path, None).write(self._record)
         except OSError as error:
             for out in self._outs:
                 try:
                     out.close()
                 except OSError:
                     pass
+            self._release()
             self._closed = True
             self._failed = RecordError(path, error)
             raise self._failed from error
@@ -443,6 +525,12 @@ class RecordWriter:
     def failed(self) -> RecordError | None:
         with self._lock:
             return self._failed
+
+    def _release(self) -> None:
+        held, self._held = self._held, None
+        if held is not None:
+            unlock(held)
+            drop_lock(self._folder)
 
     def _fail(self, path: Path, error: OSError) -> RecordError:
         """Keep the first error; the caller raises it only if it is this one."""
@@ -515,21 +603,29 @@ class RecordWriter:
             self._record.update(fields)
             self._rewrite()
 
+    def _end(self, ending: dict[str, object]) -> None:
+        for out in self._outs:
+            try:
+                out.close()
+            except OSError as error:
+                self._fail(out.path, error)
+        self._record.update({"ended": now_iso(), **ending, "points": self._written})
+        with contextlib.suppress(RecordError):
+            self._rewrite()
+        if self._failed is not None and self.unended is not None:
+            self.unended(self._record, self._failed)
+            with contextlib.suppress(RecordError):
+                self._rewrite()
+
     def close(self, **ending: object) -> dict:
-        """Close the files and write the final run.json; return the record. Never raises."""
+        """Close the files and write the final run.json; return the record. Never raises.
+        After a failed write `unended` amends the record, written once more (the disk may
+        be back) while the run is still held."""
         with self._lock:
             if not self._closed:
                 self._closed = True
-                for out in self._outs:
-                    try:
-                        out.close()
-                    except OSError as error:
-                        self._fail(out.path, error)
-                self._record.update(
-                    {"ended": now_iso(), **ending, "points": self._written}
-                )
                 try:
-                    self._rewrite()
-                except RecordError:
-                    pass
+                    self._end(ending)
+                finally:
+                    self._release()  # only now: run.json says how it ended
             return dict(self._record)

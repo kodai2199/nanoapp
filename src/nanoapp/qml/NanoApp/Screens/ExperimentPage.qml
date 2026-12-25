@@ -186,15 +186,18 @@ FocusScope {
 
     // Start was pressed and went with the run, or the focus sat in the form that is locked now:
     // it is on the page itself or on something dead (where Tab does not move), so it goes to Stop, the
-    // button a run always has.
+    // button a run always has. From the form, when the queue started it, to the folded row's button instead: a space
+    // meant for a field or a switch must not stop the run.
     function keepFocusInRun(atStart) {
         if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
-            header.stopButton.forceActiveFocus(Qt.TabFocusReason)
+            root.focusStill(root.runItem)
     }
+    property bool wasInForm: false
+    readonly property Item runItem: root.wasInForm && Queue.on ? form.setup.toggle : header.stopButton
 
     // this run's page in Runs: the record is read there
     function openInRuns() {
-        Runs.open(Run.view.folder)
+        Runs.openLinked(Run.view.folder) // it may have been moved to another project since
         root.goTo("runs") // lint-ok: code, not shown
     }
 
@@ -203,7 +206,7 @@ FocusScope {
         if (form.needsConfirm)
             return
         root.refused = null
-        form.detailsCard.commit()
+        form.detailsCard.commit(true)
         // one instruments: while another experiment runs, Start waits and the form goes to the queue
         if (pageInfo.elsewhere)
             Queue.add()
@@ -216,7 +219,7 @@ FocusScope {
     // One entry for each value of one parameter; the notes first, as for one entry.
     function addSeries(parameter, text, waitBetween, settle) {
         root.refused = null
-        form.detailsCard.commit()
+        form.detailsCard.commit(true)
         Queue.addSeries(parameter, text, waitBetween, settle)
     }
 
@@ -229,14 +232,16 @@ FocusScope {
         if (form.needsConfirm)
             return
         root.refused = null
-        form.detailsCard.commit()
+        form.detailsCard.commit(true)
         Queue.add()
     }
 
     // The line's way out.
     function act(action) {
-        if (action === "instruments") {
+        if (action === "instruments" || action === "refresh") {  // Refresh is on the Instruments page
             root.goTo("instruments") // lint-ok: code, not shown
+        } else if (action === "open") {
+            Experiments.open(root.experiment.ref)
         } else if (action === "zero") {
             Instruments.zero()
         } else if (action === "prepare") {
@@ -325,7 +330,12 @@ FocusScope {
                 root.showLive()
         }
     }
-    onFocusedChanged: root.reveal(root.focused)
+    onFocusedChanged: {
+        if (root.focused && root.focused !== root)
+            root.wasInForm = [form.paramsCard, form.wires, form.detailsCard, form.setup.toggle, form.connections.toggle].some(item => Tree.holds(item, root.focused))
+                || (root.wasInForm && Queue.on && !root.going) // between two runs the focus moves by itself
+        root.reveal(root.focused)
+    }
     // a row that grows under the focus (a queue row shows its keys line) is shown whole again
     Connections {
         target: root.focused
@@ -342,15 +352,16 @@ FocusScope {
     }
     onGoingChanged: {
         if (root.going) {
-            root.followLive = true
+            root.followLive = !form.setup.typing // the notes being typed stay in sight
             root.liveAt = NaN
             root.laidNow(false)
-            root.showLive()
+            if (root.followLive)
+                root.showLive()
             root.exportNote = ""
             root.showGoing = true
-            // the gap between two runs of the queue: the focus waited, Stop is back
+            // the gap between two runs of the queue: the focus waited
             if (root.focusPending && root.parkedOn && root.focused === root.parkedOn)
-                header.stopButton.forceActiveFocus(Qt.TabFocusReason)
+                root.focusStill(root.runItem)
             root.focusPending = false
             root.parkedOn = null
             Qt.callLater(root.keepFocusInRun, true)
@@ -360,8 +371,6 @@ FocusScope {
             root.liveAt = at
             root.laidNow(false)
             root.followLive = true
-            // the form opened for the next run is the form again
-            Run.setNext(false)
             // decided once, while Pause and Stop are still shown
             const had = Tree.holds(header.goingRow, root.focused)
             root.showGoing = false
@@ -398,6 +407,9 @@ FocusScope {
         function onDone(action) {
             if (action === "edit")
                 Qt.callLater(root.focusMain)
+            // the copy for the next run is in the queue (the sheet's own closes by itself)
+            if (action === "add" && root.going && Run.nextOpen && !Run.sheetOpen)
+                Run.setNext(false)
         }
         function onRefusedProblem(action, problem) {
             root.refused = { queue: true, action: action, problem: problem }
@@ -415,7 +427,7 @@ FocusScope {
         actions: [
             { id: "queue", key: "Ctrl+Shift+Return", label: qsTr("add to queue"), run: () => root.addToQueue() }, // lint-ok: keys and ids, not shown: Ctrl+Shift+Return, queue
             { id: "start", key: "Ctrl+Return", label: qsTr("start"), run: () => root.start() }, // lint-ok: keys and ids, not shown: Ctrl+Return, start
-            { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: pageInfo.afterRun, run: () => dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height)) }, // lint-ok: keys and ids, not shown: Ctrl+E, export
+            { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: pageInfo.afterRun && pageInfo.kept, run: () => dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height)) }, // lint-ok: keys and ids, not shown: Ctrl+E, export
             { id: "stop", key: "Ctrl+.", label: qsTr("stop"), enabled: root.going, run: () => Run.stop() }, // lint-ok: keys and ids, not shown: Ctrl+., stop
             { id: "pause", key: "Space", label: Run.view.state === "paused" ? qsTr("resume") : qsTr("pause"), enabled: root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
             { id: "hold", key: "Ctrl+H", label: pageInfo.holdAfterShown ? qsTr("hold after") : qsTr("undo hold"), global: true, enabled: root.visible && (pageInfo.holdAfterShown || pageInfo.holdsAfterShown), run: () => Queue.setHoldAfter(pageInfo.holdAfterShown) } // lint-ok: keys and ids, not shown: Ctrl+H, hold

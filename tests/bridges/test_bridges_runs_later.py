@@ -128,3 +128,74 @@ def test_a_run_opened_while_going_is_whole_once_it_has_ended(rig) -> None:
     project.reload()
     until(lambda: project.runs.opened["outcome"] == "interrupted", what="the end")
     assert project.runs.opened["points"] == 5
+
+
+def test_the_last_notes_asked_are_the_last_written(rig, monkeypatch) -> None:
+    """The first write is slow (a network share, a scanner) and others are asked meanwhile."""
+    from nanoapp.bridges.runs import bridge
+
+    project, folder = opened(rig)
+    real, begun, go = bridge._write_notes, threading.Event(), threading.Event()
+    written = []
+
+    def slow(folder, text, active):
+        written.append(text)
+        if not begun.is_set():
+            begun.set()
+            assert go.wait(10)
+        return real(folder, text, active)
+
+    monkeypatch.setattr(bridge, "_write_notes", slow)
+    _, done = signals(project.runs)
+    project.runs.setNotes("vg swept")
+    assert begun.wait(10)
+    project.runs.setNotes("vg swept from")
+    project.runs.setNotes("vg swept from -2 V")
+    go.set()
+    until(lambda: done and not project.runs.launching(), what="the writes")
+    assert written == ["vg swept"] + ["vg swept from -2 V"] * 2
+    assert open_run(folder).record["notes"] == "vg swept from -2 V"
+    assert project.runs.opened["notes"] == "vg swept from -2 V"
+
+
+def test_a_run_left_with_its_notes_refused_stays_open_until_left_again(
+    rig, monkeypatch
+) -> None:
+    from nanoapp.bridges.runs import bridge
+
+    project, folder = opened(rig)
+
+    def full(*args):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(bridge, "_write_notes", full)
+    refused, _ = signals(project.runs)
+    for times in (1, 2):
+        project.runs.setNotes("probe 3 was lifted")
+        project.runs.close()
+        assert bool(project.runs.opened) is (times == 1)
+        until(lambda: len(refused) == times, what="the refusal")
+        assert bool(project.runs.opened) is (times == 1)
+
+
+def test_a_run_without_its_data_file_says_so(rig) -> None:
+    project = rig()
+    a = project.real("a")
+    project.reload()
+    (a / "points.parquet").unlink()
+    refused, _ = signals(project.runs)
+    project.runs.open(str(a))
+    until(lambda: refused, what="the refusal")
+    assert refused[0][1] == "points-missing"
+
+
+def test_an_opened_run_is_edited_where_it_was_moved_to(rig) -> None:
+    """The list shows the open project; the run on show is in another one now."""
+    project, folder = opened(rig)
+    project.runs.moveToNew([str(folder)], "elsewhere")
+    refused, _ = signals(project.runs)
+    project.runs.editDetails(project.runs.opened["folder"], {"sample": "chip 9"})
+    assert refused == [] and project.runs.opened["sample"] == "chip 9"
+    assert (
+        open_run(folder.parent.parent / "elsewhere" / "r").record["sample"] == "chip 9"
+    )

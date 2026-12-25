@@ -3,10 +3,12 @@ only what is changed is written."""
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from PySide6.QtCore import Qt
 
+from nanoapp.bridges.runs import bridge
 from nanoapp_core.tidy import edit_run
 from tests.harness.runs import Make, RunsScreen, record_of
 from tests.runs_support import quick_run, stamp
@@ -51,6 +53,7 @@ def test_notes_typed_on_one_run_never_reach_the_next(runs_screen: Make) -> None:
     screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: notes_of(screen, "a") == "gate leaks", "a's notes saved")
     screen.wait(lambda: not screen.is_opened(), "the list")
+    screen.settle_list()
     screen.open_run("b")
     assert box_text(screen) == "of b"
     screen.focus_on(screen.handle("view.details.notesField.field"))
@@ -115,3 +118,91 @@ def test_the_sheet_writes_only_what_was_changed_in_it(runs_screen: Make) -> None
     )
     record = record_of(screen.project / "a")
     assert (record["name"], record["notes"]) == (LONG, "written elsewhere")
+
+
+def test_a_note_whose_write_was_refused_is_saved_by_the_sheet(
+    runs_screen: Make, monkeypatch
+) -> None:
+    """The sheet shows it: what it shows is what it saves, with a new name or without."""
+    screen = runs_screen(two_runs)
+    screen.open_run("a")
+    real, refused = bridge._write_notes, []
+
+    def once(*args):
+        monkeypatch.setattr(bridge, "_write_notes", real)
+        refused.append(args)
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(bridge, "_write_notes", once)
+    write_notes(screen, "probe 3 was lifted")
+    screen.key(Qt.Key.Key_Tab, None)
+    screen.wait(lambda: refused and not screen.runs.launching(), "the refusal")
+    screen.wait(lambda: screen.runs.opened["notes"] == "", "nothing saved")
+    screen.runs.moveToNew([screen.runs.opened["folder"]], "elsewhere")  # a new folder
+    screen.wait(lambda: "elsewhere" in screen.runs.opened["folder"], "moved")
+    assert box_text(screen) == "probe 3 was lifted"
+    screen.key(Qt.Key.Key_F2)
+    screen.wait(lambda: screen.handle("editSheet").property("opened"), "the sheet")
+    screen.settle_list()
+    screen.key(Qt.Key.Key_A, CTRL)
+    screen.shown.type("device A")
+    screen.key(Qt.Key.Key_Return)
+    screen.wait(lambda: screen.runs.opened.get("name") == "device A", "the new name")
+    record = record_of(Path(screen.runs.opened["folder"]))
+    assert record["notes"] == "probe 3 was lifted" == box_text(screen)
+
+
+def test_a_box_cleared_while_its_text_is_being_saved_is_saved_empty(
+    runs_screen: Make, monkeypatch
+) -> None:
+    screen = runs_screen(two_runs)
+    screen.open_run("a")
+    real, begun, go = bridge._write_notes, threading.Event(), threading.Event()
+
+    def slow(*args):
+        begun.set()
+        assert go.wait(20)
+        return real(*args)
+
+    monkeypatch.setattr(bridge, "_write_notes", slow)
+    write_notes(screen, "x")
+    screen.key(Qt.Key.Key_Tab, None)
+    screen.wait(begun.is_set, "the first write")
+    screen.focus_on(screen.handle("view.details.notesField.field"))
+    screen.key(Qt.Key.Key_A, CTRL)
+    screen.key(Qt.Key.Key_Backspace)
+    screen.key(Qt.Key.Key_Tab, None)
+    go.set()
+    screen.wait(lambda: not screen.runs.launching(), "both writes")
+    assert (box_text(screen), notes_of(screen, "a")) == ("", "")
+
+
+def test_a_long_name_loses_only_the_letter_taken_and_a_space_is_no_change(
+    runs_screen: Make,
+) -> None:
+    def prepare(project: Path) -> None:
+        quick_run(project / "a", name=LONG.strip(), sample="chip 1")
+
+    screen = runs_screen(prepare)
+    screen.key(Qt.Key.Key_F2)
+    sheet = screen.handle("editSheet")
+    screen.wait(lambda: sheet.property("opened"), "the sheet")
+    screen.settle_list()
+    screen.key(Qt.Key.Key_End)
+    screen.key(Qt.Key.Key_Backspace)
+    assert screen.handle("editSheet.nameField").property("text") == LONG.strip()[:-1]
+    sheet.edit(str(screen.project / "a"), "A", "", "", "")
+    screen.settle_list()
+    screen.key(Qt.Key.Key_End)
+    screen.key(Qt.Key.Key_Space)
+    assert not sheet.property("changed")
+
+
+def test_a_link_followed_from_the_notes_box_saves_them_first(runs_screen: Make) -> None:
+    screen = runs_screen(two_runs)
+    screen.open_run("a")
+    write_notes(screen, "seen in b")
+    screen.handle("view").openLinked(str(screen.project / "b"))
+    screen.wait(lambda: screen.runs.opened.get("name") == "B", "the other run")
+    screen.wait(lambda: notes_of(screen, "a") == "seen in b", "a's notes")
+    assert box_text(screen) == "of b"

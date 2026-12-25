@@ -150,7 +150,9 @@ def read_points(folder: Path) -> pa.Table:
         return pq.read_table(path)
     record = read_json(folder / RUN_FILE)
     if record.get("points") and not (folder / JOURNAL).exists():
-        raise ProblemValueError(Problem("points-missing", {"file": POINTS}))
+        raise ProblemValueError(
+            Problem("points-missing", {"file": f"{folder.name}/{POINTS}"})
+        )
     points, _ = read_journal(folder / JOURNAL)
     return build_table(points, record)[0]
 

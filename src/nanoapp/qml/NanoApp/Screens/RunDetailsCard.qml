@@ -28,8 +28,8 @@ AppCard {
     property bool notesEditable: true
     property bool locked: false
     property bool saved: false
-    // The notes the box was last filled from: the box holds what was typed since when it says otherwise.
-    property string filledNotes
+    // What the box held when it was last filled or said: it was typed in since when it holds anything else.
+    property string heldNotes
     readonly property alias notesField: notesArea
     readonly property alias runName: nameLabel
     readonly property alias runSample: sampleLabel
@@ -61,20 +61,22 @@ AppCard {
 
     // The text of the notes field is what is kept: said once, when the field is left or Ctrl+Enter is pressed.
     function commit() {
-        if (notesEditable && notesArea.text !== notes)
+        if (notesEditable && (notesArea.text !== notes || notesArea.text !== heldNotes)) {
+            heldNotes = notesArea.text
             notesCommitted(notesArea.text)
+        }
     }
     // Typing ends a binding of the text for good, so the box is filled by hand.
     function fillNotes() {
-        filledNotes = notes
+        heldNotes = notes
         notesArea.text = notes
     }
     onRunKeyChanged: fillNotes()
     onNotesChanged: {
-        if (notesArea.text === filledNotes)
+        if (notesArea.text === heldNotes)
             fillNotes()
         else
-            filledNotes = notes
+            heldNotes = notes
     }
 
     // The note ("· optional") sits right after the title; it goes under the title when the two do not fit on one line.
@@ -154,6 +156,7 @@ AppCard {
                 enabled: !root.locked
                 text: root.name
                 field.objectName: "runNameInput"
+                field.maximumLength: Math.max(80, root.name.length)
                 field.onTextEdited: root.nameEdited(text)
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -183,6 +186,7 @@ AppCard {
                 enabled: !root.locked
                 text: root.sample
                 field.objectName: "runSampleInput"
+                field.maximumLength: Math.max(80, root.sample.length)
                 field.onTextEdited: root.sampleEdited(text)
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0

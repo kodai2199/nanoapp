@@ -53,15 +53,15 @@ FocusScope {
     function open() {
         root.told = null
         root.exported = false
-        if (root.runIds.length > 0)
-            Compare.open(root.runIds)
+        if (root.shownIds.length > 0)
+            Compare.open(root.shownIds)
         else
             Compare.close()
     }
-    // Left (Esc, "All runs", a result opened): let go of the plots and stop a read still going.
-    onVisibleChanged: if (!root.visible) Compare.close()
-
-    onRunIdsChanged: root.open()
+    // Out of sight (left, or another section shown) the plots are let go and a read still going is
+    // stopped; back in sight the runs are read again.
+    readonly property var shownIds: root.visible ? root.runIds : []
+    onShownIdsChanged: root.open()
     Component.onCompleted: root.open()
     Component.onDestruction: Compare.close()
     Keys.onEscapePressed: event => {

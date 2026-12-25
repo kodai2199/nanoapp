@@ -20,25 +20,28 @@ AppFormDialog {
     readonly property alias nameField: nameField
     readonly property alias sampleField: sampleField
     readonly property alias notesField: notesArea
-    readonly property bool changed: nameField.text !== root.firstName || sampleField.text !== root.firstSample
-        || notesArea.text !== root.firstNotes
+    readonly property bool changed: nameField.text.trim() !== root.firstName.trim()
+        || sampleField.text.trim() !== root.firstSample.trim() || notesArea.text !== root.firstNotes
 
-    function edit(folder, name, sample, notes) {
+    // `notes` may say more than the run's own (`saved`): what the sheet shows is saved with it.
+    function edit(folder, name, sample, notes, saved) {
         root.folder = folder
+        // a name longer than one can be typed is never cut
+        nameField.field.maximumLength = Math.max(80, name.length)
+        sampleField.field.maximumLength = Math.max(80, sample.length)
         nameField.text = name
         sampleField.text = sample
         notesArea.text = notes
-        // read back: a field may hold less than it was given (its longest text)
         root.firstName = nameField.text
         root.firstSample = sampleField.text
-        root.firstNotes = notesArea.text
+        root.firstNotes = notes === saved ? notesArea.text : saved
         root.error = ""
         root.open()
     }
 
     // From a row of the runs list (its `notesAll` is the whole of the notes): the run is not opened.
     function editRow(row) {
-        root.edit(row.folder, row.name ?? "", row.sample ?? "", row.notesAll ?? "")
+        root.edit(row.folder, row.name ?? "", row.sample ?? "", row.notesAll ?? "", row.notesAll ?? "")
     }
 
     // Ctrl+Enter in the Notes field saves.
@@ -55,9 +58,9 @@ AppFormDialog {
         }
         root.error = ""
         const changes = {}
-        if (nameField.text !== root.firstName)
+        if (nameField.text.trim() !== root.firstName.trim())
             changes.name = nameField.text
-        if (sampleField.text !== root.firstSample)
+        if (sampleField.text.trim() !== root.firstSample.trim())
             changes.sample = sampleField.text
         if (notesArea.text !== root.firstNotes)
             changes.notes = notesArea.text
@@ -89,14 +92,12 @@ AppFormDialog {
     AppTextField {
         id: nameField
         field.objectName: "editNameInput"
-        field.maximumLength: 80
         label: qsTr("Name")
         Layout.fillWidth: true
         onTextChanged: root.error = ""
     }
     AppTextField {
         id: sampleField
-        field.maximumLength: 80
         label: qsTr("Sample")
         Layout.fillWidth: true
         onTextChanged: root.error = ""

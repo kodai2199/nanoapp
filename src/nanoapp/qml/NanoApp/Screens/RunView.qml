@@ -295,7 +295,7 @@ FocusScope {
                         id: detailsCard
                         name: root.run.name ?? ""
                         sample: root.run.sample ?? ""
-                        runKey: root.run.folder ?? ""
+                        runKey: String(root.run.visit ?? "")
                         notes: root.run.notes ?? ""
                         folderName: root.run.folderName ?? ""
                         saved: root.saved

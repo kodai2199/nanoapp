@@ -142,6 +142,18 @@ def test_leaving_the_comparison_lets_the_bridge_go_of_it(runs_screen: Make) -> N
     screen.wait(lambda: compare.count == 0, "the comparison let go")
 
 
+def test_the_comparison_is_there_again_after_another_section(runs_screen: Make) -> None:
+    screen = runs_screen(world)
+    two_chosen(screen)
+    screen.key(Qt.Key.Key_C)
+    compare = screen.shown.bridges.compare
+    screen.wait(lambda: compare.count == 2 and not compare.loading, "two runs read")
+    screen.handle("").item().setProperty("visible", False)
+    screen.wait(lambda: compare.count == 0, "let go while out of sight")
+    screen.handle("").item().setProperty("visible", True)
+    screen.wait(lambda: compare.count == 2 and compare.plots, "read again")
+
+
 def test_the_compare_button_and_the_menu_entry_need_two_runs_and_open_the_comparison(
     runs_screen: Make,
 ) -> None:

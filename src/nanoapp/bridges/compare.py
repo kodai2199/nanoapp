@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nanoapp_core import compare as core_compare
-from nanoapp_core.errors import Refused
+from nanoapp_core.errors import ProblemError, Refused
 from nanoapp_core.problems import Problem, words
 from nanoapp_core.datafolder import is_run, name_parts_of
 from nanoapp_core.record import RUN_FILE, RecordFormatError, read_record
@@ -129,6 +129,8 @@ def _problem_of(error: BaseException) -> Problem:
         return Problem("record-format", {"found": error.found})
     if isinstance(error, FileNotFoundError):
         return Problem("not-found", {"what": "thing"})
+    if isinstance(error, ProblemError):
+        return error.problem
     return Problem("unreadable", {"reason": one_line(error)})
 
 

@@ -30,6 +30,8 @@ from nanoapp_core.names import (
         ("con.txt", "con_.txt"),
         ("Nul.tar.gz", "Nul_.tar.gz"),
         ("COM1", "COM1_"),
+        ("COM¹", "COM¹_"),
+        ("conin$", "conin$_"),
         ("lpt9", "lpt9_"),
         ("COM0", "COM0"),
         ("CONSOLE", "CONSOLE"),

@@ -9,6 +9,7 @@ destroyed there).
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -116,6 +117,10 @@ class Runs(Bridge):
         self._released = False
         self._heard: list[tuple[Any, Callable[..., None]]] = []
         # The parts, each owning its state; they meet only through what is passed here.
+        self._notes: dict[Path, str] = {}  # the last notes asked of each run
+        self._notes_lock = threading.Lock()
+        self._notes_refused: str | None = None  # the text a write was refused with last
+        self._leaving: Path | None = None  # the run to leave once its notes are written
         self._labels = Labels(context)
         self._list = RunList(
             context, self._labels, self._show_rows, self._show_total, self._show_latest
@@ -372,8 +377,9 @@ class Runs(Bridge):
     # Which run a text names.
 
     def _run_folder(self, text: str) -> Path | None:
-        """The folder of the run named by `text`: directly in the open project, or (scope
-        ``all``) directly in any project of the user; or None."""
+        """The folder of the run named by `text`: the opened one (a link, or a move, may have it in
+        another project), one directly in the open project, or (scope ``all``) directly in any
+        project of the user; or None."""
         folder = self._run_place(text)
         return folder if folder is not None and is_run(folder) else None
 
@@ -383,7 +389,7 @@ class Runs(Bridge):
         if project is None or not text:
             return None
         folder = Path(text)
-        if folder.parent == project:
+        if folder.parent == project or folder == self._opened.folder:
             return folder
         user = self._shell.current_user() if self._scope == "all" else None
         if (
@@ -447,6 +453,7 @@ class Runs(Bridge):
 
     def _start_open(self, path: Path) -> None:
         read = self._reader(path)
+        self._leaving = None
         self._opened.start_opening(path)
         self._writes.launch(
             "open",
@@ -471,7 +478,16 @@ class Runs(Bridge):
 
     @Slot()
     def close(self) -> None:
-        """Leave the opened run."""
+        """Leave the opened run; with its notes on their way to the disk, once they are there. Refused,
+        the run stays open with the text in its box, until it is left again with the same text."""
+        folder = self._opened.folder
+        if (
+            folder is not None
+            and self.launching(f"setNotes:{folder}")
+            and self._notes[folder] != self._notes_refused
+        ):
+            self._leaving = folder
+            return
         self._clear_opened()
 
     def declared_from(self, experiments: Any) -> None:
@@ -507,23 +523,34 @@ class Runs(Bridge):
         if is_going(folder, active):
             self._tell("setNotes", Problem("in-run"))
             return
-        self._writes.launch(
-            f"setNotes:{folder}",
-            lambda: _write_notes(folder, text, active),
-            self._notes_written,
-            self._writes.told(
+        self._notes[folder] = text
+        self._leaving = None
+
+        def write() -> tuple[Path, str]:
+            with (
+                self._notes_lock
+            ):  # one at a time, always the last text: never an older one last
+                return _write_notes(folder, self._notes[folder], active)
+
+        def failed(error: BaseException) -> None:
+            self._leaving, self._notes_refused = None, text
+            self._tell(
                 "setNotes",
-                lambda error: (
-                    Problem("unreadable")
-                    if type(error) is ValueError
-                    else problem_of(error, (), "setNotes")
-                ),
-            ),
-            busy=[folder],
+                Problem("unreadable")
+                if type(error) is ValueError
+                else problem_of(error, (), "setNotes"),
+            )
+
+        self._writes.launch(
+            f"setNotes:{folder}", write, self._notes_written, failed, busy=[folder]
         )
 
     def _notes_written(self, outcome: tuple[Path, str]) -> None:
         folder, text = outcome
+        self._notes_refused = None
+        if self._leaving is not None and self._leaving == self._opened.folder:
+            self._clear_opened()
+        self._leaving = None
         self._opened.with_notes(folder, text)
         self._list.with_notes(folder, text)
         self.reload()  # a list job in flight read the old notes

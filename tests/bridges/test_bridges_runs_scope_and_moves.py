@@ -400,6 +400,7 @@ def test_move_to_new_makes_the_project_and_moves_into_it(rig) -> None:
         ("WAFER-B", "exists"),
         ("G", "exists"),
         ("..", "invalid-value"),
+        ("...", "invalid-value"),  # a folder "unnamed" otherwise
     ],
 )
 def test_move_to_new_refuses_a_bad_name_and_makes_no_project(

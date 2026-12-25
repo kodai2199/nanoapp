@@ -159,6 +159,9 @@ class Tidy:
         if "/" in name or "\\" in name:
             self._desk.refuse("move", Problem("separator"))
             return
+        if not any(char.isalnum() for char in name):
+            self._desk.refuse("move", Problem("invalid-value", {"value": name}))
+            return
         data_folder = self._context.data_folder
         wanted = folder_name(name).casefold()
         if any(one.casefold() == wanted for one in data_folder.projects(user)):

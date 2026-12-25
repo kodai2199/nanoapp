@@ -85,7 +85,7 @@ Item {
         if (row)
             editSheet.editRow(row)
         else
-            editSheet.edit(Runs.opened.folder, Runs.opened.name ?? "", Runs.opened.sample ?? "", notes)
+            editSheet.edit(Runs.opened.folder, Runs.opened.name ?? "", Runs.opened.sample ?? "", notes, Runs.opened.notes ?? "")
     }
 
     // Whether any of the rows named is still being measured.

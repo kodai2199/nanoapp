@@ -10,7 +10,6 @@ from typing import Any
 import pytest
 from nanoapp_core import environments, sources
 from nanoapp_core.sources import Source
-from nanoapp_core.store import rename
 
 from nanoapp.bridges import plugins as plugins_module
 from tests.bridges_support import until
@@ -183,7 +182,7 @@ def test_a_release_that_cannot_take_its_place_is_off_every_list(
     path = ps.item("remote-plugin")["path"]
 
     def lost(*_: object, **__: object) -> bool:
-        rename(Path(path), tmp_path / "bin")
+        Path(path).rename(tmp_path / "in-the-trash")
         raise sources.SourceError("update-lost", "held open")
 
     monkeypatch.setattr(sources, "update", lost)

@@ -469,6 +469,9 @@ def test_time_with_no_new_reading_does_not_count_toward_the_dwell(
     """A read that hangs, or a computer that sleeps, saw nothing. A slow controller is no gap."""
     now, seen = [0.0], [0.0]
     monkeypatch.setattr(
+        runqueue, "_SETTLE_EVERY", 0
+    )  # the clock here is not the wall's
+    monkeypatch.setattr(
         runqueue, "time", SimpleNamespace(**{**vars(time), "monotonic": lambda: now[0]})
     )
     reads = iter([every] * steady + [700.0] + [every] * 1000)

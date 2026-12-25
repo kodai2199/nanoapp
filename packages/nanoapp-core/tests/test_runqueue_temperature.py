@@ -161,13 +161,19 @@ def test_the_values_are_checked_against_the_targets_bounds(queue):
     )
 
 
+@pytest.mark.parametrize("dwell", ["30", "40"])
+def test_a_time_limit_no_longer_than_the_dwell_could_never_pass(queue, dwell):
+    given = {"dwell": dwell, "timeout": "30"}
+    found = queue.series_values(sweep(), "temperature", "100", given)[1]
+    assert (found.code, found.facts["dwell"]) == ("settle-limit", float(dwell))
+
+
 @pytest.mark.parametrize(
     "given, problem",
     [
         ({"tolerance": "-1"}, (0, "K")),
         ({"dwell": "-1"}, (0, "s")),
         ({"timeout": "0.5"}, (1, "s")),
-        ({"dwell": "2400"}, (2400, "s")),  # over the time limit: it could never pass
     ],
 )
 def test_the_settle_settings_are_checked(queue, given, problem):
@@ -401,7 +407,7 @@ def test_continue_after_a_dwell_that_was_not_finished_dwells_again(
         "_hold_temperature",
         lambda series, held: (there.append(held), real(series, held))[1],
     )
-    settle = {**FAST, "dwell": "1", "timeout": "1"}
+    settle = {**FAST, "dwell": "0.99", "timeout": "1"}
     queue.add_series(sweep(), "temperature", "80", settle=settle)
     seen = itertools.cycle([80.0, 80.0, 300.0])  # it arrives and does not stay
     monkeypatch.setattr(

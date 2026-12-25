@@ -221,6 +221,8 @@ class Walks(Part):
         """A zero is asked of the agent: its walks and their errors are dropped. Takes
         `plock`."""
         with agent.plock:
+            for role in agent.walks:  # not on its way any more to what was asked
+                agent.asked[role] = object()
             agent.walks.clear()
             agent.walk_errors.clear()
             agent.zero_requested = True
@@ -686,6 +688,7 @@ class Walks(Part):
                 if a.walks.get(role) is not walk:
                     return False  # a Stop or a zero took over: its own walk says how it went
                 a.walk_errors[role] = reason
+                a.asked[role] = object()  # it stops short of what was asked
                 if isinstance(error, BeyondBound):
                     a.beyond.add(role)
                 if walk.zero or a.zero_active:

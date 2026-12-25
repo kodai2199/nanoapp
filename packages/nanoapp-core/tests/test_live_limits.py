@@ -17,6 +17,8 @@ from core_support.live import instruments_on_m1, finished, volts, step_limits
 import tomllib
 from core_support.live import FULL, WAIT
 from nanoapp_core import instrument_files, store
+from nanoapp_core.instruments import Instruments
+from nanoapp_core.live.walk import Walks
 from nanoapp_core.store import lock_file, unlock
 from nanoapp_sdk.kinds import pace
 from nanoapp_sdk.problem import Problem
@@ -611,6 +613,36 @@ def test_a_level_found_on_is_named_when_its_delay_was_never_good(make_rig, tmp_p
     )
     (said,) = rig.live.close(timeout=2.0)
     assert volts(rig)[-1] > 0.0 and "m1:a" in str(said)
+
+
+def test_a_close_in_the_instant_an_instrument_connects_still_zeroes_it(
+    make_rig, tmp_path, monkeypatch
+):
+    (tmp_path / "m1").mkdir()
+    left = {"channel": "a", "volts": 2.0}
+    (tmp_path / "m1" / "voltages.jsonl").write_text(json.dumps(left) + "\n")
+    closing, looked = threading.Event(), threading.Event()
+    real, down = Instruments.connect, Walks.stand_down
+
+    def connect(self, name, **more):
+        status = real(self, name, **more)  # said connected; the asker looks again later
+        closing.wait(WAIT)
+        threading.Timer(0.1, looked.set).start()
+        return status
+
+    def stand_down(self):
+        agents = down(self)
+        closing.set()
+        looked.wait(WAIT)
+        return agents
+
+    monkeypatch.setattr(Instruments, "connect", connect)
+    monkeypatch.setattr(Walks, "stand_down", stand_down)
+    rig = instruments_on_m1(
+        make_rig, tmp_path, roles=project(gate=("m1:a", step_limits(1.0)))
+    )
+    assert rig.live.close(timeout=5.0) == ()
+    assert volts(rig)[-1] == 0.0
 
 
 @pytest.mark.parametrize("pressed", ["set", "stop"])

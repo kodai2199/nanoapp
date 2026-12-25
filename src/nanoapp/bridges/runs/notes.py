@@ -43,7 +43,8 @@ def _write(
     now = _notes_in(folder)
     if not known and now is not None:
         known.add(now)
-    known.add(text)
+    if known:  # else nobody could read it yet: what it says then is where we start from
+        known.add(text)
     if control is not None:
         try:
             control.set_notes(folder, text)

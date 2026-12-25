@@ -671,7 +671,12 @@ def _entry_outcome(queue: QueueState, event: EntryOutcome) -> Out:
         (kind == "busy" and (ended is not None or freed))
         or (kind == "started" and ended is not None)
     )
-    if again:
+    if again and stop:  # the run was over already: the Stop is for what comes next
+        held = _hold_for(ended[0]) or Problem("held-stopped")
+        waits = queue.items or held.code != "held-stopped"
+        queue = _hold(queue, held) if waits else replace(queue, on=False)
+        queue = replace(queue, started=0)
+    elif again:
         queue, more = _q_settle(queue, ended)
         effects += more
     queue, more = _q_sync(queue)

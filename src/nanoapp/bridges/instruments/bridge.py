@@ -492,4 +492,7 @@ class Instruments(Bridge):
 
     @action("zero")
     def zero(self) -> None:
-        self._calls.act("zero", "zeroing.zero")
+        """All outputs to zero. Once accepted the queue holds: nothing waiting for a temperature,
+        or for the last run's end, drives them again before a person continues."""
+        queue = self.hub.queue
+        self._calls.act("zero", "zeroing.zero", done=queue and queue.stop)

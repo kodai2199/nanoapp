@@ -138,6 +138,35 @@ def test_a_sentence_ends_in_the_run_it_is_about_though_the_queue_moves_on(
     assert says(page, "runNotesInput", in_sheet=False) == "plan B"
 
 
+@pytest.mark.parametrize("name", ["runNotesInput", "runSampleInput"])
+def test_a_space_typed_as_the_queue_starts_a_run_stops_nothing(
+    experiments_screen: Make, name: str
+) -> None:
+    """Between two runs the page sees none, then one: the set-up folds, and not under the notes
+    being typed; any other field locks, and the focus is not on Stop."""
+    page = open_run(experiments_screen, "queue")
+    unfold(page)
+    control = page.screen.seams.controls[-1]
+    first = control.scene.view
+    if name == "runNotesInput":
+        type_in(page, name, "lifted at ", in_sheet=False)
+    go(page, "done")
+    if name == "runSampleInput":
+        type_in(page, name, "my", in_sheet=False)
+    folder = first.folder.with_name("second")
+    later = replace(first, run="second", folder=folder)
+    control.scene = replace(control.scene, view=later)
+    control.on_change()
+    until(lambda: page.run.view["run"] == "second", what="the next run")
+    page.settle()
+    page.screen.shown.type("so far on")
+    page.settle()
+    assert "stop" not in [call[0] for call in control.calls]
+    assert "pause" not in [call[0] for call in control.calls]
+    if name == "runNotesInput":
+        assert says(page, name, in_sheet=False) == "lifted at so far on"
+
+
 def test_a_window_that_closes_does_not_save_a_refused_text_again(
     experiments_screen: Make,
 ) -> None:

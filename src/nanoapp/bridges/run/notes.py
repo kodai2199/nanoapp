@@ -58,7 +58,7 @@ class RunNotes:
         """The page starts a run with `request`: the notes are the form's too, until edited."""
         form = self._edit.run_form(request.experiment)
         if form is not None:
-            form.notes, form.follows = request.notes, True
+            form.notes = request.notes
         self._carried = request.notes
 
     def typed(self, whose: str, text: str, over: str | None = None) -> None:
@@ -90,7 +90,6 @@ class RunNotes:
                 name = f"starting:{len(self._ended) + 1}"
                 self._start = _Start(name, ref, self._of, self._carried)
                 self._carried = None
-                self._began(ref)
             self._publish()
             return
         if start is not None and self._starting() and run == start.before:
@@ -99,26 +98,20 @@ class RunNotes:
         new = bool(folder) and run != self._of
         if new:
             self._of, self._said = run, view["notes"]
+            self._began(ref, None if start is None else start.carried)
         if start is not None:
-            if not new:  # it never began: the form is its own
-                form = self._edit.run_form(start.ref)
-                if form is not None:
-                    form.of_run = False
             self._ended[start.name] = (start.ref, folder if new else "")
             if start.typed is not None:
                 self.typed(start.name, start.typed)
-        elif new:
-            self._began(ref)
         self._publish()
 
-    def _began(self, ref: str) -> None:
-        if self._start is not None and self._start.carried is not None:
-            self._edit.run_began(ref)
-            return
+    def _began(self, ref: str, carried: str | None) -> None:
+        """A run has its folder; `carried`: the notes the page started it with (None: the queue)."""
+        wrote = self._get("view").get("wrote") or ["", "", ""]
+        self._edit.run_began(ref, wrote if carried is None else None)
         form = self._edit.run_form(ref)
         if form is not None:
-            form.follows = False
-        self._edit.run_began(ref, self._get("view").get("wrote") or ["", "", ""])
+            form.follows = carried is not None and form.notes == carried
 
     def noted(self, folder: str, text: str) -> None:
         """The run in `folder` has new notes, typed here or in Runs."""

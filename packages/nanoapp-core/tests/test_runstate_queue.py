@@ -8,6 +8,7 @@ from __future__ import annotations
 import dataclasses
 import random
 
+import pytest
 from nanoapp_core import queuestate as qs
 from nanoapp_core import runstate as rs
 from nanoapp_core.queuestate import QueueState, transition
@@ -160,6 +161,18 @@ def test_an_ending_that_comes_while_an_entry_is_in_hand_is_taken_up_after_its_an
     queue, _, _ = step(queue, qs.QEnded(result()))
     queue, answer, _ = step(queue, qs.EntryOutcome(first.item.id, "busy"))
     assert answer.item.id == first.item.id and not queue.busy
+
+
+@pytest.mark.parametrize("press", [qs.QStop, qs.QClear])
+def test_a_stop_after_a_run_was_over_and_before_its_answer_holds_the_rest(press):
+    queue, first, _ = step(filled(2), qs.QRun())
+    queue, _, _ = step(queue, qs.QEnded(result()))
+    queue, _, _ = step(queue, press())
+    if press is qs.QClear:
+        queue, _, _ = step(queue, qs.QAdd("later", "request"))
+    queue, answer, _ = step(queue, qs.EntryOutcome(first.item.id, "started"))
+    assert answer.item is None and queue.feeding is None and not queue.on
+    assert queue.held.code == "held-stopped" and len(queue.items) == 1
 
 
 def test_a_refused_entry_goes_back_to_the_top_and_holds_the_queue():

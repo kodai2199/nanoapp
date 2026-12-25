@@ -290,7 +290,7 @@ series that are still waiting; a run that is going is not touched.
 ### A series over temperature {#series-temperature}
 
 With the **Temperature** parameter, the dialog also asks what each step waits for: the **Tolerance (K)**{.ui} (in K, 0.1 at
-first), the **Dwell (s)**{.ui} (in s, 60) and the **Time limit (s)**{.ui} (in s, 1800, that is 30 minutes). They belong to the series.
+first), the **Dwell (s)**{.ui} (in s, 60) and the **Time limit (s)**{.ui} (in s, 1800, that is 30 minutes), which must be longer than the dwell. They belong to the series.
 Each step first sets the controller to the step's value, at the **Maximum rate**{.ui} of its channel and never above its
 **Maximum temperature**{.ui}, and reads the temperature about once a second. The step's runs start once the set point has arrived and the temperature has
 stayed within the tolerance of the value for the dwell; if it leaves, the count starts again. While it waits, the queue says so
@@ -304,7 +304,7 @@ If the temperature does not settle within the time limit, the queue waits as for
 and says "79.2 K, not within 0.1 K of 80 K after 30 min"; the runs of that step stay in the queue.
 **Continue**{.ui} sets the controller and waits again; **Remove**{.ui} takes a run out of the queue, and
 the other runs of its step still wait for the step's temperature. They wait for the dwell again only if the temperature has moved away, or somebody has set the controller in between.
-If somebody sets, stops or connects it again while the queue waits for the temperature, the queue is put on hold.
+If somebody sets, stops or connects it again while the queue waits for the temperature, if it refuses a set point, or if **All outputs to 0 V**{.ui} is pressed, the queue is put on hold.
 
 In [Runs](runs.md) a run of a series says its place in its tag, "Series, step 3 of 30, 80 K". Select them and
 press <kbd>C</kbd> to [compare](analyse.md#compare) them: one curve for each step, coloured by the value of the step.

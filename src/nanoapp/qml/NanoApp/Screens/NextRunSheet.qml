@@ -54,7 +54,7 @@ Popup {
     }
     onOpened: experimentBox.forceActiveFocus(Qt.TabFocusReason)
     onAboutToHide: {
-        (host.item as ExperimentSetup)?.detailsCard.commit(false) // before the form goes back
+        (host.item as ExperimentSetup)?.detailsCard.commit(true) // before the form goes back
         focusReturn.closing()
     }
     onClosed: {

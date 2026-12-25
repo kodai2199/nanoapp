@@ -1087,11 +1087,9 @@ def _read_settle(given: Mapping[str, object] | None) -> tuple[dict, Problem | No
             problem = Problem(
                 "settle-below-min", {"name": label, "min": low, "unit": unit}
             )
-    if problem is None and found["timeout"] < found["dwell"]:  # it could never be over
-        *_, unit, label = _SETTLE[2]
-        problem = Problem(
-            "settle-below-min", {"name": label, "min": found["dwell"], "unit": unit}
-        )
+    # the dwell begins after the limit's time does: it could never be over
+    if problem is None and found["timeout"] <= found["dwell"]:
+        problem = Problem("settle-limit", {"dwell": found["dwell"]})
     return found, problem
 
 

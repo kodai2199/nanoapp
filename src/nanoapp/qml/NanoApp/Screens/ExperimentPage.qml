@@ -186,11 +186,13 @@ FocusScope {
 
     // Start was pressed and went with the run, or the focus sat in the form that is locked now:
     // it is on the page itself or on something dead (where Tab does not move), so it goes to Stop, the
-    // button a run always has.
+    // button a run always has. Off a field it goes to the folded row's button instead: a space still being typed
+    // must not stop a run of the queue.
     function keepFocusInRun(atStart) {
         if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
-            header.stopButton.forceActiveFocus(Qt.TabFocusReason)
+            (root.wasInField ? form.setup.toggle : header.stopButton).forceActiveFocus(Qt.TabFocusReason)
     }
+    property bool wasInField: false
 
     // this run's page in Runs: the record is read there
     function openInRuns() {
@@ -203,7 +205,7 @@ FocusScope {
         if (form.needsConfirm)
             return
         root.refused = null
-        form.detailsCard.commit(false)
+        form.detailsCard.commit(true)
         // one instruments: while another experiment runs, Start waits and the form goes to the queue
         if (pageInfo.elsewhere)
             Queue.add()
@@ -216,7 +218,7 @@ FocusScope {
     // One entry for each value of one parameter; the notes first, as for one entry.
     function addSeries(parameter, text, waitBetween, settle) {
         root.refused = null
-        form.detailsCard.commit(false)
+        form.detailsCard.commit(true)
         Queue.addSeries(parameter, text, waitBetween, settle)
     }
 
@@ -229,7 +231,7 @@ FocusScope {
         if (form.needsConfirm)
             return
         root.refused = null
-        form.detailsCard.commit(false)
+        form.detailsCard.commit(true)
         Queue.add()
     }
 
@@ -327,7 +329,11 @@ FocusScope {
                 root.showLive()
         }
     }
-    onFocusedChanged: root.reveal(root.focused)
+    onFocusedChanged: {
+        if (root.focused && root.focused !== root && root.focused.activeFocusOnTab)
+            root.wasInField = root.focused.cursorPosition !== undefined
+        root.reveal(root.focused)
+    }
     // a row that grows under the focus (a queue row shows its keys line) is shown whole again
     Connections {
         target: root.focused

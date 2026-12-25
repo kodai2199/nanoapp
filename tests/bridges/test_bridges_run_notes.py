@@ -337,6 +337,86 @@ def test_the_next_runs_form_has_its_own_notes(page):
     assert page.control.called("set_notes") == [] and page.written(one) == ""
 
 
+def test_a_refused_start_of_another_experiment_leaves_the_last_run_its_box(page):
+    one = page.folder("one", "first")
+    page.start()
+    page.show(one, "first")
+    page.show(one, "first", state="done", busy=False)
+    page.rs.experiments.open(OTHER)
+    until(lambda: page.run.folderName, what="the check")
+    said = collect_refusals(page.run.refusedProblem)
+    page.control.refuse["start"] = Refused("no")
+    page.run.start()
+    until(lambda: said, what="the refusal")
+    page.rs.experiments.open(REF)
+    settle()
+    assert (page.run.notesRun, page.run.notes) == (str(one), "first")
+
+
+def test_a_form_first_opened_or_made_anew_after_its_run_has_the_runs_box(page):
+    one = page.folder("one", "theirs")
+    page.show(one, "theirs", experiment=OTHER)
+    page.show(one, "theirs", experiment=OTHER, state="done", busy=False)
+    for _ in range(2):
+        page.rs.experiments.open(OTHER)
+        settle()
+        assert (page.run.notesRun, page.run.notes) == (str(one), "theirs")
+        page.run._edit.forms[OTHER].folder = Path("elsewhere")  # as an update leaves it
+        page.rs.experiments.open(REF)
+
+
+# What is written for the next sample, while a run of the queue comes and goes.
+SURFACES = ("page", "copy", "sheet idle", "sheet")
+WRITTEN = ("nothing", "level", "sample", "notes", "notes in the box")
+
+
+@pytest.mark.parametrize("theirs", [REF, OTHER])
+@pytest.mark.parametrize("surface", SURFACES)
+@pytest.mark.parametrize("wrote", WRITTEN)
+def test_what_is_set_for_the_next_run_is_what_it_gets(page, surface, wrote, theirs):
+    """Run A was added from the form; then B is written, on the page before it starts or on a
+    surface over it. Whatever ends meanwhile, B's level, sample and notes are the next Add's."""
+    one, run = page.folder("one"), page.run
+    run.setValue("vds", "0.1")
+    run.setSample("A")
+    page.type("of A")
+    request = Request(REF, {}, sample="A", notes="of A")
+    late = surface in ("copy", "sheet")
+
+    def write() -> None:
+        whose = f"next:{REF}" if "sheet" in surface or surface == "copy" else ""
+        if wrote == "level":
+            run.setValue("vds", "0.9")
+        elif wrote == "sample":
+            run.setSample("B")
+        elif wrote == "notes":
+            run.setNotes(whose, "of B")
+
+    if surface == "sheet idle":
+        run.setSheet(True)
+    if not late:
+        write()
+    page.show(one, request=request, experiment=theirs)
+    if late:
+        run.setNext(True) if surface == "copy" else run.setSheet(True)
+        write()
+    if wrote == "notes in the box":  # typed before the start, the box left only now
+        own = "form" if surface == "page" else "next"
+        run.setNotes(f"{own}:{REF}", "of B")
+    page.show(one, request=request, experiment=theirs, state="done", busy=False)
+    said = run.notes if surface in ("page", "copy") else run.nextNotes
+    want = {"level": "0.9"}.get(wrote, "0.1"), {"sample": "B"}.get(wrote, "A")
+    assert (run.values["vds"], run.sample) == want
+    assert said == ("of B" if "notes" in wrote else "of A")
+    run.setSheet(False)
+    if surface != "sheet":  # Close drops what was set over a going run
+        assert (run.values["vds"], run.sample) == want
+    else:
+        assert (run.values["vds"], run.sample, run.notes) == ("0.1", "A", "of A")
+    page.settled()
+    assert page.written(one) == "" and page.control.called("set_notes") == []
+
+
 @pytest.mark.parametrize("sheet", [False, True])
 @pytest.mark.parametrize("typed", [False, True])
 @pytest.mark.parametrize("then", ["ends", "next", "another experiment's"])
@@ -484,6 +564,27 @@ def test_notes_changed_since_the_box_was_filled_are_not_written_over(page):
     assert page.written(one) == "theirs" and page.held == {"one": "mine"}
     assert said[0][1] == "notes-held" and "changed" in said[0][2]["reason"]["en"]
     page.runs.setNotes(str(one), "mine", "mine")  # the box left again
+    assert page.written(one) == "mine" and page.held == {}
+
+
+def test_a_record_nobody_could_read_yet_was_changed_by_nobody(page, monkeypatch):
+    one = page.folder("one", "old")
+    real, write = notes_module._notes_in, notes_module.set_notes
+    away = [True]
+
+    def set_notes(*args: Any, **more: Any) -> None:
+        if away[0]:
+            raise OSError("away")
+        write(*args, **more)
+
+    monkeypatch.setattr(
+        notes_module, "_notes_in", lambda f: None if away[0] else real(f)
+    )
+    monkeypatch.setattr(notes_module, "set_notes", set_notes)
+    page.type("mine", "runs", one)
+    page.settled()
+    away[0] = False
+    page.runs.reload()
     assert page.written(one) == "mine" and page.held == {}
 
 

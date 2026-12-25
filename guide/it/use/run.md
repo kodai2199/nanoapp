@@ -291,7 +291,7 @@ serie ancora in attesa; una misura in corso non viene toccata.
 ### Una serie sulla temperatura {#series-temperature}
 
 Con il parametro **Temperatura**, la finestra chiede anche che cosa aspetta ogni passo: la **Tolleranza (K)**{.ui} (in K, 0,1 di base),
-la **Permanenza (s)**{.ui} (in s, 60) e il **Tempo massimo (s)**{.ui} (in s, 1800, cioè 30 minuti). Appartengono alla serie.
+la **Permanenza (s)**{.ui} (in s, 60) e il **Tempo massimo (s)**{.ui} (in s, 1800, cioè 30 minuti), che deve superare la permanenza. Appartengono alla serie.
 Ogni passo porta prima il controllore al valore del passo, alla **Velocità massima**{.ui} del suo canale e mai oltre la sua
 **Temperatura massima**{.ui}, e legge la temperatura circa una volta al secondo. Le misure del passo partono quando la temperatura impostata è arrivata al valore e quella letta
 è rimasta entro la tolleranza dal valore per tutta la permanenza; se ne esce, il conteggio ricomincia. Mentre aspetta, la coda lo dice
@@ -305,7 +305,7 @@ Se la temperatura non si stabilizza entro il tempo massimo, la coda aspetta come
 e dice «79,2 K, non entro 0,1 K da 80 K dopo 30 min»; le misure di quel passo restano in coda.
 **Continua**{.ui} imposta di nuovo il controllore e riaspetta; **Rimuovi**{.ui} toglie una misura dalla coda, e
 le altre misure dello stesso passo aspettano comunque la sua temperatura. La permanenza si ripete solo se la temperatura se ne è allontanata, o se qualcuno ha impostato il controllore nel frattempo.
-Se qualcuno lo imposta, lo ferma o lo ricollega mentre la coda aspetta la temperatura, la coda va in attesa.
+Se qualcuno lo imposta, lo ferma o lo ricollega mentre la coda aspetta la temperatura, se rifiuta un valore, o se si preme **Tutte le uscite a 0 V**{.ui}, la coda va in attesa.
 
 In [Misure](runs.md) una misura di una serie indica il suo posto nell’etichetta, «Serie, passo 3 di 30, 80 K». Selezionandole e
 premendo <kbd>C</kbd> si [confrontano](analyse.md#compare): una curva per ogni passo, colorata secondo il valore del passo.

@@ -235,7 +235,7 @@ class RunForm:
         return bool(self._copies)
 
     def run_began(self, ref: str, wrote: list[str] | None = None) -> None:
-        """A run of `ref` is on show from now on: its form is that run's, and no other is. For
+        """A run of `ref` has its folder: its form is that run's, and no other is. For
         one of the queue, `wrote` is its name, sample and notes as it was added: a form that a
         person has written something else in since stays theirs."""
         for form in (*self.forms.values(), *self._kept_forms()):
@@ -532,7 +532,7 @@ class RunForm:
         """Set the notes of the form as the page has it (of `ref`, or on show)."""
         form = self.run_form(ref) if ref else self.page_form
         if form is not None:
-            form.notes = text
+            form.notes, form.of_run = text, False
             self._set()
 
     def set_next_notes(self, text: str, ref: str) -> None:

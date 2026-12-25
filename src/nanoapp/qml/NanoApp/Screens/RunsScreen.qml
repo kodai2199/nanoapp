@@ -148,7 +148,7 @@ FocusScope {
             return true
         }
         if (root.opened) {
-            view.commit()
+            view.commit(true)
             Runs.close()
             return true
         }
@@ -165,7 +165,7 @@ FocusScope {
     }
 
     function commitNotes() {
-        view.commit()
+        view.commit(false) // the window closes
     }
 
     function leftOpened() {

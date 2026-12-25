@@ -1077,6 +1077,10 @@ it = "{name} pesa {size:bytes}, oltre il limite di {max_kb:kb}"
 en = "{name} must be at least {min:short} {unit}"
 it = "{name} deve essere almeno {min:short} {unit}"
 
+[settle-limit]
+en = "The time limit must be longer than the dwell ({dwell:short} s)"
+it = "Il tempo massimo deve superare la permanenza ({dwell:short} s)"
+
 [settling]
 by = "temperature"
 
@@ -1408,8 +1412,8 @@ en = "The temperature can no longer be read: {instrument} was disconnected, and 
 it = "Non si legge più la temperatura: {instrument} si è scollegato e mantiene l’ultima temperatura impostata. Controllare che sia collegato, poi premere Continua."
 
 [temperature-set]
-en = "The temperature controller was set, stopped or connected again while the queue waited for {target:short} K. Once its set point has stopped moving, press Continue to set {target:short} K again."
-it = "Il controllore di temperatura è stato impostato, fermato o ricollegato mentre la coda aspettava {target:short} K. Quando la temperatura impostata non cambia più, premere Continua per impostare di nuovo {target:short} K."
+en = "The temperature controller was set, stopped, refused a set point or was connected again while the queue waited for {target:short} K. Once its set point has stopped moving, press Continue to set {target:short} K again."
+it = "Il controllore di temperatura è stato impostato, fermato o ricollegato, o ha rifiutato un valore, mentre la coda aspettava {target:short} K. Quando la temperatura impostata non cambia più, premere Continua per impostare di nuovo {target:short} K."
 
 [runs-waiting]
 en = "Runs are waiting in the queue, and refreshing the instruments would lose them. Run them or clear the queue first."

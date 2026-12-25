@@ -32,7 +32,9 @@ Rectangle {
     property string tone: root.ready ? "success" : "accent"
     // the person opened a row folded by a run
     property bool opened: false
-    readonly property bool open: !root.folded || root.opened
+    // somebody types in it: a run that starts folds it only when they shut it, never under their hands
+    property bool typing: false
+    readonly property bool open: !root.folded || root.opened || root.typing
     readonly property alias head: head
     readonly property alias numberLabel: numberLabel
     readonly property alias titleLabel: titleLabel
@@ -56,7 +58,7 @@ Rectangle {
     signal editRequested
     signal reasonActionRequested(string action)
 
-    onFoldedChanged: root.opened = false
+    onFoldedChanged: root.opened = root.folded && root.typing
     implicitHeight: column.implicitHeight + root.padY * 2
     radius: Theme.radiusLarge
     color: Theme.surfaceCard

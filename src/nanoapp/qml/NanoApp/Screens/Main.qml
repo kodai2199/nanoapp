@@ -154,7 +154,7 @@ ApplicationWindow {
             return
         }
         if (step === "page")
-            shell.experimentPage.details.commit(false)
+            shell.experimentPage.details.commit(true)
         Navigator.goBack()
         win.changed()
     }

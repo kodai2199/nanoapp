@@ -283,7 +283,7 @@ strumenti»), e lo stesso vale per la coda, finché il canale non viene azzerato
 
 **Tutte le uscite a 0 V**{.ui} (nella riga del titolo) riporta a zero ogni canale che si può azzerare, a passi non più grandi
 del **Salto massimo**{.ui}, con una stima del tempo. Un canale che può solo restare acceso, come il riferimento di un lock-in,
-viene saltato.
+viene saltato. La coda va in attesa: nessuna misura riaccende le uscite finché non si preme **Continua**{.ui}.
 
 Non toccare uno strumento durante una misura: l’app potrebbe non accorgersene. Un limite di corrente più alto su un’uscita
 ferma al limite lascia salire la tensione. Per spegnere a mano un’uscita, prima portarla a zero dall’app, poi usare il

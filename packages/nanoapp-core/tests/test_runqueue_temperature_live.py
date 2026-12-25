@@ -137,7 +137,7 @@ def test_a_step_reads_a_controller_that_no_experiment_has_bound(rig):
 
 
 def test_a_step_that_never_settles_holds_the_queue_and_the_run_waits(rig):
-    settle = {**FAST, "dwell": "1", "timeout": "1"}  # it cannot stay for the dwell
+    settle = {**FAST, "dwell": "0.99", "timeout": "1"}  # it cannot stay for the dwell
     rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
     rig.queue.run()
     until(lambda: rig.queue.view().held is not None, "a hold", RUNS_WAIT)
@@ -179,6 +179,30 @@ def test_the_set_point_stays_where_a_stop_or_a_clear_found_it(rig, press):
     waits.release()
     until(lambda: not rig.instruments.live.walks.walking("cryo:sample"), "no walk")
     assert channels.outs()["cryo:sample"] == at < 400
+    assert rig.started == []
+
+
+@pytest.mark.parametrize("why", ["refused", "zero"])
+def test_a_walk_that_ends_short_holds_the_queue_at_once(rig, monkeypatch, why):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    if why == "zero":
+        live.zeroing.zero()
+    else:
+        call = live.walks.call
+
+        def refuse(a, role, method, *args):
+            if method == "set_temperature":
+                raise OSError("interlock")
+            return call(a, role, method, *args)
+
+        monkeypatch.setattr(live.walks, "call", refuse)
+    waits.release()
+    assert rig.held().facts["problems"][""]["code"] == "temperature-set"
     assert rig.started == []
 
 

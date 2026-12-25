@@ -423,6 +423,10 @@ it = "Non si può avviare"
 en = "Stopped by you"
 it = "Fermata a mano"
 
+[series-temperature-step]
+en = "These runs are steps of a series over the temperature, and a run belongs to one series. Queue the series over the other parameter first, then repeat it over the temperature."
+it = "Queste misure sono passi di una serie sulla temperatura, e una misura sta in una sola serie. Accodare prima la serie sull’altro parametro, poi ripeterla sulla temperatura."
+
 [series-invalid]
 en = "Not a valid series"
 it = "Serie non valida"
@@ -844,6 +848,10 @@ it = "Gli strumenti sono in pausa per una misura."
 [picks]
 en = "The channels chosen do not fit: see the form"
 it = "I canali scelti non vanno bene: si veda il modulo"
+
+[points-missing]
+en = "The run’s data file ({file}) is missing. It was moved or removed outside NanoApp."
+it = "Manca il file dei dati della misura ({file}). È stato spostato o rimosso fuori da NanoApp."
 
 [plugin-missing]
 by = "nearest"

@@ -233,8 +233,9 @@ Non occorre aspettare la fine di una misura per preparare la successiva. Ci sono
   la pagina in una finestra stretta). Ha la stessa impostazione, una casella per scegliere l’esperimento e **Aggiungi alla coda delle misure**{.ui}.
 - Nella pagina di un altro esperimento, mentre una misura è in corso, il pulsante principale diventa **Aggiungi alla coda delle misure**{.ui} al posto di Avvia.
 
-Una misura aggiunta così parte da sola quando quella in corso termina **Completata**. Aspetta invece **Esegui la coda**{.ui} se quella misura
-viene fermata o non riesce, o se altre misure erano già in attesa.
+La misura di un altro esperimento, aggiunta mentre una misura è in corso, parte da sola quando questa termina **Completata**. Aspetta invece
+**Esegui la coda**{.ui} se quella in corso viene fermata o non riesce, o se altre misure erano già in attesa. Un’altra misura dell’esperimento
+in corso aspetta sempre **Esegui la coda**{.ui}.
 
 ### Una voce per ogni valore {#series}
 
@@ -302,7 +303,8 @@ misure del passo, anche con una coda in attesa o fermata e dopo la serie, finch�
 (anche **Svuota la coda**{.ui} lascia la temperatura impostata dov’è); **Attendi dopo questa misura**{.ui} fa aspettare la coda quando quella misura è finita.
 Se la temperatura non si stabilizza entro il tempo massimo, la coda aspetta come per una misura fallita (si veda [Quando la coda aspetta](#hold))
 e dice «79,2 K, non entro 0,1 K da 80 K dopo 30 min»; le misure di quel passo restano in coda.
-**Continua**{.ui} imposta di nuovo il controllore e riaspetta; **Rimuovi**{.ui} sulla prima misura del passo la toglie dalla coda.
+**Continua**{.ui} imposta di nuovo il controllore e riaspetta; **Rimuovi**{.ui} toglie una misura dalla coda, e
+le altre misure dello stesso passo aspettano comunque la sua temperatura. La permanenza si ripete solo se la temperatura se ne è allontanata.
 
 In [Misure](runs.md) una misura di una serie indica il suo posto nell’etichetta, «Serie, passo 3 di 30, 80 K». Selezionandole e
 premendo <kbd>C</kbd> si [confrontano](analyse.md#compare): una curva per ogni passo, colorata secondo il valore del passo.
@@ -347,6 +349,7 @@ che toglie anche il punto di attesa.
 ??? note "Dettagli: i punti di attesa"
     Un punto di attesa si sposta e si toglie come una voce (<kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd>, <kbd>Canc</kbd> o il suo **×**). Non è una
     misura, quindi **3 in attesa** non lo conta. Due non stanno mai affiancati, e spariscono quando nessuna misura aspetta.
+    Una misura spostata si scambia di posto con quella vicina; i punti di attesa restano dove sono.
 
 ### Sapere quando la coda aspetta mentre si è lontani {#queue-tells}
 

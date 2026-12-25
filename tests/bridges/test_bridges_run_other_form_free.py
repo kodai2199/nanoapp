@@ -7,10 +7,11 @@ from typing import Any
 
 import pytest
 
-from tests.bridges_support import until
+from tests.bridges_support import settle, until
+from nanoapp.bridges.shell import Reopen
 from tests.queue_support import QueueSet, ready
 from tests.run_support import collect_refusals
-from tools.fakes.run import FakeControl, make_offer
+from tools.fakes.run import FakeControl, make_offer, transfer_spec
 from tests.bridges.test_bridges_run_belongs import OTHER, show
 from tests.bridges.test_bridges_run_run import REF, going
 from nanoapp_sdk.problem import Problem
@@ -264,3 +265,59 @@ def test_leaving_is_a_stop_for_what_is_still_being_added(
     gate.set()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
     assert not fake.current.on
+
+
+@pytest.mark.parametrize("reopens", [False, True])
+def test_a_way_out_with_no_question_is_a_stop_too_and_a_reopen_is_not(
+    queue_set: QueueSet, monkeypatch: pytest.MonkeyPatch, reopens: bool
+) -> None:
+    """The run has ended and the add has not landed: nothing goes, nothing waits."""
+    control = running(queue_set)
+    queue, run, fake = queue_set.queue, queue_set.rs.run, queue_set.fake
+    monkeypatch.setattr(queue_set.rs.base.instruments, "request", lambda *a: True)
+    gate = held(fake, "add")
+    queue.add()
+    control.show(state="done", busy=False, safe=True, run="r1")
+    until(lambda: not run.view["busy"], what="the page to hear")
+    assert run.gate(Reopen("reload") if reopens else lambda: None)
+    assert run.leaving == ""  # nothing was asked
+    gate.set()
+    until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
+    assert fake.current.on is reopens
+
+
+def test_another_run_of_the_experiment_that_goes_waits_for_a_person(
+    queue_set: QueueSet,
+) -> None:
+    going(ready(queue_set), queue_set.rs)
+    run, queue = queue_set.rs.run, queue_set.queue
+    run.setNext(True)
+    run.setValue("vds", "0.7")
+    settle()
+    queue.add()
+    until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
+    assert not queue_set.fake.current.on
+
+
+def test_nothing_starts_under_the_sheet_a_start_shows(queue_set: QueueSet) -> None:
+    control = running(queue_set)
+    queue, run, fake = queue_set.queue, queue_set.rs.run, queue_set.fake
+    control.specs = {
+        **control.specs,
+        OTHER: replace(transfer_spec(), confirm=True),
+    }
+    show(queue_set.rs, REF)
+    show(queue_set.rs, OTHER)
+    until(lambda: run.folderName, what="the form's check")
+    gate = held(fake, "add_series")
+    queue.addSeries("vds", "0.1, 0.2", False, {})
+    control.blockers = ()
+    control.show(state="done", busy=False, safe=True, run="r1")
+    run.setSample("x")
+    until(lambda: run.canStart, what="Start")
+    run.start()
+    until(lambda: run.confirming, what="the sheet")
+    gate.set()
+    until(lambda: not queue.busy and queue.waiting, what="the series lined up")
+    assert not fake.current.on
+    run.cancelConfirm()

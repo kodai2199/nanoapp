@@ -127,6 +127,8 @@ class RunStart:
             raise Refused(Problem("confirming"))
         request, control = self.preflight()
         if self.ask_add(request, adds=False):
+            if self._hub.queue is not None:  # nothing else starts under the sheet
+                self._hub.queue.renew()
             return
         self.begin(control, request)
 

@@ -106,12 +106,13 @@ def test_a_step_is_its_runs_and_the_first_carries_what_its_wait_needs(queue):
     assert entries[1].request.series["step"] == 2
 
 
-def test_only_the_first_run_of_a_step_waits(queue):
+def test_every_run_of_a_step_carries_its_wait(queue):
     a, b = queue.add(sweep(stop="1")), queue.add(sweep(stop="2"))
     entries = queue.repeat_series(
         [a.id, b.id], "temperature", "100, 200", wait_between=True, settle=FAST
     )
-    assert ["settle" in e.request.series for e in entries] == [True, False] * 2
+    assert [e.request.series["value"]["set"] for e in entries] == [100, 100, 200, 200]
+    assert all("settle" in e.request.series for e in entries)
     assert entries[0].request.series["settle"]["dwell"] == 0.05
     view = queue.view().entries
     assert [e.kind for e in view] == ["run", "run", "hold", "run", "run"]
@@ -319,3 +320,56 @@ def test_a_controller_that_refuses_holds_the_queue_with_its_reason(heat, queue):
     assert held.code == "held-refused"
     assert held.facts["problems"][""]["code"] == "beyond-limit"
     assert heat.started == [] and refs(queue) == [sweep().experiment]
+
+
+def test_a_series_over_another_parameter_does_not_take_a_steps_temperature(queue):
+    steps = queue.add_series(sweep(), "temperature", "100; 200")
+    with pytest.raises(RunRefused) as refused:
+        queue.repeat_series([e.id for e in steps], "stop", "1; 2")
+    assert refused.value.problems["stop"].code == "series-temperature-step"
+    assert [e.id for e in queue.view().entries] == [e.id for e in steps]
+
+
+@pytest.mark.parametrize("away", [False, True])
+def test_a_later_run_of_a_step_dwells_only_if_the_temperature_was_left(
+    heat, queue, monkeypatch, away
+):
+    a, b = queue.add(sweep()), queue.add(sweep())
+    queue.repeat_series([a.id, b.id], "temperature", "80", settle=FAST)
+    waits = []
+    real = queue._hold_temperature
+
+    def counted(series):
+        looks = []
+        monkeypatch.setattr(
+            heat, "temperature", lambda channel: looks.append(1) or heat.reading
+        )
+        if waits and away:  # it left the band during the run before
+            monkeypatch.setattr(
+                heat,
+                "temperature",
+                lambda channel: looks.append(1) or (90.0 if len(looks) == 1 else 80.0),
+            )
+        try:
+            return real(series)
+        finally:
+            waits.append(len(looks))
+
+    monkeypatch.setattr(queue, "_hold_temperature", counted)
+    heat.reading = 80.0
+    queue.run()
+    until(lambda: len(heat.started) == 1, "the first run")
+    heat.end(RunState.DONE)
+    until(lambda: len(heat.started) == 2, "the second run")
+    assert heat.heard == [("cryo:sample", 80.0)] * 2
+    assert waits[0] > 1
+    assert (waits[1] > 2) is away and (waits[1] == 1) is not away
+
+
+def test_a_clear_as_the_time_runs_out_gives_the_temperature_up(heat, queue):
+    queue.add_series(sweep(), "temperature", "80", settle={**FAST, "timeout": "1"})
+    heat.reading = 70.0
+    heat.leave_temperature = queue.clear  # the wait has its answer: a time-out
+    queue.run()
+    until(lambda: heat.stopped, "the walk ended")
+    assert heat.stopped == [("cryo:sample", 80.0)] and heat.started == []

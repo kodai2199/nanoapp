@@ -485,11 +485,22 @@ def _q_move(queue: QueueState, event: QMove) -> Out:
     index = _q_index(queue, event.id)
     if index is None:
         return _unknown(queue, event, event.id)
-    target = max(0, min(len(queue.items) - 1, index + event.by))
-    if event.by == 0 or target == index:
-        return quiet(queue, event, True)
     items = list(queue.items)
-    items.insert(target, items.pop(index))
+    # a run trades places with the runs around it and every hold stays where it is (a run put
+    # past a hold would make two of them touch, and one go); a hold moves among all
+    slots = [
+        n
+        for n, item in enumerate(items)
+        if item.kind == "run" or items[index].kind == "hold"
+    ]
+    at = slots.index(index)
+    target = max(0, min(len(slots) - 1, at + event.by))
+    if target == at:
+        return quiet(queue, event, True)
+    moving = [items[n] for n in slots]
+    moving.insert(target, moving.pop(at))
+    for n, item in zip(slots, moving, strict=True):
+        items[n] = item
     queue = replace(queue, items=_tidy(items))
     return _q_done(queue, event=event, value=True)
 

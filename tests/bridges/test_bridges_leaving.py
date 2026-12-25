@@ -504,6 +504,16 @@ def test_the_question_follows_what_goes_and_what_waits(leave: Leave) -> None:
     assert leave.run.leaving == "" and leave.run.leaveFacts == {}
 
 
+def test_the_run_its_step_waits_for_is_counted_among_the_waiting(leave: Leave) -> None:
+    leave.waiting(1)
+    queue = leave.run._hub.queue
+    queue.show(
+        on=True, settling=Problem("settling", {"target": 80, "temperature": None})
+    )
+    _shell(leave).leaveProject()
+    assert leave.run.leaveFacts["waiting"] == 2
+
+
 # After a first "Leave anyway" the control is closed for good: a cancel at the zero sheet keeps
 # the project, so the hub makes another control and queue on the same live instruments (M6 step 8 fix X6).
 

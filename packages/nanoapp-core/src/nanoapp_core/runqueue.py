@@ -179,6 +179,8 @@ class RunQueue:
         self._settling: Problem | None = None  # a step waits for the temperature
         # the step whose temperature was set and is not reached
         self._heating: Item | None = None
+        # the step (series, number) whose temperature last held: its next run needs no dwell
+        self._reached: tuple[str, int] | None = None
         self._wake = threading.Event()  # a Stop, a clear or a close ends that wait now
         self._actor = Actor(
             QueueState(),
@@ -427,8 +429,8 @@ class RunQueue:
         follow: int | None = None,
     ) -> tuple[QueueEntry, ...]:
         """Add `requests` once per value of `parameter` (a block each), where the waiting
-        runs `replaced` were. Over the temperature, the first run of each step carries what
-        its wait needs: `settle`, the first controller."""
+        runs `replaced` were. Over the temperature, every run of a step carries what its wait
+        needs: `settle`, the first controller (one may be removed, or moved, without the rest)."""
         requests = [self._stamped(request) for request in requests]
         fitted = []
         for request in requests:
@@ -452,6 +454,9 @@ class RunQueue:
                     parameter, Problem("series-invalid", {"parameter": parameter})
                 )
         heat = self.sets_temperature(requests[0], parameter)
+        if not heat and any("settle" in (r.series or {}) for r in requests):
+            # one series a run: the new one would take the temperature away
+            raise _series_refused(parameter, Problem("series-temperature-step"))
         series = self._new_series_id()
         built = []
         for step, value in enumerate(fitted[0], 1):
@@ -461,17 +466,16 @@ class RunQueue:
                 "of": len(fitted[0]),
                 "value": {"name": parameter, "unit": spec.unit or "", "set": value},
             }
-            for n, (request, values) in enumerate(zip(requests, fitted)):
+            if heat:
+                wait = {"channel": self.controllers()[0], **_read_settle(settle)[0]}
+                block["settle"] = wait
+            for request, values in zip(requests, fitted):
                 each = (
                     request
                     if heat
                     else _series_request(request, parameter, values[step - 1])
                 )
-                if heat and n == 0:  # the step starts by setting the temperature
-                    wait = {"channel": self.controllers()[0], **_read_settle(settle)[0]}
-                    built.append(replace(each, series={**block, "settle": wait}))
-                else:
-                    built.append(replace(each, series=block))
+                built.append(replace(each, series=block))
         for each in built:
             try:  # all checked before any is confirmed
                 self._accept(each)
@@ -827,6 +831,13 @@ class RunQueue:
         self._drop_heating()  # cleared as the time ran out
         self._feed(gave)
 
+    def _on_its_way(self, item: Item) -> bool:
+        """The set point still walks to the value the queue set for this very entry (its wait
+        had timed out)."""
+        if self._heating is None or self._heating.id != item.id:
+            return False
+        return self._control.walking(item.request.series["settle"]["channel"])
+
     def _drop_heating(self) -> None:
         """The step the queue set a temperature for left the list before it was reached (its
         wait had timed out): the temperature is given up with it."""
@@ -852,14 +863,16 @@ class RunQueue:
         timeout."""
         settle, target = series["settle"], series["value"]["set"]
         began, within = time.monotonic(), None
+        step = (series["id"], series["step"])
+        there = step == self._reached  # until it is seen away from it
         while True:
             reading = self._control.temperature(settle["channel"])
             now = time.monotonic()
-            if (
-                self._control.walking(settle["channel"])  # no run can start yet
-                or reading is None
-                or abs(reading - target) > settle["tolerance"]
+            if self._control.walking(settle["channel"]) or (  # no run can start yet
+                reading is not None and abs(reading - target) > settle["tolerance"]
             ):
+                within, there = None, False
+            elif reading is None:
                 within = None
             elif within is None:
                 within = now
@@ -872,12 +885,14 @@ class RunQueue:
                 return None
             if queue.stop_asked or queue.dropped:
                 self._leave_temperature(series)
+                self._heating = None  # a walk set by hand later is not the queue's
                 return None
             gone = self._control.unconnected(settle["channel"])
             if gone is not None:  # before the dwell: a last reading could finish it
                 lost = Problem("temperature-lost", {"instrument": gone})
                 return _refusal((), {"": lost})
-            if within is not None and now - within >= settle["dwell"]:
+            if within is not None and (there or now - within >= settle["dwell"]):
+                self._reached = step
                 return None
             if now - began >= settle["timeout"]:
                 return Problem(
@@ -895,6 +910,8 @@ class RunQueue:
             if getattr(self._control.view(), "busy", False):
                 return "busy"  # the last run's ending is not over: its listener calls again
             _, problems, blockers = self._control.check(request)
+            if not settled and self._on_its_way(item):  # Continue waits for it again
+                blockers = [b for b in blockers if b.code != "instruments-busy"]
             if any(b.code == "run-active" for b in blockers) and not problems:
                 return "busy"
             if any(b.code == "form-outdated" for b in blockers):

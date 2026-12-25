@@ -1250,7 +1250,7 @@
     <message numerus="yes">
         <source>%n run(s) are waiting in the queue and will be dropped.</source>
         <translation>
-            <numerusform>%n run are waiting in the queue and will be dropped.</numerusform>
+            <numerusform>%n run is waiting in the queue and will be dropped.</numerusform>
             <numerusform>%n runs are waiting in the queue and will be dropped.</numerusform>
         </translation>
     </message>

@@ -58,7 +58,7 @@ def _three(queue):
         (lambda q, n: q.move(n["h1"], 1), ["a", "b", "h1", "c"]),
         (lambda q, n: q.take(n["b"]), ["a", "h1", "c"]),
         (lambda q, n: q.remove(n["h1"]), ["a", "b", "h2", "c"]),
-        (lambda q, n: q.move(n["b"], 1), ["a", "h1", "b", "c"]),
+        (lambda q, n: q.move(n["b"], 1), ["a", "h1", "c", "h2", "b"]),
     ],
     ids=["remove-run", "move-up", "move-down", "take-run", "remove-hold", "move-run"],
 )
@@ -68,6 +68,17 @@ def test_two_holds_moved_next_to_each_other_merge(made, act, expected):
     act(queue, names)
     by_id = {v: k for k, v in names.items()}
     assert [by_id[i] for i in ids(queue)] == expected  # the first of two holds stays
+
+
+def test_a_run_moved_down_and_back_up_leaves_every_hold_point(made):
+    """Between two runs a sample is changed: a hold that went would start the next by itself."""
+    queue = made()
+    names = _three(queue)
+    before = ids(queue)
+    for by in (1, -1, -1, 1, 1, 1, -1):
+        queue.move(names["b"], by)
+        assert kinds(queue) == ["run", "hold", "run", "hold", "run"]
+    assert ids(queue) == before
 
 
 def test_when_no_run_waits_no_hold_stays(made):

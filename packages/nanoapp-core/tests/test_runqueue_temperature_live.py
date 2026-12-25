@@ -195,7 +195,9 @@ def test_a_value_set_by_hand_during_the_wait_is_reached_after_all(rig, press):
     assert live.channels.outs()["cryo:sample"] == 310
 
 
-@pytest.mark.parametrize("way", ["remove", "move, clear", "remove series"])
+@pytest.mark.parametrize(
+    "way", ["remove", "move, clear", "remove series", "take", "repeat"]
+)
 def test_the_walk_ends_with_the_step_it_was_for(rig, way):
     waits, live = rig.instruments.waits, rig.instruments.live
     live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
@@ -209,6 +211,10 @@ def test_the_walk_ends_with_the_step_it_was_for(rig, way):
     first = rig.queue.view().entries[0]
     if way == "remove":
         rig.queue.remove(first.id)
+    elif way == "take":  # Edit
+        rig.queue.take(first.id)
+    elif way == "repeat":  # as a series over the step itself
+        rig.queue.repeat_series([first.id], "temperature", "390", settle=settle)
     elif way == "remove series":
         rig.queue.remove_series(first.request.series["id"])
     else:
@@ -230,6 +236,26 @@ def test_a_series_that_never_started_ends_no_walk(rig):
     waits.release()
     until(lambda: not live.walks.walking("cryo:sample"), "no walk")
     assert live.channels.outs()["cryo:sample"] == 310
+
+
+def test_a_clear_leaves_a_walk_set_by_hand_after_the_step_was_stopped(rig):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.run()
+    waits.wait_for_steps(waits.hold_at)
+    rig.queue.stop()
+    assert rig.held().code == "held-stopped"
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "the step's walk over")
+    waits.hold(waits.steps + 3)
+    live.walks.set("cryo:sample", "400")  # by hand, to the same value
+    rig.queue.clear()
+    assert live.walks.heading("cryo:sample") == 400
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
+    assert live.channels.outs()["cryo:sample"] == 400
 
 
 def test_the_dwell_counts_once_the_set_point_has_arrived(rig):
@@ -265,6 +291,41 @@ def test_a_clear_after_the_time_limit_ends_the_walk_too(rig):
     waits.release()
     until(lambda: not live.walks.walking("cryo:sample"), "no walk")
     assert live.channels.outs()["cryo:sample"] == at < 400
+
+
+def test_every_run_of_a_step_is_measured_at_the_steps_temperature(rig):
+    """The first run of the second step is taken out: the other still goes to 200 K."""
+    at = []
+    given = rig.control.rc.start
+    rig.control.rc.start = lambda r: (
+        at.append(rig.instruments.live.channels.outs()["cryo:sample"]),
+        given(r),
+    )[1]
+    ids = [rig.queue.add(Request(rig.read, {})).id for _ in range(2)]
+    rig.queue.repeat_series(ids, "temperature", "100; 200", settle=FAST)
+    rig.queue.remove(rig.queue.view().entries[2].id)
+    rig.queue.run()
+    rig.over()
+    assert rig.queue.view().held is None
+    named = [r.series["value"]["set"] for r in rig.started]
+    assert named == [100, 100, 200] and at == named
+
+
+def test_continue_waits_again_while_the_set_point_is_still_on_its_way(rig):
+    waits, live = rig.instruments.waits, rig.instruments.live
+    live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
+    waits.hold(waits.steps + 3)
+    settle = {**FAST, "timeout": "1"}
+    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.run()
+    assert rig.held().code == "held-failed"
+    assert live.walks.walking("cryo:sample")
+    rig.queue.proceed(rig.queue.view().hold)
+    until(lambda: rig.queue.view().settling is not None, "the wait again")
+    assert rig.queue.view().held is None and rig.started == []
+    rig.queue.clear()
+    waits.release()
+    until(lambda: not live.walks.walking("cryo:sample"), "no walk")
 
 
 def waits_still(rig):

@@ -117,6 +117,8 @@ class RunLeave:
             return True
         facts = self.facts(hold)
         if facts is None:
+            if self._hub.queue is not None and not isinstance(change, Reopen):
+                self._hub.queue.renew()  # what is still being added starts nothing
             return bool(self._instruments().request(change, hold))
         self._kept = (change, hold)
         self._publish(
@@ -150,6 +152,8 @@ class RunLeave:
                 if queue is not None and not self._instruments_way_out():
                     queue_view = queue.view()
                     waiting, queue_on = queue_view.waiting, bool(queue_view.on)
+                    if queue_view.settling is not None:  # the run its step waits for
+                        waiting += 1
         except (
             Exception
         ):  # defensive, the question is asked with what could be read: logged, go on

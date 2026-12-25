@@ -5,6 +5,8 @@ does nothing asked (its calls are recorded)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from typing import Any
 
 import pytest
@@ -252,6 +254,20 @@ def test_hold_after_this_run_is_not_offered_while_nothing_runs(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "queue-idle")
+    open_list(page)
+    assert not list_of(page).part("holdAfter").shown()
+
+
+def test_hold_after_this_run_is_not_offered_when_no_run_waits(
+    experiments_screen: Make,
+) -> None:
+    """There would be no hold, and a run added later would start by itself."""
+    page = open_run(experiments_screen, "queue")
+    queue = page.screen.shown.bridges.instruments.hub.queue
+    empty = replace(queue.scene.queue, entries=(), waiting=0)
+    queue.scene = replace(queue.scene, queue=empty)
+    queue.on_change()
+    until(lambda: page.screen.shown.bridges.queue.waiting == 0, what="none waiting")
     open_list(page)
     assert not list_of(page).part("holdAfter").shown()
 

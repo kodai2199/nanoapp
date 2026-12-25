@@ -190,9 +190,10 @@ FocusScope {
     // meant for a field or a switch must not stop the run.
     function keepFocusInRun(atStart) {
         if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
-            root.focusStill(root.wasInForm && Queue.on ? form.setup.toggle : header.stopButton)
+            root.focusStill(root.runItem)
     }
     property bool wasInForm: false
+    readonly property Item runItem: root.wasInForm && Queue.on ? form.setup.toggle : header.stopButton
 
     // this run's page in Runs: the record is read there
     function openInRuns() {
@@ -331,7 +332,8 @@ FocusScope {
     }
     onFocusedChanged: {
         if (root.focused && root.focused !== root)
-            root.wasInForm = [form.paramsCard, form.wires, form.detailsCard].some(card => Tree.holds(card, root.focused))
+            root.wasInForm = [form.paramsCard, form.wires, form.detailsCard, form.setup.toggle, form.connections.toggle].some(item => Tree.holds(item, root.focused))
+                || (root.wasInForm && Queue.on && !root.going) // between two runs the focus moves by itself
         root.reveal(root.focused)
     }
     // a row that grows under the focus (a queue row shows its keys line) is shown whole again
@@ -350,15 +352,16 @@ FocusScope {
     }
     onGoingChanged: {
         if (root.going) {
-            root.followLive = true
+            root.followLive = !form.setup.typing // the notes being typed stay in sight
             root.liveAt = NaN
             root.laidNow(false)
-            root.showLive()
+            if (root.followLive)
+                root.showLive()
             root.exportNote = ""
             root.showGoing = true
-            // the gap between two runs of the queue: the focus waited, Stop is back
+            // the gap between two runs of the queue: the focus waited
             if (root.focusPending && root.parkedOn && root.focused === root.parkedOn)
-                header.stopButton.forceActiveFocus(Qt.TabFocusReason)
+                root.focusStill(root.runItem)
             root.focusPending = false
             root.parkedOn = null
             Qt.callLater(root.keepFocusInRun, true)
@@ -369,7 +372,7 @@ FocusScope {
             root.laidNow(false)
             root.followLive = true
             // decided once, while Pause and Stop are still shown
-            const had = Tree.holds(header.goingRow, root.focused) || root.focused === form.setup.toggle
+            const had = Tree.holds(header.goingRow, root.focused)
             root.showGoing = false
             if (had) {
                 root.focusPending = true

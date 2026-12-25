@@ -16,21 +16,16 @@ def new_channel(plugin):
 
 
 def new_dependency(plugin):
-    path = plugin / "pyproject.toml"
-    text = path.read_text(encoding="utf-8")
-    assert "dependencies = [" in text
-    path.write_text(
-        text.replace("dependencies = [", 'dependencies = ["nothing-like-this",', 1),
-        encoding="utf-8",
-    )
+    new = 'dependencies = ["nothing-like-this",'
+    edit(plugin, "dependencies = [", new, "pyproject.toml")
 
 
 def broken_file(plugin):
     edit(plugin, "class PretendMeter", "class PretendMeter((")
 
 
-def edit(plugin, old, new):
-    path = plugin / "pretend_meter.py"
+def edit(plugin, old, new, file="pretend_meter.py"):
+    path = plugin / file
     text = path.read_text(encoding="utf-8")
     assert old in text
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
@@ -41,6 +36,7 @@ def opened(tmp_path, make_rig):
     """A pretend meter opened from a copy."""
     (tmp_path / "plugins").mkdir()
     plugin = create.create("pretend-meter", "Mine", tmp_path / "plugins")
+    edit(plugin, 'dev = ["pytest>=8"]', "dev = []", "pyproject.toml")  # built offline
     made = copies.Copies(tmp_path / "authors")
     shown = reading.read(made, plugin, **support.ENV)
     assert shown.problem is None, shown.problem

@@ -188,7 +188,10 @@ def test_a_plugin_that_cannot_be_used_is_shown_with_its_way_out(
     lines = "requires = 1  # [a]"
     install(lab=[analysis("a:cond", "Conductance")])
     screen = runs_screen(world)
-    screen.shown.bridges.experiments.assign(
+    found = screen.shown.bridges.experiments
+    # a read still out would put the real offers back over these
+    screen.wait(lambda: found.listed and not found._timer.isActive(), "the offers read")
+    found.assign(
         offers=[
             unread("broken", Problem("manifest", {"detail": "bad line"}), True),
             unread("old", Problem("sdk-old", {"lines": lines}), False),

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QObject, Qt
 
 from nanoapp_core.datafolder import DataFolder
 from tests.bridges_support import settle
@@ -490,6 +490,11 @@ def test_shift_tab_from_the_top_of_the_side_bar_goes_to_its_bottom(
     top = "userProjectCard"
     if where == "users":
         shown.bridges.shell.leaveProject()
+        zeroing = shown.window.findChild(QObject, "zeroingSheet")
+        screen.wait(
+            lambda: not shown.bridges.shell.project and not zeroing.property("visible"),
+            "the project left",
+        )
         top = "newUserPlus"
     for _ in range(3):
         screen.settle()

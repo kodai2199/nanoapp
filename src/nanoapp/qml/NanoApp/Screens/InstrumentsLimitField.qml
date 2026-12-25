@@ -53,6 +53,8 @@ AppNumberField {
     }
 
     function send(): void {
+        if (text.trim() === "")
+            text = ""
         if (text !== sentText && (text !== saved || Messages.has(error))) {
             sentText = text
             const had = saved

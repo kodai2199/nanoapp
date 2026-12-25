@@ -542,6 +542,10 @@ class Runs(Bridge):
         if project is None:
             self._tell("exportList", Problem("not-found", {"what": "thing"}))
             return
+        if not project.is_dir():  # renamed outside the app: it must not come back
+            facts = {"what": "folder", "name": project.name}
+            self._tell("exportList", Problem("not-found", facts))
+            return
         shown = self._list.shown_summaries()
         rows = [summary.row(relative_to=self._list_base(project)) for summary in shown]
         path = project / f"runs.{kind}"

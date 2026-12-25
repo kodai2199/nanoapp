@@ -43,6 +43,13 @@ def test_a_comma_that_may_be_the_decimal_one_is_never_guessed(text):
     assert "due modi" in raised.value.it
 
 
+def test_the_two_readings_said_are_the_ones_of_the_text():
+    with pytest.raises(GateListError) as raised:
+        parse_gate_voltages("10,20")
+    for said in (str(raised.value), raised.value.it):
+        assert "10.20" in said and "10; 20" in said
+
+
 def test_a_bad_gate_list_is_refused_readably_before_any_instrument_is_touched():
     smu, roles = sim_roles()
     for text, words in [

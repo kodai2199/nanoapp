@@ -82,6 +82,18 @@ def test_the_log_axis_is_the_plots_own(compare) -> None:
     assert not any(f.logY for f in feeds)
 
 
+def test_an_export_does_not_bring_back_a_folder_renamed_outside(compare) -> None:
+    bridge, one = compare
+    a, b = two(one)
+    opened(bridge, a, b)
+    refused, done = signals(bridge)
+    a.rename(a.with_name("renamed by hand"))
+    bridge.exportPng("")
+    until(lambda: refused or done, what="the answer")
+    assert done == [] and refused[0][:2] == ("exportPng", "not-found")
+    assert not a.exists()
+
+
 def test_export_png_goes_to_the_first_runs_exports_folder(compare) -> None:
     bridge, one = compare
     a, b = two(one)

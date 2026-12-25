@@ -145,7 +145,8 @@ def drive(start_app: Start, tmp_path: Path) -> None:
             SLOW,
         )
         flow.wait(lambda: not flow.run.view["busy"], "the run over")
-        assert flow.run.view["points"] == POINTS and flow.text("verdict") == "Done"
+        assert flow.run.view["points"] == POINTS
+        flow.wait(lambda: flow.text("verdict") == "Done", "the result said")
         folder = Path(flow.run.view["folder"])
         flow.track()
 

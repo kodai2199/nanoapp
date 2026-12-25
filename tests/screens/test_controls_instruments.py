@@ -11,7 +11,8 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QGuiApplication, QWheelEvent
 
 from tests.screens.test_controls import (
     LONG,
@@ -173,6 +174,53 @@ def test_an_arrow_adds_one_step_whatever_the_size_of_the_numbers(
     shown.tab()
     shown.key(Qt.Key.Key_Up)
     assert float(number.property("text")) == up
+
+
+STEPPED = """AppNumberField {
+    objectName: "number"; width: 240; text: "5"; step: 0.1
+    onStepped: text => this.text = text
+}"""
+
+
+@pytest.mark.parametrize("typed", ["100 ms", "10m", "1.000,5", "1 000", "5 V", "-", ""])
+def test_an_arrow_leaves_a_text_that_is_no_number(
+    show_window: Callable[..., Any], typed: str
+) -> None:
+    shown = show_window(STEPPED)
+    number = shown.find("number")
+    number.setProperty("text", typed)
+    shown.tab()
+    shown.key(Qt.Key.Key_Up)
+    assert number.property("text") == typed
+
+
+def test_the_small_parts_of_one_wheel_notch_are_one_step(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(STEPPED)
+    number = shown.find("number")
+    shown.tab()
+    at = shown.focus_item().mapToScene(QPointF(20, 10))
+
+    def turn(angle: int) -> None:
+        event = QWheelEvent(
+            at,
+            shown.window.mapToGlobal(at),
+            QPoint(),
+            QPoint(0, angle),
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+            Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        QGuiApplication.sendEvent(shown.window, event)
+        shown.settle()
+
+    for _ in range(8):
+        turn(-15)
+    assert number.property("text") == "4.9"
+    turn(120)
+    assert number.property("text") == "5"
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -517,6 +565,18 @@ def test_enabling_the_confirm_button_while_open_makes_it_work_without_moving_the
     shown.key(Qt.Key.Key_Return)
     assert dialog.property("confirms") == 1
     assert dialog.property("cancels") == 0
+
+
+def test_a_double_click_confirms_once(show_window: Callable[..., Any]) -> None:
+    shown = show_window(CONFIRM, scheme="light")
+    dialog = open_dialog(shown)
+    dialog.setProperty("confirmEnabled", True)
+    shown.settle()
+    button = confirm_button(dialog)
+    button.clicked.emit()
+    button.clicked.emit()  # while the dialog fades out
+    button_named(dialog, "Cancel").clicked.emit()
+    assert (dialog.property("confirms"), dialog.property("cancels")) == (1, 0)
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)

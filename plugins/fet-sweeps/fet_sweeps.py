@@ -69,9 +69,11 @@ def parse_gate_voltages(text):
     values = []
     pieces = str(text).split(";" if ";" in str(text) else ",")
     if ";" not in str(text) and all(pieces) and two_ways(pieces):
+        listed = "; ".join(piece.strip() for piece in pieces)
+        one = ".".join(pieces) if len(pieces) == 2 else "0.5"
         raise GateListError(
-            f"'{text}' can be read in two ways: write 0.5 for half a volt, 0; 5 for a list",
-            f"'{text}' si può leggere in due modi: 0.5 è mezzo volt, 0; 5 è una lista",
+            f"'{text}' can be read in two ways: write {one} for one voltage, {listed} for a list",
+            f"'{text}' si può leggere in due modi: {one} è una tensione, {listed} una lista",
         )
     for piece in pieces:
         piece = piece.strip()

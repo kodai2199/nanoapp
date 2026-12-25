@@ -44,6 +44,11 @@ LATEST = 3  # the runs the Overview shows
 _WORD = re.compile(r"[\s=,;:()\[\]]+")
 
 
+def dotted(text: str) -> str:
+    """`text` with every comma between two digits a point: "0,5" is found as 0.5."""
+    return re.sub(r"(?<=\d),(?=\d)", ".", text)
+
+
 def active_runs(context: AppContext) -> Collection[Path]:
     """The folders of the runs going now: a set, or `AnyFolder` when the app cannot tell which."""
     found = context.active_runs()

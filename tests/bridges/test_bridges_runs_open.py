@@ -346,6 +346,31 @@ def test_an_export_that_cannot_be_made_is_refused(rig) -> None:
     assert done == []
 
 
+def test_the_list_of_a_project_renamed_outside_is_not_written(rig) -> None:
+    project = rig()
+    project.run("r0")
+    project.reload()
+    refused, done = signals(project.runs)
+    project.project.rename(project.project.with_name("renamed by hand"))
+    project.runs.exportList("csv")
+    until(lambda: refused or done, what="the answer")
+    assert done == [] and refused[0][:2] == ("exportList", "not-found")
+    assert not project.project.exists()
+
+
+def test_a_decimal_comma_in_the_filter_finds_the_number(rig) -> None:
+    project = rig()
+    project.run("half", name="half", notes="step 0.5")
+    project.run("comma", name="comma", notes="step 0,5")
+    project.run("other", name="other", notes="from 0 to 5")
+    project.reload()
+    for typed in ("0,5", "0.5"):
+        project.runs.filter = typed
+        assert sorted(row["name"] for row in project.runs.rows) == ["comma", "half"]
+    project.runs.filter = "0, 5"
+    assert "other" in [row["name"] for row in project.runs.rows]
+
+
 def test_the_run_list_is_exported_into_the_project_with_a_free_name(rig) -> None:
     project = rig()
     for index in range(3):

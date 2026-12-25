@@ -122,13 +122,16 @@ AppSidebar {
         }
     }
 
+    // Shift+Tab from the first stop of the window: the way Tab comes to it.
+    function beforeTop() {
+        (root.barShown ? root.runBar.lastItem : root.lastFoot).forceActiveFocus(Qt.BacktabFocusReason)
+    }
+
     Keys.onPressed: event => {
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
             return
         const user = Window.window.activeFocusItem
-        if (event.key === Qt.Key_Backtab && root.barShown && user === root.firstStop) {
-            root.runBar.lastItem.forceActiveFocus(Qt.BacktabFocusReason)
-        } else if (event.key === Qt.Key_Up) {
+        if (event.key === Qt.Key_Up) {
             root.step(-1)
         } else if (event.key === Qt.Key_Down) {
             root.step(1)
@@ -152,6 +155,12 @@ AppSidebar {
         // The small "+" is the label's last child; it is the first stop of the Tab order.
         readonly property Item plus: children[children.length - 1] as Item
         Component.onCompleted: plus.objectName = "newUserPlus"
+        Connections {
+            target: usersLabel.plus.Keys
+            function onBacktabPressed() {
+                root.beforeTop()
+            }
+        }
     }
     Repeater {
         model: root.inProject || root.selecting ? [] : Users.users
@@ -200,6 +209,7 @@ AppSidebar {
         Layout.fillWidth: true
         onClicked: root.cardMenu(card, Qt.point(0, card.height))
         onActivated: root.cardMenu(card, Qt.point(0, card.height))
+        Keys.onBacktabPressed: root.beforeTop()
     }
     // The way out of the project, right under the card.
     AppNavItem {

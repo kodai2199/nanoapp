@@ -205,12 +205,12 @@ def test_the_second_press_of_a_double_click_on_connect_is_not_a_cancel(
     instruments_screen: Make,
 ) -> None:
     screen = ready(instruments_screen, lost("disconnected"))
+    pressed = time.monotonic()
     screen.shown.click(screen.instrument("smu1").part("actionButton"))
     until(lambda: screen.live.called("connect") == [("smu1",)], what="connect")
     screen.show(lost("connecting"))
     cancel = screen.instrument("smu1").part("actionButton")
     assert cancel.property("text") == "Cancel"
-    pressed = time.monotonic()
     screen.shown.click(cancel)
     if time.monotonic() - pressed < 0.3:  # else the double click was over
         assert screen.live.called("disconnect") == []

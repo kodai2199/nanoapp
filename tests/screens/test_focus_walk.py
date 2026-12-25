@@ -479,3 +479,22 @@ def test_tab_from_the_last_item_reaches_settings_after_every_change_of_section(
         assert shown.focus_name() != "settingsRow"
         shown.key(Qt.Key.Key_Tab)
         assert shown.focus_name() == "settingsRow", section
+
+
+@pytest.mark.parametrize("where", ["project", "users"])
+def test_shift_tab_from_the_top_of_the_side_bar_goes_to_its_bottom(
+    experiments_screen: Any, where: str
+) -> None:
+    screen = experiments_screen(size=(1280, 800), section="experiments")
+    shown = screen.shown
+    top = "userProjectCard"
+    if where == "users":
+        shown.bridges.shell.leaveProject()
+        top = "newUserPlus"
+    for _ in range(3):
+        screen.settle()
+    screen.focus_on(screen.find(top))
+    shown.key(Qt.Key.Key_Backtab)
+    assert shown.focus_name() == "schemeSwitch"
+    shown.key(Qt.Key.Key_Tab)
+    assert shown.focus_name() == top

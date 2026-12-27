@@ -15020,6 +15020,7 @@
   "tests/screens/test_instruments_channels.py::test_the_combo_box_is_picked_from_by_the_keyboard": 0.608,
   "tests/screens/test_instruments_channels.py::test_the_instruments_wiring_is_the_one_the_bridge_shows": 0.594,
   "tests/screens/test_instruments_confirm_limits.py::test_a_typed_limit_shows_the_button_and_a_click_sends_it_once": 0.54,
+  "tests/screens/test_instruments_confirm_limits.py::test_leaving_the_field_still_confirms_it": 0.598,
   "tests/screens/test_instruments_current_limit.py::test_a_limit_with_a_default_shows_it_where_nothing_is_set": 0.59,
   "tests/screens/test_instruments_current_limit.py::test_the_current_limit_has_its_words_in_both_languages": 0.654,
   "tests/screens/test_instruments_kind_that_only_keeps.py::test_a_channel_nothing_left_on_shows_no_reading_and_no_zero": 0.567,

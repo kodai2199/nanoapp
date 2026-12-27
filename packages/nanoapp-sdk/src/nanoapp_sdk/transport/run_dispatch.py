@@ -75,13 +75,19 @@ class _StreamSink(_Sink):
         self._event("point", sent)
 
 
-_NO_PLAN = {
-    "levels": {},
-    "counts": {},
-    "seconds": None,
-    "points": None,
-    "rows": None,
-    "drawings": {},
+# a question of the form -> its reply with nothing in it
+_EMPTY = {
+    Form: {"problems": [], "layout": None, "notes": None},
+    Confirm: {"lines": []},
+    Plan: {
+        "levels": {},
+        "counts": {},
+        "seconds": None,
+        "points": None,
+        "rows": None,
+        "drawings": {},
+    },
+    FileFields: {"fields": {}},
 }
 
 
@@ -259,10 +265,8 @@ class _ExperimentWorker(_Worker):
         self._started = False
         self._checks = _Checks()
         self._handlers[Start] = self._start
-        self._handlers[Form] = self._form
-        self._handlers[Confirm] = self._confirm
-        self._handlers[Plan] = self._plan
-        self._handlers[FileFields] = self._file_fields
+        for question in _EMPTY:
+            self._handlers[question] = self._question
         self._notices.update(
             {
                 RunStop: lambda m: self._control_of(m, "request_stop"),
@@ -360,13 +364,14 @@ class _ExperimentWorker(_Worker):
             "line": one.line,
         }
 
-    def _later(self, job, message, empty: dict):
-        """Answer ``job(message)`` from the check thread, so other requests are served meanwhile.
+    def _question(self, message):
+        """Answer a question of the form from the check thread, so other requests are served
+        meanwhile.
 
-        ``empty`` is the reply shape with nothing in it: the plugin's error (author's code
-        failing, or taking longer than ``CHECK_LIMIT``, or a check still running) is added
-        to it as ``error``.
+        The plugin's error (author's code failing, or taking longer than ``CHECK_LIMIT``, or a
+        check still running) comes back as ``error`` in the question's empty reply.
         """
+        empty = _EMPTY[type(message)]
         later = Deferred()
 
         def finish(value, error):
@@ -378,79 +383,28 @@ class _ExperimentWorker(_Worker):
                 later.fail(_remote(error))
 
         try:
-            self._checks.submit(lambda: job(message), finish)
+            self._checks.submit(lambda: self._answer(message), finish)
         except PluginError as error:
             return {**empty, "error": self._plugin_error(error)}
         return later
 
-    def _form(self, message):
-        """What the form shows: check's problems and the layout, for any values and picks.
-
-        Every parameter or pick that does not fit is a problem on its field; ``check`` runs
-        only without them, and the layout is still given when it can be computed (when
-        parameters are at fault it cannot: ``null``). The author's own code failing, or
-        overrunning the time limit, comes back as ``error`` (and nothing else is known).
-        """
-        return self._later(
-            self._form_job, message, {"problems": [], "layout": None, "notes": None}
-        )
-
-    def _form_job(self, message):
+    def _answer(self, message) -> dict:
+        """The reply to a question; problems on fields instead, where the form does not fit."""
         decl = self._obj.__nanoapp__
         form, problems = collect_form(decl, message.params, message.roles)
-        layout, notes = None, None  # notes: None when check did not run
-        try:
-            if not problems:
-                self._checks.doing("check", decl.check)
-                problems, notes = checked(decl, form)
-                self._checks.doing("layout", decl.layout)
-                layout = run_layout(decl, form)
-            elif form is not None:
-                self._checks.doing("layout", decl.layout)
-                try:
-                    layout = run_layout(decl, form)
-                except PluginError:
-                    pass  # it failed for the very problems listed
-        except PluginError as error:
-            return {
-                "problems": [],
-                "layout": None,
-                "notes": None,
-                "error": self._plugin_error(error),
-            }
-        shown = None if layout is None else _layout_payload(layout)
-        return {"problems": problems, "layout": shown, "notes": notes}
-
-    def _confirm(self, message):
-        """The lines to show before a run starts; problems on fields, or the author's error."""
-        return self._later(self._confirm_job, message, {"lines": []})
-
-    def _confirm_job(self, message):
-        decl = self._obj.__nanoapp__
-        form, problems = collect_form(decl, message.params, message.roles)
+        if isinstance(message, Form):
+            return self._shown(decl, form, problems)
         if problems:
-            return {"lines": [], "problems": problems}
-        self._checks.doing("confirm", decl.confirm)
-        try:
+            return {**_EMPTY[type(message)], "problems": problems}
+        if isinstance(message, Confirm):  # the lines to show before a run starts
+            self._checks.doing("confirm", decl.confirm)
             return {"lines": run_confirm(decl, form)}
-        except PluginError as error:
-            return {"lines": [], "error": self._plugin_error(error)}
-
-    def _plan(self, message):
-        """The levels the run will set, thinned for drawing, and the form's drawings; problems on
-        fields, or the error."""
-        return self._later(self._plan_job, message, dict(_NO_PLAN))
-
-    def _plan_job(self, message):
-        decl = self._obj.__nanoapp__
-        form, problems = collect_form(decl, message.params, message.roles)
-        if problems:
-            return {**_NO_PLAN, "problems": problems}
+        if isinstance(message, FileFields):
+            self._checks.doing("file_fields", file_hook(decl, message.file))
+            return run_file_fields(decl, form, message.new, message.file)
+        # the levels the run will set, thinned for drawing, and the form's drawings
         self._checks.doing("plan", decl.plan)
-        try:
-            found = run_plan(decl, form)
-        except PluginError as error:
-            return {**_NO_PLAN, "error": self._plugin_error(error)}
+        found = run_plan(decl, form)
         levels, counts = thin_levels(found["levels"])
         return {
             "levels": levels,
@@ -461,19 +415,28 @@ class _ExperimentWorker(_Worker):
             "drawings": run_drawings(decl, form, self._entry),
         }
 
-    def _file_fields(self, message):
-        return self._later(self._file_fields_job, message, {"fields": {}})
+    def _shown(self, decl, form, problems) -> dict:
+        """What the form shows: check's problems and the layout, for any values and picks.
 
-    def _file_fields_job(self, message):
-        decl = self._obj.__nanoapp__
-        form, problems = collect_form(decl, message.params, message.roles)
-        if problems:
-            return {"fields": {}, "problems": problems}
-        self._checks.doing("file_fields", file_hook(decl, message.file))
-        try:
-            return run_file_fields(decl, form, message.new, message.file)
-        except PluginError as error:
-            return {"fields": {}, "error": self._plugin_error(error)}
+        Every parameter or pick that does not fit is a problem on its field; ``check`` runs
+        only without them, and the layout is still given when it can be computed (when
+        parameters are at fault it cannot: ``null``). The author's own code failing, or
+        overrunning the time limit, comes back as ``error`` (and nothing else is known).
+        """
+        layout, notes = None, None  # notes: None when check did not run
+        if not problems:
+            self._checks.doing("check", decl.check)
+            problems, notes = checked(decl, form)
+            self._checks.doing("layout", decl.layout)
+            layout = run_layout(decl, form)
+        elif form is not None:
+            self._checks.doing("layout", decl.layout)
+            try:
+                layout = run_layout(decl, form)
+            except PluginError:
+                pass  # it failed for the very problems listed
+        shown = None if layout is None else _layout_payload(layout)
+        return {"problems": problems, "layout": shown, "notes": notes}
 
     def _work(self, run, decl, values, form, layout, plan, control) -> None:
         points = _Points(lambda batch: self.send(RunPoints(run=run, points=batch)))

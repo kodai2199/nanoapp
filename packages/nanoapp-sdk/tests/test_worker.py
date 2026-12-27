@@ -879,6 +879,16 @@ def test_a_discover_of_the_wrong_shape_is_refused_naming_the_item_and_its_place(
     assert core.request("discover")["found"][0]["address"] == "A"
 
 
+def test_an_error_inside_discover_travels_back_as_it_is(start, folder):
+    core = start("file_meter:Finder")
+    core.hello()
+    finds(folder, boom="no bus found")
+    with pytest.raises(RemoteError) as caught:
+        core.request("discover")
+    assert (caught.value.type, caught.value.message) == ("OSError", "no bus found")
+    assert caught.value.where and "file_meter.py" in caught.value.where
+
+
 # --- the readings a driver's worker sends during a run -----------------------------
 
 

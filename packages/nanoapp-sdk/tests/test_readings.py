@@ -91,6 +91,28 @@ def noting(
     ), driver
 
 
+def test_the_first_call_is_sent_at_once_and_says_what_was_set_and_read():
+    readings, sent, clock = make()
+    link, driver = noting(readings)
+    link.send("set_voltage", 0.5)
+    assert sent.get_nowait() == (
+        "run.readings",
+        {
+            "run": 7,
+            "readings": [
+                {
+                    "kind": "SourceMeter",
+                    "channel": "a",
+                    "set": {"voltage": 0.5},
+                    "read": {},
+                    "age": 0.0,
+                }
+            ],
+        },
+    )
+    assert driver.calls == [("set_voltage", "a", 0.5)]  # only the call itself
+
+
 def test_within_the_interval_latest_values_win_and_a_timer_flushes_them():
     readings, sent, clock = make(every=0.05)
     link, _ = noting(readings)

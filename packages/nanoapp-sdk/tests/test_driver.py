@@ -234,6 +234,17 @@ def test_a_driver_on_a_kind_that_overrides_raw_does_not_play_raw_twice():
     assert QuietBox.__nanoapp__.kinds == (Quiet,)
 
 
+@pytest.mark.parametrize("member", [[Reader], 3])
+def test_a_member_that_is_not_a_kind_is_a_declaration_error(member):
+    class Odd(Both):
+        pass
+
+    with pytest.raises(DeclarationError, match="channel 'a'"):
+        driver(name="Odd", channels={"a": (Reader, member)})(Odd)
+    with pytest.raises(DeclarationError, match="channel 'a'"):
+        driver(name="Odd", channels={"a": [member]})(Odd)
+
+
 class Voice(Reader):
     def connect(self, address):
         pass

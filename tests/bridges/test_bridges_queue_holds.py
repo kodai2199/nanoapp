@@ -71,10 +71,10 @@ def test_edit_of_a_hold_is_refused_hold(queue_set: QueueSet) -> None:
 def test_add_series_passes_wait_between(queue_set: QueueSet) -> None:
     ready(queue_set)
     seen = dones(queue_set.queue)
-    queue_set.queue.addSeries("vds", "1,2,3", True)
+    queue_set.queue.addSeries("vds", "0.1,0.2,0.3", True)
     until(lambda: seen, what="the series added")
     (call,) = queue_set.fake.called("add_series")
-    assert call[1:] == ("vds", "1,2,3", True, None)
+    assert call[1:] == ("vds", "0.1,0.2,0.3", True, None)
     assert seen == [("addSeries", 3)]
     until(
         lambda: (

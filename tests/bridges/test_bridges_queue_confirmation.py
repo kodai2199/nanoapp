@@ -68,7 +68,7 @@ def test_every_differs_row_has_a_kind_and_roles_say_their_channels(
         ("drain.range", 3, None),
         ("gate[1].at_end", "zero", None),
     )
-    queue_set.fake.show(entries=(make_entry(1, differs=differs),))
+    queue_set.fake.paint(entries=(make_entry(1, differs=differs),))
     _shown(queue_set)
     rows = {row["name"]: row for row in queue_set.queue.entries[0]["differs"]}
     assert [r["kind"] for r in rows.values()] == [
@@ -147,7 +147,7 @@ def test_an_entry_of_another_experiment_than_the_open_form_has_its_own_labels(
     _declare(queue_set, make_offer(), run_fake.lockin_offer())
     ready(queue_set, run_fake.LOCKIN)
     assert queue_set.rs.run.experiment["ref"] == run_fake.LOCKIN
-    queue_set.fake.show(entries=(make_entry(1, differs=GATE_DIFFERS),))
+    queue_set.fake.paint(entries=(make_entry(1, differs=GATE_DIFFERS),))
     _shown(queue_set)
     assert _gate_labels(queue_set) == ("Gate source", "Level", "Gate source")
 
@@ -158,7 +158,7 @@ def test_an_entry_has_its_labels_with_no_form_open_and_in_the_apps_language(
     _declare(queue_set, make_offer())
     ready(queue_set, None)
     assert queue_set.rs.run.experiment.get("ref") is None
-    queue_set.fake.show(entries=(make_entry(1, differs=GATE_DIFFERS),))
+    queue_set.fake.paint(entries=(make_entry(1, differs=GATE_DIFFERS),))
     _shown(queue_set)
     assert _gate_labels(queue_set) == ("Gate source", "Level", "Gate source")
     queue_set.rs.base.context.language = "it"
@@ -242,7 +242,7 @@ def test_add_and_add_series_run_off_the_gui_thread_with_busy(
     assert q.busy is True
     until(lambda: queue_set.fake.called("add"), what="the add")
     assert queue_set.fake.threads["add"] != threading.main_thread().name
-    q.addSeries("vds", "1:3:1", False)  # waits its turn
+    q.addSeries("vds", "0.1:0.3:0.1", False)  # waits its turn
     assert q.busy is True
     gate.set()
     until(lambda: len(seen) == 2, what="both done")
@@ -344,13 +344,15 @@ def test_a_series_over_a_roles_setting_is_previewed_and_added(
         roles={"sources": (Pick("k:a", {"value": 1.0}), Pick("k:b", {"value": 2.0}))},
     )
     queue_set.rs.run.present_request = lambda: request
-    queue_set.fake.series = ((1.0, 1.5, 2.0), None)
+    queue_set.fake.say["series_values"] = ((1.0, 1.5, 2.0), None)
     preview = queue_set.queue.seriesPreview("sources[0].value", "1:2:0.5")
     assert preview == {"count": 3, "values": ["1", "1.5", "2"], "problem": {}}
     assert queue_set.fake.called("series_values") == [
         (request, "sources[0].value", "1:2:0.5", None)
     ]
     seen = dones(queue_set.queue)
+    three = tuple(make_entry(i) for i in (1, 2, 3))
+    queue_set.fake.say["add_series"] = three  # no such role in the offer
     queue_set.queue.addSeries("sources[0].value", "1:2:0.5", True)
     until(lambda: seen, what="the series")
     assert seen == [("addSeries", 3)]

@@ -14,7 +14,7 @@ from nanoapp.bridges.instruments.bridge import RUN_WAIT
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import FakeFactory, until
-from tests.queue_support import FakeQueues
+from tests.queue_support import Queues
 from tools.fakes.run import make_entry
 from tests.run_support import FakeControls
 
@@ -35,7 +35,7 @@ def opened(start_app: Any, tmp_path: Path) -> tuple[Any, FakeControls, Any]:
         live.close = close
 
     fake.setup = mark
-    queues = FakeQueues(controls.order)
+    queues = Queues(controls.order)
     folders = SystemFolders(
         settings=tmp_path / "cfg", logs=tmp_path / "logs", documents=tmp_path / "docs"
     )

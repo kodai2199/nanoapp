@@ -23,7 +23,7 @@ from PySide6.QtGui import QCloseEvent
 from nanoapp import app
 from tests.bridges_support import make_project, settle, until
 from tests.queue_support import QueueSet, ready
-from tools.fakes.run import FakeQueue, make_entry
+from tools.fakes.run import WatchedQueue, make_entry
 from tests.run_support import collect_codes, collect_refusals, collect_pairs
 from tools.fakes.run import FakeControl
 
@@ -53,7 +53,7 @@ class Leave:
     live: Any  # the live instruments of project g (a later project has another)
 
     @property
-    def fake(self) -> FakeQueue:
+    def fake(self) -> WatchedQueue:
         return self.qs.fake
 
     @property
@@ -823,7 +823,7 @@ def test_cancel_at_the_zero_sheet_keeps_the_waiting_runs(leave: Leave) -> None:
     stuck_zero(leave)
     leave.waiting()
     leave_and_cancel(leave)
-    assert leave.fake.current.waiting == 3 and not leave.fake.current.on
+    assert leave.fake.view().waiting == 3 and not leave.fake.view().on
     assert leave.fake.called("clear") == []
 
 

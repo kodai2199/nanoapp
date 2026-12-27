@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import itertools
+from dataclasses import replace
 from typing import Any
 
 from nanoapp_core.runcontrol import Request
@@ -66,9 +66,6 @@ def test_a_fill_that_fails_puts_the_entry_back_in_its_place(
     queue_set: QueueSet, monkeypatch: Any
 ) -> None:
     ready(queue_set)
-    queue_set.fake._ids = itertools.count(
-        100
-    )  # ids that do not meet the shown entries'
     request = Request(FORM_REF, {"vds": "0.7"}, "second", "", "")
     queue_set.fake.show(
         entries=(make_entry(1), make_entry(2, request=request), make_entry(3))
@@ -78,11 +75,12 @@ def test_a_fill_that_fails_puts_the_entry_back_in_its_place(
     seen = refusals(queue_set.queue)
     queue_set.queue.edit(2)
     assert seen == [("edit", "unknown-experiment", {"experiment": FORM_REF})]
+    back = lambda: queue_set.fake.view().entries[1].request  # noqa: E731
     until(
-        lambda: queue_set.fake.current.entries[1].request == request,
+        lambda: replace(back(), described=None, confirmation=()) == request,
         what="the entry moved to its place",  # the core cannot insert: add, then move
     )
-    assert len(queue_set.fake.current.entries) == 3
+    assert len(queue_set.fake.view().entries) == 3
 
 
 def test_a_fill_that_raises_puts_the_entry_back_and_refuses(

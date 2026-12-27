@@ -19,7 +19,7 @@ from nanoapp.bridges.queue import Queue
 from tests.bridges_support import until
 from tools.fakes.instruments import blank_view
 from tests.plugins_support import PluginsSet, fake_ensure, make_plugin
-from tools.fakes.run import FORM_REF, make_entry, make_queue_view
+from tools.fakes.run import FORM_REF, make_entry
 from tests.run_support import open_project
 from tests.bridges.test_bridges_plugins import _instrument
 from tests.bridges.test_bridges_queue import refusals
@@ -86,7 +86,7 @@ def test_a_queue_with_an_entry_of_the_changing_plugin_does_not_start(
     try:
         hub = ps.rs.base.instruments.hub
         hub.set_changing("plug", True)  # as a Plugins job does
-        hub.queue.current = make_queue_view(entries=(make_entry(1),))
+        hub.queue.show(entries=(make_entry(1),))
         queue.run()
         queue.proceed()
         assert [r[:2] for r in queued] == [

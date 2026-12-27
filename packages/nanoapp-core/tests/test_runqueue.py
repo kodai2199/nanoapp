@@ -296,6 +296,20 @@ def test_close_drops_everything_and_stops_feeding(fake, made):
 # 6. thread seams
 
 
+def test_an_entry_cleared_while_it_is_checked_at_its_turn_never_starts(fake, made):
+    queue = made()
+    queue.add(sweep())
+    check = fake.check
+
+    def cleared_meanwhile(request):
+        queue.clear()  # the user presses Clear while the entry is being checked
+        return check(request)
+
+    fake.check = cleared_meanwhile
+    queue.run()
+    assert fake.started == [] and queue.view().entries == ()
+
+
 def test_edits_while_a_run_ends_and_the_next_starts_lose_nothing(fake, made):
     """The ending hands the first entry to `start`, which is held; the list is edited
     meanwhile: nothing is lost, nothing starts twice, the order is kept."""

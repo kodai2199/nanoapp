@@ -189,6 +189,20 @@ def test_moved_runs_keep_their_names_and_say_where_they_came_from(user):
     ]
 
 
+def test_a_folder_that_cannot_be_moved_is_left_unmarked(user, monkeypatch):
+    run, target = _run(user.folder / "A", "r1"), user.folder / "B"
+    target.mkdir()
+    before = read_json(run / RUN_FILE)
+
+    def refuse(*_args, **_kwargs):
+        raise PermissionError(13, "The folder is open in another program")
+
+    monkeypatch.setattr(tidy.os, "rename", refuse)
+    with pytest.raises(Refused):
+        move_runs([run], target)
+    assert read_json(run / RUN_FILE) == before  # no "moved" for a run still here
+
+
 def test_one_run_going_refuses_the_whole_move(user):
     source, target = user.folder / "A", user.folder / "B"
     target.mkdir()

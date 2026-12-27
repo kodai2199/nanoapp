@@ -6,6 +6,7 @@ of the ending can keep the instruments from `safe`; a Stop during a slow start s
 experiment that starts after it; `close()` ends a start that is still checking.
 """
 
+import json
 import sys
 import threading
 import time
@@ -284,6 +285,17 @@ def test_one_instrument_that_cannot_be_asked_does_not_keep_the_others_from_safe(
     assert result.state is RunState.FAILED and result.safe is False
     assert len(result.not_safe) == 1 and result.not_safe[0].startswith("m: ")
     assert filemeter.last(tmp_path / "n") == ZERO
+
+
+def test_an_experiment_that_swallows_a_lost_instrument_is_stopped(make, tmp_path):
+    rig = make()
+    rig.runner.start(exp("swallows"))
+    rig.wait_event("points")
+    flags = {"exit": ["set_voltage"], "only_on_connect": 1}  # its driver dies
+    (tmp_path / "m" / "flags.json").write_text(json.dumps(flags), encoding="utf-8")
+    result = rig.finish()  # by itself: nobody presses Stop
+    assert result.state is RunState.FAILED and result.safe
+    assert filemeter.last(tmp_path / "m") == ZERO
 
 
 # 6. a Stop during a slow start still stops the experiment that starts after it

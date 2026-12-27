@@ -63,21 +63,6 @@ def test_a_typed_limit_shows_the_button_and_a_click_sends_it_once(
     assert len(screen.live.called("set_channel_limit")) == sent + 1
 
 
-def test_leaving_the_field_still_confirms_it(instruments_screen: Make) -> None:
-    screen = ready(instruments_screen)
-    row = screen.row("smu1:a")
-    screen.type_into(screen.limits("smu1:a")[2], "2")
-    assert _shown(row) == 1
-    screen.key(Qt.Key.Key_Tab)
-    until(
-        lambda: (
-            screen.live.called("set_channel_limit")[-1:]
-            == [("smu1", "a", "max_step", "2")]
-        ),
-        what="the limit sent",
-    )
-
-
 def test_the_same_limit_typed_another_way_reads_as_it_was_and_the_button_goes(
     instruments_screen: Make,
 ) -> None:

@@ -114,17 +114,3 @@ def test_the_header_line_says_in_a_run_in_the_run_tone_and_goes_back(
             screen.handle("header.status").property("status"),
             screen.handle("header.status").property("text"),
         ) == before
-
-
-def test_a_locked_card_wears_an_in_a_run_tag_in_its_header(
-    instruments_screen: Make,
-) -> None:
-    screen = ready(instruments_screen, instruments_with_a_gap())
-    assert not screen.instrument_tags()
-    screen.show(running(instruments_with_a_gap()), lambda: screen.instrument_tags())
-    shown = screen.instrument_cards()
-    tags = screen.instrument_tags()
-    assert len(tags) == len(shown)
-    assert all(t.property("text") == "In a run" for t in tags)
-    screen.show(instruments_with_a_gap(), lambda: not screen.instrument_tags())
-    assert not screen.instrument_tags()

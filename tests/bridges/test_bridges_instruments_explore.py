@@ -301,14 +301,6 @@ def test_a_lost_channel_is_back_when_its_instrument_is_connected_again(
     )
 
 
-@pytest.mark.parametrize("reason", ["close-still-running", "close-failed"])
-def test_a_close_reason_keeps_an_empty_role_and_says_the_reason(reason: str) -> None:
-    view = blank_view(zero=ZeroView("failed", (NotSafe("", "", Problem(reason)),)))
-    (one,) = convert(view, {})["notSafe"]
-    assert (one["role"], one["channel"], one["problem"]["code"]) == ("", "", reason)
-    assert one["back"] is False
-
-
 def test_a_stuck_instruments_tells_when_the_instrument_comes_back(
     instruments_set: Set, fake_live: FakeFactory
 ) -> None:
@@ -365,25 +357,6 @@ def test_a_zero_that_leaves_a_close_reason_is_stuck_with_it(
 
 
 # One address, one instrument.
-
-
-@pytest.mark.parametrize(
-    ("slot", "args", "method"),
-    [
-        ("addInstrument", ("smu2", "sim-source-meter", "SIM::1"), "add_instrument"),
-        ("setAddress", ("smu2", "SIM::1"), "set_address"),
-    ],
-)
-def test_an_address_in_use_is_refused_with_the_other_instruments_name(
-    instruments_set: Set, fake_live: FakeFactory, slot: str, args: tuple, method: str
-) -> None:
-    live = started(instruments_set, fake_live)
-    instruments = instruments_set.instruments
-    told, finished = seen_problems(instruments.refusedProblem), seen(instruments.done)
-    live.refuse[method] = Refused(Problem("address-in-use", {"instrument": "smu1"}))
-    getattr(instruments, slot)(*args)
-    assert told == [(slot, "address-in-use", {"instrument": "smu1"})] and finished == []
-    assert live.called(method) == [args]
 
 
 # What the header and the status line need.

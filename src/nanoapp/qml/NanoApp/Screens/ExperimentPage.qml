@@ -571,7 +571,7 @@ FocusScope {
                     Layout.fillHeight: true
                     Layout.minimumHeight: Theme.cardMinWidth
                     onExportRequested: dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height))
-                    onCopyRequested: text => dialogs.copyText(text)
+                    onCopyRequested: text => Clipboard.copy(text)
                 }
             }
         }

@@ -155,15 +155,8 @@ FocusScope {
         }
     }
 
-    TextEdit {
-        id: clipboard
-        visible: false
-        font.family: Theme.fontFamily
-    }
     function copyText(text) {
-        clipboard.text = text
-        clipboard.selectAll()
-        clipboard.copy()
+        Clipboard.copy(text)
         root.copied(text)
     }
 

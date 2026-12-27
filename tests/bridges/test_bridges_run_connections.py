@@ -12,7 +12,7 @@ from nanoapp_core.wiring import Candidate
 from tools.fakes import run as run_fake
 
 from tests.bridges_support import until
-from tests.run_support import RunSet, open_project, project_folder
+from tests.run_support import RunSet, open_project
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -212,27 +212,6 @@ def test_the_form_closing_closes_the_connections(run_set: RunSet) -> None:
     assert run_set.connections.experiment == LOCKIN
     run_set.shell.leaveProject()
     until(lambda: run_set.connections.experiment == "", what="the page closed")
-
-
-def test_the_older_roles_note_comes_once_when_the_project_still_holds_instruments_toml(
-    run_set: RunSet,
-) -> None:
-    def old_file() -> None:
-        (project_folder(run_set) / "bench.toml").write_text(
-            "format = 1\n", encoding="utf-8"
-        )
-
-    open_wired(run_set, before=old_file)
-    assert run_set.connections.olderRolesNote is True
-    run_set.connections.close()
-    run_set.connections.open(LOCKIN)
-    assert run_set.connections.olderRolesNote is False
-    assert (project_folder(run_set) / "bench.toml").exists()  # never touched
-
-
-def test_no_note_in_a_project_without_the_old_file(run_set: RunSet) -> None:
-    open_wired(run_set)
-    assert run_set.connections.olderRolesNote is False
 
 
 def test_a_chosen_list_is_what_the_form_starts_with_when_the_experiment_opens_again(

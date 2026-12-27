@@ -153,11 +153,9 @@ Cambiare un canale toglie la conferma. Una pagina i cui collegamenti hanno tutti
     lascia dov’è. Un canale che può solo restare acceso, come il riferimento di un lock-in, non lo chiede. Un canale lasciato acceso
     riporta sulla sua riga «lasciato acceso a 0.500 V», e sugli strumenti risulta [lasciato acceso](instruments.md#kept).
 
-??? note "Dettagli: un canale senza limiti, o un progetto più vecchio"
+??? note "Dettagli: un canale senza limiti"
     Un canale senza limiti dice, sotto la sua riga, «Questo canale non ha limiti, quindi la misura viene rifiutata.» e offre
-    **Lavora senza limiti…**{.ui}; si veda [Lavorare senza limiti](instruments.md#no-limits). Un progetto fatto con una
-    versione più vecchia di NanoApp mostra una volta una nota, «I ruoli di questo progetto vengono da una versione più vecchia
-    di NanoApp: scegli di nuovo i canali.»; il suo vecchio file non viene toccato.
+    **Lavora senza limiti…**{.ui}; si veda [Lavorare senza limiti](instruments.md#no-limits).
 
 ### 2 Imposta la misura {#setup}
 

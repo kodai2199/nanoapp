@@ -34,10 +34,10 @@ __all__ = [
     "resolve",
     "resolve_picks",
     "resolve_roles",
-    "take_older_roles_note",
 ]
 
 CONNECTIONS_FORMAT = 1
+# older_roles_noted is accepted and ignored: projects already saved have it.
 _TOP_KEYS = ("format", "older_roles_noted", "experiments")
 
 Chosen = str | list[str]
@@ -64,17 +64,13 @@ class Choice:
 
 def load_connections(path: Path) -> dict[str, dict[str, Chosen]]:
     """Read a project's `connections.toml`; ``{}`` when it does not exist. Raise `InstrumentsError`."""
-    return _read(Path(path))[0]
-
-
-def _read(path: Path) -> tuple[dict[str, dict[str, Chosen]], bool]:
-    """The choices and whether the older-roles note was already given."""
+    path = Path(path)
     try:
         data = _read_toml(path)
     except InstrumentsError:
         if path.exists():
             raise
-        return {}, False
+        return {}
     source = str(path)
     for key in data:
         if key not in _TOP_KEYS:
@@ -101,13 +97,11 @@ def _read(path: Path) -> tuple[dict[str, dict[str, Chosen]], bool]:
                     f"{source}: experiments.{experiment}.{role} must be "
                     f'"instrument:channel" or a list of them'
                 )
-    return found, data.get("older_roles_noted") is True
+    return found
 
 
-def _write(path: Path, found: Mapping[str, Mapping[str, Chosen]], noted: bool) -> None:
+def _write(path: Path, found: Mapping[str, Mapping[str, Chosen]]) -> None:
     blocks = [f"format = {CONNECTIONS_FORMAT}\n"]
-    if noted:
-        blocks[0] += "older_roles_noted = true\n"
     for experiment, roles in found.items():
         lines = [f"[experiments.{_key(experiment)}]"]
         for role, value in roles.items():
@@ -126,14 +120,14 @@ def _write(path: Path, found: Mapping[str, Mapping[str, Chosen]], noted: bool) -
 def choose(path: Path, experiment: str, role: str, channel: Chosen | None) -> None:
     """Save ``channel`` for ``role`` of ``experiment`` in the project's file (None clears it)."""
     path = Path(path)
-    found, noted = _read(path)
+    found = load_connections(path)
     roles = dict(found.get(experiment, {}))
     if channel is None:
         roles.pop(role, None)
     else:
         roles[role] = channel
     found[experiment] = roles
-    _write(path, {key: value for key, value in found.items() if value}, noted)
+    _write(path, {key: value for key, value in found.items() if value})
 
 
 def remember(
@@ -143,19 +137,6 @@ def remember(
     last = {key: dict(value) for key, value in settings.last_channels.items()}
     last.setdefault(experiment, {})[role] = channel
     return settings.with_value("last_channels", last)
-
-
-def take_older_roles_note(project: Path, connections: Path, old_name: str) -> bool:
-    """True once for a project that still holds an old ``bench.toml``: its roles come from
-    an older NanoApp and are not read. The old file is never touched; the note is marked as
-    given in `connections.toml`."""
-    if not (Path(project) / old_name).exists():
-        return False
-    found, noted = _read(Path(connections))
-    if noted:
-        return False
-    _write(Path(connections), found, True)
-    return True
 
 
 def resolve(

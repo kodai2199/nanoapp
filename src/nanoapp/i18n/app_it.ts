@@ -578,10 +578,6 @@
         <translation>Non confermati</translation>
     </message>
     <message>
-        <source>This project&apos;s roles come from an older NanoApp: choose the channels again.</source>
-        <translation>I ruoli di questo progetto vengono da una versione più vecchia di NanoApp: scegli di nuovo i canali.</translation>
-    </message>
-    <message>
         <source>Choose the channel that plays each role. Your choice is kept for next time.</source>
         <translation>Scegli il canale che svolge ogni ruolo. La scelta viene ricordata per la prossima volta.</translation>
     </message>

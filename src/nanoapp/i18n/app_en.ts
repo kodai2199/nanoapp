@@ -578,10 +578,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>This project&apos;s roles come from an older NanoApp: choose the channels again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Choose the channel that plays each role. Your choice is kept for next time.</source>
         <translation type="unfinished"></translation>
     </message>

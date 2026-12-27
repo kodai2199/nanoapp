@@ -140,10 +140,9 @@ A page whose connections all have a saved choice opens already confirmed.
     it where it is. A channel that can only be kept on, such as a lock-in reference, does not ask. A channel kept on is shown
     "kept on at 0.500 V" on its line, and is [kept on](instruments.md#kept) on the instruments.
 
-??? note "Details: a channel with no limits, or an older project"
+??? note "Details: a channel with no limits"
     A channel without limits says "No limits are set for this channel, so the run is refused." under its line, with
-    **Work without limits…**{.ui}; see [Work without limits](instruments.md#no-limits). A project made with an older NanoApp
-    shows once a note, "This project's roles come from an older NanoApp: choose the channels again."; its old file is left alone.
+    **Work without limits…**{.ui}; see [Work without limits](instruments.md#no-limits).
 
 ### 2 Set up the run {#setup}
 

@@ -65,6 +65,7 @@ ScreenPage {
         root.back()
         event.accepted = true
     }
+
     Connections {
         target: Compare
         function onRefusedProblem(action, problem) {

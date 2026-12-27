@@ -137,6 +137,7 @@ ScreenPage {
     function choosePlot(index) {
         plotCard.choose(index)
     }
+
     function copyText(text) {
         Clipboard.copy(text)
         root.copied(text)

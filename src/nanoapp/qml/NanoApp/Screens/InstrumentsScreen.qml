@@ -226,6 +226,7 @@ ScreenPage {
     }
 
     Keys.onEscapePressed: event => { event.accepted = root.keys.handle(event) }
+
     Timer {
         id: preparingTimer
         interval: 1000

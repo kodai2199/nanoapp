@@ -142,6 +142,15 @@ def test_a_wrong_point_fails_the_run_at_the_authors_line(emit, kind, word):
     assert (result.error.file, result.error.line) == ("bad_plugin.py", 4)
 
 
+def test_a_negative_wait_fails_the_run():
+    @experiment(name="Back", columns={"n": ""})
+    def back(run):
+        run.sleep(-1)
+
+    result = testing.start(back).wait()
+    assert (result.state, result.error.type) == ("failed", "ValueError")
+
+
 def test_each_point_has_its_time_in_seconds_since_the_run_began():
     result = testing.start(line).wait()
     assert len(result.times) == len(result.points) == 5

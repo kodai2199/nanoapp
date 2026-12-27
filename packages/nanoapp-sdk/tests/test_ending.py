@@ -226,6 +226,31 @@ def test_safe_keeps_what_the_binding_says_and_reports_it():
     assert rack.levels == {"c1": 0.0, "c2": 2.0} and rack.parked == ["c1"]
 
 
+def test_a_reply_without_a_keep_has_no_kept_key():
+    made = worker(Rack)
+    made._begin(RunBegin.from_json({"run": 1, "bindings": [item("a")]}))
+    assert made._safe(Safe.from_json({"run": 1})) == {
+        "results": {"a": None},
+        "left": {"a": 0.0},
+    }
+
+
+def test_the_end_of_input_makes_a_kept_channel_safe_too(monkeypatch, capsys):
+    # only the core remembers a kept channel, and at the end of input the core is gone
+    monkeypatch.setattr(driver_dispatch, "_exit", lambda code: None)
+    made = worker(Rack)
+    made._begin(
+        RunBegin.from_json(
+            {"run": 1, "bindings": [item("a"), item("b", channel="c2", at_end="keep")]}
+        )
+    )
+    call(made, "a", "set_level", 1.0)
+    call(made, "b", "set_level", 2.0)
+    made._end_of_input()
+    assert made._driver.levels == {"c1": 0.0, "c2": 0.0}
+    assert "'b'" in capsys.readouterr().err
+
+
 class _DeadPipe(io.TextIOBase):
     """A stderr whose reader is gone, as when the process that started the worker died."""
 

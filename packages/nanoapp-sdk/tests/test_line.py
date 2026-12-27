@@ -147,6 +147,15 @@ def test_check_warns_on_repeated_labels(tmp_path, capsys):
     assert "«One»" in warnings
 
 
+def test_sync_writes_despite_warnings(tmp_path, capsys):
+    folder = plugin(tmp_path, many(9))
+    assert main(["sync"], folder=folder) == 0
+    assert "Big" in (folder / "pyproject.toml").read_text("utf-8")
+    assert len(read_table(folder)["declared"][0]["parameters"]) == 9
+    assert main(["check"], folder=folder) == 0
+    assert capsys.readouterr().out.strip().endswith("the manifest matches the code")
+
+
 def test_a_class_loaded_without_sys_modules_declares(tmp_path):
     # a test loading a sibling plugin's file by path never registers it in sys.modules
     import importlib.util

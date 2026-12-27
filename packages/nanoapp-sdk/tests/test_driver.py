@@ -216,6 +216,24 @@ def test_a_kind_that_only_overrides_declarations_is_a_kind_of_its_own():
     assert _channel_kinds(spec) == {"a": _named((Gentle,))}
 
 
+def test_a_driver_on_a_kind_that_overrides_raw_does_not_play_raw_twice():
+    class Quiet(kinds.Raw):
+        at_end = ("keep",)
+
+    @driver(name="Quiet", channels=("a",))
+    class QuietBox(Quiet):
+        def connect(self, address):
+            pass
+
+        def write(self, command):
+            pass
+
+        def query(self, command):
+            return ""
+
+    assert QuietBox.__nanoapp__.kinds == (Quiet,)
+
+
 class Voice(Reader):
     def connect(self, address):
         pass

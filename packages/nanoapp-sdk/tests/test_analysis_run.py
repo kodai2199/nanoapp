@@ -123,6 +123,17 @@ def peak(
             )
 
 
+@analysis(name="Sets", columns={"run": "", "length": "m"})
+def sets_analysis(
+    run,
+    runs=Inputs(vg="V", ids="A", min=2),
+    length: float = Param(1.0, unit="m", remember="sample"),
+):
+    run.log(f"call with {len(runs)} runs")
+    for r in runs:
+        run.emit(run=r.name, length=length)
+
+
 def test_testing_run_takes_dict_runs():
     result = testing.start(
         peak,
@@ -396,6 +407,28 @@ def test_an_analysis_has_no_confirm_but_answers_form(start):
     assert bad["problems"][0]["field"] == "scale"
 
 
+def test_100_000_points_of_3_columns_reach_the_function_in_under_2_seconds(start):
+    count = 100_000
+    vg = [i * 1e-3 for i in range(count)]
+    big = {
+        "id": "big",
+        "name": "Big",
+        "sample": None,
+        "fields": {},
+        "parameters": {},
+        "units": {"vg": "V", "ids": "A", "vds": "V"},
+        "columns": {"vg": vg, "ids": [1e-9 * v for v in vg], "vds": [0.1] * count},
+    }
+    core = start()
+    began = time.monotonic()
+    core.request("start", run="r1", inputs=[big])
+    core.wait_notice("run.state", run="r1")
+    took = time.monotonic() - began
+    assert core.points("r1")[0]["n"] == count
+    print(f"100k x 3 columns: {took:.2f} s")
+    assert took < 2
+
+
 # --- the CLI ------------------------------------------------------------------
 
 
@@ -437,6 +470,17 @@ def cli_plugin(tmp_path):
     (folder / "pyproject.toml").write_text(PROJECT, encoding="utf-8")
     assert main(["sync"], folder=folder) == 0
     return folder
+
+
+def test_cli_run_reads_run_folders(tmp_path, capsys, monkeypatch):
+    folder = cli_plugin(tmp_path)
+    monkeypatch.syspath_prepend(str(folder))
+    one = stored_run(tmp_path / "r1", "One", [(0, 1e-6), (1, 2e-6), (0, 3e-6)])
+    two = stored_run(tmp_path / "r2", "Two", [(0, 1e-6), (1, 2e-6)])
+    capsys.readouterr()
+    assert main(["run", "rows", "--runs", str(one), str(two)], folder=folder) == 0
+    out = capsys.readouterr()
+    assert "One" in out.out and "Two" in out.out and "done: 2 points" in out.err
 
 
 def test_cli_run_says_what_is_missing(tmp_path, capsys, monkeypatch):
@@ -579,6 +623,34 @@ def test_a_field_value_that_does_not_fit_refuses_the_start(start):
             inputs=[item(n, [0.0], fields={"length": "wide"}) for n in ("A", "B")],
         )
     assert not [n for n, _ in core.notices if n == "run.points"]
+
+
+def test_testing_run_splits_by_the_fields_of_each_run():
+    def rn(name, length, **more):
+        return {
+            "name": name,
+            "columns": {"vg": [0, 1], "ids": [1.0, 2.0]},
+            "fields": {"length": length},
+            **more,
+        }
+
+    result = testing.start(
+        sets_analysis,
+        runs=[rn("A1", 1.0), rn("B1", 2.0), rn("A2", 1.0), rn("B2", 2.0)],
+    ).wait()
+    assert result.state == "done", result.error
+    assert [(p["run"], p["length"]) for p in result.points] == [
+        ("A1", 1.0),
+        ("A2", 1.0),
+        ("B1", 2.0),
+        ("B2", 2.0),
+    ]
+    assert result.log == ["call with 2 runs", "call with 2 runs"]
+    with pytest.raises(ParameterError, match="sample B has 1 run with its own length"):
+        testing.start(
+            sets_analysis,
+            runs=[rn("A1", 1.0), rn("A2", 1.0), rn("B1", 2.0, sample="B")],
+        ).wait()
 
 
 def test_cli_run_takes_the_sample_field_of_each_run(tmp_path, capsys, monkeypatch):

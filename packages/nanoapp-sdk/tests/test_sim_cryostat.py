@@ -46,6 +46,16 @@ def test_a_new_set_point_starts_from_where_the_temperature_is():
     )
 
 
+def test_noise_is_small_and_repeatable_by_seed():
+    first = testing.SimCryostat(seed=3, time_constant=0)
+    second = testing.SimCryostat(seed=3, time_constant=0)
+    for meter in (first, second):
+        meter.set_temperature("sample", 80.0)
+    readings = [first.read_temperature("sample") for _ in range(20)]
+    assert readings == [second.read_temperature("sample") for _ in range(20)]
+    assert len(set(readings)) > 1 and all(abs(r - 80.0) < 0.1 for r in readings)
+
+
 def test_a_channel_it_does_not_have_is_refused():
     cold, _ = cryostat()
     with pytest.raises(ValueError, match="sample"):

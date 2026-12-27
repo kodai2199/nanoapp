@@ -845,6 +845,7 @@ def test_a_driver_without_discover_cannot_search(start):
     ("raw", "quoted"),
     [
         (7531, None),
+        ({"zq": 1}, None),
         ([7531], "7531 as item 1"),
         ([["a1", None]], "['a1', None] as item 1"),
         (["fine", None], "None as item 2"),

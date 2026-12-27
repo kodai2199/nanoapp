@@ -97,6 +97,11 @@ def test_a_limit_failure_names_the_binding(smu):
     assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
 
 
+def test_a_list_role_given_none_is_refused_like_a_missing_one(smu):
+    with pytest.raises(ParameterError, match="at least 1"):
+        testing.start(climb, roles={"srcs": None}).wait()
+
+
 def test_a_kept_value_that_cannot_be_read_is_logged():
     class Deaf(testing.SimSourceMeter):
         def measure_voltage(self, channel):

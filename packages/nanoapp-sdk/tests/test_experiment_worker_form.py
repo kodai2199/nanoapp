@@ -227,3 +227,10 @@ def test_an_exception_or_a_bad_return_in_plan_comes_back_as_an_error(start):
         assert reply["levels"] == {} and reply["error"]["type"] == kind
         assert text in reply["error"]["message"]
         assert reply["error"]["file"].endswith("form_plugin.py")
+
+
+def test_plan_is_answered_while_a_run_is_in_progress(start):
+    core = start("form_plugin:rich")
+    core.request("start", run=1, params={}, roles=GOOD)
+    core.wait_notice("run.state", state="done")
+    assert core.request("plan", params={}, roles=GOOD)["levels"]

@@ -70,6 +70,16 @@ def test_a_plan_gives_each_roles_levels_in_order_as_floats():
     }
 
 
+def test_a_plan_may_add_the_time_the_run_takes():
+    spec = make(lambda form: {"levels": {"drain": [0, 1]}, "seconds": 2 * form.settle})
+    assert planned(spec) == {
+        "levels": {"drain": [0.0, 1.0]},
+        "seconds": 1.0,
+        "points": None,
+        "rows": None,
+    }
+
+
 def test_a_plan_may_say_how_many_points_one_repeat_has():
     spec = make(lambda form: {"levels": {"drain": [0, 1]}, "points": 6, "rows": 3})
     assert planned(spec)["rows"] == 3
@@ -99,6 +109,7 @@ def test_no_plan_or_a_plan_that_gives_none_has_no_levels():
         ({"gate": [1, "a"]}, "level 2"),
         ({"gate": [1, True]}, "level 2"),
         ({"gate": [1, float("nan")]}, "level 2"),
+        ({"gate": [1, float("inf")]}, "level 2"),
         ({3: [1]}, "keys"),
         ({"levels": {"gate": [1]}, "seconds": "soon"}, "seconds"),
         ({"levels": {"gate": [1]}, "seconds": -1}, "seconds"),

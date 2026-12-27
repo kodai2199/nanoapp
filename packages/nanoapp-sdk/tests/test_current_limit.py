@@ -164,6 +164,7 @@ class Toy(kinds.Kind):
         ({"nope": 1.0}, "nope"),
         ({"top": 0.0}, "above 0"),
         ({"top": math.inf}, "above 0"),
+        ({"top": math.nan}, "above 0"),
         ({"top": True}, "above 0"),
         ({"top": "5"}, "above 0"),
     ],

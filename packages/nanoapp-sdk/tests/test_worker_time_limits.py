@@ -42,6 +42,15 @@ def hanging_layout(run, out: kinds.SourceMeter):
     run.emit(n=1)
 
 
+def hang_plan(form):
+    NEVER.wait(3600)
+
+
+@experiment(name="HangPlan", columns={{"n": ""}}, plan=hang_plan)
+def hanging_plan(run, out: kinds.SourceMeter):
+    run.emit(n=1)
+
+
 @experiment(name="Tbl", columns={{"n": ""}})
 def tbl(
     run,
@@ -168,6 +177,14 @@ def test_a_hanging_form_is_the_plugins_error_at_the_limit(
     assert error["message"] == f"{what} took longer than 0.3 s"
     assert error["file"].endswith("rv_plugin.py")
     assert error["line"] == line_of(tmp_path, func)
+
+
+def test_a_hanging_plan_is_the_plugins_error_at_the_limit(plugin, tmp_path):
+    core = plugin("hanging_plan")
+    reply = core.request("plan", params={}, roles=GOOD)
+    assert reply["levels"] == {} and reply["counts"] == {}
+    assert "plan took longer" in reply["error"]["message"]
+    assert reply["error"]["line"] == line_of(tmp_path, "def hang_plan(form)")
 
 
 def test_while_a_check_hangs_a_new_form_or_confirm_is_refused_at_once(plugin):

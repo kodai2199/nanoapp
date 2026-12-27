@@ -39,6 +39,12 @@ def curve(**kwargs):
     return [point["ids"] for point in result.points]
 
 
+def test_the_same_seed_gives_the_same_numbers():
+    assert curve(seed=7) == curve(seed=7)
+    assert curve(seed=7) != curve(seed=8)
+    assert curve() == curve(seed=0)
+
+
 def test_it_is_a_driver_that_also_answers_raw_commands():
     spec = testing.SimSourceMeter.__nanoapp__
     assert [c.name for c in spec.spec.channels] == ["a", "b", "c"]
@@ -111,6 +117,15 @@ def test_the_diode_turns_on_steeply_and_then_bends_to_a_resistor():
 def test_the_diode_survives_a_huge_voltage():
     assert diode(1e4) == pytest.approx(1e4 / testing.SimSourceMeter.RS, rel=0.01)
     assert diode(-1e4) == pytest.approx(-testing.SimSourceMeter.IS, rel=1e-3)
+
+
+def test_a_wrong_channel_names_the_three_that_exist():
+    smu = testing.SimSourceMeter()
+    with pytest.raises(ValueError, match="a, b, c") as raised:
+        smu.set_voltage("d", 1.0)
+    assert "'d'" in str(raised.value)
+    with pytest.raises(ValueError, match="a, b, c"):
+        smu.measure_current("x")
 
 
 class DCMeter(kinds.Kind):

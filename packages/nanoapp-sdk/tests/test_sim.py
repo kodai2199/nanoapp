@@ -51,12 +51,6 @@ def test_it_is_a_driver_that_also_answers_raw_commands():
         smu.write("BAR 1")
 
 
-@experiment(name="Ask", columns={"idn": "", "i": "A"})
-def ask(run, inst: kinds.Raw, out: kinds.SourceMeter):
-    out.set_voltage(1.0)
-    run.emit(idn=inst.query("*IDN?"), i=out.measure_current())
-
-
 def test_a_role_given_and_a_role_left_out_can_be_mixed():
     smu = testing.SimSourceMeter(noise=0)
     result = testing.start(

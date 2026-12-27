@@ -221,10 +221,6 @@ def test_a_walk_of_too_many_steps_to_safety_is_not_a_jump():
 # --- jump and check_level (M9.2 A2) -------------------------------------------------
 
 
-class Checked(kinds.SourceMeter):
-    """A driver with its own check_level, the Keithley's way."""
-
-
 class JumpLink(Link):
     def __init__(self, *args, has=(), **kwargs):
         super().__init__(*args, **kwargs)

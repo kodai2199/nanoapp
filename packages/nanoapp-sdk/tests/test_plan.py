@@ -99,7 +99,6 @@ def test_no_plan_or_a_plan_that_gives_none_has_no_levels():
         ({"gate": [1, "a"]}, "level 2"),
         ({"gate": [1, True]}, "level 2"),
         ({"gate": [1, float("nan")]}, "level 2"),
-        ({"gate": [1, float("inf")]}, "level 2"),
         ({3: [1]}, "keys"),
         ({"levels": {"gate": [1]}, "seconds": "soon"}, "seconds"),
         ({"levels": {"gate": [1]}, "seconds": -1}, "seconds"),

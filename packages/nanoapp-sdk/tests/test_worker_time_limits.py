@@ -242,8 +242,6 @@ def test_start_is_refused_when_check_raises(plugin):
 
 # -- form: the field at fault, every problem, the layout -----------------------------
 
-FILE = {"name": "a.csv", "data": "MQ==", "sha256": "x"}
-
 
 def fields(reply):
     return [p["field"] for p in reply["problems"]]

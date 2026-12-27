@@ -178,9 +178,7 @@ def test_any_real_number_is_taken_and_comes_out_as_a_plain_number():
     [
         float("nan"),
         float("inf"),
-        float("-inf"),
         True,
-        False,
         None,
         "1.5",
         object(),

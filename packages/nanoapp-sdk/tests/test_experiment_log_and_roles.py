@@ -42,12 +42,6 @@ def test_log_columns_hold_x_y_and_the_z_of_a_log_map_but_not_a_symmetric_one():
     assert make(plots=[("x", "y")]).log_columns == set()
 
 
-# --- 2: a normalised, hashable Layout --------------------------------------------------------
-
-
-# --- 3 is in test_experiment_annotations.py ------------------------------------------------
-
-
 # --- 4: plots and maps -----------------------------------------------------------------------
 
 
@@ -97,6 +91,3 @@ def test_annotated_gets_a_clear_message():
 
     message = refused(lambda: experiment(name="A", columns={"x": ""})(one))
     assert "Annotated" in message and "'gate'" in message and "Role(" in message
-
-
-# --- 8: a role equals another only when every field does -------------------------------------------

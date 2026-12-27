@@ -33,12 +33,6 @@ def refused_too(run, gate: kinds.SourceMeter):
     pass
 
 
-@experiment(name="Fine", columns={"x": "V"})
-def fine(run, gate: kinds.SourceMeter):
-    gate.set_voltage(1.0)
-    run.emit(x=1.0)
-
-
 @pytest.fixture
 def smu():
     meter = testing.SimSourceMeter(noise=0)
@@ -118,9 +112,6 @@ def test_a_kept_value_that_cannot_be_read_is_logged():
     assert result.kept == {"s": {"value": None, "unit": "V"}}
     assert any("unknown" in line and "s" in line for line in result.log)
     assert result.state == "done"
-
-
-# -- hidden parameters reach the function as None ----------------------------
 
 
 # -- a parameter or instrument called field is refused -----------------------

@@ -47,9 +47,6 @@ from nanoapp.bridges.plugins import Plugins
 
 log = logging.getLogger("nanoapp.health")
 
-JOIN_WAIT = (
-    5.0  # seconds closing the app waits for a job (the core's own limits are short)
-)
 STATE_FILE = "update.json"  # in the settings folder: the day asked, the release that was dismissed
 _ENV = {
     "ready": "ready",
@@ -559,24 +556,8 @@ class Health(Bridge):
 
     # --- end ------------------------------------------------------------------------
 
-    def shutdown(self) -> None:
-        """Wait for the jobs (the app is quitting)."""
-        self._shut = True
-        if self.join_launches(JOIN_WAIT):
-            log.error("A health job did not end in %s seconds", JOIN_WAIT)
-        self.drop_launches()
+    def _stop_work(self) -> None:
         self.busy = False
-
-    def release(self) -> None:
-        """Cut what the bridge keeps, after `shutdown()` (see `Running.close`)."""
-        self._shut = True
-        self.drop_launches()
-        self._plugins = None
-        self.checks = []
-        self._last = ([], [])
-        self.available = {}
-        self._script = None
-        self.gate = None
 
 
 def _info(

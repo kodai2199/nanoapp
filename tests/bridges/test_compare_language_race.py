@@ -64,7 +64,6 @@ def compare(bridges: Set, rig: Callable[..., Rig]) -> Iterator[tuple[Compare, Ri
     bridges.language.languageChanged.connect(bridge.relabel)
     yield bridge, project
     bridge.shutdown()
-    bridge.release()
 
 
 def two(project: Rig, first: dict, second: dict) -> list[str]:

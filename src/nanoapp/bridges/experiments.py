@@ -43,7 +43,6 @@ log = logging.getLogger("nanoapp.experiments")
 REFRESH_MS = 300  # the offers are worked out at most this often (the instruments change all the time)
 # what a run going shows that its end takes away: the run itself, and the outputs it moved (zero again)
 _WITH_THE_RUN = ("run-active", "output-not-zero")
-JOIN_WAIT = 5.0  # seconds a closing app waits for a job
 _BLANKS = re.compile(r"\s+")
 _PLUGIN_WORDS = re.compile(r"[\s\-_.]+")
 
@@ -661,21 +660,8 @@ class Experiments(Bridge):
 
     # The end.
 
-    def shutdown(self) -> None:
-        """Stop the builds and wait for the jobs (the app is quitting)."""
-        self._shut = True
+    def _stop_work(self) -> None:
         self._timer.stop()
         for plugin, stop in self._stops.items():
             stop.set()
             self._hub.set_building(plugin, False)
-        if self.join_launches(JOIN_WAIT):
-            log.error("An experiments job did not end in %s seconds", JOIN_WAIT)
-        self.drop_launches()
-
-    def release(self) -> None:
-        """Cut what this bridge keeps to itself, after `shutdown()` (see `Running.close`)."""
-        self._shut = True
-        self.drop_launches()
-        self.on_open = None
-        self.on_listed = None
-        self.offers, self.shown, self._found, self._specs = [], [], {}, {}

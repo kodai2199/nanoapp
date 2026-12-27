@@ -37,7 +37,6 @@ from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.run")
 
-JOIN_WAIT = 5.0
 TEMPERATURE_LABEL = {
     "en": "Temperature",
     "it": "Temperatura",
@@ -47,10 +46,6 @@ PREVIEW_VALUES = 5  # how many values of a series the preview shows
 _PICKED = re.compile(r"^([A-Za-z_]\w*)(?:\[(\d+)\])?\.([A-Za-z_]\w*)$")
 NUMERIC = ("number", "integer")  # the run bridge's field kinds a series can step
 UNEXPECTED = ""  # the key under which the core puts an error it did not expect
-
-
-def _no() -> bool:
-    return False
 
 
 def _held(held: Problem | None, language: str = "en") -> dict[str, Any]:
@@ -939,18 +934,5 @@ class Queue(Bridge):
 
     # End.
 
-    def shutdown(self) -> None:
-        """Wait for the jobs while the app quits (they end once the control is closed)."""
-        self._shut = True
-        self._later.clear()
-        for key in self.join_launches(JOIN_WAIT):
-            log.error("A queue job (%s) did not end in %s seconds", key, JOIN_WAIT)
-
-    def release(self) -> None:
-        """Cut what the bridge keeps itself (see `Running.close`)."""
-        self._shut = True
-        self.release_launches()
-        self._run.queue_on = _no
-        self._run.queue_add = lambda: None
-        self.leaving = _no
-        self._later.clear()
+    def _stop_work(self) -> None:
+        self._later.clear()  # the jobs end once the control is closed

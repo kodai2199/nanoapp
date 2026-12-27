@@ -174,7 +174,6 @@ def plugins_set(
     bridge.done.connect(lambda action, detail: made.done.append((action, detail)))
     yield made
     bridge.shutdown()
-    bridge.release()
 
 
 def fake_ensure(

@@ -101,14 +101,3 @@ class Notifier(QObject):
         self._tray.show()
         self._tray.showMessage(title, text)
         self._timer.start()
-
-    def release(self) -> None:
-        """Take the icon away and cut the callbacks (the app is closing)."""
-        self._hide()
-        self._tray = None
-        self._timer = None
-        self._raise = _no_op
-
-
-def _no_op() -> None:
-    return None

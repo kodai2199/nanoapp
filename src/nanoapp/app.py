@@ -153,8 +153,8 @@ class Running:
         Safe to call twice and after a failed load. Whatever fails on the way, the collector is dealt with.
         The order is the point, with the automatic collector off throughout and everything on the GUI thread:
         the timer stops; the instruments are shut down and its threads joined; the window and the engine are
-        deleted for real and the deferred deletes run; the bridges' references to one another are cut so
-        that reference counting frees them right here; one collection runs; the deferred deletes run once
+        deleted for real and the deferred deletes run; the bridges are deleted and cut loose so
+        that reference counting frees them right here (`_delete_bridges`); one collection runs; the deferred deletes run once
         more. Only then does the automatic collector come back (`resume_gc` False: never, for a process
         that is ending), and only if no thread of the app is left. A collection earlier, or on another
         thread, could free the wrapper of an object Qt is about to delete, and the object would go twice.
@@ -202,31 +202,9 @@ class Running:
         self._gate = None
         bridges, self.bridges = self.bridges, None
         if bridges is not None:
-            _release_bridges(bridges)
             _delete_bridges(getattr(bridges, each.name) for each in fields(bridges))
         del bridges
         _flush_deletes()
-
-
-def _release_bridges(bridges: Any) -> None:
-    """Cut what ties the bridges to one another and to the engine, so that each is freed by reference
-    counting as soon as the last name of it goes (the caller's), not by a collection on any thread."""
-    if bridges.health is not None:
-        bridges.health.release()
-    if bridges.plugins is not None:
-        bridges.plugins.release()
-    bridges.experiments.release()
-    bridges.queue.release()
-    if bridges.analyses is not None:
-        bridges.analyses.release()
-    if bridges.compare is not None:
-        bridges.compare.release()
-    if bridges.notifier is not None:
-        bridges.notifier.release()
-    bridges.shell.gate = None
-    bridges.settings.release()
-    bridges.settings.report = None
-    bridges.language.engine = None
 
 
 # The packages whose objects are a bridge's own parts.

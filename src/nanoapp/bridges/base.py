@@ -359,12 +359,6 @@ class Bridge(QObject, metaclass=_Kit):
         for key in keys or list(self._stamps):
             self._stamps[key] = self._stamps.get(key, 0) + 1
 
-    def release_launches(self) -> None:
-        """For a closing bridge: nothing in flight lands, and nothing it would call is held
-        (the bridge then dies by reference counting, on the GUI thread)."""
-        self.drop_launches()
-        self._flying.clear()
-
     def launching(self, key: str | None = None) -> bool:
         """Whether a launch (of ``key``, or any) has not landed yet."""
         return any(key in (None, job.key) for job in self._flying)

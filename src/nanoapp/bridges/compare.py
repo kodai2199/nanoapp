@@ -40,7 +40,6 @@ from nanoapp.plot import BuiltPlot
 
 log = logging.getLogger("nanoapp.compare")
 
-JOIN_WAIT = 5.0  # seconds a closing app waits for a job
 EXPORTS = "exports"  # the folder of a run's exports, where a comparison is written too
 
 
@@ -440,17 +439,3 @@ class Compare(Bridge):
         self.done.emit("show", str(path))
 
     # The end.
-
-    def shutdown(self) -> None:
-        """Wait for the jobs (the app is quitting)."""
-        self._shut = True
-        if self.join_launches(JOIN_WAIT):
-            log.error("A compare job did not end in %s seconds", JOIN_WAIT)
-        self.drop_launches()
-
-    def release(self) -> None:
-        """Cut what this bridge keeps to itself, after `shutdown()`."""
-        self._shut = True
-        self.drop_launches()
-        self._plots = []
-        self._comparison = None

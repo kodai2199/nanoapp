@@ -88,7 +88,6 @@ def lab(rig: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch) -> Any:
     )
     yield Lab(built, bridge, folders, finished, refused)
     bridge.shutdown()
-    bridge.release()
 
 
 def names(items: list[dict]) -> list[str]:

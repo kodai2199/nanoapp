@@ -4,7 +4,6 @@ it, the manifest only says it exists, the worker runs it with the plan. Private 
 
 from __future__ import annotations
 
-import math
 import sys
 import threading
 
@@ -12,6 +11,7 @@ from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare._signature import takes_form
 from nanoapp_sdk.declare.params import Heading
 from nanoapp_sdk.errors import DeclarationError
+from nanoapp_sdk.values import finite_number
 
 __all__ = ["Path", "drawn"]
 
@@ -152,10 +152,7 @@ def _paths(returned) -> list:
             raise ValueError(
                 f"{path!r:.60}: Path(levels, dashed) with at most {MAX_LEVELS} levels"
             )
-        if not all(
-            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-            for v in levels
-        ):
+        if not all(finite_number(v) for v in levels):
             raise ValueError("every level of a Path must be a finite number")
         paths.append({"levels": [float(v) for v in levels], "dashed": path.dashed})
     return paths

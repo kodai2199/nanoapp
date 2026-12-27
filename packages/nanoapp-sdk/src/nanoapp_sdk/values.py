@@ -38,6 +38,16 @@ DEFAULT_MAX_KB = 512  # what a file may weigh unless the author says otherwise
 MAX_KB = 10_240  # the hard ceiling for any file
 
 
+def finite_number(value) -> bool:
+    """Whether ``value`` is a finite int or float, not a bool. An int too large for a
+    float raises ``OverflowError``."""
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
 def kind_of(value, kind: str):
     """``kind`` if ``value`` is acceptable for that type (floats must be finite), else None."""
     if kind == "bool":
@@ -45,9 +55,8 @@ def kind_of(value, kind: str):
     elif kind == "int":
         ok = isinstance(value, int) and not isinstance(value, bool)
     elif kind == "float":
-        ok = isinstance(value, (int, float)) and not isinstance(value, bool)
         try:
-            ok = ok and math.isfinite(value)
+            ok = finite_number(value)
         except OverflowError:  # an int too large for a float
             ok = False
     else:

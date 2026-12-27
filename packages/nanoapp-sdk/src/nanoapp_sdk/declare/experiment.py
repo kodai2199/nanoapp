@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 import inspect
-import math
 import re
 import types
 import typing
@@ -31,6 +30,7 @@ from nanoapp_sdk.declare.params import (
     with_from_file,
 )
 from nanoapp_sdk.spec import ColumnSpec, ExperimentSpec, ParamSpec, RoleSpec
+from nanoapp_sdk.values import finite_number
 
 __all__ = [
     "Column",
@@ -1061,12 +1061,7 @@ def _check_map(plot, columns, refuse):
         if (
             not isinstance(grid, tuple)
             or not grid
-            or not all(
-                isinstance(v, (int, float))
-                and not isinstance(v, bool)
-                and math.isfinite(v)
-                for v in grid
-            )
+            or not all(finite_number(v) for v in grid)
         ):
             refuse(
                 f"map {ids!r}: {axis} must be a non-empty list of finite numbers, "

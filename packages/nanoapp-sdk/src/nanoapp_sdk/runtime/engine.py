@@ -858,9 +858,7 @@ def execute(
         started = play(
             decl,
             values,
-            arrange(decl, by_role)
-            if inputs is None
-            else {decl.spec.runs.argument: inputs},
+            arrange(decl, by_role),
             control,
             sink,
             result,

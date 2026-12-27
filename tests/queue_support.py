@@ -1,7 +1,8 @@
 """Fixtures for the Queue bridge (M6 step 8b).
 
 `queue_set` is the bridges on a fake instruments and control with the core's `RunQueue`, watched
-(`WatchedQueue`, `tools/fakes/run.py`, made through `AppContext.queue_factory`).
+(`WatchedQueue`, `tools/fakes/run.py`, made through `AppContext.queue_factory`); `real_queue_set`
+is the same with the queue the app makes by itself.
 """
 
 from __future__ import annotations
@@ -65,23 +66,28 @@ class QueueSet:
         return self.queues.queue
 
 
+def _bridges(run_set: RunSet, queues: Queues) -> Any:
+    base = run_set.base
+    queue = Queue(
+        base.context, base.shell, base.instruments, run_set.experiments, run_set.run
+    )
+    yield QueueSet(run_set, queues, queue)
+    queue.shutdown()
+    queues.shut()
+
+
 @pytest.fixture
 def queue_set(run_set: RunSet) -> Any:
     """Bridges on a fake instruments and control; `context.queue_factory` makes `WatchedQueue`s."""
     queues = Queues(run_set.controls.order)
     run_set.base.context.queue_factory = queues
-    instruments = run_set.base.instruments
-    queue = Queue(
-        run_set.base.context,
-        run_set.base.shell,
-        instruments,
-        run_set.experiments,
-        run_set.run,
-    )
-    made = QueueSet(run_set, queues, queue)
-    yield made
-    queue.shutdown()
-    queues.shut()
+    yield from _bridges(run_set, queues)
+
+
+@pytest.fixture
+def real_queue_set(run_set: RunSet) -> Any:
+    """The same with the queue the app makes by itself."""
+    yield from _bridges(run_set, Queues(run_set.controls.order))
 
 
 def ready(qs: QueueSet, experiment: str | None = FORM_REF) -> FakeControl:

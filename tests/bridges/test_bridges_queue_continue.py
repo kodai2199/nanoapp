@@ -17,10 +17,10 @@ pytest_plugins = ("tests.queue_support",)
 
 @pytest.mark.parametrize("button", ["proceed", "run"])
 def test_two_presses_start_nothing_that_was_never_on_screen(
-    queue_set: QueueSet, button: str
+    real_queue_set: QueueSet, button: str
 ) -> None:
-    control = ready(queue_set)
-    queue, run = queue_set.queue, queue_set.rs.run
+    control = ready(real_queue_set)
+    queue, run = real_queue_set.queue, real_queue_set.rs.run
     ref = queue._run.present_request().experiment
     spec = control.specs.get(ref) or control.spec(ref)
     if spec is None:

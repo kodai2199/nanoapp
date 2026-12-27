@@ -30,9 +30,9 @@ def queued(page: Page, queue: Any) -> None:  # noqa: F811
 
 def test_a_gone_experiment_keeps_the_entry(
     page: Page,  # noqa: F811
-    queue_set: QueueSet,
+    real_queue_set: QueueSet,
 ) -> None:
-    queue = queue_set.queue
+    queue = real_queue_set.queue
     page.open(OTHER)
     page.startable()
     queued(page, queue)

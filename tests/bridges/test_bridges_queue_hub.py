@@ -123,12 +123,12 @@ def test_a_change_after_the_bridge_is_released_does_nothing(
 
 
 def test_the_real_queue_is_made_by_default_and_feeds_the_control(
-    queue_set: QueueSet,
+    real_queue_set: QueueSet,
 ) -> None:
-    control = ready(queue_set)
-    hub_queue = queue_set.queue._hub.queue
+    control = ready(real_queue_set)
+    hub_queue = real_queue_set.queue._hub.queue
     assert isinstance(hub_queue, RunQueue)
-    run, queue = queue_set.rs.run, queue_set.queue
+    run, queue = real_queue_set.rs.run, real_queue_set.queue
     seen = dones(queue)
     run.setName("first")
     queue.add()
@@ -158,10 +158,10 @@ def test_the_real_queue_is_made_by_default_and_feeds_the_control(
 
 
 def test_nothing_waits_on_the_window_thread_for_a_slow_check(
-    queue_set: QueueSet,
+    real_queue_set: QueueSet,
 ) -> None:
-    control = ready(queue_set)
-    queue = queue_set.queue
+    control = ready(real_queue_set)
+    queue = real_queue_set.queue
     gate = threading.Event()
     original = control.check
 
@@ -178,10 +178,10 @@ def test_nothing_waits_on_the_window_thread_for_a_slow_check(
 
 
 def test_a_stop_in_the_gap_between_two_runs_holds_the_real_queue_as_stopped(
-    queue_set: QueueSet,
+    real_queue_set: QueueSet,
 ) -> None:
-    control = ready(queue_set)
-    queue, run = queue_set.queue, queue_set.rs.run
+    control = ready(real_queue_set)
+    queue, run = real_queue_set.queue, real_queue_set.rs.run
     for name in ("a", "b"):
         run.setName(name)
         queue.add()

@@ -609,18 +609,18 @@ def test_nothing_starts_once_the_instruments_are_closing(leave: Leave) -> None:
 
 
 @pytest.fixture
-def real_leave(queue_set: QueueSet) -> Any:
+def real_leave(real_queue_set: QueueSet) -> Any:
     """`leave`, with the core's own `RunQueue` over the fake control."""
-    control = ready(queue_set)
+    control = ready(real_queue_set)
     window = Window()
-    gate = app._close_gate(window, queue_set.rs.run.gate)
+    gate = app._close_gate(window, real_queue_set.rs.run.gate)
     yield Leave(
-        queue_set,
+        real_queue_set,
         control,
         window,
         gate,
         "",
-        queue_set.rs.live.live,
+        real_queue_set.rs.live.live,
     )
     window.deleteLater()
 
@@ -844,11 +844,11 @@ def test_closing_the_window_while_zeroing_does_not_ask_for_the_runs_again(
 
 
 def test_a_cancel_keeps_the_cores_own_queue_and_starts_nothing(
-    queue_set: QueueSet,
+    real_queue_set: QueueSet,
 ) -> None:
-    control = ready(queue_set)
-    queue, run = queue_set.queue, queue_set.rs.run
-    base = queue_set.rs.base
+    control = ready(real_queue_set)
+    queue, run = real_queue_set.queue, real_queue_set.rs.run
+    base = real_queue_set.rs.base
     control.show(busy=True, state="running", title=TITLE, started=1.0, run="r1")
     until(lambda: run.view["busy"], what="the run going")
     for count in (1, 2):
@@ -856,7 +856,7 @@ def test_a_cancel_keeps_the_cores_own_queue_and_starts_nothing(
         queue.add()
         until(lambda: queue.waiting == count, what="the entry")
     queue.run()
-    queue_set.rs.live.live.zero_not_safe = (
+    real_queue_set.rs.live.live.zero_not_safe = (
         NotSafe("gate", "smu1:a", Problem("lost"), 2.0),
     )
     base.shell.leaveProject()

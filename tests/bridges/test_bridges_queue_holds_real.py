@@ -70,9 +70,9 @@ def finish(qs: QueueSet, pids: list[int]) -> None:
 
 
 def test_stopped_holds_the_next_run_back_and_continue_runs_it(
-    queue_set: QueueSet, worker_token: str
+    real_queue_set: QueueSet, worker_token: str
 ) -> None:
-    qs = queue_set
+    qs = real_queue_set
     rs, queue, run = qs.rs, qs.queue, qs.rs.run
     instruments = rig(rs)
     pids = list(rs.base.context.live_factory.live.pids())

@@ -199,15 +199,10 @@ FocusScope {
 
     // The body shows the focused control: the page scrolls to it.
     function reveal(item) {
-        if (!item || !Tree.holds(column, item))
-            return
-        const target = item === grid ? grid : item
-        const top = target.mapToItem(column, 0, 0).y + column.y
-        const bottom = top + target.height
-        if (item === grid || top - Theme.space3 < body.contentY)
-            body.contentY = Math.max(0, item === grid ? 0 : top - Theme.space3)
-        else if (bottom + Theme.space3 > body.contentY + body.height)
-            body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
+        if (item === grid)
+            body.contentY = 0
+        else
+            body.reveal(item, Theme.space3)
     }
 
     onInRunChanged: Qt.callLater(root.settleLock)

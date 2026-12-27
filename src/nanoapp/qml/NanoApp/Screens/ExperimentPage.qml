@@ -257,14 +257,8 @@ FocusScope {
 
     // body shows the focused control: the page scrolls to it.
     function reveal(item) {
-        if (!item || root.settling || !item.visible || !Tree.holds(column, item))
-            return
-        const top = item.mapToItem(column, 0, 0).y + column.y
-        const bottom = top + item.height
-        if (top - Theme.space3 < body.contentY)
-            body.contentY = Math.max(0, top - Theme.space3)
-        else if (bottom + Theme.space3 > body.contentY + body.height)
-            body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
+        if (!root.settling && item?.visible)
+            body.reveal(item, Theme.space3)
     }
 
     // When a run starts the page scrolls by the least amount that shows the whole Live card with a margin under it

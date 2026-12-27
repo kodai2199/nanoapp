@@ -101,18 +101,6 @@ FocusScope {
         Runs.openLinked(folder)
     }
 
-    // The body shows the focused control: the page scrolls to it.
-    function reveal(item) {
-        if (!item || !Tree.holds(column, item))
-            return
-        const top = item.mapToItem(column, 0, 0).y + column.y
-        const bottom = top + item.height
-        if (top - Theme.space3 < body.contentY)
-            body.contentY = Math.max(0, top - Theme.space3)
-        else if (bottom + Theme.space3 > body.contentY + body.height)
-            body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
-    }
-
     // The experiment of the run, when it is still found: its declared labels name the parameters.
     readonly property var offer: Experiments.offers.find(item => item.ref === (root.run.ref ?? "")) ?? null
     readonly property var parameters: (root.run.parameters ?? []).map(item => Object.assign({}, item,
@@ -138,7 +126,7 @@ FocusScope {
         return parts.join(" · ")
     }
 
-    onFocusedChanged: root.reveal(root.focused)
+    onFocusedChanged: body.reveal(root.focused, Theme.space3)  // the page follows the focus
     Connections {
         target: Runs
         function onOpenedChanged() { root.saved = false }

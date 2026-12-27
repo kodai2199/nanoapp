@@ -6,8 +6,9 @@ the Set up row; each role line ends with its channel's limits."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QMetaObject, QRectF
+from PySide6.QtCore import QMetaObject, QRectF, Qt
 
+from tests.bridges_support import until
 from tests.harness.experiments import Make
 from tests.harness.page import FORM, PageScreen, open_page, open_run
 from tests.screens.test_experiment_page import LISTED
@@ -17,6 +18,8 @@ pytest_plugins = (
     "tests.harness.instruments",
     "tests.harness.experiments",
 )
+
+CTRL_SHIFT = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
 
 
 def fresh(make: Make) -> PageScreen:
@@ -45,10 +48,16 @@ def test_start_and_add_stay_off_until_the_connections_are_confirmed_and_say_why(
     assert not enabled(page, "form.startButton")
     assert not enabled(page, "form.addToQueueButton")
     assert page.says("form.confirmReasonLine") == "Confirm the connections first"
+    queue = page.screen.seams.queues[-1]
+    added = lambda: [c for c in queue.calls if c[0] == "add"]  # noqa: E731
+    page.screen.key(Qt.Key.Key_Return, CTRL_SHIFT)  # the key is off like the button
     confirm(page)
     assert page.present("form.confirmReasonLine") == []
     assert enabled(page, "form.startButton")
     assert enabled(page, "form.addToQueueButton")
+    page.screen.key(Qt.Key.Key_Return, CTRL_SHIFT)
+    until(lambda: added() and not page.screen.shown.bridges.queue.busy, what="the add")
+    assert len(added()) == 1
 
 
 def test_confirm_folds_connections_to_one_row_with_its_summary_and_edit(

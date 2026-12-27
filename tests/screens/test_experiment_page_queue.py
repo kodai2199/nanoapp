@@ -460,6 +460,9 @@ def test_run_the_queue_is_offered_when_nothing_goes_and_asks_the_queue(
     click_on(page, "queueCard.runQueueButton")
     until(lambda: queue_calls(page, "run"), what="the queue asked run")
     assert queue_calls(page, "run") == [("run",)]
+    core_says(page, on=True, position=1, total=3)  # it runs: entries still wait
+    assert count_text(page) == "3 waiting"
+    assert not queue_card(page, "runQueueButton").shown()
 
 
 def hold_after_shown(page: PageScreen) -> tuple[bool, bool, bool]:

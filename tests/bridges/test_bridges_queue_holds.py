@@ -56,7 +56,10 @@ def test_add_hold_and_remove_hold_by_the_run_below(queue_set: QueueSet) -> None:
     queue_set.queue.removeHold(2)
     assert queue_set.fake.called("remove") == [(hold_id,)]
     until(lambda: len(queue_set.queue.entries) == 2, what="the hold gone")
-    assert seen == [("addHold", 2), ("removeHold", 2)]
+    queue_set.queue.removeHold(2)  # none there now: the run above stays
+    until(lambda: len(seen) == 3, what="the second ask")
+    assert queue_set.fake.called("remove") == [(hold_id,)]
+    assert seen == [("addHold", 2), ("removeHold", 2), ("removeHold", 2)]
 
 
 def test_edit_of_a_hold_is_refused_hold(queue_set: QueueSet) -> None:

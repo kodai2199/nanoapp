@@ -42,11 +42,13 @@ TEXT = {Qt.Key.Key_Return: "\r", Qt.Key.Key_Space: " ", Qt.Key.Key_Period: "."}
 def held(
     window: Any, key: Qt.Key, modifiers: Any = Qt.KeyboardModifier.NoModifier
 ) -> None:
-    """The key as the keyboard repeats it while it is held down: a press flagged auto-repeat."""
-    for _ in range(3):
+    """The key as the keyboard repeats it while it is held down, presses flagged auto-repeat, and
+    then lets go: a button clicks on Space's release."""
+    press, release = QEvent.Type.KeyPress, QEvent.Type.KeyRelease
+    for kind, repeated in [(press, True)] * 3 + [(release, False)]:
         QGuiApplication.sendEvent(
             window,
-            QKeyEvent(QEvent.Type.KeyPress, key, modifiers, TEXT.get(key, ""), True),
+            QKeyEvent(kind, key, modifiers, TEXT.get(key, ""), repeated),
         )
         QGuiApplication.processEvents()
     QGuiApplication.processEvents()

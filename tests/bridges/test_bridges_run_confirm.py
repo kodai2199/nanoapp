@@ -14,8 +14,10 @@ from tests.run_support import (
     collect_pairs,
     collect_refusals,
     RunSet,
+    LOCKIN_INSTRUMENTS,
     open_lockin,
     open_project,
+    set_instruments_roles,
 )
 from tools.fakes.run import make_offer
 
@@ -108,6 +110,28 @@ def test_an_answer_after_a_change_or_a_cancel_is_dropped(run_set: RunSet) -> Non
     control.confirm_gate.set()
     until(lambda: not run_set.run.launching("confirm"), what="the answer")
     assert run_set.run.confirmation == [] and run_set.run.confirming is False
+    assert control.called("start") == []
+
+
+def test_a_sheet_the_form_left_behind_neither_starts_nor_stays(
+    run_set: RunSet,
+) -> None:
+    control = ready(run_set)
+    seen = refusals(run_set)
+    asked(run_set, control)
+    until(lambda: run_set.run.confirmation, what="the lines")
+    set_instruments_roles(run_set, LOCKIN_INSTRUMENTS[1:])  # a channel goes: old lines
+    run_set.run.confirmStart()
+    assert [item[:2] for item in seen] == [("confirmStart", "stale")]
+    assert run_set.run.confirming is False
+    until(lambda: run_set.run.canStart, what="the form")
+    run_set.run.start()
+    until(lambda: run_set.run.confirmation, what="the lines again")
+    control.offer_list.append(make_offer())
+    run_set.experiments.reload()
+    until(lambda: len(run_set.experiments.offers) == 2, what="the offers")
+    run_set.experiments.open("plug:mod:exp")  # another form: no sheet over it
+    assert run_set.run.confirming is False and run_set.run.confirmation == []
     assert control.called("start") == []
 
 

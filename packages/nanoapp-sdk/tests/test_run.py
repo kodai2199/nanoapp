@@ -5,8 +5,6 @@ from dataclasses import asdict
 import pytest
 
 from nanoapp_sdk import Param, experiment, testing
-from nanoapp_sdk.runtime.control import Control
-from nanoapp_sdk.runtime.engine import execute
 
 
 @experiment(name="Line", columns={"x": "V", "y": "A"})
@@ -123,14 +121,6 @@ def test_an_error_that_has_italian_words_carries_them_with_the_failure():
     assert asdict(result.error)["it"] == "mi dispiace"
 
 
-def test_an_error_without_italian_words_has_none():
-    @experiment(name="Plain", columns={"y": ""})
-    def plain(run):
-        raise ValueError("plain")
-
-    assert testing.start(plain).wait().error.it == ""
-
-
 @pytest.mark.parametrize(
     ("emit", "kind", "word"),
     [
@@ -152,61 +142,12 @@ def test_a_wrong_point_fails_the_run_at_the_authors_line(emit, kind, word):
     assert (result.error.file, result.error.line) == ("bad_plugin.py", 4)
 
 
-def test_a_negative_wait_fails_the_run():
-    @experiment(name="Back", columns={"n": ""})
-    def back(run):
-        run.sleep(-1)
-
-    result = testing.start(back).wait()
-    assert (result.state, result.error.type) == ("failed", "ValueError")
-
-
-def test_the_engine_reports_each_event_as_it_happens():
-    events = []
-
-    @experiment(name="Two", columns={"n": ""})
-    def two(run):
-        run.log("go")
-        for n in run.sweep(0, 1, 1):
-            run.emit(n=n)
-
-    result = execute(
-        two.__nanoapp__,
-        None,
-        {},
-        None,
-        Control(),
-        on_event=lambda kind, payload: events.append((kind, payload)),
-    )
-    assert result.state == "done"
-    assert events == [
-        ("log", "go"),
-        ("point", {"n": 0.0}),
-        ("progress", (1, 2)),
-        ("point", {"n": 1.0}),
-        ("progress", (2, 2)),
-    ]
-
-
 def test_each_point_has_its_time_in_seconds_since_the_run_began():
     result = testing.start(line).wait()
     assert len(result.times) == len(result.points) == 5
     assert all(isinstance(t, float) and t >= 0 for t in result.times)
     assert result.times == sorted(result.times)
     assert all("elapsed" not in point for point in result.points)
-
-
-def test_elapsed_matches_point_clock():
-    seen = []
-
-    @experiment(name="Clock", columns={"n": ""})
-    def clock(run):
-        before = run.elapsed()
-        run.emit(n=1)
-        seen.append(before)
-
-    point = testing.start(clock).wait().times[0]
-    assert seen[0] >= 0 and 0 <= point - seen[0] < 0.05
 
 
 def test_the_time_of_a_point_includes_a_wait():

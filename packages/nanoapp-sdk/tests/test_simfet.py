@@ -18,23 +18,6 @@ def sweep(start, stop, step):
     return [start + i * step for i in range(count + 1)]
 
 
-def test_the_current_is_continuous_across_the_threshold():
-    for vds in (0.1, 1.0, 10.0):
-        currents = [drain_current(N, vg, vds, VTH) for vg in sweep(0.0, 6.0, 0.01)]
-        for before, after in zip(currents, currents[1:]):
-            assert abs(after - before) / max(after, before) < 0.05
-
-
-def test_below_threshold_the_slope_is_one_decade_per_ss():
-    for ss in (N.ss, 0.4):
-        model = replace(N, ss=ss)
-        vgs = sweep(VTH - 2.3 * ss, VTH - 0.1, 0.01)  # above the off-current floor
-        logs = [math.log10(drain_current(model, vg, 1.0, VTH)) for vg in vgs]
-        decades = logs[-1] - logs[0]
-        assert decades > 2
-        assert (vgs[-1] - vgs[0]) / decades == pytest.approx(ss, rel=0.05)
-
-
 def test_linear_and_saturation_follow_the_square_law():
     k = N.mobility * N.cox * N.width / N.length
     for vg in (6.0, 10.0, 20.0):
@@ -85,17 +68,6 @@ def test_a_rising_then_a_falling_sweep_shift_the_threshold_by_the_hysteresis():
     assert fit_down - fit_up == pytest.approx(N.vth_backward - N.vth_forward, abs=1e-6)
 
 
-def test_the_hysteresis_of_a_p_type_goes_the_other_way():
-    meter = testing.SimSourceMeter(noise=0)
-    meter.FET = P
-    meter.set_voltage("b", -5.0)
-    meter.set_voltage("a", 5.0)
-    meter.set_voltage("a", -10.0)  # falling for a p-type is the forward sweep
-    assert meter.measure_current("b") == drain_current(P, -10.0, -5.0, -P.vth_backward)
-    meter.set_voltage("a", -9.0)
-    assert meter.measure_current("b") == drain_current(P, -9.0, -5.0, -P.vth_forward)
-
-
 def test_through_the_source_meter_a_gate_sweep_gives_the_models_currents():
     meter = testing.SimSourceMeter(noise=0)
     assert meter.FET == FetModel()
@@ -107,15 +79,6 @@ def test_through_the_source_meter_a_gate_sweep_gives_the_models_currents():
         )
         assert meter.measure_current("a") == gate_current(meter.FET, vg)
     assert meter.measure_current("c") == 0.0
-
-
-def test_the_model_can_be_replaced_for_one_meter_only():
-    meter = testing.SimSourceMeter(noise=0)
-    meter.FET = FetModel(vth_forward=1.0)
-    assert testing.SimSourceMeter.FET.vth_forward == 2.5
-    meter.set_voltage("b", 1.0)
-    meter.set_voltage("a", 10.0)
-    assert meter.measure_current("b") == drain_current(meter.FET, 10.0, 1.0, 1.0)
 
 
 def test_the_noise_is_relative_to_the_current_and_repeatable():

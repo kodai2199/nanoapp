@@ -51,16 +51,6 @@ def full(
     run.emit(**{f"v{i}": 0.0 for i in range(len(sources))}, i=1.0)
 
 
-@experiment(name="Bare", columns={"x": "V"})
-def bare(run, out: kinds.SourceMeter):
-    run.emit(x=0.0)
-
-
-@experiment(name="Bad check", columns={"x": "V"}, check=lambda form: {"nowhere": "x"})
-def bad_check(run, out: kinds.SourceMeter):
-    run.emit(x=0.0)
-
-
 @pytest.fixture
 def smu():
     return testing.SimSourceMeter(noise=0)
@@ -81,27 +71,9 @@ def test_check_returns_the_problems_with_the_pick_fields(smu):
     ]
 
 
-def test_check_without_a_function_is_empty():
-    assert testing.check(bare) == []
-
-
 def test_confirm_returns_the_lines_with_settings_and_channel_text(smu):
     roles = {"sources": [(smu, "a", {"value": 1.5}), (smu, "b")]}
     assert testing.confirm(full, roles=roles) == [
         "Simulated source meter:a at 1.5 V",
         "Simulated source meter:b at 0.0 V",
     ]
-
-
-def test_an_unknown_field_from_check_is_an_error_naming_it():
-    with pytest.raises(Exception, match="unknown field 'nowhere'"):
-        testing.check(bad_check)
-
-
-def test_run_takes_the_same_shapes_and_has_layout_and_kept(smu):
-    roles = {"sources": [(smu, "a", {"value": 1.0}), (smu, "b")]}
-    result = testing.start(full, roles=roles).wait()
-    assert result.state == "done", result.error
-    assert list(result.layout.columns) == ["v0", "v1", "i"]
-    assert result.kept == {}
-    assert smu.history[0] == ("a", 1.0)

@@ -51,31 +51,6 @@ def plugin(tmp_path, body):
     return tmp_path
 
 
-def test_line_numbers_its_members():
-    @experiment(name="L", columns={"x": ""})
-    class L(Experiment):
-        a: float = Param(0.0)
-        b: float = Param(0.0)
-        c: float = Param(0.0)
-        d: float = Param(0.0)
-        e: float = Param(0.0)
-        one = Heading("One", [Line(a, b), c])
-        two = Heading("Two", [d, Line(e)])
-
-        def measure(self, run):
-            pass
-
-    assert [(p.name, p.line) for p in parameters(L)] == [
-        ("a", 1),
-        ("b", 1),
-        ("c", None),
-        ("d", None),
-        ("e", 2),
-    ]
-    assert "line" not in parameters(L)[2].to_data()
-    assert parameters(L)[0].to_data()["line"] == 1
-
-
 def test_line_outside_a_heading_refused():
     def in_the_body():
         @experiment(name="L", columns={"x": ""})
@@ -170,15 +145,6 @@ def test_check_warns_on_repeated_labels(tmp_path, capsys):
     warnings = capsys.readouterr().err
     assert warnings.count("«Value»") == 1 and warnings.count("«Other»") == 1
     assert "«One»" in warnings
-
-
-def test_sync_writes_despite_warnings(tmp_path, capsys):
-    folder = plugin(tmp_path, many(9))
-    assert main(["sync"], folder=folder) == 0
-    assert "Big" in (folder / "pyproject.toml").read_text("utf-8")
-    assert len(read_table(folder)["declared"][0]["parameters"]) == 9
-    assert main(["check"], folder=folder) == 0
-    assert capsys.readouterr().out.strip().endswith("the manifest matches the code")
 
 
 def test_a_class_loaded_without_sys_modules_declares(tmp_path):

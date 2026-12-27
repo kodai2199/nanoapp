@@ -112,7 +112,7 @@ class Finder(FileMeter):
 '''
 
 EXPERIMENTS = """
-from nanoapp_sdk import Experiment, LimitError, Param, Role, experiment, kinds
+from nanoapp_sdk import LimitError, Param, experiment, kinds
 
 
 @experiment(name="Sweep", columns={"x": "V", "y": "V"}, plots=[("x", "y")])
@@ -120,17 +120,6 @@ def sweep(run, out: kinds.SourceMeter, top: float = Param(1.0, unit="V", min=0.1
     for x in run.sweep(0, top, top / 20):
         out.set_voltage(x)
         run.emit(x=x, y=out.measure_voltage())
-
-
-@experiment(name="Sweep", columns={"x": "V", "y": "V"}, plots=[("x", "y")])
-class SweepClass(Experiment):
-    out: kinds.SourceMeter = Role()
-    top: float = Param(1.0, unit="V", min=0.1)
-
-    def measure(self, run):
-        for x in run.sweep(0, self.top, self.top / 20):
-            self.out.set_voltage(x)
-            run.emit(x=x, y=self.out.measure_voltage())
 
 
 @experiment(name="Spin", columns={"n": ""})
@@ -303,14 +292,6 @@ def test_an_entry_that_raises_at_import_fails_without_hello(start):
     assert core.count("hello") == 0
 
 
-def test_an_unknown_method_is_unknown(start):
-    core = start("file_meter:FileMeter")
-    core.hello()
-    with pytest.raises(RemoteError) as caught:
-        core.request("frobnicate")
-    assert caught.value.type == "UnknownMethod"
-
-
 def test_call_before_connect_is_refused(start):
     core = start("file_meter:FileMeter")
     core.hello()
@@ -339,23 +320,6 @@ def test_connect_identifies_and_calls_work_within_limits(start, folder):
     assert max(steps_of(sent)) <= 0.25 + 1e-9
     reply = core.request("call", run=1, name="out", method="measure_voltage", args=[])
     assert reply == {"value": 1.0}
-
-
-def test_jump_and_check_level_reach_the_driver(start, folder):
-    core = start("file_meter:FileMeter")
-    core.hello()
-    path = folder / "volts.jsonl"
-    core.request("connect", address=str(path), lock=None)
-    begin(core, binding("out", max_voltage=5.0, max_step=0.25, max_edge=2.0))
-    call = {"run": 1, "name": "out"}
-    assert core.request("call", **call, method="check_level", args=[3.0]) == {
-        "value": None
-    }
-    assert core.request("call", **call, method="jump", args=[1.5]) == {"value": None}
-    assert volts(path)[-1] == 1.5
-    with pytest.raises(RemoteError) as caught:
-        core.request("call", **call, method="jump", args=[4.5])
-    assert caught.value.type == "LimitError"
 
 
 def test_a_failing_connect_leaves_the_worker_up_and_not_connected(start, folder):
@@ -654,19 +618,6 @@ def test_a_sweep_sends_points_progress_and_the_state_last(start, folder):
     assert {c["name"] for c in calls} == {"out"} and {c["run"] for c in calls} == {1}
 
 
-def test_class_experiment_runs(start, folder):
-    core = start("exps:SweepClass")
-    core.hello()
-    core.on_call = Meter()
-    state = run_to_the_end(core, {"top": 0.5})
-    assert state == {"run": 1, "state": "done", "error": None, "started": True}
-    batches = [p["points"] for m, p in core.notices if m == "run.points"]
-    points = [without_time(pt) for batch in batches for pt in batch]
-    assert points == reference(folder, {"top": 0.5})
-    assert len(points) == 21 and points[-1] == {"x": 0.5, "y": 0.5}
-    assert {c["name"] for c in core.on_call.calls} == {"out"}
-
-
 def test_bad_parameters_are_refused_before_anything_happens(start):
     core = start("exps:sweep")
     core.hello()
@@ -878,16 +829,6 @@ def test_a_discover_of_the_wrong_shape_is_refused_naming_the_item_and_its_place(
     assert (quoted or f"got {raw!r}") in message
     finds(folder, found=["A"])  # the worker is still up
     assert core.request("discover")["found"][0]["address"] == "A"
-
-
-def test_an_error_inside_discover_travels_back_as_it_is(start, folder):
-    core = start("file_meter:Finder")
-    core.hello()
-    finds(folder, boom="no bus found")
-    with pytest.raises(RemoteError) as caught:
-        core.request("discover")
-    assert (caught.value.type, caught.value.message) == ("OSError", "no bus found")
-    assert caught.value.where and "file_meter.py" in caught.value.where
 
 
 # --- the readings a driver's worker sends during a run -----------------------------

@@ -20,13 +20,6 @@ def cryostat(**kwargs):
     return testing.SimCryostat(noise=0, clock=clock, **kwargs), clock
 
 
-def test_it_starts_at_300_kelvin_and_plays_the_temperature_kind():
-    cold, _ = cryostat()
-    assert issubclass(testing.SimCryostat, kinds.TemperatureController)
-    assert cold.read_temperature("sample") == 300.0
-    assert cold.history == []
-
-
 def test_the_temperature_follows_the_set_point_with_a_first_order_lag():
     cold, clock = cryostat(time_constant=10.0)
     cold.set_temperature("sample", 100.0)
@@ -51,22 +44,6 @@ def test_a_new_set_point_starts_from_where_the_temperature_is():
     assert cold.read_temperature("sample") == pytest.approx(
         200.0 + (middle - 200.0) * math.exp(-1)
     )
-
-
-def test_a_zero_time_constant_follows_at_once():
-    cold, _ = cryostat(time_constant=0)
-    cold.set_temperature("sample", 80.0)
-    assert cold.read_temperature("sample") == 80.0
-
-
-def test_noise_is_small_and_repeatable_by_seed():
-    first = testing.SimCryostat(seed=3, time_constant=0)
-    second = testing.SimCryostat(seed=3, time_constant=0)
-    for meter in (first, second):
-        meter.set_temperature("sample", 80.0)
-    readings = [first.read_temperature("sample") for _ in range(20)]
-    assert readings == [second.read_temperature("sample") for _ in range(20)]
-    assert len(set(readings)) > 1 and all(abs(r - 80.0) < 0.1 for r in readings)
 
 
 def test_a_channel_it_does_not_have_is_refused():

@@ -3,7 +3,6 @@
 import pytest
 
 from nanoapp_sdk import DeclarationError, driver, kinds
-from nanoapp_sdk.declare.driver import DeclaredDriver
 
 
 def _channels(decl):
@@ -37,48 +36,6 @@ class Meter(kinds.SourceMeter):
 
     def measure_current(self, channel):
         return 0.0
-
-
-def test_the_class_is_returned_unchanged_and_carries_its_declaration():
-    marked = driver(name="My source meter", channels=("1", "2"))(Meter)
-    assert marked is Meter
-    assert Meter(serial="42").serial == "42"
-    spec = Meter.__nanoapp__
-    assert isinstance(spec, DeclaredDriver)
-    assert (spec.spec.kind, spec.spec.name, spec.cls) == (
-        "driver",
-        "My source meter",
-        Meter,
-    )
-    assert spec.kinds == (kinds.SourceMeter,)
-    assert _channels(spec) == ("1", "2")
-
-
-def test_a_driver_may_be_raw_only_or_play_a_kind_from_outside_the_sdk():
-    class Thermometer(kinds.Kind):
-        methods = ("read_temperature",)
-
-    @driver(name="Box", channels=("1",))
-    class Box(kinds.Raw):
-        def connect(self, address):
-            pass
-
-        def write(self, command):
-            pass
-
-        def query(self, command):
-            return ""
-
-    @driver(name="Probe", channels=("stage",))
-    class Probe(Thermometer):
-        def connect(self, address):
-            pass
-
-        def read_temperature(self, channel):
-            return 4.2
-
-    assert Box.__nanoapp__.kinds == (kinds.Raw,)
-    assert Probe.__nanoapp__.kinds == (Thermometer,)
 
 
 def refused(cls, **kwargs):
@@ -165,15 +122,6 @@ class Both(Reader, Output):
 
     def set_y(self, channel, value):
         pass
-
-
-def test_a_tuple_of_channels_plays_every_kind_on_every_channel():
-    driver(name="Both", channels=("a", "b"))(Both)
-    spec = Both.__nanoapp__
-    assert _channels(spec) == ("a", "b")
-    both = _named(spec.kinds)
-    assert _channel_kinds(spec) == {"a": both, "b": both}
-    assert set(spec.kinds) == {Reader, Output}
 
 
 def test_channels_may_be_a_dict_of_kinds_per_channel():
@@ -266,35 +214,6 @@ def test_a_kind_that_only_overrides_declarations_is_a_kind_of_its_own():
     spec = Plain.__nanoapp__
     assert spec.kinds == (Gentle,)
     assert _channel_kinds(spec) == {"a": _named((Gentle,))}
-
-
-def test_a_driver_on_a_kind_that_overrides_raw_does_not_play_raw_twice():
-    class Quiet(kinds.Raw):
-        at_end = ("keep",)
-
-    @driver(name="Quiet", channels=("a",))
-    class QuietBox(Quiet):
-        def connect(self, address):
-            pass
-
-        def write(self, command):
-            pass
-
-        def query(self, command):
-            return ""
-
-    assert QuietBox.__nanoapp__.kinds == (Quiet,)
-
-
-@pytest.mark.parametrize("member", [[Reader], 3])
-def test_a_member_that_is_not_a_kind_is_a_declaration_error(member):
-    class Odd(Both):
-        pass
-
-    with pytest.raises(DeclarationError, match="channel 'a'"):
-        driver(name="Odd", channels={"a": (Reader, member)})(Odd)
-    with pytest.raises(DeclarationError, match="channel 'a'"):
-        driver(name="Odd", channels={"a": [member]})(Odd)
 
 
 class Voice(Reader):

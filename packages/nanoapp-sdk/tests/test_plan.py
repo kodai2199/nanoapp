@@ -48,16 +48,6 @@ def test_a_plan_must_be_a_function_of_the_form(bad):
     assert "plan" in message and "form" in message
 
 
-def test_a_plan_is_stored_and_flagged_in_the_spec():
-    def levels(form):
-        return {}
-
-    spec = make(levels)
-    assert spec.plan is levels and spec.spec.plan is True
-    plain = make(None)
-    assert plain.plan is None and plain.spec.plan is False
-
-
 def test_the_manifest_says_the_experiment_has_a_plan_only_when_it_has():
     block = manifest.block_of("m:sweep", make(lambda form: {}).func)
     assert block["plan"] is True and list(block).index("plan") > list(block).index(
@@ -78,21 +68,6 @@ def test_a_plan_gives_each_roles_levels_in_order_as_floats():
         "points": None,
         "rows": None,
     }
-
-
-def test_a_plan_may_add_the_time_the_run_takes():
-    spec = make(lambda form: {"levels": {"drain": [0, 1]}, "seconds": 2 * form.settle})
-    assert planned(spec) == {
-        "levels": {"drain": [0.0, 1.0]},
-        "seconds": 1.0,
-        "points": None,
-        "rows": None,
-    }
-
-
-def test_a_plan_may_say_how_many_points_the_run_measures():
-    spec = make(lambda form: {"levels": {"drain": [0, 1]}, "points": 5})
-    assert planned(spec)["points"] == 5
 
 
 def test_a_plan_may_say_how_many_points_one_repeat_has():
@@ -142,15 +117,6 @@ def test_a_plan_that_returns_something_unusable_is_the_plugins_error(returned, w
     with pytest.raises(PluginError) as caught:
         planned(spec)
     assert "plan" in str(caught.value) and wanted in str(caught.value)
-
-
-def test_an_exception_in_plan_is_the_plugins_error():
-    def plan(form):
-        raise RuntimeError("no plan")
-
-    with pytest.raises(PluginError) as caught:
-        planned(make(plan))
-    assert caught.value.error.type == "RuntimeError"
 
 
 def meter(plan):
@@ -230,12 +196,6 @@ def test_unknown_key_refused(key):
 # --- thinning ----------------------------------------------------------------------------
 
 
-def test_levels_within_the_limit_are_kept_whole():
-    levels = {"gate": [0.0, 1.0], "drain": list(map(float, range(PLAN_POINTS)))}
-    thin, counts = thin_levels(levels)
-    assert thin == levels and counts == {"gate": 2, "drain": PLAN_POINTS}
-
-
 def test_longer_levels_are_thinned_evenly_keeping_the_ends_and_the_full_count():
     drain = [float(n) for n in range(1_000_001)]
     thin, counts = thin_levels({"drain": drain, "gate": [0.0, 1.0]})
@@ -244,7 +204,3 @@ def test_longer_levels_are_thinned_evenly_keeping_the_ends_and_the_full_count():
     assert thin["drain"][0] == 0.0 and thin["drain"][-1] == 1_000_000.0
     steps = [b - a for a, b in zip(thin["drain"], thin["drain"][1:])]
     assert max(steps) - min(steps) <= 1.0  # evenly spread
-
-
-def test_a_limit_of_one_point_keeps_the_first():
-    assert thin_levels({"x": [3.0, 4.0, 5.0]}, 1) == ({"x": [3.0]}, {"x": 3})

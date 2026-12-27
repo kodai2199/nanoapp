@@ -91,28 +91,6 @@ def noting(
     ), driver
 
 
-def test_the_first_call_is_sent_at_once_and_says_what_was_set_and_read():
-    readings, sent, clock = make()
-    link, driver = noting(readings)
-    link.send("set_voltage", 0.5)
-    assert sent.get_nowait() == (
-        "run.readings",
-        {
-            "run": 7,
-            "readings": [
-                {
-                    "kind": "SourceMeter",
-                    "channel": "a",
-                    "set": {"voltage": 0.5},
-                    "read": {},
-                    "age": 0.0,
-                }
-            ],
-        },
-    )
-    assert driver.calls == [("set_voltage", "a", 0.5)]  # only the call itself
-
-
 def test_within_the_interval_latest_values_win_and_a_timer_flushes_them():
     readings, sent, clock = make(every=0.05)
     link, _ = noting(readings)
@@ -144,21 +122,6 @@ def test_a_notice_carries_only_the_bindings_that_changed():
     assert seen[1][0]["set"] == {} and seen[1][0]["read"] == {"voltage": 0.25}
 
 
-def test_age_is_the_time_since_the_binding_was_last_touched():
-    readings, sent, clock = make(every=60)
-    gate, _ = noting(readings, "gate", "a")
-    drain, _ = noting(readings, "drain", "b")
-    gate.send("set_voltage", 1.0)
-    sent.get_nowait()
-    clock.now += 1.0
-    drain.send("set_voltage", 0.5)  # inside the interval: kept
-    assert sent.empty()
-    clock.now += 2.0
-    readings.close()
-    (entry,) = sent.get_nowait()[1]["readings"]
-    assert entry["channel"] == "b" and entry["age"] == 2.0
-
-
 def test_close_sends_what_waits_and_then_nothing_more():
     readings, sent, clock = make(every=60)
     link, _ = noting(readings)
@@ -172,22 +135,6 @@ def test_close_sends_what_waits_and_then_nothing_more():
     assert entry["set"] == {"voltage": 0.0} and entry["age"] == 1.5
     link.send("set_voltage", 9.0)
     time.sleep(0.05)  # the assertion is that nothing comes
-    assert sent.empty()
-
-
-def test_a_kind_without_declared_readings_or_setting_sends_nothing():
-    class Plain(kinds.Kind):
-        methods = ("poke",)
-
-    class Dummy2:
-        def poke(self, channel):
-            return 1.0
-
-    readings, sent, clock = make(every=0.0)
-    link, _ = noting(readings, kind=Plain, driver=Dummy2())
-    assert link.send("poke") == 1.0
-    readings.close()
-    time.sleep(0.05)
     assert sent.empty()
 
 

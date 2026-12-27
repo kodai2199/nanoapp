@@ -498,6 +498,105 @@ class Layout:
         return Layout(columns, tuple(plots))
 
 
+# the words that differ between the messages of @experiment and @analysis: the name's
+# example, what an argument may be besides a parameter, "needs", the columns' example
+# and who returns the plots
+_WORDS = {
+    "experiment": (
+        '"Transfer curve"',
+        "parameter or instrument",
+        "the experiment",
+        '{"v": "V"}',
+        "the layout",
+    ),
+    "analysis": (
+        '"Threshold voltage"',
+        "parameter",
+        "an analysis",
+        '{"vth": "V"}',
+        "layout",
+    ),
+}
+
+
+def _read(target, kind, name, hooks, columns, plots):
+    """The part of a declaration ``@experiment`` and ``@analysis`` share, from the target
+    to its columns and plots."""
+    example_name, other, needs, example_columns, layout_returns = _WORDS[kind]
+    if isinstance(target, type):
+        from nanoapp_sdk.declare.classes import read
+
+        where, items, hooks, run_func, drawn_by = read(target, kind, hooks)
+        refuse = refuser(where)
+        namespace = (
+            run_func.__globals__
+        )  # the module's, registered in sys.modules or not
+    else:
+        where, run_func, namespace = where_of(target), target, target.__globals__
+        drawn_by = []
+        refuse = refuser(where)
+        items = [
+            (arg.name, arg.annotation, arg.default)
+            for arg in arguments_after_run(target, refuse, other)
+        ]
+
+    text = checked_name(refuse, name, f"the {kind}'s name", example_name)
+    for option, given in hooks.items():
+        if given is not None and not takes_form(given):
+            refuse(
+                f"{option} must be a function of one argument, the form: "
+                f"write 'def {option}(form): ...'; got {given!r}"
+            )
+    shown_layout = hooks["layout"]
+    if columns is not None and shown_layout is not None:
+        refuse("give columns={...} or layout=..., not both")
+    if columns is None and shown_layout is None:
+        refuse(
+            f"give columns={{...}} or layout=...; {needs} needs one of them, "
+            f"for example columns={example_columns}"
+        )
+    if shown_layout is not None:
+        if plots:
+            refuse(
+                f"plots must be empty with layout=...: {layout_returns} returns the "
+                "plots, write Layout(columns, plots=[...])"
+            )
+        units, labels, plot_list = {}, {}, []
+    else:
+        units, labels = _check_columns(columns, refuse)
+        plot_list = _check_plots(plots, units, refuse)
+    common_spec = {
+        "entry": f"{target.__module__}:{target.__name__}",
+        "name": text,
+        "columns": _column_specs(units, labels),
+        "plots": _plot_blocks(plot_list),
+        "layout": shown_layout is not None,
+        "check": hooks["check"] is not None,
+    }
+    common = {
+        "func": run_func,
+        "check": hooks["check"],
+        "layout": shown_layout,
+        "log_columns": log_columns_of(plot_list),
+    }
+    return where, refuse, namespace, items, drawn_by, hooks, common_spec, common
+
+
+def _check_fields(parameters, settings, where, refuse) -> list:
+    """``parameters`` with their ``when`` checked; ``settings`` are those of the roles."""
+    where = where.rstrip(":")
+    try:
+        parameters = _check_when(parameters, where)
+    except DeclarationError as error:
+        refuse(str(error).removeprefix(where + ": "))
+    _check_when_values(parameters, refuse)
+    try:
+        _check_folding([*parameters, *settings], where)
+    except DeclarationError as error:
+        refuse(str(error).removeprefix(where + ": "))
+    return parameters
+
+
 def experiment(
     *,
     name: str,
@@ -595,50 +694,14 @@ def experiment(
 
     def decorate(target):
         hooks = {"check": check, "layout": layout, "confirm": confirm, "plan": plan}
-        if isinstance(target, type):
-            from nanoapp_sdk.declare.classes import read
-
-            where, items, found, run_func, drawn_by = read(target, "experiment", hooks)
-            refuse, hooks = refuser(where), found
-            namespace = (
-                run_func.__globals__
-            )  # the module's, registered in sys.modules or not
-        else:
-            where, run_func, namespace = where_of(target), target, target.__globals__
-            drawn_by = []
-            refuse = refuser(where)
-            items = [
-                (arg.name, arg.annotation, arg.default)
-                for arg in arguments_after_run(
-                    target, refuse, "parameter or instrument"
-                )
-            ]
-
-        text = checked_name(refuse, name, "the experiment's name", '"Transfer curve"')
-        for option, given in hooks.items():
-            if given is not None and not takes_form(given):
-                refuse(
-                    f"{option} must be a function of one argument, the form: "
-                    f"write 'def {option}(form): ...'; got {given!r}"
-                )
-        shown_layout = hooks["layout"]
-        if columns is not None and shown_layout is not None:
-            refuse("give columns={...} or layout=..., not both")
-        if columns is None and shown_layout is None:
-            refuse(
-                "give columns={...} or layout=...; the experiment needs one of them, "
-                'for example columns={"v": "V"}'
-            )
-        if shown_layout is not None:
-            if plots:
-                refuse(
-                    "plots must be empty with layout=...: the layout returns the "
-                    "plots, write Layout(columns, plots=[...])"
-                )
-            units, labels, plot_list = {}, {}, []
-        else:
-            units, labels = _check_columns(columns, refuse)
-            plot_list = _check_plots(plots, units, refuse)
+        where, refuse, namespace, items, drawn_by, hooks, common_spec, common = _read(
+            target,
+            "experiment",
+            name,
+            hooks,
+            columns,
+            plots,
+        )
 
         roles, kinds, parameters = [], {}, []
         for item in items:
@@ -675,19 +738,8 @@ def experiment(
             roles.append(role[0])
             kinds[role[0].name] = role[1]
 
-        try:
-            parameters = _check_when(parameters, where.rstrip(":"))
-        except DeclarationError as error:
-            refuse(str(error).removeprefix(where.rstrip(":") + ": "))
-        _check_when_values(parameters, refuse)
-
-        try:
-            _check_folding(
-                [*parameters, *(s for role in roles for s in role.settings)],
-                where.rstrip(":"),
-            )
-        except DeclarationError as error:
-            refuse(str(error).removeprefix(where.rstrip(":") + ": "))
+        settings = (s for role in roles for s in role.settings)
+        parameters = _check_fields(parameters, settings, where, refuse)
         drawings = collect(items, drawn_by, refuse)
         if drawing is not None and not takes_form(drawing):
             refuse(
@@ -700,30 +752,22 @@ def experiment(
         listed_analyses = _check_analyses(analyses, refuse)
         target.__nanoapp__ = DeclaredExperiment(
             spec=ExperimentSpec(
-                entry=f"{target.__module__}:{target.__name__}",
-                name=text,
                 roles=tuple(roles),
-                columns=_column_specs(units, labels),
-                plots=_plot_blocks(plot_list),
                 parameters=tuple(parameters),
-                layout=shown_layout is not None,
-                check=hooks["check"] is not None,
                 confirm=hooks["confirm"] is not None,
                 plan=hooks["plan"] is not None,
                 drawing=drawing is not None,
                 in_name=tuple(listed),
                 analyses=tuple(listed_analyses),
+                **common_spec,
             ),
-            func=run_func,
             kinds=kinds,
-            check=hooks["check"],
-            layout=shown_layout,
             confirm=hooks["confirm"],
             plan=hooks["plan"],
             drawing=drawing,
             drawings=drawings,
             from_files=from_files,
-            log_columns=log_columns_of(plot_list),
+            **common,
         )
         return target
 

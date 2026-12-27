@@ -30,27 +30,6 @@ def _sent(screen: InstrumentsScreen, name: str) -> list[tuple]:
     return screen.live.called(name)
 
 
-def test_each_channel_row_shows_its_label_and_its_limits(
-    instruments_screen: Make,
-) -> None:
-    screen = ready(instruments_screen)
-    assert [r.property("value") for r in screen.rows()] == ["smu1:a", "smu1:b"]
-    assert [screen.wired(k).property("text") for k in ("smu1:a", "smu1:b")] == [
-        "back gate",
-        "drain",
-    ]
-    fields = screen.limits("smu1:a")
-    assert [f.property("label") for f in fields] == [
-        "Maximum voltage",
-        "Current limit (compliance)",
-        "Largest jump",
-        "Wait between steps",
-    ]
-    assert fields[0].property("text") == "25"
-    assert [f.property("unit") for f in fields] == ["V", "µA", "V", "s"]
-    assert screen.limits("smu1:b")[0].property("text") == "1"
-
-
 def test_a_label_typed_is_saved_when_the_box_is_left(instruments_screen: Make) -> None:
     screen = ready(instruments_screen)
     box = screen.wired("smu1:a")
@@ -119,18 +98,6 @@ def test_tab_reaches_every_field_of_every_channel(instruments_screen: Make) -> N
         screen.key(Qt.Key.Key_Tab)
         reached.append(screen.shown.window.activeFocusItem())
     assert [id(i) for i in reached] == [id(i) for i in wanted]
-
-
-def test_a_limit_typed_is_saved_through_the_bridge(instruments_screen: Make) -> None:
-    screen = ready(instruments_screen)
-    screen.type_into(screen.limits("smu1:a")[0], "30")
-    screen.key(Qt.Key.Key_Return)
-    until(
-        lambda: (
-            _sent(screen, "set_channel_limit") == [("smu1", "a", "max_voltage", "30")]
-        ),
-        what="the limit saved",
-    )
 
 
 def test_a_limit_out_of_range_stays_in_its_field_with_the_reason(

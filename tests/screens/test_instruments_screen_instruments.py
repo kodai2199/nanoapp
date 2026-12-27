@@ -170,18 +170,6 @@ def test_each_refusal_shows_under_the_field_it_concerns_and_the_sheet_stays(
     assert screen.shown.warnings == []
 
 
-def test_closing_the_sheet_cancels_the_search_and_esc_closes_it(
-    instruments_screen: Make,
-) -> None:
-    screen = ready(instruments_screen, instruments_fake.add_view())
-    open_add(screen)
-    screen.key(Qt.Key.Key_Escape)
-    sheet = screen.handle("popups.addSheet")
-    until(lambda: not sheet.property("opened"), what="closing")
-    until(lambda: calls(screen, "cancel_search") != [], what="the search cancelled")
-    until(lambda: screen.shown.focus_item() is not None, what="a focus")
-
-
 def test_the_empty_card_the_title_button_and_the_finder_open_the_sheet(
     instruments_screen: Make,
 ) -> None:

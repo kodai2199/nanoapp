@@ -9,13 +9,11 @@ import NanoApp.Bridge
 // differs between the runs, the y axis linear or log, and the figures and their points written out (PNG, CSV).
 // `runIds` are the runs' folders (`Runs.selection`); the view reads them through `Compare` when they are set
 // and lets go of them when it is destroyed. Esc, the "Runs" crumb and "All runs" say `back`.
-FocusScope {
+ScreenPage {
     id: root
     objectName: "compareView"
 
     property var runIds: []
-    property Item prevItem
-    property Item nextItem
     readonly property Item firstItem: header.firstLink ?? backButton
     readonly property Item lastItem: cards.count > 0 ? ((cards.itemAt(cards.count - 1) as ComparePlotCard)?.plotItem ?? pngButton) : pngButton
     readonly property bool overlayOpen: false
@@ -31,7 +29,6 @@ FocusScope {
     readonly property alias loadingLine: loadingLine
     readonly property alias notesLine: notesLine
     readonly property alias nothingLine: nothingLine
-    readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     readonly property int pad: Theme.space2
     // what the last export or refusal said (`told`: {done, action, problem or detail}, or {writing: true} until the
     // export ends; null for nothing; the
@@ -68,21 +65,6 @@ FocusScope {
         root.back()
         event.accepted = true
     }
-    Keys.onTabPressed: event => {
-        const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
-        if (root.nextItem && next && !Tree.holds(root, next)) {
-            root.nextItem.forceActiveFocus(Qt.TabFocusReason)
-            event.accepted = true
-        }
-    }
-    Keys.onBacktabPressed: event => {
-        const before = root.focused ? root.focused.nextItemInFocusChain(false) : null
-        if (root.prevItem && before && !Tree.holds(root, before)) {
-            root.prevItem.forceActiveFocus(Qt.TabFocusReason)
-            event.accepted = true
-        }
-    }
-
     Connections {
         target: Compare
         function onRefusedProblem(action, problem) {

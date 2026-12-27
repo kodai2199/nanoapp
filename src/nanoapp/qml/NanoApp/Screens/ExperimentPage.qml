@@ -14,7 +14,7 @@ import NanoApp.Bridge
 // `Run.setValue` at once and fields never take their text from the list of declared parameters, so the caret
 // stays where it is when `values` and `problems` come back. Esc (the frame) goes back to the list. Part C of
 // step 9 drives the same page during and after a run.
-FocusScope {
+ScreenPage {
     id: root
     objectName: "experimentPage"
 
@@ -48,8 +48,6 @@ FocusScope {
     property string startFor: ""
     // Where the focus waits meanwhile: Start takes it from there, and only from there.
     property Item parkedOn: null
-    property Item prevItem
-    property Item nextItem
     // crumb "Experiments": way back, first in Tab order.
     readonly property Item backButton: header.backButton
     readonly property Item firstItem: backButton
@@ -71,7 +69,6 @@ FocusScope {
     readonly property alias dialogs: dialogs
     readonly property alias details: form.detailsCard
     readonly property alias plotCard: side.plotCard
-    readonly property var focused: Window.window ? Window.window.activeFocusItem : null
     readonly property bool inField: root.focused !== null && root.focused.cursorPosition !== undefined
     readonly property int pad: Theme.space2
     // What the status line says: Esc and the sections are the window's keys, the others this page's.
@@ -441,21 +438,6 @@ FocusScope {
         })
     }
     Keys.onPressed: event => { event.accepted = root.keys.handle(event) }
-
-    Keys.onTabPressed: event => {
-        const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
-        if (root.nextItem && next && !Tree.holds(root, next)) {
-            root.nextItem.forceActiveFocus(Qt.TabFocusReason)
-            event.accepted = true
-        }
-    }
-    Keys.onBacktabPressed: event => {
-        const before = root.focused ? root.focused.nextItemInFocusChain(false) : null
-        if (root.prevItem && before && !Tree.holds(root, before)) {
-            root.prevItem.forceActiveFocus(Qt.TabFocusReason)
-            event.accepted = true
-        }
-    }
 
 
     AppColumn {

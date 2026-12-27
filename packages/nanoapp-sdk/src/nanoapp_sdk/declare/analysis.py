@@ -8,25 +8,14 @@ import math
 from dataclasses import dataclass
 
 from nanoapp_sdk.errors import DeclarationError, ParameterError
-from nanoapp_sdk.declare._signature import (
-    arguments_after_run,
-    checked_name,
-    refuser,
-    takes_form,
-    where_of,
-)
 from nanoapp_sdk.declare.drawing import collect
 from nanoapp_sdk.declare.experiment import (
-    _check_columns,
     _check_in_name,
-    _check_plots,
-    _column_specs,
-    _plot_blocks,
-    _check_when_values,
+    _check_fields,
+    _read,
     _role,
-    log_columns_of,
 )
-from nanoapp_sdk.declare.params import Param, _check_folding, _check_when
+from nanoapp_sdk.declare.params import Param
 from nanoapp_sdk.declare.params import with_from_file
 from nanoapp_sdk.spec import AnalysisSpec, RunsSpec
 
@@ -429,49 +418,14 @@ def analysis(
     """
 
     def decorate(target):
-        hooks = {"check": check, "layout": layout}
-        if isinstance(target, type):
-            from nanoapp_sdk.declare.classes import read
-
-            where, items, found, run_func, drawn_by = read(target, "analysis", hooks)
-            refuse, hooks = refuser(where), found
-            namespace = (
-                run_func.__globals__
-            )  # the module's, registered in sys.modules or not
-        else:
-            where, run_func, namespace = where_of(target), target, target.__globals__
-            refuse = refuser(where)
-            drawn_by = []
-            items = [
-                (arg.name, arg.annotation, arg.default)
-                for arg in arguments_after_run(target, refuse, "parameter")
-            ]
-
-        text = checked_name(refuse, name, "the analysis's name", '"Threshold voltage"')
-        for option, given in hooks.items():
-            if given is not None and not takes_form(given):
-                refuse(
-                    f"{option} must be a function of one argument, the form: "
-                    f"write 'def {option}(form): ...'; got {given!r}"
-                )
-        shown_layout = hooks["layout"]
-        if columns is not None and shown_layout is not None:
-            refuse("give columns={...} or layout=..., not both")
-        if columns is None and shown_layout is None:
-            refuse(
-                "give columns={...} or layout=...; an analysis needs one of them, "
-                'for example columns={"vth": "V"}'
-            )
-        if shown_layout is not None:
-            if plots:
-                refuse(
-                    "plots must be empty with layout=...: layout returns the "
-                    "plots, write Layout(columns, plots=[...])"
-                )
-            units, labels, plot_list = {}, {}, []
-        else:
-            units, labels = _check_columns(columns, refuse)
-            plot_list = _check_plots(plots, units, refuse)
+        where, refuse, namespace, items, drawn_by, _, common_spec, common = _read(
+            target,
+            "analysis",
+            name,
+            {"check": check, "layout": layout},
+            columns,
+            plots,
+        )
 
         runs_argument, runs, parameters = None, None, []
         for arg_name, annotation, default in items:
@@ -522,15 +476,7 @@ def analysis(
                 'input runs: write def f(run, runs=Inputs(vg="V", ids="A"), ...)'
             )
 
-        try:
-            parameters = _check_when(parameters, where.rstrip(":"))
-        except DeclarationError as error:
-            refuse(str(error).removeprefix(where.rstrip(":") + ": "))
-        _check_when_values(parameters, refuse)
-        try:
-            _check_folding(parameters, where.rstrip(":"))
-        except DeclarationError as error:
-            refuse(str(error).removeprefix(where.rstrip(":") + ": "))
+        parameters = _check_fields(parameters, (), where, refuse)
         if collect(items, drawn_by, refuse):
             refuse("a drawing is for an experiment's form; an analysis has none")
         if with_from_file(items, parameters, refuse)[1]:
@@ -538,8 +484,6 @@ def analysis(
         listed = _check_in_name(in_name, parameters, refuse)
         target.__nanoapp__ = DeclaredAnalysis(
             spec=AnalysisSpec(
-                entry=f"{target.__module__}:{target.__name__}",
-                name=text,
                 runs=RunsSpec(
                     argument=runs_argument,
                     min=runs.min,
@@ -547,18 +491,12 @@ def analysis(
                     columns=dict(runs.columns),
                     optional=tuple(runs.optional),
                 ),
-                columns=_column_specs(units, labels),
-                plots=_plot_blocks(plot_list),
                 parameters=tuple(parameters),
-                layout=shown_layout is not None,
-                check=hooks["check"] is not None,
                 in_name=tuple(listed),
+                **common_spec,
             ),
-            func=run_func,
-            check=hooks["check"],
-            layout=shown_layout,
-            log_columns=log_columns_of(plot_list),
             single=isinstance(runs, Input),
+            **common,
         )
         return target
 

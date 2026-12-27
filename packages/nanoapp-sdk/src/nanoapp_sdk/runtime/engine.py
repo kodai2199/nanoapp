@@ -27,7 +27,7 @@ from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare.driver import DeclaredDriver
 from nanoapp_sdk.errors import Aborted, LimitError, OutputOff, ParameterError
 from nanoapp_sdk.kinds import _put_back
-from nanoapp_sdk.values import fill_values
+from nanoapp_sdk.values import fill_values, finite_number
 
 _SDK_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
 
@@ -249,11 +249,7 @@ def _plays(obj, kind) -> bool:
 
 
 def _check_limit(argument, name, value):
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(value)
-    ):
+    if not finite_number(value):
         raise ParameterError(
             f"limit '{name}' for '{argument}' must be a finite number; got {value!r}"
         )
@@ -668,10 +664,8 @@ def play_sets(decl, sets, control, sink, result, stop_after=None) -> bool:
 
 def _number(value):
     """``value`` as a float when it is a finite number (not a bool), else None."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
     try:
-        return float(value) if math.isfinite(value) else None
+        return float(value) if finite_number(value) else None
     except OverflowError:
         return None
 
@@ -858,9 +852,7 @@ def execute(
         started = play(
             decl,
             values,
-            arrange(decl, by_role)
-            if inputs is None
-            else {decl.spec.runs.argument: inputs},
+            arrange(decl, by_role),
             control,
             sink,
             result,

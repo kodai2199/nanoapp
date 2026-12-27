@@ -6,6 +6,7 @@ import contextlib
 import math
 
 from nanoapp_sdk.spec import KindSpec
+from nanoapp_sdk.values import finite_number
 from ._text import check_text
 from .errors import DeclarationError, LimitError
 
@@ -47,9 +48,7 @@ def usable_level(value, largest=None, *, who="", unit="", name="", bound=""):
     on a channel parked at the bound is tolerated). ``who``, ``unit``, ``name`` and
     ``bound`` only word the error. The one rule for the SDK's walks and the core's."""
     if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(value)
+        not finite_number(value)
         or abs(value) >= _SENTINEL  # what an overload reads, not a level
     ):
         raise LimitError(
@@ -413,11 +412,7 @@ class Kind:
     def _walk(cls, link, value, bounded=True):
         """Go to ``value`` under the limits, in steps if ``max_step`` asks for them."""
         name, unit, setter = cls.setting
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-        ):
+        if not finite_number(value):
             raise TypeError(
                 f"{link.name}: a {name} must be a finite number, in {unit}; got {value!r}"
             )
@@ -587,12 +582,7 @@ class Kind:
                     f"gives a value for {key!r}, not one of the limits "
                     f"{list(cls.limits)}; remove it or add the limit",
                 )
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not math.isfinite(value)
-                or value <= 0
-            ):
+            if not finite_number(value) or value <= 0:
                 refuse(
                     "default_limits",
                     f"{key!r} must be a finite number above 0; got {value!r}",
@@ -742,11 +732,7 @@ class Kind:
                         "no setting: add setting = (name, unit, method)"
                     )
         zero = cls.zero
-        if (
-            isinstance(zero, bool)
-            or not isinstance(zero, (int, float))
-            or not math.isfinite(zero)
-        ):
+        if not finite_number(zero):
             refuse("zero", f"must be a finite number; got {zero!r}")
         ends = cls.at_end
         if not isinstance(ends, (tuple, list)) or not ends:
@@ -859,8 +845,7 @@ class SourceMeter(Kind):
 
     @classmethod
     def _level(cls, link, args):
-        number = len(args) == 1 and isinstance(args[0], (int, float))
-        if not number or isinstance(args[0], bool) or not math.isfinite(args[0]):
+        if len(args) != 1 or not finite_number(args[0]):
             raise TypeError(
                 f"{link.name}: takes one finite voltage, in V; got {args!r}"
             )
@@ -1111,11 +1096,7 @@ def from_data(data: dict) -> type[Kind]:
             bad(field, "must be a name", value)
         space[field] = value
     zero = data.get("zero", 0.0)
-    if (
-        isinstance(zero, bool)
-        or not isinstance(zero, (int, float))
-        or not math.isfinite(zero)
-    ):
+    if not finite_number(zero):
         bad("zero", "must be a finite number", zero)
     space["zero"] = float(zero)
     ends = data.get("at_end", ["zero"])

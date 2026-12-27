@@ -17,7 +17,6 @@ from nanoapp_core.wiring import (
     remember,
     resolve,
     resolve_roles,
-    take_older_roles_note,
 )
 
 A, B, C = Candidate("m:a", "gate"), Candidate("m:b", "Drain"), Candidate("m:c")
@@ -131,30 +130,5 @@ def test_a_connections_file_refusal_names_the_file(tmp_path):
             load_connections(path)
         assert str(path) in str(error.value)
     assert load_connections(tmp_path / "none.toml") == {}
-
-
-# a project that still has its old bench.toml
-
-
-def test_an_old_instruments_toml_gives_a_one_time_note_and_stays_untouched(tmp_path):
-    project = tmp_path / "FETs"
-    project.mkdir()
-    old = project / "bench.toml"
-    old.write_text('format = 2\n[roles.gate]\nchannel = "smu1:a"\n', encoding="utf-8")
-    before = old.read_bytes()
-    connections = project / "connections.toml"
-    assert take_older_roles_note(project, connections, "bench.toml") is True
-    assert take_older_roles_note(project, connections, "bench.toml") is False
-    assert old.read_bytes() == before
-    assert load_connections(connections) == {}  # opens normally, nothing chosen
-    choose(connections, EXPERIMENT, "gate", "smu1:a")
-    assert take_older_roles_note(project, connections, "bench.toml") is False
-    assert old.read_bytes() == before
-
-
-def test_a_project_without_an_old_instruments_toml_has_no_note(tmp_path):
-    assert (
-        take_older_roles_note(tmp_path, tmp_path / "connections.toml", "bench.toml")
-        is False
-    )
-    assert not (tmp_path / "connections.toml").exists()
+    path.write_text("format = 1\nolder_roles_noted = true\n", encoding="utf-8")
+    assert load_connections(path) == {}

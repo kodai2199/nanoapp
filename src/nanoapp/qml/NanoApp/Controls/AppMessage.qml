@@ -67,7 +67,6 @@ Rectangle {
                 text: root.text
                 wrap: true
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             AppLabel {
                 objectName: "messageDetail"
@@ -77,7 +76,6 @@ Rectangle {
                 color: Theme.textMuted
                 wrap: true
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
         }
         AppButton {

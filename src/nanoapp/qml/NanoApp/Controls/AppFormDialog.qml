@@ -40,16 +40,12 @@ AppDialog {
             Keys.onReturnPressed: root.submit()
             Keys.onEnterPressed: root.submit()
         },
-        AppLabel {
+        AppMessageLine {
             id: errorLabel
             objectName: root.errorName
             visible: root.errorName !== "" && root.error !== ""
             text: root.error
             role: "detail"
-            color: Theme.danger
-            wrap: true
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
     ]
 

@@ -122,12 +122,8 @@ ColumnLayout {
         }
     }
 
-    AppLabel {
-        visible: root.errorText !== ""
+    AppMessageLine {
         text: root.errorText
         role: "small"
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
     }
 }

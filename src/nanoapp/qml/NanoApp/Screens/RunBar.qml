@@ -61,7 +61,6 @@ Rectangle {
             role: "strong"
             elide: Text.ElideRight
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignVCenter
         }
         AppLabel {

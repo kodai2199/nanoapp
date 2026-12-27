@@ -54,7 +54,6 @@ Rectangle {
                 text: qsTr("a copy of this set-up")
                 role: "muted"
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             AppButton {
                 id: cancelButton

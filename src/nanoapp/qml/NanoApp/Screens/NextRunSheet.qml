@@ -138,14 +138,10 @@ Popup {
                 sourceComponent: root.setup
             }
         }
-        AppLabel {
+        AppMessageLine {
             id: errorLine
             objectName: "nextRunError"
-            visible: root.error !== ""
             text: root.error
-            color: Theme.danger
-            wrap: true
-            Layout.fillWidth: true
         }
         RowLayout {
             spacing: Theme.space2

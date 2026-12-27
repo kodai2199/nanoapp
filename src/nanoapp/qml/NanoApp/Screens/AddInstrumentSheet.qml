@@ -240,15 +240,13 @@ AppDialog {
         Layout.fillWidth: true
     }
 
-    AppLabel {
+    AppMessageLine {
         id: failedLine
 
         visible: root.failedCount > 0
         text: qsTr("%n driver(s) could not search", "", root.failedCount)
         role: "detail"
-        color: Theme.warning
-        wrap: true
-        Layout.fillWidth: true
+        tone: "warning"
     }
 
     RowLayout {
@@ -357,14 +355,10 @@ AppDialog {
         onTextChanged: if (root.nameCodes.includes(root.refused.code)) root.refused = ({})
         field.onTextEdited: root.nameEdited = true
     }
-    AppLabel {
+    AppMessageLine {
         id: addOtherError
-        visible: root.otherError !== ""
         text: root.otherError
         role: "small"
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
     }
 
     buttons: [

@@ -5,8 +5,7 @@ each, and the one chosen.
 `"instrument:channel"` or `""` (a list role: its saved channels joined by `, `), `how` says where
 it came from (`saved`, `label`, `last` or `""`), and `candidates` is `[{channel, label, limits, atEnds}]`,
 the channels that can play the role (`label` is what the channel is wired to, `limits` the
-`{name: value}` it carries). `olderRolesNote` is true once for a project that still holds the
-`bench.toml` of an older NanoApp. `open(ref)` resolves the roles of the experiment and binds them
+`{name: value}` it carries). `open(ref)` resolves the roles of the experiment and binds them
 on the live instruments for the page, `choose(role, channel)` saves the choice (the project's
 `connections.toml` and the user's last choice) and binds it, `close()` unbinds the page.
 """
@@ -17,7 +16,6 @@ from collections.abc import Mapping
 from typing import Any
 
 from nanoapp_core import wiring
-from nanoapp_core.datafolder import OLD_ROLES_FILE
 from nanoapp_core.errors import Refused
 from nanoapp_core.problems import Problem
 from nanoapp_core.wiring import Candidate
@@ -34,7 +32,6 @@ class ExperimentConnections(Bridge):
     """Which channel plays each role of the open experiment, for the page that shows them."""
 
     roles = state("QVariantList", [])
-    olderRolesNote = state(bool, False)
     experiment = state(str, "")
 
     def __init__(
@@ -124,7 +121,7 @@ class ExperimentConnections(Bridge):
             if choice.channel is not None:
                 taken.append(choice.channel)
         self._bind()
-        self.assign(experiment=ref, olderRolesNote=self._note())
+        self.assign(experiment=ref)
         self._show()
 
     @action("choose", str, str)
@@ -166,7 +163,7 @@ class ExperimentConnections(Bridge):
         self._choices, self._lists, self._kept = {}, {}, set()
         if scope:
             self._instruments.attempt("channels.unbind_scope", scope)
-        self.assign(roles=[], experiment="", olderRolesNote=False)
+        self.assign(roles=[], experiment="")
 
     # Inside.
 
@@ -197,17 +194,6 @@ class ExperimentConnections(Bridge):
 
     def _current(self, text: str | None) -> str | None:
         return self._instruments.channel_key(text) if text else None
-
-    def _note(self) -> bool:
-        user, project = self._shell.current_user(), self._shell.project
-        if user is None or not project:
-            return False
-        try:
-            saved = self._context.data_folder.connections_path(user, project)
-            return wiring.take_older_roles_note(saved.parent, saved, OLD_ROLES_FILE)
-        except (ValueError, OSError) as error:
-            log.warning("Older roles note not read: %s", error)
-            return False
 
     def _bind(self) -> None:
         """What the page chose is what the live instruments hold for it."""

@@ -231,7 +231,6 @@ AppCard {
         color: Theme.textSecondary
         wrap: true
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
 
     // Why the queue waits, in amber, and the two ways on.
@@ -250,7 +249,6 @@ AppCard {
             color: root.held && ExperimentWords.heldTone(Queue.held.code) === "danger" ? Theme.danger : Theme.warning
             wrap: true
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
         // What a changed summary differs by, line by line (only for `confirm-changed`); a long list scrolls.
         AppScroller {
@@ -286,7 +284,6 @@ AppCard {
                         color: Theme.textSecondary
                         wrap: true
                         Layout.fillWidth: true
-                        Layout.minimumWidth: 0
                     }
                 }
             }

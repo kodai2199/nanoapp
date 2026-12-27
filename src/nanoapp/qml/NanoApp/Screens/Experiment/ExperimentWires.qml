@@ -128,7 +128,6 @@ ColumnLayout {
                 text: ExperimentWords.listHeading(block.role)
                 role: "strong"
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
         // picks in rows: two side by side when their plans are half (`Run.picksLayout`), the hairline between
         GridLayout {
@@ -206,17 +205,13 @@ ColumnLayout {
                 }
             }
         }
-            AppLabel {
+            AppMessageLine {
                 id: listProblemLabel
                 objectName: "listProblem"
                 visible: block.problem !== undefined && block.problem.code !== "not-on-instruments"
                 text: block.problem !== undefined ? Messages.said(block.problem) : ""
                 role: "small"
-                color: Theme.danger
-                wrap: true
-                Layout.fillWidth: true
                 Layout.preferredWidth: 0
-                Layout.minimumWidth: 0
             }
             AppDashedCard {
                 id: add
@@ -238,7 +233,6 @@ ColumnLayout {
                 text: ExperimentWords.noFreeChannel()
                 role: "detail"
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
 
             // the row `index` of a list takes the focus (after a pick was added or moved): its box

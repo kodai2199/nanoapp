@@ -39,7 +39,6 @@ ColumnLayout {
         // a label past its cells takes a second line, never cut (form_layout L1)
         wrap: true
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
     ParamInput {
         id: paramInput
@@ -53,15 +52,11 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }
-    AppLabel {
+    AppMessageLine {
         id: problemLine
         visible: item.problem !== "" && item.spec.kind !== "number" && item.spec.kind !== "integer" && item.spec.kind !== "text"
         text: item.spec.kind === "multi" ? RunWords.ticks(item.spec, item.held, item.problem) : item.problem
         role: "small"
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
         Layout.preferredWidth: 0
-        Layout.minimumWidth: 0
     }
 }

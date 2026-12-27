@@ -375,14 +375,10 @@ AppDialog {
         Layout.fillWidth: true
     }
 
-    AppLabel {
+    AppMessageLine {
         id: errorLine
-        visible: root.error !== ""
         text: root.error
         role: "detail"
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
     }
 
     buttons: [

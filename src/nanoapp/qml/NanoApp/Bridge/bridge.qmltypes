@@ -657,10 +657,8 @@ Module {
         isSingleton: true
         exportMetaObjectRevisions: [256]
         Property { name: "roles"; type: "QVariantList"; notify: "rolesChanged"; index: 0; isReadonly: true }
-        Property { name: "olderRolesNote"; type: "bool"; notify: "olderRolesNoteChanged"; index: 1; isReadonly: true }
-        Property { name: "experiment"; type: "QString"; notify: "experimentChanged"; index: 2; isReadonly: true }
+        Property { name: "experiment"; type: "QString"; notify: "experimentChanged"; index: 1; isReadonly: true }
         Signal { name: "rolesChanged" }
-        Signal { name: "olderRolesNoteChanged" }
         Signal { name: "experimentChanged" }
         Method {
             name: "open"

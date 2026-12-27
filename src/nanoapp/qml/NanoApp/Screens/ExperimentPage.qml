@@ -516,7 +516,6 @@ FocusScope {
             color: Theme.textSecondary
             wrap: true
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
             Layout.bottomMargin: Theme.space3
         }
         AppScroller {

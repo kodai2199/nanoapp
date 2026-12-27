@@ -68,7 +68,6 @@ ColumnLayout {
         // a long label takes a second line, never cut
         wrap: true
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
     Rectangle {
         visible: !item.editable
@@ -96,7 +95,6 @@ ColumnLayout {
                 font.features: Theme.tabularDigits
                 wrap: true
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             AppLabel {
                 id: unitLine
@@ -125,17 +123,13 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }
-    AppLabel {
+    AppMessageLine {
         id: errorLine
         objectName: "errorLine"
         visible: item.editable && item.problem !== "" && item.param.kind !== "number"
             && item.param.kind !== "integer" && item.param.kind !== "text"
         text: item.param.kind === "multi" ? RunWords.ticks(item.param, item.held, item.problem) : item.problem
         role: "small"
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
     AppLabel {
         id: helpLine
@@ -144,7 +138,6 @@ ColumnLayout {
         role: "small"
         wrap: true
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
     AppLabel {
         id: noteLine
@@ -154,7 +147,6 @@ ColumnLayout {
         role: "small"
         wrap: true
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
     AppLabel {
         id: wasLine

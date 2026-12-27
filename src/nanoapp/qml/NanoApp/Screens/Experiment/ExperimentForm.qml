@@ -144,15 +144,6 @@ ColumnLayout {
         }
 
         AppLabel {
-            visible: ExperimentConnections.olderRolesNote
-            objectName: "olderRolesNote"
-            text: qsTr("This project's roles come from an older NanoApp: choose the channels again.")
-            color: Theme.warning
-            wrap: true
-            Layout.fillWidth: true
-            Layout.preferredWidth: 0
-        }
-        AppLabel {
             objectName: "connectionsNote"
             text: qsTr("Choose the channel that plays each role. Your choice is kept for next time.")
             role: "muted"

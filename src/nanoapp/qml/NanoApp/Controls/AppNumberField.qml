@@ -186,14 +186,10 @@ ColumnLayout {
             }
         }
     }
-    AppLabel {
+    AppMessageLine {
         id: errorLabel
         objectName: "errorLine"
-        visible: root.errorText !== ""
         text: root.errorText
         role: "small"
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
     }
 }

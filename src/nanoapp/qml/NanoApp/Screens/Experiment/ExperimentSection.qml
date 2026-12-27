@@ -113,7 +113,6 @@ Rectangle {
                 wrap: true
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
-                Layout.minimumWidth: 0
             }
             Item {
                 visible: !summaryLabel.visible

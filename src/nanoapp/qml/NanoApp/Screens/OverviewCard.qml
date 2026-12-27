@@ -111,7 +111,6 @@ Control {
                 role: "card"
                 elide: Text.ElideRight
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             AppKeys {
                 visible: root.keyName !== "" && root.number === 0

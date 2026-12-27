@@ -137,7 +137,6 @@ AppRow {
                 color: Theme.textSecondary
                 role: "detail"
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             AppTag {
                 id: tag
@@ -172,7 +171,6 @@ AppRow {
                     color: Theme.textSecondary
                     wrap: true
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
                 }
             }
             // A button: a Tab stop, with a name for a screen reader; Space and Enter act.

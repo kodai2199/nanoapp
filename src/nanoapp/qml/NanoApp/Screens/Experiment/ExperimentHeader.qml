@@ -117,7 +117,6 @@ AppContentHeader {
             wrap: true
             Layout.alignment: Qt.AlignRight
             Layout.maximumWidth: Theme.cardMinWidth
-            Layout.minimumWidth: 0
         }
         AppButton {
             id: queueNextButton
@@ -214,19 +213,15 @@ AppContentHeader {
             wrap: true
             Layout.alignment: Qt.AlignRight
             Layout.maximumWidth: Theme.cardMinWidth
-            Layout.minimumWidth: 0
         }
-        AppLabel {
+        AppMessageLine {
             id: pausedLine
             objectName: "pausedLine"
             visible: root.info.runState === "paused" && root.pausedRoles.length > 0
             text: RunWords.pausedText(root.pausedRoles)
-            color: Theme.warning
+            tone: "warning"
             font.features: Theme.tabularDigits
-            wrap: true
-            Layout.fillWidth: true
             Layout.preferredWidth: 0 // wraps at the buttons' width, never widens the header
-            Layout.minimumWidth: 0
         }
         RowLayout {
             id: startLineRow
@@ -244,7 +239,6 @@ AppContentHeader {
                 horizontalAlignment: Text.AlignRight
                 wrap: true
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             AppButton {
                 id: lineAction

@@ -100,7 +100,6 @@ AppCard {
                         role: "strong"
                         elide: Text.ElideRight
                         Layout.fillWidth: true
-                        Layout.minimumWidth: 0
                     }
                     AppLabel {
                         id: channelLabel
@@ -122,7 +121,6 @@ AppCard {
                     role: "detail"
                     wrap: true
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
                 }
                 AppLabel {
                     id: readingsLabel
@@ -136,21 +134,17 @@ AppCard {
                     font.features: Theme.tabularDigits
                     elide: Text.ElideRight
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
                 }
                 RowLayout {
                     visible: (item.modelData.problem ?? "") !== ""
                     spacing: Theme.space2
                     Layout.fillWidth: true
 
-                    AppLabel {
+                    AppMessageLine {
                         id: problemLabel
                         objectName: "roleProblem"
                         text: item.modelData.problem ?? ""
-                        color: Theme.warning
-                        wrap: true
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
+                        tone: "warning"
                     }
                     AppButton {
                         id: instrumentsLink

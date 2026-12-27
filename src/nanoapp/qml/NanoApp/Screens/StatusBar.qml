@@ -114,7 +114,6 @@ AppStatusLine {
             color: Theme.textSecondary
             elide: Text.ElideRight
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
         AppButton {
             objectName: "statusNoticeShow"

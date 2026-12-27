@@ -187,7 +187,6 @@ AppDialog {
         text: qsTr("%1 · %n run(s)", "", root.form.count ?? 0).arg(root.form.plugin ?? "")
         role: "detail"
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
 
     AppCard {
@@ -218,15 +217,10 @@ AppDialog {
                     Layout.fillWidth: true
                 }
 
-                AppLabel {
+                AppMessageLine {
                     id: problem
-                    visible: text !== ""
                     text: root.columnProblem(pick.modelData.name)
                     role: "small"
-                    color: Theme.danger
-                    wrap: true
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
                 }
             }
         }
@@ -267,17 +261,12 @@ AppDialog {
     // what was said is brought into view when the form scrolls
     onSaidChanged: if (root.said !== null) Qt.callLater(() => root.reveal(errorLine))
 
-    AppLabel {
+    AppMessageLine {
         id: errorLine
         // the layout puts it in place after it appears: look again where it lands
         onYChanged: if (visible) Qt.callLater(() => root.reveal(errorLine))
-        visible: root.error !== ""
         text: root.error
         role: "detail"
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
 
     buttons: [

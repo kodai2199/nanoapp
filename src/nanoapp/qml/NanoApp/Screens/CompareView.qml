@@ -173,7 +173,6 @@ FocusScope {
             color: root.noteIsDone ? Theme.textSecondary : Theme.danger
             wrapMode: Text.Wrap
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
             Layout.bottomMargin: Theme.space3
         }
         AppScroller {
@@ -204,7 +203,6 @@ FocusScope {
                     role: "muted"
                     wrapMode: Text.Wrap
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
                 }
                 AppLabel {
                     id: nothingLine

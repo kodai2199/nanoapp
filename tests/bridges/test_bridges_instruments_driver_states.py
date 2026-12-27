@@ -92,6 +92,11 @@ def test_what_a_driver_needs_comes_as_name_why_and_url(
     assert data["drivers"][0]["needs"] == [need]
 
 
+def test_a_driver_that_needs_nothing_says_an_empty_list() -> None:
+    data = convert(blank_view(instruments=(instrument(),)), {})
+    assert data["instruments"][0]["needs"] == []
+
+
 # Since when.
 
 

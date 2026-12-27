@@ -301,6 +301,14 @@ def test_a_lost_channel_is_back_when_its_instrument_is_connected_again(
     )
 
 
+@pytest.mark.parametrize("reason", ["close-still-running", "close-failed"])
+def test_a_close_reason_keeps_an_empty_role_and_says_the_reason(reason: str) -> None:
+    view = blank_view(zero=ZeroView("failed", (NotSafe("", "", Problem(reason)),)))
+    (one,) = convert(view, {})["notSafe"]
+    assert (one["role"], one["channel"], one["problem"]["code"]) == ("", "", reason)
+    assert one["back"] is False
+
+
 def test_a_stuck_instruments_tells_when_the_instrument_comes_back(
     instruments_set: Set, fake_live: FakeFactory
 ) -> None:

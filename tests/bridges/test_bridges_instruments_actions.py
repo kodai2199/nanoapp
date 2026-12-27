@@ -39,6 +39,14 @@ SLOTS = [
     ("zero", (), "zero", ()),
 ]  # fmt: skip
 
+# refusals the core gives: no facts, facts, a number, a reason
+PROBLEMS = [
+    Problem("closed"),
+    Problem("busy", {"name": "gate"}),
+    Problem("beyond-limit", {"value": 25.0}),
+    Problem("invalid", {"reason": "not-a-number"}),
+]
+
 
 def seen(signal: Any) -> list[tuple[Any, ...]]:
     found: list[tuple[Any, ...]] = []
@@ -86,6 +94,27 @@ def test_a_slot_calls_the_core_with_its_arguments(
     getattr(instruments_set.instruments, slot)(*args)
     assert live.called(method) == [expected]
     assert refused == []
+
+
+def test_every_refusal_of_the_core_reaches_refused_with_its_action(
+    instruments_set: Set, fake_live: FakeFactory
+) -> None:
+    live = with_view(instruments_set, fake_live)
+    refused = seen_problems(instruments_set.instruments.refusedProblem)
+    for slot, args, method, _ in SLOTS:
+        if (
+            slot == "setChannelLimit"
+        ):  # the field says it in place (see the explore tests)
+            continue
+        for problem in PROBLEMS:
+            refused.clear()
+            live.refuse[method] = Refused(problem)
+            getattr(instruments_set.instruments, slot)(*args)
+            assert refused == [(slot, problem.code, dict(problem.facts))], (
+                slot,
+                problem,
+            )
+            del live.refuse[method]
 
 
 def test_a_refusal_says_its_words_in_both_languages_with_the_roles_as_the_screen_names_them(

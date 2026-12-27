@@ -169,9 +169,10 @@ def refuse(code: str, **facts: Any) -> NoReturn:
 
 
 def action(
-    name: str, *types: Any, result: Any = None, nothing: Any = None
+    name: str, *types: Any, result: Any = None, nothing: Any = None, late: bool = False
 ) -> Callable[[Callable], Callable]:
-    """A slot for QML whose exception becomes ``refusedProblem(name, problem)``.
+    """A slot for QML whose exception becomes ``refusedProblem(name, problem)``. A bridge that was
+    shut down does none, but for a `late` one: QML still says it while the window goes.
 
     ``types`` and ``result`` are the slot's signature; ``nothing`` is what a refused call
     returns. The one guard of the bridges: no exception leaves an action.
@@ -180,6 +181,8 @@ def action(
     def wrap(method: Callable) -> Callable:
         @functools.wraps(method)
         def run(self: Bridge, *args: Any) -> Any:
+            if self._shut and not late:
+                return nothing
             try:
                 return method(self, *args)
             except Exception as error:

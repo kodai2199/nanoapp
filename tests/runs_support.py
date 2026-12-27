@@ -315,7 +315,6 @@ def rig(bridges: Set) -> Iterator[Callable[..., Rig]]:
     yield build
     for runs in made:
         runs.shutdown()
-        runs.release()
 
 
 class Held:

@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from nanoapp.bridges.runs.common import _nothing
-
 
 class Selection:
     """Owns which runs are chosen (folders, in the order shown) and the anchor a range
@@ -77,10 +75,3 @@ class Selection:
         self._set([moves.get(one, one) for one in self._chosen])
         if self._anchor in moves:
             self._anchor = moves[self._anchor]
-
-    def release(self) -> None:
-        self._anchor = None
-        self._set([])
-        # the callbacks go into the bridge: let them go, or only a cyclic collection frees it
-        self._shown = lambda: []
-        self._publish = _nothing

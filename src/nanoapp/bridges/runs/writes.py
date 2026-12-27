@@ -9,7 +9,6 @@ from typing import Any
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges.base import problem_of as base_problem_of
-from nanoapp.bridges.runs.common import _nothing
 
 
 class Writes:
@@ -41,13 +40,6 @@ class Writes:
         """Launch, remembering the run folders it reads or writes while it flies."""
         self._writing[key] = frozenset(busy)
         self._launch(key, work, done, failed)
-
-    def release(self) -> None:
-        """Forget the folders held; the callbacks go into the bridge: let them go, or only
-        a cyclic collection frees it."""
-        self._writing = {}
-        self._launch = self._refuse = _nothing
-        self._launching = lambda key: False
 
     def keys(self, *prefixes: str) -> list[str]:
         """The keys of the jobs held that start with one of `prefixes`."""

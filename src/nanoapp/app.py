@@ -216,7 +216,6 @@ def _release_bridges(bridges: Any) -> None:
     if bridges.plugins is not None:
         bridges.plugins.release()
     bridges.instruments.release()
-    bridges.runs.release()
     bridges.experiments.release()
     bridges.queue.release()
     if bridges.analyses is not None:

@@ -15,7 +15,7 @@ import pytest
 import nanoapp.app as app_module
 from nanoapp.app import create
 from nanoapp.bridges import AppContext
-from tests.runs_support import runs_module
+from nanoapp.bridges import base as base_module
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 
@@ -93,7 +93,7 @@ def test_a_newer_open_wins_over_an_older_one(rig, held) -> None:
 def test_shutdown_does_not_wait_for_ever_for_a_job_that_does_not_end(
     rig, held, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr(runs_module, "JOIN_WAIT", 0.05)
+    monkeypatch.setattr(base_module, "JOIN_WAIT", 0.05)
     project = rig()
     project.run("a")
     gate = held("_read_list")
@@ -101,7 +101,6 @@ def test_shutdown_does_not_wait_for_ever_for_a_job_that_does_not_end(
     until(gate.started.is_set, what="the job")
     project.runs.shutdown()
     assert "did not end" in caplog.text
-    project.runs.release()
     gate.let_go()  # the stray job ends into a released bridge
     until(
         lambda: not any(t.name == "nanoapp-list" for t in threading.enumerate()),

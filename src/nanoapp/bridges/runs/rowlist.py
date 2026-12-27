@@ -10,7 +10,7 @@ from typing import Any
 from nanoapp_core.datafolder import RunSummary
 
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.runs.common import _nothing, active_read, active_runs, dotted
+from nanoapp.bridges.runs.common import active_read, active_runs, dotted
 from nanoapp.bridges.runs.labels import Labels
 from nanoapp.bridges.finder import fold_words
 from nanoapp.bridges.runs.common import _WORD
@@ -187,14 +187,6 @@ class RunList:
         self._haystacks = [self._haystacks[index] for index in keep]
         self.apply(force=True)
         self._show_total(len(self._all))
-
-    def release(self) -> None:
-        self._summaries, self._all, self._haystacks = [], [], []
-        self._show_rows([])
-        self._latest_summaries, self._refs, self._shown = [], {}, []
-        self._going_listed, self._going_latest = set(), set()
-        # the callbacks go into the bridge: let them go, or only a cyclic collection frees it
-        self._show_rows = self._show_total = self._show_latest = _nothing
 
     # Private.
 

@@ -11,11 +11,10 @@ from nanoapp_core.errors import Refused
 from nanoapp_core.problems import Problem, words
 from nanoapp_core.record import RUN_FILE, is_going
 from nanoapp_core.store import read_json, resolved
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges.base import problem_of
 
-from nanoapp.bridges.runs.common import _nothing
 from nanoapp.bridges.runs.writes import Writes
 
 SETTLE_MS = 3000  # longest the window's close waits for a write before it asks
@@ -90,6 +89,7 @@ class NotesKeeper:
         refuse: Callable[[str, Problem], None],
         kept: Callable[[Path, str], None],
         written: Callable[[Path, str], None],
+        parent: QObject,
     ) -> None:
         self._writes = writes
         self._active = active
@@ -107,7 +107,7 @@ class NotesKeeper:
         # the way out that waits, and whether a run of ours went as it was asked
         self._after: Callable[[], None] | None = None
         self._going = False
-        self._deadline = QTimer()
+        self._deadline = QTimer(parent)
         self._deadline.setSingleShot(True)
         self._deadline.timeout.connect(self._go_on)
 
@@ -196,14 +196,6 @@ class NotesKeeper:
         return any(
             at in self._flying or resolved(at) in active for at in self.unsaved(going)
         )
-
-    def release(self) -> None:
-        self._deadline.stop()
-        self._deadline.timeout.disconnect(self._go_on)
-        self._held, self._flying, self._after = {}, set(), None
-        self._active = tuple
-        self.control = _no_control
-        self._publish = self._refuse = self._kept = self._written = _nothing
 
     def _write(self, folder: Path, told: bool) -> None:
         if folder in self._flying:  # its landing writes the newer text

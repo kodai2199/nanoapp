@@ -134,7 +134,7 @@ def test_what_is_still_being_added_goes_on_after_the_run_it_was_added_under(
         until(lambda: not run._start.going, what="the start over")
     gate.set()
     until(lambda: not queue.busy and queue.waiting > 0, what="the runs lined up")
-    assert fake.current.on == goes_on
+    assert fake.view().on == goes_on
 
 
 @pytest.mark.parametrize("button", ["proceed", "run"])
@@ -190,7 +190,7 @@ def test_what_is_added_while_a_run_starts_follows_it_unless_the_start_fails(
     until(lambda: not run._start.going, what="the start over")
     gate.set()
     until(lambda: not queue.busy, what="the run lined up")
-    assert fake.current.on == (not fails)
+    assert fake.view().on == (not fails)
 
 
 def test_the_run_before_says_nothing_of_the_one_that_starts(
@@ -201,7 +201,7 @@ def test_the_run_before_says_nothing_of_the_one_that_starts(
     queue = queue_set.queue
     queue.add()
     until(lambda: not queue.busy, what="the run lined up")
-    assert queue_set.fake.current.on
+    assert queue_set.fake.view().on
     checks.set()
     until(lambda: not queue_set.rs.run._start.going, what="the start over")
 
@@ -217,7 +217,7 @@ def test_adding_to_follow_a_run_does_not_take_a_hold_point_away(
     assert [e.kind for e in fake.view().entries] == ["hold", "run"]
     queue.add()
     until(lambda: not queue.busy and queue.waiting == 2, what="the run lined up")
-    assert not fake.current.on
+    assert not fake.view().on
 
 
 @pytest.mark.parametrize("state", ["stopped", "failed"])
@@ -235,7 +235,7 @@ def test_what_is_added_while_a_run_is_made_safe_does_not_start(
     control.current = replace(control.current, busy=False)
     gate.set()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert not fake.current.on
+    assert not fake.view().on
 
 
 def test_a_run_that_fails_before_its_start_is_told_is_not_followed(
@@ -248,7 +248,7 @@ def test_a_run_that_fails_before_its_start_is_told_is_not_followed(
     fake.renew()  # as the core does at a bad ending
     queue.add()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert not fake.current.on
+    assert not fake.view().on
     checks.set()
     until(lambda: not run._start.going, what="the start over")
 
@@ -266,7 +266,7 @@ def test_leaving_is_a_stop_for_what_is_still_being_added(
     run.leaveConfirm()
     gate.set()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert not fake.current.on
+    assert not fake.view().on
 
 
 @pytest.mark.parametrize("reopens", [False, True])
@@ -285,7 +285,7 @@ def test_a_way_out_with_no_question_is_a_stop_too_and_a_reopen_is_not(
     assert run.leaving == ""  # nothing was asked
     gate.set()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert fake.current.on is reopens
+    assert fake.view().on is reopens
 
 
 def test_another_run_of_the_experiment_that_goes_waits_for_a_person(
@@ -298,7 +298,7 @@ def test_another_run_of_the_experiment_that_goes_waits_for_a_person(
     settle()
     queue.add()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert not queue_set.fake.current.on
+    assert not queue_set.fake.view().on
 
 
 def test_the_lines_of_an_add_stay_up_as_the_going_run_ends(queue_set: QueueSet) -> None:
@@ -343,5 +343,5 @@ def test_nothing_starts_under_the_sheet_a_start_shows(queue_set: QueueSet) -> No
     until(lambda: run.confirming, what="the sheet")
     gate.set()
     until(lambda: not queue.busy and queue.waiting, what="the series lined up")
-    assert not fake.current.on
+    assert not fake.view().on
     run.cancelConfirm()

@@ -33,12 +33,12 @@ def test_a_selection_offers_the_targets_it_shares_with_their_labels(
     queue_set: QueueSet,
 ) -> None:
     two_waiting(queue_set)
-    queue_set.fake.shared = ("vds",)
+    queue_set.fake.answers["shared_targets"] = ("vds",)
     assert queue_set.queue.sharedTargets([1, 2]) == [
         {"target": "vds", "label": "vds", "unit": "V"}
     ]
     assert queue_set.fake.called("shared_targets") == [((1, 2),)]
-    queue_set.fake.shared = ()
+    queue_set.fake.answers["shared_targets"] = ()
     assert queue_set.queue.sharedTargets([1, 2]) == []
     assert queue_set.queue.sharedTargets([]) == []
 
@@ -51,7 +51,7 @@ def test_a_stale_selection_offers_nothing(queue_set: QueueSet) -> None:
 
 def test_the_repeat_preview_counts_values_and_runs_in_all(queue_set: QueueSet) -> None:
     two_waiting(queue_set)
-    queue_set.fake.series = ((0.1, 0.2, 0.3), None)
+    queue_set.fake.answers["series_values"] = ((0.1, 0.2, 0.3), None)
     assert queue_set.queue.repeatPreview([1, 2], "vds", "0.1:0.3:0.1") == {
         "count": 3,
         "runs": 6,
@@ -71,11 +71,14 @@ def test_the_repeat_preview_refuses_more_than_200_runs_in_all(
     queue_set: QueueSet,
 ) -> None:
     two_waiting(queue_set)
-    queue_set.fake.series = (tuple(float(i) for i in range(101)), None)
+    queue_set.fake.answers["series_values"] = (
+        tuple(float(i) for i in range(101)),
+        None,
+    )
     shown = queue_set.queue.repeatPreview([1, 2], "vds", "0:100:1")
     assert shown["problem"]["code"] == "series-too-many"
     assert shown["problem"]["facts"] == {"count": 202}
-    queue_set.fake.series = ((), Problem("step-zero"))
+    queue_set.fake.answers["series_values"] = ((), Problem("step-zero"))
     assert queue_set.queue.repeatPreview([1, 2], "vds", "1:2:0")["problem"]["code"] == (
         "step-zero"
     )
@@ -88,7 +91,7 @@ def test_repeat_series_replaces_the_selected_runs_off_the_window_thread(
     queue_set: QueueSet,
 ) -> None:
     two_waiting(queue_set)
-    queue_set.fake.series = ((1.0, 2.0), None)
+    queue_set.fake.answers["series_values"] = ((1.0, 2.0), None)
     seen = dones(queue_set.queue)
     queue_set.queue.repeatSeries([1, 2], "vds", "1,2", True)
     until(lambda: seen, what="the series made")
@@ -156,7 +159,7 @@ def test_the_instruments_temperature_is_offered_with_its_label_in_the_apps_langu
     queue_set: QueueSet,
 ) -> None:
     two_waiting(queue_set)
-    queue_set.fake.shared = ("vds", "temperature")
+    queue_set.fake.answers["shared_targets"] = ("vds", "temperature")
     assert queue_set.queue.sharedTargets([1, 2])[1] == {
         "target": "temperature",
         "label": "Temperature",
@@ -170,19 +173,25 @@ def test_a_series_over_temperature_names_the_controller_and_says_each_step_waits
     queue_set: QueueSet,
 ) -> None:
     two_waiting(queue_set)
-    queue_set.fake.series = ((80.0, 120.0), None)
+    queue_set.rs.controls.control.channels_of = lambda kind: ("cryo:sample",)
+    queue_set.fake.answers["series_values"] = ((80.0, 120.0), None)
     shown = queue_set.queue.repeatPreview([1, 2], "temperature", "80, 120")
     assert (shown["count"], shown["runs"], shown["problem"]) == (2, 4, {})
     assert shown["settles"] is True  # the dialog asks what each step waits for
     assert "note" not in shown
     assert "settles" not in queue_set.queue.repeatPreview([1, 2], "vds", "80, 120")
-    queue_set.fake.note = Problem("temperature-first-controller", {"channel": "c:1"})
+    queue_set.fake.answers["series_note"] = Problem(
+        "temperature-first-controller", {"channel": "c:1"}
+    )
     shown = queue_set.queue.repeatPreview([1, 2], "temperature", "80, 120")
     assert shown["note"]["code"] == "temperature-first-controller"
     assert shown["note"]["facts"] == {"channel": "c:1"}
     assert "c:1" in shown["note"]["words"]["en"]  # worded in both languages
     assert "c:1" in shown["note"]["words"]["it"]
-    queue_set.fake.series = (tuple(float(i) for i in range(1, 151)), None)
+    queue_set.fake.answers["series_values"] = (
+        tuple(float(i) for i in range(1, 151)),
+        None,
+    )
     assert queue_set.queue.repeatPreview([1], "temperature", "1:150:1")["runs"] == 150
     shown = queue_set.queue.repeatPreview([1, 2], "temperature", "1:150:1")
     assert shown["problem"]["code"] == "series-too-many"

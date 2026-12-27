@@ -299,8 +299,8 @@ def test_role_setting_unit_change(page: Page, away: bool) -> None:
     assert page.run.values == {"start": "0.1"}
 
 
-def test_role_setting_edit_from_queue(page: Page, real_queue_set: QueueSet) -> None:
-    queue = real_queue_set.queue
+def test_role_setting_edit_from_queue(page: Page, queue_set: QueueSet) -> None:
+    queue = queue_set.queue
     page.save(MV)
     until(lambda: page.run.experiment["roles"][0]["settings"], what="settings")
     page.run.setPickSetting("source", 0, "level", "500")
@@ -314,8 +314,8 @@ def test_role_setting_edit_from_queue(page: Page, real_queue_set: QueueSet) -> N
     assert page.run.values == {"start": "0.1"}
 
 
-def test_queue_row_keeps_the_runs_words(page: Page, real_queue_set: QueueSet) -> None:
-    queue = real_queue_set.queue
+def test_queue_row_keeps_the_runs_words(page: Page, queue_set: QueueSet) -> None:
+    queue = queue_set.queue
     page.save(source('start: float = Param(1.0, unit="V", label="Old start")'))
     page.startable()
     page.run.setValue("start", "5")
@@ -360,7 +360,7 @@ def test_the_copy_goes_back_whole_and_the_notes_of_the_run_stay(page: Page) -> N
 
 
 def test_a_queued_run_of_a_plain_plugin_keeps_its_units(
-    page: Page, real_queue_set: QueueSet
+    page: Page, queue_set: QueueSet
 ) -> None:
     """No copy (a Git clone, changed by hand): the row, its series and Edit read the numbers
     under what they were typed under."""
@@ -369,7 +369,7 @@ def test_a_queued_run_of_a_plain_plugin_keeps_its_units(
         roles = lambda: page.run.experiment["roles"][0]["settings"]  # noqa: E731
         until(lambda: roles() and roles()[0]["unit"] == unit, timeout=60, what=unit)
 
-    queue = real_queue_set.queue
+    queue = queue_set.queue
     plain(page, MV)
     shown("mV")
     page.run.setValue("start", "500")
@@ -388,7 +388,7 @@ def test_a_queued_run_of_a_plain_plugin_keeps_its_units(
 
 
 def test_a_copy_closed_after_its_experiment_left_keeps_the_units(
-    page: Page, real_queue_set: QueueSet
+    page: Page, queue_set: QueueSet
 ) -> None:
     slow = MV.replace("run.emit(x=1.0)", "run.emit(x=1.0)\n    run.sleep(30)")
     volt = slow.replace("unit='mV'", "unit='V'").replace("100.0", "0.1")
@@ -408,8 +408,8 @@ def test_a_copy_closed_after_its_experiment_left_keeps_the_units(
     until(lambda: page.rs.experiments.offer(REF) is None, timeout=60, what="gone")
     page.run.setNext(False)
     assert page.run.values == {"start": "0.1"}
-    seen = collect_refusals(real_queue_set.queue.refusedProblem)
-    real_queue_set.queue.add()
+    seen = collect_refusals(queue_set.queue.refusedProblem)
+    queue_set.queue.add()
     assert [code for _, code, _ in seen] == ["unknown-experiment"]
     page.run.stop()
     until(lambda: ran, timeout=60, what="the run's end")
@@ -424,7 +424,7 @@ def test_a_role_of_another_kind_starts_its_picks_again(page: Page) -> None:
 @pytest.mark.parametrize("copied", [False, True])
 @pytest.mark.parametrize("how", ["start", "add"])
 def test_a_plugin_changed_behind_an_open_form_is_cured_by_opening_it_again(
-    page: Page, real_queue_set: QueueSet, how: str, copied: bool
+    page: Page, queue_set: QueueSet, how: str, copied: bool
 ) -> None:
     """The list was not read again (a copy, or a folder changed on disk): the form still
     shows mV when Start or Add is pressed."""
@@ -442,7 +442,7 @@ def test_a_plugin_changed_behind_an_open_form_is_cured_by_opening_it_again(
     page.run.setValue("start", "500")
     page.startable()
     change(V, False)
-    queue, ran = real_queue_set.queue, []
+    queue, ran = queue_set.queue, []
     page.rs.base.instruments.hub.control.on_ended(ran.append)
     if how == "start":
         refused = collect_refusals(page.run.refusedProblem)
@@ -464,7 +464,7 @@ def test_a_plugin_changed_behind_an_open_form_is_cured_by_opening_it_again(
 
 @pytest.mark.parametrize("held_first", [False, True])
 def test_edit_reads_a_folder_changed_on_disk_first(
-    page: Page, real_queue_set: QueueSet, held_first: bool
+    page: Page, queue_set: QueueSet, held_first: bool
 ) -> None:
     """Nothing else reads the list again: Edit would fill the old form, which is dropped
     with what the entry held when the list is read."""
@@ -473,7 +473,7 @@ def test_edit_reads_a_folder_changed_on_disk_first(
         start = f"start: float = Param({default}, unit={unit!r}), "
         return source(start + 'kept: float = Param(3.0, unit="V")')
 
-    queue = real_queue_set.queue
+    queue = queue_set.queue
     plain(page, text("mV", 100.0))
     until(lambda: page.run.experiment["parameters"][0]["unit"] == "mV", what="mV")
     page.run.setValue("start", "500")
@@ -502,10 +502,10 @@ def test_edit_reads_a_folder_changed_on_disk_first(
 
 
 def test_edit_of_a_plugin_that_cannot_be_read_keeps_the_entry(
-    page: Page, real_queue_set: QueueSet
+    page: Page, queue_set: QueueSet
 ) -> None:
     """R8: the plugin's own problem, and no value is dropped."""
-    queue = real_queue_set.queue
+    queue = queue_set.queue
     plain(page, source("start: float = Param(100.0, unit='mV')"))
     until(lambda: page.run.experiment["parameters"][0]["unit"] == "mV", what="mV")
     page.startable()

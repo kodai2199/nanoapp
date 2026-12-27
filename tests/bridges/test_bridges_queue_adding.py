@@ -15,10 +15,10 @@ pytest_plugins = ("tests.queue_support",)
 
 @pytest.mark.parametrize("way", ["reload", "simulated"])
 def test_an_add_in_flight_refuses_what_would_drop_it(
-    real_queue_set: QueueSet, way: str
+    queue_set: QueueSet, way: str
 ) -> None:
-    control = ready(real_queue_set)
-    queue, base = real_queue_set.queue, real_queue_set.rs.base
+    control = ready(queue_set)
+    queue, base = queue_set.queue, queue_set.rs.base
     refused = collect_codes(base.instruments.refusedProblem)
     gate = threading.Event()
     check = control.check
@@ -45,10 +45,10 @@ def test_an_add_in_flight_refuses_what_would_drop_it(
 
 
 def test_the_hub_is_told_idle_when_an_add_is_refused(
-    real_queue_set: QueueSet,
+    queue_set: QueueSet,
 ) -> None:
-    control = ready(real_queue_set)
-    queue = real_queue_set.queue
+    control = ready(queue_set)
+    queue = queue_set.queue
     idle = []
     real = queue._hub.idle
     queue._hub.idle = lambda: (idle.append(queue._hub.lining_up), real())

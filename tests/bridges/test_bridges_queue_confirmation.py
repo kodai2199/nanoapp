@@ -344,7 +344,7 @@ def test_a_series_over_a_roles_setting_is_previewed_and_added(
         roles={"sources": (Pick("k:a", {"value": 1.0}), Pick("k:b", {"value": 2.0}))},
     )
     queue_set.rs.run.present_request = lambda: request
-    queue_set.fake.answers["series_values"] = ((1.0, 1.5, 2.0), None)
+    queue_set.fake.say["series_values"] = ((1.0, 1.5, 2.0), None)
     preview = queue_set.queue.seriesPreview("sources[0].value", "1:2:0.5")
     assert preview == {"count": 3, "values": ["1", "1.5", "2"], "problem": {}}
     assert queue_set.fake.called("series_values") == [
@@ -352,7 +352,7 @@ def test_a_series_over_a_roles_setting_is_previewed_and_added(
     ]
     seen = dones(queue_set.queue)
     three = tuple(make_entry(i) for i in (1, 2, 3))
-    queue_set.fake.answers["add_series"] = three  # no such role in the offer
+    queue_set.fake.say["add_series"] = three  # no such role in the offer
     queue_set.queue.addSeries("sources[0].value", "1:2:0.5", True)
     until(lambda: seen, what="the series")
     assert seen == [("addSeries", 3)]

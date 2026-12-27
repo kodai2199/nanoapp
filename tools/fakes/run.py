@@ -1841,7 +1841,7 @@ def _plain(args: tuple) -> tuple:
 
 class WatchedQueue(RunQueue):
     """The core's `RunQueue`, saying what it was asked: calls land in `calls` as `(name, *args)`.
-    `refuse[name]` raises instead, `answers[name]` answers instead, `gate` holds `add` and `run`."""
+    `refuse[name]` raises instead, `say[name]` answers instead, `gate` holds `add` and `run`."""
 
     def __init__(
         self, control: Any, on_change: Callable[[], None] | None = None
@@ -1853,7 +1853,7 @@ class WatchedQueue(RunQueue):
         self.calls: list[tuple[Any, ...]] = []
         self.threads: dict[str, str] = {}
         self.refuse: dict[str, Exception] = {}
-        self.answers: dict[str, Any] = {}
+        self.say: dict[str, Any] = {}
         self.order: list[str] = []
         self.gate: threading.Event | None = None
         for name in _WATCHED:
@@ -1868,8 +1868,8 @@ class WatchedQueue(RunQueue):
             raise self.refuse[name]
         if self.gate is not None and name in ("add", "run"):
             assert self.gate.wait(30)
-        if name in self.answers:
-            return self.answers[name]
+        if name in self.say:
+            return self.say[name]
         result = real(*args, **kwargs)
         if name in _ORDER and (name != "stop" or result):
             self.order.append(_ORDER[name])

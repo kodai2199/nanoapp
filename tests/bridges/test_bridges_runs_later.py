@@ -183,3 +183,13 @@ def test_an_opened_run_is_edited_where_it_was_moved_to(rig) -> None:
     assert (
         open_run(folder.parent.parent / "elsewhere" / "r").record["sample"] == "chip 9"
     )
+
+
+def test_notes_said_after_the_shutdown_are_still_written(rig) -> None:
+    """The box with the focus says its notes while the window goes, after the bridges' shutdown."""
+    project = rig()
+    folder = project.run("a")
+    project.reload()
+    project.runs.shutdown()
+    project.runs.setNotes(str(folder), "typed last")
+    until(lambda: open_run(folder).record["notes"] == "typed last", what="the notes")

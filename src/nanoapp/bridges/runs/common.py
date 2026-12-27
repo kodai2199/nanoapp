@@ -6,17 +6,12 @@ import logging
 import re
 from collections.abc import Collection
 from pathlib import Path
-from typing import Any
 
 from nanoapp_core.store import resolved
 
 from nanoapp.bridges.context import AnyFolder, AppContext
 
 log = logging.getLogger("nanoapp.runs")
-
-
-def _nothing(*args: Any, **fields: Any) -> None:
-    """A callable that does nothing."""
 
 
 # The states a record shows in the list as they are; any other counts as failed.

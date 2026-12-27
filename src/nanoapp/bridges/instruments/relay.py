@@ -5,13 +5,8 @@ from __future__ import annotations
 import threading
 import weakref
 from collections.abc import Callable
-from typing import Any
 
 from PySide6.QtCore import QObject, Qt, Signal, Slot
-
-
-def _nothing(*args: Any, **kwargs: Any) -> None:
-    """A callable that does nothing."""
 
 
 class _Notifier:

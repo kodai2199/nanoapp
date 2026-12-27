@@ -17,10 +17,6 @@ from nanoapp.bridges.runs.reading import _exports_of, _worded_choice
 from nanoapp.plot import BuiltPlot, built_plots
 
 
-def _no_project() -> None:
-    return None
-
-
 class OpenedRun:
     """Owns the opened run: its folder, the pieces its card is worded from, the plots and
     the log. It publishes through `publish(opened=..., plots=..., log=...)` and

@@ -22,7 +22,7 @@ def test_a_preview_gives_the_count_and_the_first_values_as_text(
     queue_set: QueueSet,
 ) -> None:
     ready(queue_set)
-    queue_set.fake.answers["series_values"] = (
+    queue_set.fake.say["series_values"] = (
         (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1.0, 2.0),
         None,
     )
@@ -44,7 +44,6 @@ def test_a_preview_gives_the_count_and_the_first_values_as_text(
 
 def test_a_preview_that_reads_nothing_says_why(queue_set: QueueSet) -> None:
     ready(queue_set)
-    queue_set.fake.answers["series_values"] = ((), Problem("step-zero"))
     assert queue_set.queue.seriesPreview("vds", "1:2:0") == {
         "count": 0,
         "values": [],

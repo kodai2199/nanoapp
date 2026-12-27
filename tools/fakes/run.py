@@ -1861,6 +1861,8 @@ class WatchedQueue(RunQueue):
 
     def _heard(self, name: str, real: Callable, *args: Any, **kwargs: Any) -> Any:
         self.threads[name] = threading.current_thread().name
+        if name in ("run", "proceed") and args[1:] not in ((), (None,), (self.epoch,)):
+            return None  # asked before a Stop: the core does nothing with it
         kept = [v for k, v in kwargs.items() if k not in ("follow", "back")]
         said = () if name in ("run", "proceed") else _plain(args)
         self.calls.append((name, *said, *kept))

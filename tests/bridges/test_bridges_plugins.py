@@ -12,7 +12,6 @@ from nanoapp_core.sources import Source
 
 from tests.bridges_support import collect, until
 from tests.plugins_support import PluginsSet, Remote, git, make_plugin, needs_git, use
-from tools.fakes.run import make_queue_view
 from tests.run_support import open_project
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.plugins_support")
@@ -319,9 +318,7 @@ def test_a_control_is_kept_while_a_run_goes_or_an_entry_waits(
     ps.plugins.addFolder(str(make_plugin(tmp_path / "one", "one")))
     assert len(ps.rs.controls.made) == 1 and ps.names() == ["one"]
     use(ps.rs, "plug:mod:exp")
-    ps.rs.base.instruments.hub.queue.current = (
-        make_queue_view()
-    )  # none waits, a run goes
+    ps.rs.base.instruments.hub.queue.show(entries=())  # none waits, a run goes
     ps.plugins.addFolder(str(make_plugin(tmp_path / "two", "two")))
     assert len(ps.rs.controls.made) == 1 and ps.names() == ["one", "two"]
 

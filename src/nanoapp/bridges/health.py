@@ -206,7 +206,6 @@ class Health(Bridge):
         self._script: Path | None = (
             None  # the prepared hand-over, until leave() or cancelUpdate()
         )
-        self._shut = False
         # What touches the outside; tests replace them.
         self.fetch: Callable[[], list[dict]] = updates.fetch_releases
         self.fetch_text: Callable[[str], str] | None = (

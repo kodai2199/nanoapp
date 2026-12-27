@@ -172,7 +172,6 @@ class Run(Bridge):
         self.clock: Callable[[], float] = time.monotonic  # the elapsed time's own clock
         # what a start in hand replaced, to put back if it is refused: the run shown, its state,
         # result and log
-        self._shut = False
         self._preview = (
             ""  # the form's check's folder name: what a run not begun would get
         )

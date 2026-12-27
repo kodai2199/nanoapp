@@ -187,7 +187,6 @@ class Plugins(Bridge):
         self._preparing: set[str] = set()  # plugin folders
         self._changing = ""  # the plugin the job out changes, told to the hub
         self._stop = threading.Event()
-        self._shut = False
         self.git = "git"  # the program Git runs through; tests replace it
         self.fetch_index: Callable[[str], str] = updates.fetch_text
         self.today: Callable[[], date] = date.today

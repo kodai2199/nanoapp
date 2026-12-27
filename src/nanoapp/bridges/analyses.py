@@ -229,7 +229,6 @@ class Analyses(Bridge):
         ) = None
         self._going = ""  # the plugin of the analysis that runs
         self._stopped = threading.Event()  # Stop was asked since the last Start
-        self._shut = False
 
     # reading what fits
 

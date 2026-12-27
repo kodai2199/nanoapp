@@ -163,7 +163,6 @@ class Compare(Bridge):
         self._comparison: core_compare.Comparison | None = None
         self._folders: list[Path] = []
         self._exported: Path | None = None  # the folder the last export went to
-        self._shut = False
         # the language switches so far: a read begun before one is worded for the old language
         self._relabels = 0
 

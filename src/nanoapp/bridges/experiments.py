@@ -248,7 +248,6 @@ class Experiments(Bridge):
             0  # reads up to this one began before the core let its control go
         )
         self._listed = False  # the offers of this control were read once
-        self._shut = False
         # Set by the Run bridge: called with the offer that `open` chose.
         self.on_open: Callable[[Offer], None] | None = None
         # Set by the Run bridge: called when a read of the offers ends, changed or not.

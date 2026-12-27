@@ -226,7 +226,6 @@ class Queue(Bridge):
         self.leaving: Callable[[], bool] = (
             run.is_leaving  # the leaving flow says nothing may be added
         )
-        self._shut = False
         self._running = False
         self._hold = 0  # `QueueView.hold` of the hold on screen
         self._place = (0, 0)  # the run and count the queue last said while on

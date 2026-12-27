@@ -113,7 +113,6 @@ class Runs(Bridge):
         self._scope = "project"
         # language switches so far: a read begun before one is stale
         self._relabels = 0
-        self._shut = False
         # The parts, each owning its state; they meet only through what is passed here.
         self._labels = Labels(context)
         self._list = RunList(

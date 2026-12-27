@@ -6,6 +6,7 @@ from __future__ import annotations
 import threading
 
 import pytest
+from nanoapp.app import _delete_bridges
 from nanoapp.bridges.runs import notes
 from nanoapp_core.table import open_run
 from nanoapp_core.tidy import edit_run
@@ -185,11 +186,30 @@ def test_an_opened_run_is_edited_where_it_was_moved_to(rig) -> None:
     )
 
 
-def test_notes_said_after_the_shutdown_are_still_written(rig) -> None:
-    """The box with the focus says its notes while the window goes, after the bridges' shutdown."""
+def test_notes_said_after_the_shutdown_are_written_past_the_bridge(
+    rig, held, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """The box with the focus says its notes while the window goes, after the bridges' shutdown;
+    the app then deletes the bridge, which the job may outlive, its progress with it."""
     project = rig()
     folder = project.run("a")
     project.reload()
-    project.runs.shutdown()
-    project.runs.setNotes(str(folder), "typed last")
-    until(lambda: open_run(folder).record["notes"] == "typed last", what="the notes")
+    runs = project.runs  # still named, as a logged traceback names it
+    say = runs.reporter("late")
+    broke: list[object] = []
+    monkeypatch.setattr(threading, "excepthook", broke.append)
+    runs.shutdown()
+    gate = held("set_notes")
+    before = set(threading.enumerate())
+    runs.setNotes(str(folder), "typed last")
+    assert gate.started.wait(10)
+    jobs = set(threading.enumerate()) - before
+    capfd.readouterr()
+    _delete_bridges([runs])
+    gate.let_go()
+    for job in jobs:
+        job.join(10)
+    say("a step")
+    settle()
+    assert open_run(folder).record["notes"] == "typed last"
+    assert jobs and broke == [] and capfd.readouterr().err == ""

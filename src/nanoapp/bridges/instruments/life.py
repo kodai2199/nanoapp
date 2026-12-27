@@ -26,7 +26,6 @@ from nanoapp.bridges.instruments.jobs import (
     zero_work,
 )
 from nanoapp.bridges.instruments.problems import Problems
-from nanoapp.bridges.instruments.relay import _nothing
 from nanoapp.bridges.instruments.readiness import (
     _back,
     _connected_entries,
@@ -47,7 +46,6 @@ class Ports:
     launch: Callable[..., None]  # run off the GUI thread (`Bridge.launch`)
     drop_launches: Callable[..., None]
     join_launches: Callable[[float], list[str]]
-    release_launches: Callable[[], None]
     show: Callable[..., None]  # `Bridge.assign`: opening, closing, active
     refused: Callable[
         [str, dict[str, Any]], None
@@ -60,24 +58,6 @@ class Ports:
     view: Callable[[], InstrumentsView | None]  # the view last shown
     learn: Callable[[set[str]], None]  # names in this PC's instruments file
     notify: Callable[[int], None]  # what the core's threads call: the notifier's
-
-
-_CUT = Ports(
-    launch=_nothing,
-    drop_launches=_nothing,
-    join_launches=_nothing,
-    release_launches=_nothing,
-    show=_nothing,
-    refused=_nothing,
-    left=_nothing,
-    leave_stuck=_nothing,
-    stuck_shown=_nothing,
-    refresh=_nothing,
-    reset=_nothing,
-    view=_nothing,
-    learn=_nothing,
-    notify=_nothing,
-)  # what `Life` holds once the bridge is released: no callback into it
 
 
 class Life:
@@ -581,14 +561,3 @@ class Life:
                 live.close()
             except Exception:  # the app is quitting: say it and let the rest go on
                 log.exception("The instruments did not close")
-
-    def release(self) -> None:
-        """Cut what this part keeps to itself, after `shutdown()`: the job, the live instruments
-        and the pending change."""
-        self._shut = True
-        self._close_timer.stop()
-        self._task = None
-        self._ports.release_launches()
-        self._ports = _CUT
-        self._live = None
-        self._pending = None

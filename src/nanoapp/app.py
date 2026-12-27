@@ -215,7 +215,6 @@ def _release_bridges(bridges: Any) -> None:
         bridges.health.release()
     if bridges.plugins is not None:
         bridges.plugins.release()
-    bridges.instruments.release()
     bridges.experiments.release()
     bridges.queue.release()
     if bridges.analyses is not None:
@@ -251,6 +250,9 @@ def _delete_bridges(bridges: Iterable[Any]) -> None:
     from PySide6.QtCore import QObject
 
     gone = [bridge for bridge in bridges if bridge is not None]
+    for bridge in gone:
+        if release := getattr(bridge, "release", None):
+            release()
     for bridge in gone:
         if isinstance(bridge, QObject) and shiboken6.isValid(bridge):
             shiboken6.delete(bridge)

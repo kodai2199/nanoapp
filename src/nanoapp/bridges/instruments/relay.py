@@ -11,7 +11,7 @@ from PySide6.QtCore import QObject, Qt, Signal, Slot
 
 
 def _nothing(*args: Any, **kwargs: Any) -> None:
-    """What a relay holds once the bridge is released: no closure, no bridge."""
+    """A callable that does nothing."""
 
 
 class _Notifier:
@@ -58,10 +58,6 @@ class _Relay(QObject):
             self._wanted = gen
         if first:
             self.core_changed.emit(gen)
-
-    def detach(self) -> None:
-        """The bridge is released: what arrives is dropped (no closure, no bridge)."""
-        self._on_core = _nothing
 
     @Slot(int)
     def _core(self, gen: int) -> None:

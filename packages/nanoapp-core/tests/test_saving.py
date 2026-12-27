@@ -301,6 +301,7 @@ def test_a_write_that_fails_stops_the_run_safely(make, tmp_path, monkeypatch):
         "No space left on device. The points up to then are kept."
     )
     assert result.error_detail["type"] == "RecordError"
+    assert len(emitted(rig)) <= LONG["stop"]  # stopped there, not swept to the end
     assert rig.of_kind("run")[-1].data["error"] == result.error
     assert any(
         e.data.get("level") == "error" and e.data["text"] == result.error

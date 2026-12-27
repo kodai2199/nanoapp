@@ -207,6 +207,20 @@ def test_is_ready_is_true_exactly_when_ensure_has_nothing_to_do(tmp_path):
     assert not is_ready("plug", folder)
 
 
+@needs_uv
+@pytest.mark.skipif(sys.platform == "win32", reason="needs `false`")
+def test_an_environment_whose_rebuild_was_cut_off_is_not_ready(tmp_path):
+    folder = make_plugin(tmp_path, "plug", make_thing(tmp_path, "thing", "1.0.0"))
+    build("plug", folder)
+    lock = folder / "uv.lock"
+    built_from = lock.read_text(encoding="utf-8")
+    lock.write_text(built_from + "\n[tool.touched]\n", encoding="utf-8")
+    with pytest.raises(EnvironmentProblem):
+        build("plug", folder, uv="false")  # uv starts and dies half way
+    lock.write_text(built_from, encoding="utf-8")  # the edit is undone
+    assert not is_ready("plug", folder)  # what uv left is not what was built
+
+
 # stopping a build, and sharing one
 
 

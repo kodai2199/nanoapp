@@ -207,6 +207,19 @@ def test_notes_set_during_a_run_land_in_order_with_the_points(lanes):
         assert read_json(rig.folder / RUN_FILE)["notes"] == f"after {i}"
 
 
+def test_notes_after_a_failed_write_are_refused_not_dropped(lanes):
+    rig = lanes()
+
+    def full(*_args):
+        raise OSError(28, "No space left on device")
+
+    rig.run.writer._journal.write = full  # the disk fills
+    rig.emit_points(0, 1)
+    with pytest.raises(Refused) as caught:
+        rig.runner.set_notes("gate leaks")
+    assert caught.value.problem.code == "notes-not-written"
+
+
 def test_the_record_is_closed_after_the_last_point_and_before_the_result(lanes):
     rig = lanes()
     release = threading.Event()

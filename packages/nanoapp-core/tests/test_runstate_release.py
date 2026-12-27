@@ -204,6 +204,12 @@ def live() -> Machine:
     return machine
 
 
+def test_a_run_closed_without_ever_being_reported_safe_shows_as_not_safe():
+    machine, _ = apply(live(), rs.BodyEnded("r1", "done"), rs.RecordClosed("r1"))
+    run = machine.slot.run
+    assert run.state is rs.RunState.FAILED and run.safe is False
+
+
 def test_an_abandon_kills_and_the_reclaim_moves_the_slot_on_and_says_so():
     machine, effects = apply(live(), rs.AbandonRequested(ticket=TICKET))
     assert rs.Kill("r1") in effects and rs.Reclaim("abandon") in effects

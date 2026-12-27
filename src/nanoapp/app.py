@@ -225,7 +225,7 @@ def _delete_bridges(bridges: Iterable[Any]) -> None:
     Only what something outside the bridges holds is cut by name, in a `release()`.
     """
     import shiboken6
-    from PySide6.QtCore import QObject
+    from PySide6.QtCore import QObject, SignalInstance
 
     gone = [bridge for bridge in bridges if bridge is not None]
     for bridge in gone:
@@ -237,7 +237,12 @@ def _delete_bridges(bridges: Iterable[Any]) -> None:
     seen: set[int] = set()
     for bridge in gone:
         _cut_parts(bridge, seen)
-        vars(bridge).clear()
+        held = vars(
+            bridge
+        )  # its signals stay: a late emit raises what a thread expects
+        held.update(
+            {k: None for k, v in held.items() if not isinstance(v, SignalInstance)}
+        )
 
 
 def _cut_parts(owner: Any, seen: set[int]) -> None:

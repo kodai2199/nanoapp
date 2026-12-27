@@ -502,6 +502,18 @@ def test_a_sign_of_life_in_a_long_ramp_but_none_from_a_hung_driver(meter, folder
     assert future.result(WAIT) == {"value": None}
 
 
+def test_a_long_wait_between_two_steps_is_not_silent(meter):
+    # the core takes a silent run for a hung driver: a long step_delay must not look like one
+    core, path = meter
+    begin(core, binding("out", max_step=1.0, step_delay=1.5))
+    future = core.later("call", run=1, name="out", method="set_voltage", args=[2.0])
+    wait_for_steps(path, 1)
+    mark = core.mark()
+    assert future.result(WAIT) == {"value": None}
+    # seven fit in the wait, one when it is slept in one piece
+    assert core.count("run.alive", mark) >= 4
+
+
 def test_safe_reports_each_channel_on_its_own(meter, folder):
     core, path = meter
     limits = dict(max_step=0.25)

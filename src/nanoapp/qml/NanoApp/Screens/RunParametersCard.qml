@@ -172,7 +172,6 @@ property string ref
             role: "name"
             elide: Text.ElideRight
             Layout.fillWidth: !corner.visible
-            Layout.minimumWidth: 0
         }
         AppButton {
             id: defaultsButton
@@ -193,7 +192,6 @@ property string ref
             elide: Text.ElideLeft
             horizontalAlignment: Text.AlignRight
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
     }
     // the fields with no heading, then each heading: one to a row, or two side by side (`rows`), a hairline between the

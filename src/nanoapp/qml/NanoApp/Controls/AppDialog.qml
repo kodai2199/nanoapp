@@ -178,7 +178,6 @@ Popup {
             role: "number"
             wrap: true
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
         AppScroller {
             id: body

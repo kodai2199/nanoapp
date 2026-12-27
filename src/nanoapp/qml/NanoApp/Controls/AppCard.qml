@@ -60,7 +60,6 @@ Rectangle {
                 role: "name"
                 elide: Text.ElideRight
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
 
             RowLayout {

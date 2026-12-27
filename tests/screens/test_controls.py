@@ -19,6 +19,7 @@ SCHEMES = ["light", "dark"]
 # One instance of every component, with the words it needs.
 COMPONENTS: dict[str, str] = {
     "AppLabel": 'AppLabel { text: "Hello"; role: "title" }',
+    "AppMessageLine": 'AppMessageLine { text: "Taken"; width: 300 }',
     "Icon": 'Icon { name: "settings" }',
     "AppButton": 'AppButton { text: "Save"; iconName: "check"; variant: "accent" }',
     "AppCopyButton": 'AppCopyButton { value: "a line" }',

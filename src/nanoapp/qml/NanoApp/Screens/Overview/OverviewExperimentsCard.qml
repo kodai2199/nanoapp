@@ -73,7 +73,6 @@ OverviewCard {
                 role: "strong"
                 elide: Text.ElideRight
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             AppLabel {
                 text: Format.day(experimentRow.modelData.when, false, Language.language)

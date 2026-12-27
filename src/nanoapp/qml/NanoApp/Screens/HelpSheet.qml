@@ -67,7 +67,6 @@ AppDialog {
                     text: entry.modelData.text
                     wrap: true
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
                 }
             }
         }
@@ -105,7 +104,6 @@ AppDialog {
                     objectName: "helpKeyLabel"
                     text: hint.modelData.label
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
                 }
             }
         }

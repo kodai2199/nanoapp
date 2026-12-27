@@ -39,7 +39,6 @@ Item {
                 wrap: true
                 horizontalAlignment: Text.AlignHCenter
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             AppLabel {
                 visible: root.text !== ""
@@ -48,7 +47,6 @@ Item {
                 wrap: true
                 horizontalAlignment: Text.AlignHCenter
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             RowLayout {
                 id: actionSlot

@@ -187,7 +187,6 @@ AppCard {
             role: "name"
             elide: Text.ElideRight
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
         Item {
             visible: !header.wrapped && !(root.idle && root.shownPlots.length <= 1)
@@ -273,7 +272,6 @@ AppCard {
             color: Theme.textSecondary
             elide: Text.ElideMiddle
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
         AppButton {
             id: noteShow

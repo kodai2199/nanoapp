@@ -134,7 +134,6 @@ AppCard {
             role: root.help !== "" ? "strong" : "name"
             elide: Text.ElideRight
             Layout.fillWidth: !head.oneLine
-            Layout.minimumWidth: 0
         }
         AppLabel {
             id: corner
@@ -158,7 +157,6 @@ AppCard {
         wrap: true
         Layout.fillWidth: true
         Layout.preferredWidth: 0
-        Layout.minimumWidth: 0
     }
     RowLayout {
         spacing: Theme.space3
@@ -181,7 +179,6 @@ AppCard {
                 text: root.name !== "" ? root.name : qsTr("No name")
                 elide: Text.ElideRight
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             AppTextField {
                 id: nameField
@@ -210,7 +207,6 @@ AppCard {
                 text: root.sample !== "" ? root.sample : qsTr("No sample")
                 elide: Text.ElideRight
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             AppTextField {
                 id: sampleField
@@ -236,15 +232,11 @@ AppCard {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }
-    AppLabel {
+    AppMessageLine {
         id: unsavedLabel
         objectName: "notesUnsaved"
         visible: root.unsaved
         text: qsTr("Not saved yet: leave the box again to save")
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
     AppLabel {
         id: savedLabel
@@ -269,7 +261,6 @@ AppCard {
             wrap: true
             wrapMode: Text.WrapAnywhere
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
         AppLabel {
             id: folderNoteLabel

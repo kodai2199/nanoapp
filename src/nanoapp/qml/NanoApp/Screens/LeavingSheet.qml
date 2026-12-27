@@ -179,13 +179,10 @@ readonly property string changing: root.facts.changing ?? ""
         color: Theme.textSecondary
         Layout.fillWidth: true
     }
-    AppLabel {
+    AppMessageLine {
         objectName: "leavingReason"
         visible: root.stuck
         text: Messages.said(Run.leaveReason)
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
     }
     Repeater {
         model: root.stopping || root.stuck ? root.used : []
@@ -242,13 +239,10 @@ readonly property string changing: root.facts.changing ?? ""
     }
     Repeater {
         model: root.left ? (root.behindFacts.notSafe ?? []) : []
-        AppLabel {
+        AppMessageLine {
             required property string modelData
             objectName: "leftNotSafe"
             text: modelData
-            wrap: true
-            color: Theme.danger
-            Layout.fillWidth: true
         }
     }
 

@@ -88,12 +88,9 @@ AppDialog {
         color: Theme.textSecondary
         Layout.fillWidth: true
     }
-    AppLabel {
+    AppMessageLine {
         visible: root.stuck
         text: qsTr("NanoApp could not make these channels safe. Check the instruments.")
-        wrap: true
-        color: Theme.danger
-        Layout.fillWidth: true
     }
     Repeater {
         id: rowRepeater

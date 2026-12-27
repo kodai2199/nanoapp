@@ -66,7 +66,6 @@ AppDialog {
         color: Theme.textSecondary
         wrap: true
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
     RowLayout {
         id: busyRow
@@ -83,7 +82,6 @@ AppDialog {
             text: qsTr("Preparing the summary…")
             color: Theme.textSecondary
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
     }
     AppLabel {
@@ -94,7 +92,6 @@ AppDialog {
         color: Theme.textSecondary
         wrap: true
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
     Repeater {
         id: lines
@@ -107,7 +104,6 @@ AppDialog {
             quantity: modelData  // a plugin's words: never markup
             wrap: true
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
     }
 

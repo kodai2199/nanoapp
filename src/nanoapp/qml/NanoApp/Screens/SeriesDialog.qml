@@ -124,25 +124,18 @@ AppFormDialog {
         color: root.good ? Theme.textSecondary : valuesField.text === "" ? Theme.textMuted : Theme.danger
         wrap: true
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
     // a said problem of the series that does not stop it (`preview.note`)
-    AppLabel {
+    AppMessageLine {
         id: noteLine
         visible: Messages.has(root.preview.note)
         text: Messages.said(root.preview.note)
-        color: Theme.warning
-        wrap: true
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
+        tone: "warning"
     }
-    AppLabel {
+    AppMessageLine {
         id: holdingLine
         visible: root.waitBetween && root.good && root.preview.count > 1
         text: qsTr("%n runs, holding between them", "", root.preview.count)
-        color: Theme.warning
-        wrap: true
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
+        tone: "warning"
     }
 }

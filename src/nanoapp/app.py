@@ -11,9 +11,10 @@ import sys
 import threading
 import time
 import weakref
-from collections.abc import MutableMapping, Sequence
+from collections.abc import Iterable, MutableMapping, Sequence
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+from types import FunctionType, MethodType
 from typing import TYPE_CHECKING, Any
 
 from nanoapp_core.names import system_folders
@@ -202,7 +203,7 @@ class Running:
         bridges, self.bridges = self.bridges, None
         if bridges is not None:
             _release_bridges(bridges)
-            _delete_bridges(bridges)
+            _delete_bridges(getattr(bridges, each.name) for each in fields(bridges))
         del bridges
         _flush_deletes()
 
@@ -231,23 +232,57 @@ def _release_bridges(bridges: Any) -> None:
     bridges.language.engine = None
 
 
-def _delete_bridges(bridges: Any) -> None:
-    """Delete every bridge's Qt object now, here on the GUI thread, its timers and plot feeds with it.
+# The packages whose objects are a bridge's own parts.
+_PARTS = tuple(f"nanoapp.bridges.{name}." for name in ("instruments", "run", "runs"))
 
-    Reference counting frees them right after `_release_bridges` only while nothing else names them,
-    and something can: a log record that holds an error (pytest keeps records until the test ends)
-    holds its traceback, and so the frames that built the bridges. A bridge freed later, whenever that
-    last name goes, takes its children down against a shiboken table that has moved on: the process
-    aborted (CI: in pytest's teardown, and in the deferred deletes of the next app's close). The
-    wrappers that outlive this are empty and safe to free anywhere.
+
+def _delete_bridges(bridges: Iterable[Any]) -> None:
+    """The one rule for letting bridges go, after their `shutdown()` and the engine.
+
+    First every bridge's Qt object is deleted, here on the GUI thread, its children (timers, plot
+    feeds, relay) with it: nothing of Qt then calls into a bridge, and no name of it that outlives
+    this (a log record's traceback: pytest keeps them until the test ends, and CI aborted there)
+    can take a child down later, on another thread or against a shiboken table that has moved on.
+    Then each drops all it holds, and its parts the functions they were given, so that what is
+    left is freed by reference counting and not by a collection. A part's data stays: a late
+    call from a core thread finds it whole and calls nothing.
+
+    Only what something outside the bridges holds is cut by name, in a `release()`.
     """
     import shiboken6
     from PySide6.QtCore import QObject
 
-    for each in fields(bridges):
-        bridge = getattr(bridges, each.name)
+    gone = [bridge for bridge in bridges if bridge is not None]
+    for bridge in gone:
         if isinstance(bridge, QObject) and shiboken6.isValid(bridge):
             shiboken6.delete(bridge)
+    seen: set[int] = set()
+    for bridge in gone:
+        _cut_parts(bridge, seen)
+        vars(bridge).clear()
+
+
+def _cut_parts(owner: Any, seen: set[int]) -> None:
+    """Replace the functions each part of `owner` holds, and its parts' parts, by `nothing` (a
+    part's `_is_shut` by `yes`)."""
+    for part in list(vars(owner).values()):
+        if not type(part).__module__.startswith(_PARTS) or id(part) in seen:
+            continue
+        if not (held := getattr(part, "__dict__", None)):
+            continue
+        seen.add(id(part))
+        _cut_parts(part, seen)
+        for name, value in list(held.items()):
+            if isinstance(value, (FunctionType, MethodType, functools.partial)):
+                held[name] = _yes if name == "_is_shut" else _nothing
+
+
+def _nothing(*args: Any, **kwargs: Any) -> None:
+    """What a cut part calls in place of a bridge's callables."""
+
+
+def _yes() -> bool:
+    return True
 
 
 # Deleting an object deletes its children, which can post deletes of their own: a few rounds reach the end.

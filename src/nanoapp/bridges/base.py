@@ -45,6 +45,9 @@ CODES = (
 
 log = logging.getLogger(__name__)
 
+# Seconds closing the app waits for a bridge's jobs (the core's own limits are short).
+JOIN_WAIT = 5.0
+
 
 def one_line(text: object) -> str:
     """``text`` on one line: runs of white space become one space."""
@@ -268,9 +271,12 @@ class Bridge(QObject, metaclass=_Kit):
     _landed = Signal(object)
     _reported = Signal(str, object)
 
+    join_wait: float | None = None  # a bridge whose jobs need other than `JOIN_WAIT`
+
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._context = context
+        self._shut = False  # closing: what comes late checks it
         self._values = {
             key: copy.copy(one.default) for key, one in self._states.items()
         }
@@ -374,6 +380,20 @@ class Bridge(QObject, metaclass=_Kit):
         return sorted(
             {job.key for job in self._flying if job.thread and job.thread.is_alive()}
         )
+
+    def shutdown(self) -> None:
+        """The app is quitting: stop what goes on and wait for the jobs; one that does not end is
+        left, its result unread. What is shown stays: QML is still there."""
+        self._shut = True
+        self._stop_work()
+        wait = self.join_wait or JOIN_WAIT
+        for key in self.join_launches(wait):
+            name = type(self).__name__
+            log.error("A %s job (%s) did not end in %s seconds", name, key, wait)
+        self.drop_launches()
+
+    def _stop_work(self) -> None:
+        """What `shutdown` stops before it waits: timers, builds, runs."""
 
     @Slot(object)
     def _land(self, job: _Launch) -> None:

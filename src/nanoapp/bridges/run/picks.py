@@ -11,7 +11,6 @@ from nanoapp_core.experiments import Offer, keep_typed
 from nanoapp_core.plugins import ExperimentSpec, RoleSpec
 from nanoapp_core.problems import Problem
 
-from nanoapp.bridges.run.parts import drop_callbacks
 from nanoapp.bridges.run.fields import (
     _decls,
     _defaults_of,
@@ -48,9 +47,6 @@ class RunPicks:
         self._instruments_roles = instruments_roles
         self._not_locked = not_locked
         self._changed = changed
-
-    def release(self) -> None:
-        drop_callbacks(self)
 
     def specs(self) -> tuple[RoleSpec, ...]:
         offer = self._offer()

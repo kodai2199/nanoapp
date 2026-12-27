@@ -218,7 +218,6 @@ def _release_bridges(bridges: Any) -> None:
     bridges.instruments.release()
     bridges.runs.release()
     bridges.experiments.release()
-    bridges.run.release()
     bridges.queue.release()
     if bridges.analyses is not None:
         bridges.analyses.release()

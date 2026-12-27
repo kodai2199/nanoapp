@@ -410,7 +410,10 @@ class ControlIteration:
             thread.start()
         for thread in clients:
             thread.join()
-        self.drain()
+        try:
+            self.drain()
+        except Exception as error:  # this thread's death would pass unseen
+            self.unexpected.append(f"drain: {error!r}")
 
     def drain(self) -> None:
         control = self.control
@@ -432,7 +435,6 @@ class ControlIteration:
                         f" slot {control._actor.snapshot().slot}"
                     )
         control._notifier.call(lambda: None)
-        control._io.call(lambda: None)
         control._actor.close(2.0)
         control._close_lanes(2.0)
 

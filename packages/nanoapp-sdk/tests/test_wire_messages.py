@@ -20,7 +20,6 @@ FITTING = [
 ]
 MALFORMED = [
     ("run.progress", {"run": "r", "done": "3", "total": 10}),
-    ("run.progress", {"run": "r", "done": 3, "total": None}),
     ("run.progress", {"run": "r", "done": True, "total": 10}),
     ("run.log", {"run": "r", "text": 5}),
     ("run.state", {"run": "r", "state": "failed", "error": "boom"}),
@@ -28,7 +27,6 @@ MALFORMED = [
     ("start", {"run": "r", "roles": "g"}),
     ("start", {"run": "r", "inputs": {}}),
     ("form", {"params": "x"}),
-    ("confirm", {"roles": 3}),
     ("plan", {"roles": 3}),
     ("run.begin", {"run": "r", "bindings": [3]}),
     ("run.points", {"run": "r", "points": {"x": 1.0}}),

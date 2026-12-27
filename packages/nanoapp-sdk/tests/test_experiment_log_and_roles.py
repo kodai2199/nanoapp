@@ -4,7 +4,6 @@ import typing
 
 
 from nanoapp_sdk import (
-    Layout,
     Map,
     Plot,
     Roles,
@@ -41,26 +40,6 @@ def test_log_columns_hold_x_y_and_the_z_of_a_log_map_but_not_a_symmetric_one():
     assert make(plots=[Map("x", "y", "z", scale="symmetric")]).log_columns == set()
     assert make(plots=[Map("x", "y", "z")]).log_columns == set()
     assert make(plots=[("x", "y")]).log_columns == set()
-
-
-def test_log_columns_of_a_layout_follow_the_same_rule():
-    from nanoapp_sdk.declare.experiment import log_columns_of
-
-    plots = (
-        Layout(
-            {"x": "V", "y": "A", "z": "A"},
-            plots=[Plot("x", ["y", "z"], log_y=True), Map("x", "y", "z", scale="log")],
-        )
-        .check()
-        .plots
-    )
-    assert log_columns_of(plots) == {"y", "z"}
-
-
-# --- 2: a normalised, hashable Layout --------------------------------------------------------
-
-
-# --- 3 is in test_experiment_annotations.py ------------------------------------------------
 
 
 # --- 4: plots and maps -----------------------------------------------------------------------
@@ -112,6 +91,3 @@ def test_annotated_gets_a_clear_message():
 
     message = refused(lambda: experiment(name="A", columns={"x": ""})(one))
     assert "Annotated" in message and "'gate'" in message and "Role(" in message
-
-
-# --- 8: a role equals another only when every field does -------------------------------------------

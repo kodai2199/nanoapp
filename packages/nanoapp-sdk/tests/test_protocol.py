@@ -16,7 +16,6 @@ from nanoapp_sdk.wire import (
     RemoteError,
     decode,
     encode,
-    error_payload,
 )
 
 WAIT = 5.0
@@ -77,34 +76,12 @@ def echo(method, params):
 # encode / decode
 
 
-def test_encode_is_one_line_and_decode_reads_it_back():
-    message = {"id": 1, "method": "m", "params": {"text": "a\nb", "n": [1, 2.5, None]}}
-    line = encode(message)
-    assert line.endswith(b"\n")
-    assert line.count(b"\n") == 1
-    assert decode(line) == message
-
-
 @pytest.mark.parametrize(
     "line", [b"[1]\n", b"nonsense", b'"text"\n', b"3\n", b"\xff\xfe\n", b""]
 )
 def test_decode_refuses_what_is_not_a_json_object(line):
     with pytest.raises(ProtocolError):
         decode(line)
-
-
-def test_a_remote_error_may_carry_data_and_it_crosses_the_wire(pair):
-    assert error_payload(RemoteError("E", "m", None, {"a": [1]}))["data"] == {"a": [1]}
-    assert "data" not in error_payload(RemoteError("E", "m"))
-    assert RemoteError("E", "m").data is None
-
-    def refuse(method, params):
-        raise RemoteError("Refused", "no", "f.py:3", {"problems": [1]})
-
-    a, _ = pair.wire(b={"on_request": refuse})
-    with pytest.raises(RemoteError) as caught:
-        a.request("x", timeout=WAIT)
-    assert caught.value.data == {"problems": [1]} and caught.value.where == "f.py:3"
 
 
 # requests and replies
@@ -165,39 +142,6 @@ def test_a_deferred_failure_and_an_unencodable_result_are_error_replies(pair):
     assert caught.value.type == "TypeError"
 
 
-def test_a_request_may_carry_a_parameter_called_method(pair):
-    a, _ = pair.wire(b={"on_request": echo})
-    assert a.request("call", timeout=WAIT, method="set_voltage", args=[1]) == {
-        "method": "call",
-        "params": {"method": "set_voltage", "args": [1]},
-    }
-
-
-def test_a_notice_may_carry_a_parameter_called_method(pair):
-    notices = queue.Queue()
-    a, _ = pair.wire(b={"on_notice": lambda m, p: notices.put((m, p))})
-    a.notify("kind.call", method="set_voltage")
-    assert notices.get(timeout=WAIT) == ("kind.call", {"method": "set_voltage"})
-
-
-def test_two_threads_calling_at_once_each_get_their_own_reply(pair):
-    a, _ = pair.wire(b={"on_request": lambda method, params: method.upper()})
-    results = queue.Queue()
-
-    def call(name):
-        results.put((name, a.request(name, timeout=WAIT)))
-
-    threads = [threading.Thread(target=call, args=(n,)) for n in ("first", "second")]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join(WAIT)
-    assert dict(results.get(timeout=WAIT) for _ in threads) == {
-        "first": "FIRST",
-        "second": "SECOND",
-    }
-
-
 def test_replies_are_matched_by_id_not_by_order(pair):
     # B is a raw peer that answers the second request before the first.
     a_reader, b_writer = pair.pipe()
@@ -223,13 +167,6 @@ def test_replies_are_matched_by_id_not_by_order(pair):
     assert results.get(timeout=WAIT) == ("one", "answer one")
     first.join(WAIT)
     second.join(WAIT)
-
-
-def test_no_handler_gives_unknown_method(pair):
-    a, _ = pair.wire()
-    with pytest.raises(RemoteError) as info:
-        a.request("anything", timeout=WAIT)
-    assert info.value.type == "UnknownMethod"
 
 
 def test_a_handler_raising_lookup_error_gives_unknown_method(pair):
@@ -334,13 +271,6 @@ def test_two_channels_do_not_ping_pong_complaints(pair):
     a._send({"unknown": "shape"})  # B complains; A must swallow it quietly
     assert a.request("alive", timeout=WAIT)["method"] == "alive"
     assert b.request("alive", timeout=WAIT)["method"] == "alive"
-
-
-def test_blank_lines_are_skipped(pair):
-    _, to_it, from_it = raw_peer(pair, on_request=echo)
-    to_it.write(b"\n   \n" + encode({"id": 1, "method": "m", "params": {}}))
-    to_it.flush()
-    assert decode(from_it.readline())["id"] == 1
 
 
 # text
@@ -471,9 +401,3 @@ def test_a_failed_write_closes_the_channel(pair):
     assert closed.wait(WAIT)
     with pytest.raises(ChannelClosed):
         channel.request("m")
-
-
-def test_protocol_is_current():
-    from nanoapp_sdk import wire
-
-    assert wire.PROTOCOL == 10

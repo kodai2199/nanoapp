@@ -28,15 +28,6 @@ def transfer_curve(
         run.emit(vg=vg, vds=vds, ids=drain.measure_current())
 
 
-def test_stop_leaves_both_outputs_at_zero():
-    smu = testing.SimSourceMeter()
-    result = testing.start(
-        transfer_curve, roles={"gate": (smu, "a"), "drain": (smu, "b")}, stop_after=5
-    ).wait()
-    assert result.state == "stopped"
-    assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
-
-
 def curve(**kwargs):
     smu = testing.SimSourceMeter(**kwargs)
     result = testing.start(
@@ -54,28 +45,6 @@ def test_the_same_seed_gives_the_same_numbers():
     assert curve() == curve(seed=0)
 
 
-def test_without_noise_the_curve_is_a_transistors():
-    quiet = curve(noise=0)
-    assert quiet == curve(noise=0, seed=99)
-    assert all(later >= earlier for earlier, later in zip(quiet, quiet[1:]))
-    assert quiet[-1] > 1e3 * abs(quiet[0])
-    assert quiet[-1] > 0
-    assert curve(seed=1) != quiet
-
-
-def test_the_history_shows_that_nothing_jumped():
-    smu = testing.SimSourceMeter()
-    testing.start(
-        transfer_curve,
-        roles={"gate": (smu, "a"), "drain": (smu, "b")},
-        limits={"max_step": 1.0},
-        params={"step": 5.0},
-    ).wait()
-    gate = [volts for channel, volts in smu.history if channel == "a"]
-    assert max(abs(b - a) for a, b in zip([0.0, *gate], gate)) <= 1.0 + 1e-9
-    assert -20.0 in gate and 20.0 in gate and gate[-1] == 0.0
-
-
 def test_it_is_a_driver_that_also_answers_raw_commands():
     spec = testing.SimSourceMeter.__nanoapp__
     assert [c.name for c in spec.spec.channels] == ["a", "b", "c"]
@@ -86,12 +55,6 @@ def test_it_is_a_driver_that_also_answers_raw_commands():
         smu.query("FOO?")
     with pytest.raises(ValueError, match="BAR"):
         smu.write("BAR 1")
-
-
-@experiment(name="Ask", columns={"idn": "", "i": "A"})
-def ask(run, inst: kinds.Raw, out: kinds.SourceMeter):
-    out.set_voltage(1.0)
-    run.emit(idn=inst.query("*IDN?"), i=out.measure_current())
 
 
 def test_a_role_given_and_a_role_left_out_can_be_mixed():

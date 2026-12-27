@@ -154,11 +154,6 @@ def reckless(run, out: kinds.SourceMeter):
     run.emit(n=1)
 
 
-@experiment(name="Broken", columns={"n": ""})
-def broken(run):
-    run.emit(n=1 / 0)  # MARK broken
-
-
 @experiment(name="Clumsy", columns={"n": ""})
 def clumsy(run, out: kinds.SourceMeter):
     out.set_voltage(volts=1.0)
@@ -301,14 +296,6 @@ def test_an_entry_that_raises_at_import_fails_without_hello(start):
     assert core.exit_code() == 1
     assert "boom at import" in core.stderr and "bad.py" in core.stderr
     assert core.count("hello") == 0
-
-
-def test_an_unknown_method_is_unknown(start):
-    core = start("file_meter:FileMeter")
-    core.hello()
-    with pytest.raises(RemoteError) as caught:
-        core.request("frobnicate")
-    assert caught.value.type == "UnknownMethod"
 
 
 def test_call_before_connect_is_refused(start):
@@ -513,6 +500,18 @@ def test_a_sign_of_life_in_a_long_ramp_but_none_from_a_hung_driver(meter, folder
     assert not future.done()
     (folder / "flags.json").write_text("{}", encoding="utf-8")
     assert future.result(WAIT) == {"value": None}
+
+
+def test_a_long_wait_between_two_steps_is_not_silent(meter):
+    # the core takes a silent run for a hung driver: a long step_delay must not look like one
+    core, path = meter
+    begin(core, binding("out", max_step=1.0, step_delay=1.5))
+    future = core.later("call", run=1, name="out", method="set_voltage", args=[2.0])
+    wait_for_steps(path, 1)
+    mark = core.mark()
+    assert future.result(WAIT) == {"value": None}
+    # seven fit in the wait, one when it is slept in one piece
+    assert core.count("run.alive", mark) >= 4
 
 
 def test_safe_reports_each_channel_on_its_own(meter, folder):

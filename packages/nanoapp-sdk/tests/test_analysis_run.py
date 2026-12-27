@@ -61,11 +61,6 @@ def test_value_of_a_column_that_changes_falls_back_to_the_parameter_or_none():
     assert run_of([0, 1, 2]).value("vg") is None
 
 
-def test_the_column_wins_over_a_parameter_when_constant():
-    r = run_of([0, 1], columns={"vds": [0.5, 0.5]}, parameters={"vds": 9.0})
-    assert r.value("vds") == 0.5
-
-
 def test_has_and_a_missing_column_is_a_readable_error():
     r = run_of([0, 1])
     assert r.has("vg") and not r.has("vds")

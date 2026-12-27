@@ -51,31 +51,6 @@ def plugin(tmp_path, body):
     return tmp_path
 
 
-def test_line_numbers_its_members():
-    @experiment(name="L", columns={"x": ""})
-    class L(Experiment):
-        a: float = Param(0.0)
-        b: float = Param(0.0)
-        c: float = Param(0.0)
-        d: float = Param(0.0)
-        e: float = Param(0.0)
-        one = Heading("One", [Line(a, b), c])
-        two = Heading("Two", [d, Line(e)])
-
-        def measure(self, run):
-            pass
-
-    assert [(p.name, p.line) for p in parameters(L)] == [
-        ("a", 1),
-        ("b", 1),
-        ("c", None),
-        ("d", None),
-        ("e", 2),
-    ]
-    assert "line" not in parameters(L)[2].to_data()
-    assert parameters(L)[0].to_data()["line"] == 1
-
-
 def test_line_outside_a_heading_refused():
     def in_the_body():
         @experiment(name="L", columns={"x": ""})

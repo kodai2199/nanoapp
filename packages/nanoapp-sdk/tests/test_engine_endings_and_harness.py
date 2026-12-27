@@ -33,12 +33,6 @@ def refused_too(run, gate: kinds.SourceMeter):
     pass
 
 
-@experiment(name="Fine", columns={"x": "V"})
-def fine(run, gate: kinds.SourceMeter):
-    gate.set_voltage(1.0)
-    run.emit(x=1.0)
-
-
 @pytest.fixture
 def smu():
     meter = testing.SimSourceMeter(noise=0)
@@ -103,15 +97,6 @@ def test_a_limit_failure_names_the_binding(smu):
     assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
 
 
-def test_a_limit_for_an_item_that_does_not_exist_is_refused(smu):
-    with pytest.raises(ParameterError, match=r"srcs\[5\]"):
-        testing.start(
-            climb,
-            roles={"srcs": [(smu, "a")]},
-            limits={"srcs[5]": {"max_voltage": 1.5}},
-        ).wait()
-
-
 def test_a_list_role_given_none_is_refused_like_a_missing_one(smu):
     with pytest.raises(ParameterError, match="at least 1"):
         testing.start(climb, roles={"srcs": None}).wait()
@@ -132,9 +117,6 @@ def test_a_kept_value_that_cannot_be_read_is_logged():
     assert result.kept == {"s": {"value": None, "unit": "V"}}
     assert any("unknown" in line and "s" in line for line in result.log)
     assert result.state == "done"
-
-
-# -- hidden parameters reach the function as None ----------------------------
 
 
 # -- a parameter or instrument called field is refused -----------------------

@@ -412,6 +412,7 @@ def test_the_command_line_run_on_the_saved_instruments_are_refused_beyond_the_li
 
     ok = run("--set", "stop=1")
     assert ok.returncode == 0, ok.stderr
+    assert "gate: m:a\ndrain: m:b" in ok.stderr  # said before it runs
     refused_run = run("--set", "stop=20")
     assert refused_run.returncode != 0 and "max_voltage" in refused_run.stderr
     sent = [abs(v) for _, v in support.filemeter.voltages(tmp_path / "m")]

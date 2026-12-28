@@ -538,7 +538,8 @@ def _instruments(folders, instruments, label) -> int:
 class _Printer:
     """What a run shows: rows on stdout, the rest on stderr. Called from one thread."""
 
-    def __init__(self, columns) -> None:
+    def __init__(self, columns, channels: Sequence[str] = ()) -> None:
+        self.channels = list(channels)
         self.rows = 0
         self.progress = sys.stderr.isatty()
         self._lock = threading.Lock()
@@ -566,6 +567,10 @@ class _Printer:
 
     def event(self, event: Event) -> None:
         data = event.data
+        # said once the run is accepted (a refusal is one error line), ahead of all it does
+        for line in self.channels:
+            print(line, file=sys.stderr, flush=True)
+        self.channels = []
         if event.kind == "layout":
             with self._lock:
                 if not self._header_shown:
@@ -633,6 +638,25 @@ def _place(text: str, what: str, decls) -> tuple[str, int | None]:
             f"{what}: '{name}' takes several channels; give an index: {name}[0]"
         )
     return name, index
+
+
+def _channel_lines(entry, instruments, roles) -> list[str]:
+    """Which channel plays each role of the run, a line each (a role with none says so): the
+    ones `--pick` names, else the instruments'."""
+    asked = roles or {}
+    lines = []
+    for item in entry.spec.roles:
+        if item.name in asked:
+            given = asked[item.name]
+            picks = given if isinstance(given, (tuple, list)) else (given,)
+            found = [p.channel for p in picks if p is not None]
+        elif item.name in instruments.lists:
+            found = [_channel_text(*at) for at in instruments.lists[item.name]]
+        else:
+            one = instruments.roles.get(item.name)
+            found = [_channel_text(*one)] if one else []
+        lines.append(f"{item.name}: {', '.join(found) or 'none'}")
+    return lines
 
 
 def _roles_of(entry, instruments, picks, role_settings, at_ends):
@@ -779,7 +803,8 @@ def _run(
             sample,
             notes,
         )
-    printer = _Printer([c.to_data() for c in entry.spec.columns])
+    channels = _channel_lines(entry, instruments, roles)
+    printer = _Printer([c.to_data() for c in entry.spec.columns], channels)
     runner = Runner(folders, instruments, on_event=printer.event)
     guard = Guard("NanoApp is running an experiment", _warn)
     gave_up = False

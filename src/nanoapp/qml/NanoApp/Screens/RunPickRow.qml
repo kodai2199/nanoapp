@@ -259,7 +259,7 @@ FocusScope {
             param: setting.modelData
             editable: true
             compact: true // no help under a pick's field
-            blankLine: true
+            inPick: true
             inputName: "pickInput" // lint-ok: object name, not shown
             visible: !root.hidden.includes(root.field + "." + setting.modelData.name)
             held: root.pick ? root.pick.settings[setting.modelData.name] : undefined

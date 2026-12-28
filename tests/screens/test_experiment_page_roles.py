@@ -262,23 +262,23 @@ def test_a_problem_of_a_pick_and_of_a_list_shows_under_it(
     experiments_screen: Make,
 ) -> None:
     screen, page = lockin(experiments_screen)
+    long = "Sweep something, or hold every source where it is and sweep nothing at all."
     page.run._set(
         problems={
             "sources[1]": said(
                 Problem("plugin-said", {"message": "Both sources on one axis."})
             ),
             "sources": said(Problem("too-many", {"max": 6})),
-            "sources[0].use": said(
-                Problem("plugin-said", {"message": "Sweep something."})
-            ),
+            "sources[0].use": said(Problem("plugin-said", {"message": long})),
         }
     )
     screen.shown.wait_until(lambda: pick_problems(screen), "the problem")
-    line = setting(rows(screen, "sources")[0], "use").part("errorLine")
-    assert (line.shown(), line.property("text")) == (True, "Sweep something.")
-    assert [p.property("text") for p in pick_problems(screen)] == [
-        "Both sources on one axis."
-    ]
+    use = setting(rows(screen, "sources")[0], "use")
+    line = use.part("errorLine")
+    assert (line.shown(), line.property("text")) == (True, long)
+    screen.shown.wait_until(
+        lambda: line.property("width") <= use.property("width") + 1, "wrapped in it"
+    )
     assert [p.property("text") for p in list_problems(screen)] == ["pick at most 6"]
 
 

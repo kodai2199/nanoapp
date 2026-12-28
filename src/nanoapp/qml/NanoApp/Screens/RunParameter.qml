@@ -29,8 +29,9 @@ ColumnLayout {
     property string inputName: "parameterInput" // lint-ok: object name, not shown
     // an editable switch carries its label itself: no line above it, and beside other fields it sits at the foot of the row, level with their inputs
     readonly property bool ownLabel: item.param.kind === "switch" && item.editable
-    // in a pick's plan the line stays, blank, so a switch levels with the fields beside it
-    property bool blankLine: false
+    // in a pick's plan: a switch keeps its label line, blank, to level with the fields beside it, and a
+    // problem wraps in the pick's width
+    property bool inPick: false
     // a field in the lines of a form plan (a number, a switch): its help is said once under the lines
     property bool compact: false
     readonly property alias label: labelLine
@@ -65,7 +66,7 @@ ColumnLayout {
     AppLabel {
         id: labelLine
         objectName: "parameterLabel"
-        visible: !item.nameless && (!item.ownLabel || item.blankLine)
+        visible: !item.nameless && (!item.ownLabel || item.inPick)
         quantity: item.ownLabel ? "\u00a0" : item.param.label
         Accessible.ignored: item.ownLabel
         role: "muted"
@@ -135,6 +136,7 @@ ColumnLayout {
             && item.param.kind !== "integer" && item.param.kind !== "text"
         text: item.param.kind === "multi" ? RunWords.ticks(item.param, item.held, item.problem) : item.problem
         role: "small"
+        Layout.preferredWidth: item.inPick ? 0 : -1
     }
     AppLabel {
         id: helpLine

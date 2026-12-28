@@ -124,25 +124,26 @@ class ExperimentConnections(Bridge):
         if user is None or not project:
             raise Refused(Problem("closed"))
         channels = [c.strip() for c in channel.split(",") if c.strip()]
-        data = self._context.data_folder
-        if decl.shape == "list":
+        data, listed = self._context.data_folder, decl.shape == "list"
+        # written first: a refused write is said, and nothing here reads as saved
+        wiring.choose(
+            data.connections_path(user, project),
+            self._scope,
+            role,
+            channels if listed else channel or None,
+        )
+        if listed:
             self._lists[role] = channels
             self._kept.add(role)
-            wiring.choose(
-                data.connections_path(user, project), self._scope, role, channels
-            )
         else:
             self._choices[role] = wiring.Choice(
                 channel or None, "saved" if channel else ""
             )
-            wiring.choose(
-                data.connections_path(user, project), self._scope, role, channel or None
-            )
-            if channel:
-                after = wiring.remember(user.settings, self._scope, role, channel)
-                self._shell.adopt_user(data.save_settings(user, after))
         self._bind()
         self._show()
+        if channel and not listed:
+            after = wiring.remember(user.settings, self._scope, role, channel)
+            self._shell.adopt_user(data.save_settings(user, after))
 
     @action("close")
     def close(self) -> None:

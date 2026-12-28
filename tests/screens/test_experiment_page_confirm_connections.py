@@ -7,7 +7,10 @@ the Set up row; each role line ends with its channel's limits."""
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 
+import pytest
+from nanoapp_core import wiring
 from PySide6.QtCore import QMetaObject, QRectF, Qt
 
 from tests.bridges_support import until
@@ -153,6 +156,30 @@ def test_the_copy_for_the_next_run_waits_for_the_connections(
     page.screen.settle()
     assert not enabled(page, "form.nextRun.addButton")
     assert page.says("form.nextRun.heldLine") == "Confirm the connections first"
+
+
+def test_a_refused_save_is_said_stays_unconfirmed_and_can_be_tried_again(
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = fresh(experiments_screen)
+    real = wiring.choose
+
+    def read_only(path: Path, experiment: str, role: str, channel: str) -> None:
+        if role == "drain":  # the first role saves, the second is refused
+            raise PermissionError(13, "Permission denied", str(path))
+        real(path, experiment, role, channel)
+
+    monkeypatch.setattr(wiring, "choose", read_only)
+    confirm(page)
+    assert "Permission denied" in page.screen.shown.window.property("message")
+    # the instruments are read again: what was not saved does not read as saved
+    page.screen.shown.bridges.instruments.instrumentsChanged.emit()
+    page.screen.settle()
+    assert page.present("form.confirmButton")
+    assert not enabled(page, "form.startButton")
+    monkeypatch.setattr(wiring, "choose", real)
+    confirm(page)
+    assert enabled(page, "form.startButton")
 
 
 def test_a_change_of_channel_un_confirms(experiments_screen: Make) -> None:

@@ -49,21 +49,6 @@ ColumnLayout {
         const candidates = root.wiring.find(item => item.name === role.name)?.candidates ?? []
         return { role: role.label, channels: (Run.picks[role.name] ?? []).map(pick => ({ channel: pick.channel, label: candidates.find(item => item.channel === pick.channel)?.label })) }
     }))
-    // the fewest channels a role takes: a list says its own, which may be none
-    function needed(role: var): int {
-        return role.shape === "optional" ? 0 : role.shape === "list" ? role.min ?? 0 : 1
-    }
-    // complete: every role has the channels it needs and the project's connections hold them (a channel
-    // the instruments suggested but nobody chose is not saved yet)
-    readonly property bool wiresReady: root.roles.every(role => {
-        const picked = (Run.picks[role.name] ?? []).map(pick => pick.channel)
-        if (picked.length < root.needed(role))
-            return false
-        if (picked.length === 0)
-            return true
-        const wired = root.wiring.find(item => item.name === role.name)
-        return wired !== undefined && wired.how === "saved" && wired.choice === picked.join(", ")
-    })
     // "Drain voltage 0.1 V · Gate sweep…": the form in one line
     readonly property string setupSummary: root.parameters.filter(item => !Run.hidden.includes(item.name) && item.kind !== "file")
         .map(item => qsTr("%1 %2").arg(item.label).arg(root.shownValue(Run.values[item.name]) + (item.unit ? " " + item.unit : ""))).join(" · ")
@@ -73,30 +58,28 @@ ColumnLayout {
             return value ? qsTr("yes") : qsTr("no")
         return String(value ?? "")
     }
-    // Confirming the connections is page state: "auto" (confirmed while every role has a saved choice, as when
-    // the page is opened again), "yes" once Confirm connections was pressed, "no" after Edit or a changed channel.
-    property string confirmMode: "auto" // lint-ok: internal mode name, not shown
-    readonly property bool confirmed: !root.wired || root.confirmMode === "yes" || (root.confirmMode === "auto" && root.wiresReady)
+    // Confirmed: every role's picks are the saved choice (`RoleChoices`), and Edit was not pressed on this experiment
+    // since (`editing`: its ref; a changed channel is saved at once, so the comparison alone would not wait).
+    property string editing: ""
+    readonly property bool confirmed: !root.wired || (root.editing !== root.ref && RoleChoices.all(root.roles))
     // Start and Add to runs queue wait for it
     readonly property bool needsConfirm: root.wired && !root.confirmed
     // every role has the channels it needs
-    readonly property bool picksComplete: root.roles.every(role => (Run.picks[role.name] ?? []).length >= root.needed(role))
-    onRefChanged: root.confirmMode = "auto" // lint-ok: internal mode name, not shown
-    // what the experiment asks to be wired: confirmed for other roles (the plugin was replaced) does not stand
-    readonly property string declared: root.roles.map(role => [role.name, role.kind, role.shape].join(" ")).join()
-    onDeclaredChanged: root.confirmMode = "auto" // lint-ok: internal mode name, not shown
+    readonly property bool picksComplete: root.roles.every(role => (Run.picks[role.name] ?? []).length >= RoleChoices.needed(role))
     function unconfirm() {
-        root.confirmMode = "no" // lint-ok: internal mode name, not shown
+        root.editing = root.ref
     }
     // the choices are kept for the project (also the ones the instruments only suggested), then the card folds
     function confirm() {
-        for (const role of root.roles) {
-            if (role.shape === "list")
-                root.saveList(role.name)
-            else
-                ExperimentConnections.choose(role.name, (Run.picks[role.name] ?? [])[0]?.channel ?? "")
-        }
-        root.confirmMode = "yes" // lint-ok: internal mode name, not shown
+        // as shown when pressed: saving one role may move a suggestion of another, which then asks again
+        const shown = root.roles.map(role => (Run.picks[role.name] ?? []).map(pick => pick.channel).join(", "))
+        root.roles.forEach((role, at) => {
+            if (!RoleChoices.kept(role))
+                ExperimentConnections.choose(role.name, shown[at])
+        })
+        if (!RoleChoices.all(root.roles))
+            return
+        root.editing = ""
         root.connectionsConfirmed()
     }
     readonly property alias wires: wires
@@ -300,6 +283,7 @@ ColumnLayout {
     ExperimentNext {
         id: nextRun
         was: Run.nextWas
+        held: root.confirmed ? "" : ExperimentWords.confirmFirst()
         visible: root.going && Run.nextOpen
         parameters: root.parameters
         headings: root.experiment.headings ?? []

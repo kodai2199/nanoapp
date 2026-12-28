@@ -17,11 +17,14 @@ Rectangle {
     // what is wrong with each field, in words
     required property var problems
     required property bool queueable
+    // why the channels of this set-up cannot go to a run, "" when they can
+    required property string held
     // the values when the copy opened
     property var was: ({})
     readonly property alias paramsCard: params
     readonly property alias addButton: addButton
     readonly property alias cancelButton: cancelButton
+    readonly property alias heldLine: heldLine
     signal addRequested
     signal cancelRequested
 
@@ -85,12 +88,22 @@ Rectangle {
             onFileChosen: (name, url) => Run.chooseFile(name, url)
             onFileAgain: name => Run.readFileAgain(name)
         }
+        AppLabel {
+            id: heldLine
+            objectName: "nextHeld"
+            visible: root.held !== ""
+            text: root.held
+            color: Theme.warning
+            wrap: true
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+        }
         AppButton {
             id: addButton
             objectName: "nextAddButton"
             text: qsTr("＋ Add to runs queue")
             variant: "accent"
-            enabled: root.queueable
+            enabled: root.queueable && root.held === ""
             Layout.alignment: Qt.AlignRight
             onClicked: root.addRequested()
         }

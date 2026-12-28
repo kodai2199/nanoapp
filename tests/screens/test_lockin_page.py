@@ -76,7 +76,7 @@ def test_every_role_and_heading_shown(
     )
     form = keys.handle("form")
     form.item().metaObject().invokeMethod(form.item(), "confirm")
-    keys.wait(lambda: form.property("wiresReady"), "the connections kept")
+    keys.wait(lambda: form.property("confirmed"), "the connections kept")
     until(lambda: instruments.hub.control._forms.pids(), what="the form's worker")
     pids = set(instruments._life.live.pids()) | set(
         instruments.hub.control._forms.pids()

@@ -6,12 +6,15 @@ the Set up row; each role line ends with its channel's limits."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from PySide6.QtCore import QMetaObject, QRectF, Qt
 
 from tests.bridges_support import until
 from tests.harness.experiments import Make
 from tests.harness.page import FORM, PageScreen, open_page, open_run
 from tests.screens.test_experiment_page import LISTED
+from tests.screens.test_experiment_page_next import open_copy
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -104,6 +107,52 @@ def test_a_role_that_appears_after_confirming_is_not_confirmed(
     page.screen.settle()
     assert not enabled(page, "form.startButton")
     assert page.present("form.confirmButton")
+
+
+def take_back(page: PageScreen, **roles: str) -> None:
+    """A queued run is taken back into the form: each role in `roles` with the pick the named role
+    had (`None`: none)."""
+    request = page.run.present_request()
+    moved = {name: had and request.roles[had] for name, had in roles.items()}
+    asked = replace(request, roles={**request.roles, **moved})
+    assert page.run.fill_form(asked) is None
+    page.screen.settle()
+
+
+def test_a_run_taken_back_with_other_channels_asks_again(
+    experiments_screen: Make,
+) -> None:
+    page = fresh(experiments_screen)
+    confirm(page)
+    take_back(page, gate="drain", drain="gate")
+    assert not enabled(page, "form.startButton")
+    assert page.present("form.confirmButton")
+    confirm(page)
+    assert enabled(page, "form.startButton")
+
+
+def test_a_run_taken_back_without_a_saved_optional_channel_asks_again(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(state="lockin-form", real_open=True, saved_lists=True)
+    page = open_page(screen, screen.seams.scene.opened)
+    assert page.run.picks["meter"] and enabled(page, "form.startButton")
+    take_back(page, meter=None)
+    assert not page.run.picks["meter"]
+    assert page.present("form.confirmButton")
+
+
+def test_the_copy_for_the_next_run_waits_for_the_connections(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    open_copy(page)
+    assert enabled(page, "form.nextRun.addButton")
+    picks = page.run.picks
+    page.run._set(picks={"gate": picks["drain"], "drain": picks["gate"]})
+    page.screen.settle()
+    assert not enabled(page, "form.nextRun.addButton")
+    assert page.says("form.nextRun.heldLine") == "Confirm the connections first"
 
 
 def test_a_change_of_channel_un_confirms(experiments_screen: Make) -> None:

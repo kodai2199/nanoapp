@@ -4,6 +4,7 @@ without leaving the page. The set-up is a component given to it (`setup`)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -375,3 +376,16 @@ def test_a_path_that_turns_back_too_often_to_draw_is_drawn_as_a_band(
         for s in drawing.childItems()
         if s.property("band") is not None
     ] == [False]
+
+
+def test_the_sheet_adds_only_the_channels_a_person_confirmed(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    request = page.run.present_request()
+    swapped = {"gate": request.roles["drain"], "drain": request.roles["gate"]}
+    assert page.run.fill_form(replace(request, roles=swapped)) is None
+    open_sheet(page)
+    assert not sheet(page).part("addButton").property("enabled")
+    said_ = sheet(page).part("errorLine").property("text")
+    assert said_ == "Confirm the connections first"

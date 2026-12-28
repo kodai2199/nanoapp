@@ -20,6 +20,8 @@ AppPopup {
     property Component setup: experimentSetup
     // What the last refusal of the queue said, and which add was asked for here.
     property string error
+    // the channels of the experiment on show were not confirmed (on its page): it cannot be added from here
+    readonly property bool held: !RoleChoices.all(Run.experiment.roles ?? [])
     readonly property bool narrow: root.parent ? root.parent.width < Theme.sidebarFoldBelow : false
     readonly property var choices: Experiments.offers.filter(offer => !Messages.has(offer.problem)).map(offer => ({ value: offer.ref, text: offer.name }))
     readonly property alias addButton: addButton
@@ -43,7 +45,8 @@ AppPopup {
     // Add what the form says to the runs queue.
     function add(): void {
         root.error = ""
-        Queue.add()
+        if (!root.held)
+            Queue.add()
     }
 
     onAboutToShow: {
@@ -128,7 +131,7 @@ AppPopup {
         AppMessageLine {
             id: errorLine
             objectName: "nextRunError"
-            text: root.error
+            text: root.held ? ExperimentWords.confirmFirst() : root.error
         }
         RowLayout {
             spacing: Theme.space2
@@ -145,7 +148,7 @@ AppPopup {
                 objectName: "nextRunAdd"
                 text: qsTr("Add to runs queue")
                 variant: "accent"
-                enabled: !Queue.busy && (Run.experiment.ref ?? "") !== ""
+                enabled: !Queue.busy && (Run.experiment.ref ?? "") !== "" && !root.held
                 onClicked: root.add()
             }
         }

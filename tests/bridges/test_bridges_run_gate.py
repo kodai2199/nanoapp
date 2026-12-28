@@ -289,6 +289,21 @@ def test_confirm_writes_what_is_shown_over_a_file_changed_elsewhere(
     assert path.read_text() == mine
 
 
+def test_confirm_in_a_project_whose_folder_is_gone_makes_nothing(
+    run_set: RunSet,
+) -> None:
+    """Attack break 6: Confirm made the old folder again and the run went into it."""
+    control = open_lockin(run_set)
+    confirm(run_set)
+    folder = saved_path(run_set).parent
+    folder.rename(folder.with_name("renamed-elsewhere"))
+    refused_start(run_set, control, "save-folder")
+    seen = collect_refusals(run_set.run.refusedProblem)
+    run_set.run.confirmConnections()
+    assert codes(seen) == ["save-folder"]
+    assert not folder.exists()
+
+
 def test_a_waiting_run_names_the_channels_that_are_confirmed_no_longer(
     real_queue_set: QueueSet,
 ) -> None:

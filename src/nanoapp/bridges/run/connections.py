@@ -150,10 +150,12 @@ class ExperimentConnections(Bridge):
 
     def save(self, picks: Mapping[str, Sequence[str]]) -> None:
         """Confirm's one write: the open experiment's whole table, a role left empty too. Nothing
-        is written over a file that cannot be read."""
+        is written for a project that is gone, nor over a file that cannot be read."""
         user, project = self._shell.current_user(), self._shell.project
         if user is None or not project:
             raise Refused(Problem("closed"))
+        if gone := self.project_gone():
+            raise Refused(gone)
         table: dict[str, wiring.Chosen] = {}
         for decl in self._decls:
             channels = list(picks.get(decl.name, ()))

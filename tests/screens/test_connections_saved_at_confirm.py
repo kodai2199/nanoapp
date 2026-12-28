@@ -13,7 +13,13 @@ from nanoapp_core.wiring import Candidate
 from PySide6.QtCore import QMetaObject, Qt
 
 from tests.bridges_support import enter_project, until
-from tests.harness.experiments import PERSON, PROJECT, Make, enter
+from tests.harness.experiments import (
+    PERSON,
+    PROJECT,
+    ExperimentsScreen,
+    Make,
+    enter,
+)
 from tests.harness.page import PageScreen, open_page, open_run
 from tests.harness.screen import Screen
 from tests.screens.test_experiment_page import FORM, LISTED, OTHER
@@ -60,6 +66,11 @@ def pick_gate(page: PageScreen) -> None:
     page.screen.settle()
 
 
+def message(page: PageScreen) -> str:
+    """The page's line of what was refused, as it is on screen."""
+    return page.visible("experimentMessage").property("text")
+
+
 def confirm(page: PageScreen) -> None:
     page.screen.click(page.visible("form.confirmButton"))
     page.screen.settle()
@@ -74,9 +85,21 @@ def again(page: PageScreen) -> PageScreen:
     """Leave the project, come back and open the experiment."""
     page.screen.shown.bridges.shell.leaveProject()
     page.screen.settle()
-    enter(page.screen.shown, PROJECT, PERSON)
-    page.screen.settle()
-    return open_page(page.screen, FORM.ref, confirm=False)
+    return back(page.screen, FORM.ref)
+
+
+def back(screen: ExperimentsScreen, ref: str) -> PageScreen:
+    """Into the project again, to the experiment once the list has it."""
+    enter(screen.shown, PROJECT, PERSON)
+    experiments = screen.shown.bridges.experiments
+    until(
+        lambda: (
+            not experiments.loading and any(o["ref"] == ref for o in experiments.offers)
+        ),
+        what="the offers",
+    )
+    screen.settle()
+    return open_page(screen, ref, confirm=False)
 
 
 def fresh(make: Make) -> PageScreen:
@@ -144,7 +167,7 @@ def test_a_refused_write_leaves_the_file_and_the_connections_unconfirmed(
 
     monkeypatch.setattr(wiring, "_write_text", full)
     confirm(page)
-    assert "No space left" in page.screen.shown.window.property("message")
+    assert "No space left" in message(page)
     assert not path_of(page).exists() and not page.run.confirmed
     user = page.screen.shown.bridges.shell.current_user()
     assert FORM.ref not in user.settings.last_channels  # remembered only once written
@@ -164,8 +187,7 @@ def test_a_confirm_leaves_the_other_experiments_table_and_an_unreadable_file_is_
     edit(page)
     confirm(page)
     assert path_of(page).read_text() == broken and not page.run.confirmed
-    said_ = page.screen.shown.window.property("message")
-    assert "connections.toml" in said_ and "remove it" in said_
+    assert "connections.toml" in message(page) and "remove it" in message(page)
 
 
 def test_an_optional_role_confirmed_as_none_stays_none(
@@ -179,8 +201,7 @@ def test_an_optional_role_confirmed_as_none_stays_none(
     assert table(page, screen.seams.scene.opened)["meter"] == ""
     screen.shown.bridges.shell.leaveProject()
     screen.settle()
-    enter(screen.shown, PROJECT, PERSON)
-    page = open_page(screen, screen.seams.scene.opened, confirm=False)
+    page = back(screen, screen.seams.scene.opened)
     assert page.run.picks["meter"] == [] and page.run.confirmed
 
 

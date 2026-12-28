@@ -177,7 +177,7 @@ def test_a_refused_save_is_said_and_can_be_tried_again(
 
     monkeypatch.setattr(wiring, "save", read_only)
     confirm(page)
-    assert "Permission denied" in page.screen.shown.window.property("message")
+    assert "Permission denied" in page.visible("experimentMessage").property("text")
     # the instruments are read again: what was not saved does not read as saved
     page.screen.shown.bridges.instruments.instrumentsChanged.emit()
     page.screen.settle()

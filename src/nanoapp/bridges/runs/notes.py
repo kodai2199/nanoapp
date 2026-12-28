@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from nanoapp_core.store import read_json, resolved
 from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges.base import problem_of
+from nanoapp.bridges.context import log
 
 from nanoapp.bridges.runs.writes import Writes
 
@@ -55,6 +57,10 @@ def _write(
     if is_going(folder, active):
         raise _Waits
     set_notes(folder, text, active=active)
+
+
+def _unheard(_: Any) -> None:
+    """The landing of a write at the quit: nobody is left to tell."""
 
 
 def _notes_in(folder: Path) -> str | None:
@@ -107,6 +113,7 @@ class NotesKeeper:
         # the way out that waits, and whether a run of ours went as it was asked
         self._after: Callable[[], None] | None = None
         self._going = False
+        self._quitting: float | None = None  # set: the seconds a write is waited for
         self._deadline = QTimer(parent)
         self._deadline.setSingleShot(True)
         self._deadline.timeout.connect(self._go_on)
@@ -122,8 +129,44 @@ class NotesKeeper:
         self._held[folder] = text
         self._refused.discard(folder)
         self._kept(folder, text)
-        self._write(folder, told=True)
+        if self._quitting is None:
+            self._write(folder, told=True)
+        else:
+            self._save(folder)
         self._show()
+
+    def quit(self, seconds: float) -> None:
+        """The app is quitting and no landing is heard any more: every text held, and each
+        one said from now on, is written while the caller waits, `seconds` at most; one that
+        did not reach the disk is logged with its run."""
+        self._quitting = seconds
+        for folder in list(self._held):
+            self._save(folder)
+
+    def _save(self, folder: Path) -> None:
+        assert self._quitting is not None
+        key, end = f"setNotes:{folder}", time.monotonic() + self._quitting
+        failed: list[BaseException | None] = []
+        # never beside a write still out: the older text could land last
+        if self._writes.wait(key, self._quitting):
+            text, known = self._held[folder], self._known[folder]
+            control, active = self.control(), self._active()
+
+            def work() -> None:
+                try:
+                    _write(control, folder, text, known, active)
+                except Exception as error:
+                    failed.append(error)
+                else:
+                    failed.append(None)
+
+            self._writes.launch(key, work, _unheard, _unheard, busy=[folder])
+            self._writes.wait(key, max(0.0, end - time.monotonic()))
+        if failed == [None]:
+            self._let_go(folder)
+        else:
+            why = repr(failed[0]) if failed else "the disk did not answer"
+            log.error("The notes of the run %s were not saved: %s", folder, why)
 
     def retry(self) -> None:
         """Write what is held and not being written, with nothing said if it fails again."""

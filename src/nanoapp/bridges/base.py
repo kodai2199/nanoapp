@@ -364,27 +364,30 @@ class Bridge(QObject, metaclass=_Kit):
         """Whether a launch (of ``key``, or any) has not landed yet."""
         return any(key in (None, job.key) for job in self._flying)
 
-    def join_launches(self, seconds: float) -> list[str]:
-        """Wait up to ``seconds`` in all for what is in flight (a closing bridge); the keys
-        still running after it."""
+    def join_launches(self, seconds: float, key: str | None = None) -> list[str]:
+        """Wait up to ``seconds`` in all for what is in flight (of ``key``, or any: a closing
+        bridge); the keys still running after it."""
         end = time.monotonic() + seconds
-        for job in list(self._flying):
+        jobs = [job for job in self._flying if key in (None, job.key)]
+        for job in jobs:
             if job.thread is not None:
                 job.thread.join(max(0.0, end - time.monotonic()))
                 if not job.thread.is_alive():
                     self._flying.pop(
                         job, None
                     )  # over: its landing is no longer waited for
-        return sorted(
-            {job.key for job in self._flying if job.thread and job.thread.is_alive()}
-        )
+        return sorted({job.key for job in jobs if job.thread and job.thread.is_alive()})
+
+    def limit(self) -> float:
+        """Seconds closing the app waits for this bridge's jobs."""
+        return self.join_wait or JOIN_WAIT
 
     def shutdown(self) -> None:
         """The app is quitting: stop what goes on and wait for the jobs; one that does not end is
         left, its result unread. What is shown stays: QML is still there."""
         self._shut = True
         self._stop_work()
-        wait = self.join_wait or JOIN_WAIT
+        wait = self.limit()
         for key in self.join_launches(wait):
             name = type(self).__name__
             log.error("A %s job (%s) did not end in %s seconds", name, key, wait)

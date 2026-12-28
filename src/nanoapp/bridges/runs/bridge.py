@@ -131,6 +131,7 @@ class Runs(Bridge):
         self._writes = Writes(
             self.launch,
             self.launching,
+            self.join_launches,
             self._tell,
         )
         self.keeper = NotesKeeper(
@@ -498,6 +499,10 @@ class Runs(Bridge):
     def run_exporting(self, folder: Path | None) -> None:
         """The core writes the exports of the run in `folder` (None: of none)."""
         self._writes.exporting = folder
+
+    def shutdown(self) -> None:
+        super().shutdown()
+        self.keeper.quit(self.limit())  # also what a write still out held back
 
     @action("setNotes", str, str, str, late=True)
     def setNotes(self, folder: str, text: str, over: str | None = None) -> None:

@@ -371,6 +371,7 @@ def test_a_path_that_turns_back_too_often_to_draw_is_drawn_as_a_band(
         plan={"levels": {"gate": [0.0, 1.0, 0.0] * 2}, "points": 6, "seconds": None}
     )
     draw(page)
+    drawing = page.handle("form.previewDrawing").item()  # it may be a new one
     assert [
         s.property("band")
         for s in drawing.childItems()

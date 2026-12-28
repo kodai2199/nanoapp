@@ -431,7 +431,12 @@ def test_a_later_run_of_a_step_dwells_again_only_if_something_came_between(
         until(lambda: not live.walks.walking("cryo:sample"), f"at {value}")
     began = time.monotonic()
     rig.queue.proceed(rig.queue.view().hold)
-    until(lambda: len(rig.started) == 2, "the second run", RUNS_WAIT)
+    until(
+        lambda: len(rig.started) == 2 or rig.queue.view().held,
+        "the second run",
+        RUNS_WAIT,
+    )
+    assert rig.queue.view().held is None  # it says why the run did not start
     assert (time.monotonic() - began >= 2) is (between != "nothing")
     assert there == [False, between == "nothing"]
 

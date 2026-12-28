@@ -111,6 +111,7 @@ class RunPicks:
                 continue
             fitted[decl.name] = list(old[decl.name])
             for pick in fitted[decl.name]:
+                pick.channel = self._current(pick.channel)  # a renamed instrument's
                 found = offered.get(pick.channel)
                 if (
                     found is not None

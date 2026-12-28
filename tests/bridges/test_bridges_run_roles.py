@@ -25,6 +25,7 @@ from tests.run_support import (
     instruments_role,
     open_lockin,
     open_project,
+    set_instruments_roles,
 )
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -215,6 +216,23 @@ def test_what_a_check_would_refuse_of_the_channels_is_not_confirmable(
     assert not run.confirmable
     assert not run.confirmed
     assert run.unready["code"] == code
+
+
+def test_a_pick_made_by_hand_follows_a_renamed_instrument(run_set: RunSet) -> None:
+    control = open_lockin(run_set)
+    run = run_set.run
+    change(run_set, control, lambda: run.removePick("sources", 1))
+    change(run_set, control, lambda: run.addPick("sources", "sr830:aux1"))
+    renamed = tuple(
+        {**item, "channel": item["channel"].replace("sr830:", "bench:")}
+        for item in LOCKIN_INSTRUMENTS
+    )
+    run._instruments.channel_key = lambda text: text.replace("sr830:", "bench:")
+    set_instruments_roles(run_set, renamed)
+    until(lambda: not run.launching("check"), what="the check done")
+    assert [p["channel"] for p in run.picks["sources"]] == ["smu1:a", "bench:aux1"]
+    assert [p["channel"] for p in run.picks["lockin"]] == ["bench:ref"]
+    assert run.confirmable
 
 
 def test_add_remove_and_move_a_pick_re_check_the_form(run_set: RunSet) -> None:

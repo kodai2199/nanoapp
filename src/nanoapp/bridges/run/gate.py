@@ -79,7 +79,8 @@ class RunGate:
         ]
 
     def short(self) -> Problem | None:
-        """A picked channel the instruments lack, or a role below what it takes."""
+        """What keeps the picked channels from running: one the instruments lack, a role
+        below what it takes or a list over it, one channel twice."""
         specs, found = self._specs(), self._picks.off_instruments(self._form())
         if gone := [c for channels in found.values() for c in channels]:
             return Problem("not-on-instruments", {"channels": gone})
@@ -89,6 +90,18 @@ class RunGate:
             if len(channels) < _needed(decl):
                 label = {n: say(decl.label, n) or decl.name for n in LANGUAGES}
                 return Problem("not-bound", {"role": label})
+        picked: set[str] = set()
+        for decl, channels in zip(specs, self.wanted().values()):
+            if (
+                decl.shape == "list"
+                and decl.max is not None
+                and len(channels) > decl.max
+            ):
+                return Problem("too-many", {"max": decl.max})
+            for channel in channels:
+                if channel in picked:
+                    return Problem("used-twice", {"channel": channel})
+                picked.add(channel)
         return None
 
     def refusal(self) -> Problem | None:

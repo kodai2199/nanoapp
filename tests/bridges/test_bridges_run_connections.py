@@ -8,6 +8,7 @@ from typing import Any
 
 from nanoapp_core import wiring
 from nanoapp_core.errors import Refused
+from nanoapp_core.plugins import ExperimentSpec
 from nanoapp_core.wiring import Candidate
 from tools.fakes import run as run_fake
 
@@ -32,12 +33,13 @@ def open_wired(
     rs: RunSet,
     fits: dict[str, list[Candidate]] | None = None,
     before: Callable[[], None] | None = None,
+    spec: ExperimentSpec | None = None,
 ) -> Any:
     """A project whose instruments have `fits`, with the lock-in sweep open on its form."""
 
     def setup(control: Any) -> None:
         control.offer_list = [run_fake.lockin_offer()]
-        control.specs[LOCKIN] = run_fake.lockin_spec()
+        control.specs[LOCKIN] = spec or run_fake.lockin_spec()
 
     rs.controls.setup = setup
     marked = rs.live.setup
@@ -229,6 +231,43 @@ def test_a_chosen_list_is_what_the_form_starts_with_when_the_experiment_opens_ag
         ),
         what="the saved list",
     )
+
+
+TWO = [Candidate("smu1:a"), Candidate("smu1:b")]
+
+
+def two_roles(*shapes: tuple[str, str]) -> ExperimentSpec:
+    """Roles of one kind, `(name, shape)`, in this order."""
+    return ExperimentSpec.from_data(
+        {
+            "entry": "lockin_sweep:lockin_sweep",
+            "kind": "experiment",
+            "name": {"en": "Two", "it": "Due"},
+            "roles": [
+                {
+                    "name": name,
+                    "kind": "DCSource",
+                    "methods": ["set_level"],
+                    "shape": shape,
+                    "label": {"en": name, "it": name},
+                }
+                for name, shape in shapes
+            ],
+            "parameters": [],
+        }
+    )
+
+
+def picked(rs: RunSet) -> dict[str, list[str]]:
+    return {n: [p["channel"] for p in v] for n, v in rs.run.picks.items()}
+
+
+def test_the_form_starts_two_roles_of_one_kind_on_two_channels(
+    run_set: RunSet,
+) -> None:
+    spec = two_roles(("gate", "one"), ("drain", "one"))
+    open_wired(run_set, {"DCSource": TWO}, spec=spec)
+    assert picked(run_set) == {"gate": ["smu1:a"], "drain": ["smu1:b"]}
 
 
 def test_a_channel_of_a_keep_only_kind_offers_no_way_to_end(run_set: RunSet) -> None:

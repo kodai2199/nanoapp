@@ -376,6 +376,10 @@ def test_the_instruments_moving_gives_an_untouched_form_the_new_channels(
     )
     offered = [r for r in run_set.run.experiment["roles"] if r["name"] == "sources"]
     assert offered[0]["offered"] == []
+    until(
+        lambda: requests(run_set.controls.control)[-1].roles["sources"] == (),
+        what="no channel that is gone in the request",
+    )
 
 
 # the real core

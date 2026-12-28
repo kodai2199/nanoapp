@@ -1,8 +1,13 @@
 """A list role saved in connections.toml, later renamed by the plugin's author, or made a
 single role: the experiments are all still listed."""
 
+from pathlib import Path
+from types import SimpleNamespace
+
 import pytest
 from nanoapp_core import wiring
+from nanoapp_core.plugins import RoleSpec
+from nanoapp.bridges.experiments import _picks_of
 
 from tests.bridges.test_bridges_experiments_resolved import wired
 from tests.bridges.test_bridges_run_real import REF
@@ -32,3 +37,14 @@ def test_a_stale_saved_list_does_not_empty_the_list(run_set, role):
     page = run_set.connections
     page.open(REF)
     assert page.experiment == REF
+
+
+def test_the_list_of_experiments_reads_the_saved_lists(tmp_path: Path) -> None:
+    path = tmp_path / "connections.toml"
+    wiring.choose(path, REF, "sources", ["smu1:b", "smu1:a"])
+    data = SimpleNamespace(connections_path=lambda user, project: path)
+    user = SimpleNamespace(settings=SimpleNamespace(last_channels={}))
+    live = SimpleNamespace(fitting=lambda kind: [], channel_key=lambda text: text)
+    picks = _picks_of(data, live, user, "g")
+    roles = [RoleSpec("sources", "SourceMeter", shape="list")]
+    assert picks(REF, roles) == {"sources": ["smu1:b", "smu1:a"]}

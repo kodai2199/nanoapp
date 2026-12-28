@@ -47,6 +47,7 @@ def test_start_and_add_stay_off_until_the_connections_are_confirmed_and_say_why(
     page = fresh(experiments_screen)
     assert not enabled(page, "form.startButton")
     assert not enabled(page, "form.addToQueueButton")
+    assert not enabled(page, "form.addSeriesButton")  # it adds to the queue too
     assert page.says("form.confirmReasonLine") == "Confirm the connections first"
     queue = page.screen.seams.queues[-1]
     added = lambda: [c for c in queue.calls if c[0] == "add"]  # noqa: E731
@@ -55,6 +56,7 @@ def test_start_and_add_stay_off_until_the_connections_are_confirmed_and_say_why(
     assert page.present("form.confirmReasonLine") == []
     assert enabled(page, "form.startButton")
     assert enabled(page, "form.addToQueueButton")
+    assert enabled(page, "form.addSeriesButton")
     page.screen.key(Qt.Key.Key_Return, CTRL_SHIFT)
     until(lambda: added() and not page.screen.shown.bridges.queue.busy, what="the add")
     assert len(added()) == 1

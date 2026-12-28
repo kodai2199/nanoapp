@@ -279,7 +279,7 @@ ColumnLayout {
                 objectName: "addSeriesButton"
                 visible: !root.going
                 text: qsTr("Repeat as a series…")
-                enabled: root.seriesEnabled
+                enabled: root.seriesEnabled && !root.needsConfirm
                 onClicked: root.seriesRequested()
             }
             AppLabel {

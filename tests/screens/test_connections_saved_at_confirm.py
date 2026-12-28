@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import wiring
+from nanoapp_core.store import lock_file, unlock
 from nanoapp_core.wiring import Candidate
 from PySide6.QtCore import QMetaObject, Qt
 
@@ -347,3 +348,25 @@ def test_with_no_instruments_the_page_and_the_sheet_say_the_role_needs_a_channel
     until(lambda: not page.find("nextRunSheet").property("opened"), what="closed")
     bridges.shell.leaveProject()
     until(lambda: not bridges.instruments.active, what="left")
+
+
+def test_confirm_while_another_app_saves_says_so_whole_in_both_languages(
+    experiments_screen: Make,
+) -> None:
+    page = fresh(experiments_screen)
+    said: list[dict] = []
+    page.run.refusedProblem.connect(lambda _action, problem: said.append(problem))
+    path = path_of(page)
+    held = lock_file(path.with_name(path.name + ".lock"))
+    assert held is not None
+    try:
+        confirm(page)
+    finally:
+        unlock(held)
+    (problem,) = said
+    assert problem["code"] == "saving-elsewhere"
+    assert problem["words"] == {
+        "en": "Nothing was changed: another window is saving. Try again.",
+        "it": "Non è stato modificato nulla: un’altra finestra sta salvando. Riprovare.",
+    }
+    assert not page.run.confirmed and not path.exists()

@@ -7,7 +7,6 @@ Standard library only.
 from __future__ import annotations
 
 import contextlib
-import errno
 import json
 import os
 import threading
@@ -17,8 +16,11 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.wire import lock_file as lock_file
 from nanoapp_sdk.wire import unlock as unlock
+
+from nanoapp_core.errors import ProblemError
 
 
 DAMAGED_SUFFIX = ".damaged"
@@ -85,10 +87,15 @@ def unlink(path: Path) -> None:
 _SAVE_WAIT = 0.25
 
 
+class SavingElsewhere(ProblemError, TimeoutError):
+    """Another app holds the file: an `OSError` like any save that did not happen, with its
+    own sentence for a window."""
+
+
 @contextlib.contextmanager
 def saving(path: Path) -> Iterator[None]:
     """One app at a time reads `path` again and writes it, so none undoes the other's change.
-    TimeoutError when another holds it too long; a disk that cannot lock saves without."""
+    `SavingElsewhere` when another holds it too long; a disk that cannot lock saves without."""
     side = path.with_name(path.name + ".lock")
     deadline = time.monotonic() + _SAVE_WAIT
     fd = None
@@ -99,7 +106,7 @@ def saving(path: Path) -> Iterator[None]:
     except OSError:
         held = False
     if held:
-        raise TimeoutError(errno.ETIMEDOUT, "another window is saving it")
+        raise SavingElsewhere(Problem("saving-elsewhere"))
     try:
         yield
     finally:

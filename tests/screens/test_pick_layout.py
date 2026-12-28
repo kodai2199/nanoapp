@@ -169,6 +169,15 @@ def test_switch_and_name_share_a_line(
     shown, keys = open_lockin(start_app, tmp_path)
     run = keys.run
     add_first(keys, "keithley_sources")
+    # an instrument that fails to connect adds a reason to the card's head: not between the two looks
+    instruments = keys.bridges.instruments
+    keys.wait(
+        lambda: all(
+            i["state"] in ("connected", "not reachable")
+            for i in instruments.instruments
+        ),
+        "the instruments settled",
+    )
     keys.shown.settle()
 
     def line() -> tuple[QRectF, QRectF | None]:

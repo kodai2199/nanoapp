@@ -262,6 +262,8 @@ def test_a_confirmed_channel_that_leaves_the_instruments_is_confirmed_no_longer(
 ) -> None:
     """The saved choice still equals the picks: it is the channel that is not there."""
     open_lockin(run_set)
+    # the person's own pick: it stays in the form when the instruments lose the channel
+    run_set.run.setPickChannel("lockin", 0, "sr830:ref")
     confirm(run_set)
     set_instruments_roles(run_set, LOCKIN_INSTRUMENTS[1:])
     until(lambda: not run_set.run.confirmed, what="the lost channel")

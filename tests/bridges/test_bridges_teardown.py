@@ -6,12 +6,14 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import fields
 from typing import Any
 
 import nanoapp.bridges.base as base
 import pytest
 from nanoapp_core.table import open_run
 from nanoapp.app import _delete_bridges
+from nanoapp.bridges import Bridges
 from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.runs import notes
 from tests.bridges_support import settle, until
@@ -97,6 +99,32 @@ def test_a_plugin_job_that_outlives_the_join_may_drop_nothing(plugins_set) -> No
     plugins.shutdown()
     _delete_bridges([plugins])
     assert plugins._needed("any") == "plugins-busy"
+
+
+def test_a_bridge_that_fails_to_shut_down_skips_no_later_one(caplog) -> None:
+    ended: list[str] = []
+
+    class Part:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def shutdown(self, *wait: float) -> None:
+            ended.append(self.name)
+            if self.name in ("health", "runs"):
+                raise RuntimeError(self.name)
+
+    made = Bridges(**{each.name: Part(each.name) for each in fields(Bridges)})
+    with pytest.raises(RuntimeError, match="health"):
+        made.close(2.0)
+    assert ended[ended.index("runs") + 1 :] == [
+        "instruments",
+        "experiments",
+        "run",
+        "queue",
+        "authors",
+    ]
+    said = [r.getMessage() for r in caplog.records]
+    assert [m.split()[1] for m in said] == ["health", "runs"]
 
 
 def noted(rig: Callable[..., Any]) -> tuple[Any, Any]:

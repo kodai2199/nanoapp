@@ -104,22 +104,25 @@ class Bridges:
                 self.authors.shutdown()
 
     def _end_work(self, run_wait: float | None) -> None:
-        if self.health is not None:
-            self.health.shutdown()
-        if self.plugins is not None:
-            self.plugins.shutdown()
-        if self.analyses is not None:
-            self.analyses.shutdown()
-        if self.compare is not None:
-            self.compare.shutdown()
-        self.runs.shutdown()
-        if run_wait is None:
-            self.instruments.shutdown()
-        else:
-            self.instruments.shutdown(run_wait)
-        self.experiments.shutdown()
-        self.run.shutdown()
-        self.queue.shutdown()
+        """Shut each bridge down in turn. One that fails is logged and does not skip a later one,
+        the instruments above all; the first error is raised at the end."""
+        wait = () if run_wait is None else (run_wait,)
+        first: Exception | None = None
+        order = "health plugins analyses compare runs instruments experiments run queue"
+        for name in order.split():
+            bridge = getattr(self, name)
+            if bridge is None:
+                continue
+            try:
+                bridge.shutdown(*(wait if name == "instruments" else ()))
+            except Exception as error:
+                log.exception("The %s bridge did not shut down", name)
+                first = first or error
+        if first is not None:
+            try:
+                raise first
+            finally:  # its traceback holds this frame: no cycle is left behind
+                first = None
 
 
 def _factory(name: str) -> Callable[[Any], Any]:

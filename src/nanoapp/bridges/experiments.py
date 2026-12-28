@@ -154,14 +154,8 @@ def _picks_of(
     user's last) and its saved lists. Read only; the page binds them when it opens."""
     if user is None or not project:
         return None
-    try:
-        saved = wiring.load_connections(data.connections_path(user, project))
-    except (ValueError, OSError) as error:
-        log.warning("Connections not read: %s", error)
-        saved = {}
+    saved = _saved_in(data, user, project)
     last = user.settings.last_channels
-    # the channels of each experiment's saved lists that its instruments lack
-    gone: dict[str, list[str]] = {}
 
     def picks(scope: str, roles: Any) -> dict[str, Any]:
         mine, used = saved.get(scope, {}), last.get(scope, {})
@@ -174,30 +168,53 @@ def _picks_of(
         )
         found: dict[str, Any] = {n: c.channel for n, c in chosen.items()}
         # declared now: a name the author renamed is left alone
-        lists = wiring.saved_lists(roles, instruments.channel_key, mine)
-        for role in roles:
-            have = {c.channel for c in instruments.fitting(role.kind)}
-            lacking = [c for c in lists.get(role.name, ()) if c not in have]
-            gone.setdefault(scope, []).extend(lacking)
-        found.update(lists)
+        found.update(wiring.saved_lists(roles, instruments.channel_key, mine))
         return found
 
-    picks.gone = gone
     return picks
 
 
+def _saved_in(data: Any, user: Any, project: str) -> Mapping[str, Mapping[str, Any]]:
+    """The project's saved connections ({} with no project, or a file that cannot be read)."""
+    if user is None or not project:
+        return {}
+    try:
+        return wiring.load_connections(data.connections_path(user, project))
+    except (ValueError, OSError) as error:
+        log.warning("Connections not read: %s", error)
+        return {}
+
+
+def _lacking_of(
+    data: Any, instruments: Any, user: Any, project: str
+) -> Callable[[str, Any], list[str]]:
+    """The channels an experiment's saved lists name that its instruments lack, by its ref and
+    roles. The page's bindings have no say: the saved list is what it opens with."""
+    saved = _saved_in(data, user, project)
+
+    def lacking(ref: str, roles: Any) -> list[str]:
+        lists = wiring.saved_lists(roles, instruments.channel_key, saved.get(ref, {}))
+        return [
+            channel
+            for role in roles
+            for channel in lists.get(role.name, ())
+            if channel not in {c.channel for c in instruments.fitting(role.kind)}
+        ]
+
+    return lacking
+
+
 def _read(
-    control: Any, project_folder: Path | None, data_folder: Any, picks: Any = None
+    control: Any,
+    project_folder: Path | None,
+    data_folder: Any,
+    picks: Any = None,
+    lacking: Callable[[str, Any], list[str]] | None = None,
 ) -> tuple[list, str, dict[str, Mapping], list[tuple[str, Any, str]]]:
     """The offers, the experiment of the project's newest run, as a ref ("" when not offered), the
     manifest block of each experiment that can be read (the form's roles, settings and headings)
     and the experiments of the newest runs, distinct, newest first, as (ref, name as recorded, start)."""
     offers = list(control.offers() if picks is None else control.offers(picks))
-    gone = getattr(picks, "gone", {})
-    for place, offer in enumerate(offers):
-        if channels := gone.get(offer.ref):  # said first, as the page says it
-            said_first = Problem("not-on-instruments", {"channels": channels})
-            offers[place] = replace(offer, blockers=(said_first, *offer.blockers))
     newest = ""
     recent: list[tuple[str, Any, str]] = []
     seen: set[str] = set()
@@ -232,6 +249,11 @@ def _read(
         found = None if offer.problem else ask(offer.ref)
         if found is not None:
             specs[offer.ref] = found
+    for place, offer in enumerate(offers):
+        spec = specs.get(offer.ref)
+        if lacking and spec and (channels := lacking(offer.ref, spec.roles)):
+            first = Problem("not-on-instruments", {"channels": channels})
+            offers[place] = replace(offer, blockers=(first, *offer.blockers))
     return offers, newest, specs, recent
 
 
@@ -500,6 +522,7 @@ class Experiments(Bridge):
                 folder,
                 data_folder,
                 _picks_of(data_folder, instruments, user, project),
+                _lacking_of(data_folder, instruments, user, project),
             ),
             lambda outcome: self._read_done(outcome, number),
             self._read_failed,

@@ -60,8 +60,6 @@ def test_the_list_says_a_saved_list_channel_the_instruments_lack(run_set):
     spec = control.spec(REF)
     listed = replace(spec.roles[0], shape="list")
     control.spec = lambda ref: replace(spec, roles=(listed, *spec.roles[1:]))
-    offers = list(run_set.experiments._found.values())
-    control.offers = lambda picks: (picks(REF, (listed,)), offers)[1]
     run_set.experiments.reload()
     until(
         lambda: any(

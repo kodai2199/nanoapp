@@ -4,9 +4,13 @@ keeps the window and the project, its refusal shown."""
 
 from __future__ import annotations
 
+import signal
+
 import pytest
 from nanoapp_core.errors import Refused
 from nanoapp_core.problems import Problem
+
+from nanoapp.app import _on_signals
 
 from tests.bridges_support import until
 from tests.harness.instruments import InstrumentsScreen, Make, ready
@@ -102,3 +106,24 @@ def test_a_refused_value_keeps_the_project(instruments_screen, which, way) -> No
     screen.settle()
     assert screen.shown.bridges.shell.project != "" and not screen.instruments.closing
     assert shown_refusal(screen, which) != ""
+
+
+def raising() -> bool:
+    raise RuntimeError("the field broke")
+
+
+@pytest.mark.parametrize("broken", [False, True], ids=["refused", "an error"])
+def test_a_signal_closes_whatever_the_focused_field_answers(
+    instruments_screen, broken
+) -> None:
+    screen = typed(instruments_screen, "limit", refused=True)
+    window = screen.shown.window
+    if broken:  # every time it is asked, the close after the zeroing too
+        window.commitTyped = raising
+    restore = _on_signals(screen.shown.running)
+    try:
+        signal.raise_signal(signal.SIGTERM)
+        until(lambda: not window.isVisible(), what="the window gone")
+    finally:
+        restore()
+    assert len(screen.live.called("zero")) == 1

@@ -165,13 +165,10 @@ class Running:
                 collector.pause()
             try:
                 if self.bridges is not None:
-                    try:  # a quit that did not ask (a signal, tests)
-                        if self.window is not None:
-                            self.window.commitTyped()
-                    finally:  # the outputs go to zero whatever the field did
-                        self.bridges.close() if run_wait is None else self.bridges.close(
-                            run_wait
-                        )
+                    _hand_over(self.window)  # a quit that did not ask (a signal, tests)
+                    self.bridges.close() if run_wait is None else self.bridges.close(
+                        run_wait
+                    )
                     # The window's own close went through the gate (asking, stopping, the
                     # sheets): nothing is going by now. A run still going (`--check`, a signal,
                     # tests) gets `run_wait` s (RUN_WAIT, 10 s), is then abandoned by force, and
@@ -285,13 +282,27 @@ def _flush_deletes() -> None:
 _gate_class: Any = None
 
 
-def _close_later(window: Any) -> None:
+# A property of the window while a signal closes it: the close goes on whatever a field answers.
+_FORCED = "forcedClose"
+
+
+def _close_window(window: Any, forced: bool) -> None:
+    """Close `window`; `forced` for a signal's close (`_FORCED`)."""
+    target = window()
+    if target is None:
+        return
+    target.setProperty(_FORCED, forced)
+    try:
+        target.close()
+    finally:  # the next close asks for itself
+        target.setProperty(_FORCED, False)
+
+
+def _close_later(window: Any, forced: bool) -> None:
     """Close `window`, not inside the close event that may have asked: Qt does not close from within it."""
     from PySide6.QtCore import QTimer
 
-    target = window()
-    if target is not None:
-        QTimer.singleShot(0, target.close)
+    QTimer.singleShot(0, functools.partial(_close_window, window, forced))
 
 
 def _make_gate_class() -> Any:
@@ -304,7 +315,7 @@ def _make_gate_class() -> Any:
         class Gate(QObject):
             def __init__(self, window: Any, gate: Any) -> None:
                 super().__init__(window)
-                self._later = functools.partial(_close_later, weakref.ref(window))
+                self._window = weakref.ref(window)
                 self._ask = gate
 
             def eventFilter(self, watched: Any, event: Any) -> bool:
@@ -312,7 +323,9 @@ def _make_gate_class() -> Any:
                     return True
                 if event.type() != QEvent.Type.Close:
                     return False
-                if not self._ask(self._later, True):
+                forced = bool(watched.property(_FORCED))
+                later = functools.partial(_close_later, self._window, forced)
+                if not self._ask(later, True):
                     return False
                 event.ignore()
                 return True
@@ -346,12 +359,22 @@ def _make_gate_class() -> Any:
     return _gate_class
 
 
+def _hand_over(window: Any) -> bool:
+    """Hand over what is typed in `window` and not left yet; False when refused or it failed."""
+    try:
+        return window is None or window.commitTyped()
+    except Exception:
+        log.exception("What was typed was not handed over")
+        return False
+
+
 def _ask_to_leave(window: Any, gate: Any, change: Any, hold: bool = False) -> bool:
     """Where every way out begins (the window's close, the update, leaving the project or the user):
     what is typed and not left yet is handed over first. When that is refused `change` is not made:
-    the window stays as it is, the refusal shown (True, as when the way out waits)."""
+    the window stays as it is, the refusal shown (True, as when the way out waits). Not for a
+    signal's close (`_FORCED`), which goes on after a refusal or an error."""
     target = window()
-    if target is not None and not target.commitTyped():
+    if not _hand_over(target) and not target.property(_FORCED):
         return True
     return gate(change, hold)
 
@@ -388,9 +411,9 @@ def _system_dialogs(
 
 
 def _on_signals(running: Running) -> Any:
-    """Ctrl+C in the terminal (SIGINT), or SIGTERM, closes the window as its close button does: a run
-    going is asked about and the instruments close safely. A second one quits at once; `Running.close` then
-    gives a run still going RUN_WAIT s and puts the outputs to zero.
+    """Ctrl+C in the terminal (SIGINT), or SIGTERM, closes the window as its close button does, but for a
+    refused field, which does not keep it: a run going is asked about and the instruments close safely. A
+    second one quits at once (`exit`: the window can refuse a `quit`); `Running.close` then gives a run still going RUN_WAIT s and puts the outputs to zero.
 
     Qt's event loop runs in C++, where Python never sees a signal until some Python code runs: a timer
     hands control back to Python five times a second. Returns the function that puts the previous
@@ -407,7 +430,7 @@ def _on_signals(running: Running) -> Any:
     def act() -> None:
         if asked or running.window is None:
             print("nanoapp: quitting now", file=sys.stderr, flush=True)
-            running.app.quit()
+            running.app.exit(0)
             return
         asked.append(1)
         print(
@@ -415,7 +438,7 @@ def _on_signals(running: Running) -> Any:
             file=sys.stderr,
             flush=True,
         )
-        running.window.close()
+        _close_window(weakref.ref(running.window), True)
 
     def handle(_number: int, _frame: Any) -> None:
         # Python runs a handler at its next line, which may be inside a QML binding or a

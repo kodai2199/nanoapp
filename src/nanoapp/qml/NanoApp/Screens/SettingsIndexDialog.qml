@@ -36,14 +36,11 @@ AppDialog {
         Accessible.name: qsTr("Working")
     }
 
-    AppLabel {
+    AppMessageLine {
         objectName: "indexError"
         visible: Messages.has(Plugins.message)
         text: Messages.said(Plugins.message)
         role: "detail"
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
     }
 
     Repeater {
@@ -85,14 +82,11 @@ AppDialog {
                 Layout.fillWidth: true
             }
 
-            AppLabel {
+            AppMessageLine {
                 objectName: "indexWarning"
                 visible: row.community && row.modelData.state === "install"
                 text: qsTr("Its code runs on this computer with your rights. Install it only if you trust its author.")
                 role: "detail"
-                color: Theme.danger
-                wrap: true
-                Layout.fillWidth: true
             }
 
             AppButton {

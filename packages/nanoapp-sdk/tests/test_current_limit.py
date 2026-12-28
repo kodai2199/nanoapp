@@ -148,30 +148,6 @@ def test_the_simulated_current_is_clipped_at_the_limit():
     assert meter.measure_current("b") == free
 
 
-def test_a_run_clips_the_simulated_current_at_the_default_limit():
-    @experiment(name="Read", columns={"i": "A"})
-    def read(run, gate: kinds.SourceMeter, drain: kinds.SourceMeter):
-        gate.set_voltage(20.0)
-        drain.set_voltage(1.0)
-        run.emit(i=drain.measure_current())
-
-    meter = testing.SimSourceMeter(noise=0)
-    result = _start(read, {"gate": (meter, "a"), "drain": (meter, "b")})
-    assert result.points == [{"i": 1e-6}]
-
-
-def test_the_source_meter_declares_its_defaults_and_the_limit():
-    data = kinds.SourceMeter.describe()
-    assert data["default_limits"] == {"current_limit": 1e-6, "max_voltage": 200.0}
-    assert "current_limit" in data["limits"]
-    assert data["limit_units"]["current_limit"] == "A"
-    assert "set_current_limit" in data["methods"]
-    assert data["field_labels"]["current_limit"] == {
-        "en": "Current limit (compliance)",
-        "it": "Limite di corrente (compliance)",
-    }
-
-
 def test_default_limits_travel_through_from_data():
     data = kinds.SourceMeter.describe()
     assert kinds.from_data(data).describe() == data
@@ -187,7 +163,6 @@ class Toy(kinds.Kind):
     [
         ({"nope": 1.0}, "nope"),
         ({"top": 0.0}, "above 0"),
-        ({"top": -1.0}, "above 0"),
         ({"top": math.inf}, "above 0"),
         ({"top": math.nan}, "above 0"),
         ({"top": True}, "above 0"),

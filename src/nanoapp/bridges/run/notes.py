@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from nanoapp_core.runcontrol import Request
 
 from nanoapp.bridges.run.form import RunForm
-from nanoapp.bridges.run.parts import Face, drop_callbacks
+from nanoapp.bridges.run.parts import Face
 
 
 @dataclass
@@ -50,9 +50,6 @@ class RunNotes:
         self._start: _Start | None = None
         self._carried: str | None = None
         self._ended: dict[str, tuple[str, str]] = {}  # a start's experiment and folder
-
-    def release(self) -> None:
-        drop_callbacks(self)
 
     def began(self, request: Request) -> None:
         """The page starts a run with `request`: the notes are the form's too, until edited."""

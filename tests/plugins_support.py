@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import shiboken6
 from nanoapp_core import environments
 from nanoapp_core.runcontrol import Request
 
@@ -27,8 +28,8 @@ from nanoapp.bridges import _hub, experiments
 from nanoapp.bridges.instruments import jobs as instruments
 from nanoapp.bridges import plugins as plugins_module
 from nanoapp.bridges.plugins import Plugins
-from tests.queue_support import FakeQueues
-from tools.fakes.run import FakeQueue, make_entry, make_queue_view
+from tests.queue_support import Queues
+from tools.fakes.run import WatchedQueue, make_entry
 from tests.run_support import RunSet
 from tests.bridges_support import collect, until
 
@@ -154,7 +155,7 @@ def plugins_set(
     shipped.mkdir()
     for module in (plugins_module, _hub, experiments, instruments):
         monkeypatch.setattr(module, "shipped_plugins", lambda: shipped)
-    run_set.base.context.queue_factory = FakeQueues(run_set.controls.order)
+    run_set.base.context.queue_factory = Queues(run_set.controls.order)
     bin_ = tmp_path / "bin"
     bin_.mkdir()
 
@@ -173,8 +174,8 @@ def plugins_set(
     made = PluginsSet(run_set, bridge, shipped, collect(bridge), [])
     bridge.done.connect(lambda action, detail: made.done.append((action, detail)))
     yield made
-    bridge.shutdown()
-    bridge.release()
+    if shiboken6.isValid(bridge):  # a test may have deleted it, as the app does
+        bridge.shutdown()
 
 
 def fake_ensure(
@@ -214,8 +215,8 @@ def use(rs: RunSet, experiment: str, *, queued: bool = False) -> None:
     """A run goes on `experiment` (or, with `queued`, an entry waits for it)."""
     if queued:
         queue = rs.base.instruments.hub.queue
-        assert isinstance(queue, FakeQueue)
-        queue.current = make_queue_view(entries=(make_entry(1, ref=experiment),))
+        assert isinstance(queue, WatchedQueue)
+        queue.show(entries=(make_entry(1, ref=experiment),))
     else:
         request = Request(experiment, {"vds": 0.1}, "run", "S", "")
         rs.controls.control.show(

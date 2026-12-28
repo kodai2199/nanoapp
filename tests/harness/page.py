@@ -262,7 +262,10 @@ def open_run(make: Make, state: str, **more: Any) -> PageScreen:
 def planned(page_: PageScreen) -> bool:
     """The plan the page asks has landed (or the page asks none)."""
     run = page_.screen.shown.bridges.run
-    return bool(page_.run.plan) or not run._declares_plan()
+    going = run.view[
+        "busy"
+    ]  # then the page shows the run's own plan, asked once it goes
+    return bool(run.runPlan if going else run.plan) or not run._declares_plan()
 
 
 def go(found: PageScreen, state: str) -> None:

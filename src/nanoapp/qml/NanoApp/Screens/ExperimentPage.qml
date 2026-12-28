@@ -14,7 +14,7 @@ import NanoApp.Bridge
 // `Run.setValue` at once and fields never take their text from the list of declared parameters, so the caret
 // stays where it is when `values` and `problems` come back. Esc (the frame) goes back to the list. Part C of
 // step 9 drives the same page during and after a run.
-FocusScope {
+ScreenPage {
     id: root
     objectName: "experimentPage"
 
@@ -48,8 +48,6 @@ FocusScope {
     property string startFor: ""
     // Where the focus waits meanwhile: Start takes it from there, and only from there.
     property Item parkedOn: null
-    property Item prevItem
-    property Item nextItem
     // crumb "Experiments": way back, first in Tab order.
     readonly property Item backButton: header.backButton
     readonly property Item firstItem: backButton
@@ -71,7 +69,6 @@ FocusScope {
     readonly property alias dialogs: dialogs
     readonly property alias details: form.detailsCard
     readonly property alias plotCard: side.plotCard
-    readonly property var focused: Window.window ? Window.window.activeFocusItem : null
     readonly property bool inField: root.focused !== null && root.focused.cursorPosition !== undefined
     readonly property int pad: Theme.space2
     // What the status line says: Esc and the sections are the window's keys, the others this page's.
@@ -203,8 +200,6 @@ FocusScope {
 
     // The notes are kept first, then the run starts (a refusal comes back through `Run.refused`).
     function start() {
-        if (form.needsConfirm)
-            return
         root.refused = null
         form.detailsCard.commit(true)
         // one instruments: while another experiment runs, Start waits and the form goes to the queue
@@ -229,8 +224,6 @@ FocusScope {
         Queue.repeatSeries(ids, parameter, text, waitBetween, settle)
     }
     function addToQueue() {
-        if (form.needsConfirm)
-            return
         root.refused = null
         form.detailsCard.commit(true)
         Queue.add()
@@ -257,14 +250,8 @@ FocusScope {
 
     // body shows the focused control: the page scrolls to it.
     function reveal(item) {
-        if (!item || root.settling || !item.visible || !Tree.holds(column, item))
-            return
-        const top = item.mapToItem(column, 0, 0).y + column.y
-        const bottom = top + item.height
-        if (top - Theme.space3 < body.contentY)
-            body.contentY = Math.max(0, top - Theme.space3)
-        else if (bottom + Theme.space3 > body.contentY + body.height)
-            body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
+        if (!root.settling && item?.visible)
+            body.reveal(item, Theme.space3)
     }
 
     // When a run starts the page scrolls by the least amount that shows the whole Live card with a margin under it
@@ -312,6 +299,8 @@ FocusScope {
             root.laidNow(true)
             if (root.followLive)
                 root.showLive()
+            else if (form.setup.typing) // what grows above the notes being typed (the run's plan) does not push them away
+                Qt.callLater(() => root.reveal(root.focused))
         }
         function onHeightChanged() {
             root.laidNow(true)
@@ -448,21 +437,6 @@ FocusScope {
     }
     Keys.onPressed: event => { event.accepted = root.keys.handle(event) }
 
-    Keys.onTabPressed: event => {
-        const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
-        if (root.nextItem && next && !Tree.holds(root, next)) {
-            root.nextItem.forceActiveFocus(Qt.TabFocusReason)
-            event.accepted = true
-        }
-    }
-    Keys.onBacktabPressed: event => {
-        const before = root.focused ? root.focused.nextItemInFocusChain(false) : null
-        if (root.prevItem && before && !Tree.holds(root, before)) {
-            root.prevItem.forceActiveFocus(Qt.TabFocusReason)
-            event.accepted = true
-        }
-    }
-
 
     AppColumn {
         id: columnFrame
@@ -516,7 +490,6 @@ FocusScope {
             color: Theme.textSecondary
             wrap: true
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
             Layout.bottomMargin: Theme.space3
         }
         AppScroller {
@@ -578,7 +551,7 @@ FocusScope {
                     Layout.fillHeight: true
                     Layout.minimumHeight: Theme.cardMinWidth
                     onExportRequested: dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height))
-                    onCopyRequested: text => dialogs.copyText(text)
+                    onCopyRequested: text => Clipboard.copy(text)
                 }
             }
         }

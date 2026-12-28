@@ -33,6 +33,8 @@ ColumnLayout {
     readonly property real arrowsWidth: step > 0 ? Theme.space4 + Theme.space1 : 0
     signal accepted
     signal edited
+    // Set by whoever takes `edited`, when what was typed is refused.
+    property bool refused
     signal stepped(string text)
 
     // a number under 1e-6 is written with an exponent ("1.5e-7" has 8 decimals)
@@ -135,13 +137,20 @@ ColumnLayout {
             textAtFocus = text
             root.accepted()
         }
+        // Leaving the field, or a way out begun while in it: false when what was typed is refused.
+        function commitTyped(): bool {
+            if (text === textAtFocus)
+                return true
+            textAtFocus = text
+            root.refused = false
+            root.edited()
+            return !root.refused
+        }
         onActiveFocusChanged: {
-            if (activeFocus) {
+            if (activeFocus)
                 textAtFocus = text
-            } else if (text !== textAtFocus) {
-                textAtFocus = text
-                root.edited()
-            }
+            else
+                commitTyped()
         }
 
         background: Rectangle {
@@ -186,14 +195,10 @@ ColumnLayout {
             }
         }
     }
-    AppLabel {
+    AppMessageLine {
         id: errorLabel
         objectName: "errorLine"
-        visible: root.errorText !== ""
         text: root.errorText
         role: "small"
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
     }
 }

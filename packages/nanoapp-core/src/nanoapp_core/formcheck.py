@@ -25,6 +25,7 @@ from nanoapp_sdk.spec import RoleSpec
 from nanoapp_core import environments, experiments, plugins
 from nanoapp_core.plugins import PluginEntry
 from nanoapp_core.problems import sentence
+from nanoapp_core.wiring import holder_of
 from nanoapp_core.worker import (
     HELLO_TIMEOUT,
     WorkerDied,
@@ -80,19 +81,6 @@ class Chosen:
 
 def _label(name: str, index: int | None) -> str:
     return name if index is None else f"{name}[{index}]"
-
-
-def _holder(taken: Mapping[str, str], channel: str) -> str | None:
-    """The field that already holds `channel`, or the instrument it is a part of (or a
-    channel of): one instrument is not a whole ("i") and a channel ("i:a") in one run."""
-    if channel in taken:
-        return taken[channel]
-    instrument, colon, _ = channel.partition(":")
-    for other, field_name in taken.items():
-        name, other_colon, _ = other.partition(":")
-        if name == instrument and (not colon or not other_colon):
-            return field_name
-    return None
 
 
 def _flaw(field_name: str, message: str, code: str = "", **facts: object) -> dict:
@@ -161,7 +149,7 @@ def check_roles(
                 )
             )
             return
-        if holder := _holder(taken, pick.channel):
+        if holder := holder_of(taken, pick.channel):
             problems.append(
                 _flaw(
                     label,
@@ -517,50 +505,33 @@ class FormCheck:
             return None, None, [], [problem]
         return (*found, *self._core(found[1], request))
 
-    def form(self, request) -> FormResult:
+    def _put(self, question, request, **more) -> tuple:
+        """`(plugin, entry, answer, problems, error)`: `question` asked of the entry's worker,
+        unless the core has problems of its own; the answer is {} when none came."""
         plugin, entry, chosen, problems = self._enter(request)
-        key = f"{plugin.name}:{entry.ref}" if entry else ""
         if problems:
-            kept = self._kept(key, plugin, entry) if entry else None
-            return FormResult(tuple(problems), kept, request=request, notes={})
-        answer, error = self._ask(plugin, entry, Form, request, chosen)
-        if error is not None:
-            return FormResult(
-                (), self._kept(key, plugin, entry), error, request, _notes_after(error)
-            )
+            return plugin, entry, {}, tuple(problems), None
+        answer, error = self._ask(plugin, entry, question, request, chosen, **more)
+        found = tuple(answer.get("problems") or ())
+        if question is not FileFields:
+            found = self._without_unbound(request, entry, chosen, found)
+        return plugin, entry, answer, found, error or answer.get("error")
+
+    def form(self, request) -> FormResult:
+        plugin, entry, answer, problems, error = self._put(Form, request)
+        key = f"{plugin.name}:{entry.ref}" if entry else ""
         layout = answer.get("layout")
         if layout is not None:
             self._keep(key, plugin, layout)
-        found_problems = self._without_unbound(
-            request, entry, chosen, tuple(answer.get("problems") or ())
-        )
-        if layout is None and (found_problems or answer.get("error")):
+        elif entry and (problems or error):
             layout = self._kept(key, plugin, entry)
-        return FormResult(
-            found_problems,
-            layout,
-            answer.get("error"),
-            request,
-            _notes_after(answer.get("error"))
-            if answer.get("error")
-            else dict(answer.get("notes") or {}),
-        )
+        notes = _notes_after(error) if error else dict(answer.get("notes") or {})
+        return FormResult(problems, layout, error, request, notes)
 
     def confirm(self, request) -> ConfirmResult:
-        plugin, entry, chosen, problems = self._enter(request)
-        if problems:
-            return ConfirmResult((), tuple(problems), request=request)
-        answer, error = self._ask(plugin, entry, Confirm, request, chosen)
-        if error is not None:
-            return ConfirmResult((), (), error, request)
-        return ConfirmResult(
-            tuple(answer.get("lines") or ()),
-            self._without_unbound(
-                request, entry, chosen, tuple(answer.get("problems") or ())
-            ),
-            answer.get("error"),
-            request,
-        )
+        _, _, answer, problems, error = self._put(Confirm, request)
+        lines = tuple(answer.get("lines") or ())
+        return ConfirmResult(lines, problems, error, request)
 
     @staticmethod
     def _without_unbound(request, entry, chosen, problems: tuple) -> tuple:
@@ -643,12 +614,7 @@ class FormCheck:
     def plan(self, request) -> PlanResult:
         """The levels the run would set for `request`, asked of the experiment's worker like
         `confirm`; the same problems and errors, and none for an experiment without a plan."""
-        plugin, entry, chosen, problems = self._enter(request)
-        if problems:
-            return PlanResult(problems=tuple(problems), request=request)
-        answer, error = self._ask(plugin, entry, Plan, request, chosen)
-        if error is not None:
-            return PlanResult(error=error, request=request)
+        _, _, answer, problems, error = self._put(Plan, request)
         return PlanResult(
             {role: tuple(each) for role, each in (answer.get("levels") or {}).items()},
             dict(answer.get("counts") or {}),
@@ -656,10 +622,8 @@ class FormCheck:
             answer.get("points"),
             answer.get("rows"),
             dict(answer.get("drawings") or {}),
-            self._without_unbound(
-                request, entry, chosen, tuple(answer.get("problems") or ())
-            ),
-            answer.get("error"),
+            problems,
+            error,
             request,
         )
 
@@ -667,21 +631,12 @@ class FormCheck:
         """The fields the `from_file` hook of the heading of file field `file` fills in for
         `request` (`new`: the file was not seen before). Saved values are the run's: start
         never asks."""
-        plugin, entry, chosen, problems = self._enter(request)
-        if problems:
-            return FileFieldsResult(problems=tuple(problems), request=request)
-        answer, error = self._ask(
-            plugin, entry, FileFields, request, chosen, new=new, file=file
+        _, _, answer, problems, error = self._put(
+            FileFields, request, new=new, file=file
         )
-        if error is not None:
-            return FileFieldsResult(error=error, request=request)
-        return FileFieldsResult(
-            dict(answer.get("fields") or {}),
-            tuple(answer.get("problems") or ()),
-            answer.get("error"),
-            request,
-            dict(answer.get("notes") or {}),
-        )
+        fields = dict(answer.get("fields") or {})
+        notes = dict(answer.get("notes") or {})
+        return FileFieldsResult(fields, problems, error, request, notes)
 
     def _ask(
         self,

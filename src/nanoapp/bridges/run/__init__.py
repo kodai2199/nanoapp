@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
+from dataclasses import replace
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -45,16 +46,16 @@ from nanoapp.bridges.run import layout
 from nanoapp.bridges.run.ask import RunAsk
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.confirm import RunConfirm
+from nanoapp.bridges.run.gate import RunGate
 from nanoapp.bridges.run.fields import (
-    _field,
     _Form,
     notes_of,
 )
-from nanoapp.bridges.run.form import RunForm
+from nanoapp.bridges.run.form import NO_RUN, RunForm
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
 from nanoapp.bridges.run.notes import RunNotes
-from nanoapp.bridges.run.parts import IDLE, Face, cut
+from nanoapp.bridges.run.parts import IDLE, Face
 from nanoapp.bridges.run.plan import RunPlan
 from nanoapp.bridges.run.plots import RunPlots
 from nanoapp.bridges.run.start import RunStart
@@ -64,8 +65,6 @@ from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
 
 log = logging.getLogger("nanoapp.run")
-
-JOIN_WAIT = 5.0
 
 
 def copy_text(text: str) -> None:
@@ -105,6 +104,7 @@ class Run(Bridge):
 
     done = Signal(str, str)  # action, detail
     ended = Signal(str)  # state
+    connectionsSaved = Signal()  # Confirm wrote the project's connections
 
     experiment = state("QVariantMap", {})
     values = state("QVariantMap", {})
@@ -135,6 +135,10 @@ class Run(Bridge):
     leaveFacts = state("QVariantMap", {})
     leaveCanForce = state(bool, False)
     leaveReason = state("QVariantMap", {})
+    # every role's picks can run and are the project's saved choice, no Edit open: QML reads it
+    confirmed = state(bool, False)
+    confirmable = state(bool, False)  # Confirm may be pressed
+    unready = state("QVariantMap", {})  # why the picks cannot run, confirmed or not
     confirming = state(bool, False)
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
@@ -147,6 +151,11 @@ class Run(Bridge):
     nextOpen = state(bool, False)
     sheetOpen = state(bool, False)
     nextWas = state("QVariantMap", {})  # the values when that copy opened
+    # the run going of the experiment on show, as it was started (`RunForm.as_run`): what the
+    # page says of it comes from here, the form's values and picks are the next run's
+    runForm = state("QVariantMap", NO_RUN)
+    runPlan = state("QVariantMap", {})
+    runDrawings = state("QVariantMap", {})
     log = Property(QObject, lambda s: s._log.model, constant=True)
 
     def __init__(
@@ -174,7 +183,6 @@ class Run(Bridge):
         self.clock: Callable[[], float] = time.monotonic  # the elapsed time's own clock
         # what a start in hand replaced, to put back if it is refused: the run shown, its state,
         # result and log
-        self._shut = False
         self._preview = (
             ""  # the form's check's folder name: what a run not begun would get
         )
@@ -196,7 +204,11 @@ class Run(Bridge):
             sync_shown=self._sync_shown,
             used_roles=self._used_roles,
             instruments_roles=lambda: self._instruments_roles(),
+            current=lambda text: self._instruments.channel_key(text),
             spec=self._spec,
+            candidates=lambda kind: (
+                self._connections.candidates(kind) if self._connections else []
+            ),
             open_control=lambda: self._hub.control is not None,
             not_locked=self._not_locked,
             locked_for=self._locked_for,
@@ -210,6 +222,12 @@ class Run(Bridge):
             drop_launches=self.drop_launches,
             drop_confirm=lambda: self._confirm.drop(),
         )
+        self._gate = RunGate(
+            form=lambda: self._form,
+            offer=lambda: self._offer,
+            picks=self._edit.picks,
+            connections=lambda: self._connections,
+        )
         self._check = RunCheck(
             self,
             hub=self._hub,
@@ -222,6 +240,7 @@ class Run(Bridge):
             unlisted=lambda: self._edit.unlisted,
             request=self._edit.request,
             off_instruments=self._edit.picks.off_instruments,
+            unoffered=self._gate.unoffered,
             refresh_roles=self._edit.refresh_roles,
             launch=self.launch,
             launching=self.launching,
@@ -240,6 +259,21 @@ class Run(Bridge):
             launching=self.launching,
             drop_launches=self.drop_launches,
             unavailable=lambda: self.unavailable,
+        )
+        self._going: Request | None = None  # the request `runForm` shows
+        self._run_plan = RunPlan(
+            self,
+            hub=self._hub,
+            face=face,
+            declares=self._declares_plan,
+            # none of a run whose experiment left: the page's declares are another's
+            request=lambda: self._going if self.runForm["roles"] is None else None,
+            launch=self.launch,
+            launching=self.launching,
+            drop_launches=self.drop_launches,
+            unavailable=lambda: self.unavailable,
+            key="runPlan",
+            drawings="runDrawings",
         )
         self._log = RunLog(self)
         self._confirm = RunConfirm(
@@ -289,7 +323,7 @@ class Run(Bridge):
             run_log=self._log,
             check=self._check,
             face=face,
-            request=self._edit.request,
+            request=self.run_request,
             spec=lambda: self._spec(self._offer),
             offer=lambda: self._offer,
             unlisted=lambda: self._edit.unlisted,
@@ -343,6 +377,9 @@ class Run(Bridge):
         )
         self.viewChanged.connect(self._notes.follow)
         self.viewChanged.connect(self._run_moved_on)
+        self.viewChanged.connect(self._sync_run_form)
+        self.runShownChanged.connect(self._sync_run_form)
+        self.experimentChanged.connect(self._sync_run_form)
         hub = self._hub
         runs.keeper.control = lambda: hub.control
         runs.heldNotesChanged.connect(self._leave.refresh, queued)
@@ -370,6 +407,23 @@ class Run(Bridge):
         """The form changed: check it, and ask its plan."""
         self._check.schedule()
         self._plan.schedule()
+
+    def _sync_run_form(self) -> None:
+        """`runForm` and its plan: of the request a start is under way with, else of the run
+        going, else of the one just over (its lines go with the page's own change, not before)."""
+        view = self._view()
+        going = view.request if view is not None and view.busy else None
+        request = self._hub.starting or going or self._going
+        shown = self._edit.as_run(request)
+        # what a plan is of: not the notes, edited while it runs, nor the lines confirmed
+        asked = None if shown is NO_RUN else replace(request, notes="", confirmation=())
+        # a run left by its experiment has no plan here: the one shown goes too
+        if asked != self._going or (shown["roles"] is None) != (
+            self.runForm["roles"] is None
+        ):
+            self._going = asked
+            self._run_plan.moved()  # before the new run is told: never another's plan
+        self._set(runForm=shown)
 
     def _declares_plan(self) -> bool:
         spec = self._spec(self._offer)
@@ -434,7 +488,13 @@ class Run(Bridge):
             and not (self.leaving or self.unavailable or self.is_leaving())
             and not self.queue_on()
         )
-        self._set(canStart=can)
+        unready = self._gate.unready()
+        self._set(
+            canStart=can,
+            confirmed=self._gate.confirmed(),
+            confirmable=self._form is not None and not self._gate.short(),
+            unready=said(unready) if unready else {},
+        )
 
     def drop_forms(self, path: str) -> None:
         """The plugin in `path` was updated or replaced in Settings (see `RunForm`)."""
@@ -462,6 +522,10 @@ class Run(Bridge):
         experiment's roles) and look again at the form when they change."""
         self._connections = connections
         connections.rolesChanged.connect(self._check.instruments_moved)
+        connections.rolesChanged.connect(self._hold_picks)
+        connections.rolesChanged.connect(self._sync_can_start)
+        connections.rolesChanged.connect(self._sync_run_form)
+        self.picksChanged.connect(self._hold_picks)
         self.experimentChanged.connect(self._follow_experiment)
 
     def _follow_experiment(self) -> None:
@@ -473,6 +537,16 @@ class Run(Bridge):
                 self._connections.open(ref)
             else:
                 self._connections.close()
+
+    def _hold_picks(self) -> None:
+        """The page's binding and what the card shows follow the form's picks, in memory: only
+        Confirm writes them."""
+        form, offer, connections = self._form, self._offer, self._connections
+        if form is None or offer is None or not form.picked:
+            return
+        if connections.experiment == offer.ref:
+            picks = (form.picks or {}).items()
+            connections.hold({n: [p.channel for p in found] for n, found in picks})
 
     def _instruments_roles(self) -> list[Mapping[str, Any]]:
         """The channels that fit each role of the open experiment (one per role and channel,
@@ -496,23 +570,65 @@ class Run(Bridge):
         )
         return layout.plan(sections, width, _measure())
 
-    @Slot(int, result="QVariantMap")
-    def picksLayout(self, width: int) -> dict[str, Any]:
+    @Slot(int, "QVariantMap", "QVariantList", "QVariantList", result="QVariantMap")
+    def picksLayout(
+        self, width: int, picks: Mapping, hidden: list, roles: list
+    ) -> dict[str, Any]:
         """The plan of the picks' settings: one section per pick that has settings, named as
         `_field` (`sources[1]`), in role then pick order; the picks of a list role pair."""
-        roles = {r["name"]: r for r in self.experiment.get("roles", ())}
-        picks = (self._form.picks if self._form else None) or {}
-        hidden = self.hidden
         sections = []
-        for decl in self._edit.picks.specs():
-            fields = roles[decl.name]["settings"] if decl.name in roles else []
-            for index in range(len(picks.get(decl.name, ())) if fields else 0):
-                key = _field(decl, index)
+        for role in roles:
+            name, fields = role["name"], role["settings"]
+            for index in range(len(picks.get(name, ())) if fields else 0):
+                key = f"{name}[{index}]" if role["shape"] == "list" else name
                 sections.append({
-                    "name": key, "role": decl.name, "fields": fields, "drawing": False,
+                    "name": key, "role": name, "fields": fields, "drawing": False,
                     "hidden": [h[len(key) + 1 :] for h in hidden if h.startswith(f"{key}.")],
                 })  # fmt: skip
         return layout.plan(sections, width, _measure())
+
+    # The connections.
+
+    @action("editConnections")
+    def editConnections(self) -> None:
+        """An Edit of the open experiment's connections: not confirmed until Confirm."""
+        if self._offer is not None:
+            self._gate.editing.add(self._offer.ref)
+            self._sync_can_start()
+
+    @action("confirmConnections")
+    def confirmConnections(self) -> None:
+        """Save the channels the form shows as the project's choice (also the ones it only
+        suggested), in one write. Refused, saying why, when they cannot run or cannot be saved."""
+        offer, form, connections = self._offer, self._form, self._connections
+        if offer is None or form is None:
+            raise Refused(Problem("no-experiment"))
+        self._not_locked()
+        if connections is None or connections.experiment != offer.ref:
+            raise Refused(Problem("connections-unconfirmed"))
+        # a channel dropped from a run taken back is accepted as shown, once the rest can run
+        if problem := self._gate.short():
+            raise Refused(problem)
+        wanted = self._gate.wanted()
+        connections.save(wanted)  # all or nothing
+        form.dropped = {}
+        self._gate.editing.discard(offer.ref)
+        self._edit.carry_picks()
+        try:
+            connections.keep(wanted)
+        finally:  # it is written, whatever else fails
+            self._check.schedule()
+            self._sync_can_start()
+            self.connectionsSaved.emit()
+
+    def run_request(self) -> Request | None:
+        """The one way to a request that is started or queued: refused (`RunGate.refusal`) when
+        the connections are not confirmed or cannot run. None with no experiment open."""
+        request = self._edit.request()
+        if request is not None and (problem := self._gate.refusal()):
+            self._sync_can_start()
+            raise Refused(problem)
+        return request
 
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:
@@ -697,7 +813,7 @@ class Run(Bridge):
         self._edit.files.again(name)
 
     def present_request(self) -> Request | None:
-        """The form as a request (what the queue adds), or None with no experiment open."""
+        """The form as a request to look at (previews), or None; never started or queued."""
         return self._edit.request()
 
     @property
@@ -812,8 +928,11 @@ class Run(Bridge):
 
     def _project_moved(self) -> None:
         """Another project (or none), or another user: what was typed is dropped."""
+        self._gate.editing.clear()
         self.drop_launches("confirm")
         self._plan.reset()
+        self._going = None
+        self._run_plan.reset()
         self._edit.drop_reads()
         self._leave.reset()
         self._edit.reset()
@@ -829,73 +948,16 @@ class Run(Bridge):
 
     # The end.
 
-    def shutdown(self) -> None:
-        """Wait for the launches (the app is quitting); one that does not end is left, its
-        result unread."""
-        self._shut = True
+    def _stop_work(self) -> None:
+        self._feed.blockSignals(True)  # nothing more is heard of the run
         self._hub.checking = None
         self._check.stop()
         self._plan.stop()
+        self._run_plan.stop()
         self._edit.files.stop()
         self._leave.stop()
         self._watch.stop()
         self._log.stop()
-        for key in self.join_launches(JOIN_WAIT):
-            log.error("A run job (%s) did not end in %s seconds", key, JOIN_WAIT)
-        self.drop_launches()
-
-    def release(self) -> None:
-        """Cut what this bridge keeps to itself, after `shutdown()` (see `Running.close`): the
-        parts stay in place and are emptied, the signals connected to the bridge's and the
-        parts' slots are cut."""
-        self._shut = True
-        self.release_launches()
-        self._cut()
-        self._instruments = None
-        for part in (
-            self._edit,
-            self._check,
-            self._plan,
-            self._confirm,
-            self._log,
-            self._leave,
-            self._plots,
-            self._watch,
-            self._start,
-            self._asks,
-            self._notes,
-        ):
-            part.release()
-        self.plots = []
-
-    def _cut(self) -> None:
-        """Disconnect every signal that was connected to a slot of the bridge or of a part."""
-        feed = self._feed
-        for signal in (feed.changed, feed.points, feed.lines, feed.layout, feed.queue):
-            cut(signal)
-        cut(self._experiments.offersChanged, self._edit.offers_changed)
-        cut(self._experiments.loadingChanged, self._edit.offers_changed)
-        cut(self._runs.parametersWanted, self.useParameters)
-        cut(self._runs.noted, self._notes.noted)
-        cut(self._runs.heldNotesChanged, self._leave.refresh)
-        cut(self._runs.moved, self._moved_in_runs)
-        cut(self._runs.trashed, self._watch.trashed)
-        if self._connections is not None:
-            cut(self._connections.rolesChanged, self._check.instruments_moved)
-            cut(self.experimentChanged, self._follow_experiment)
-        closing = getattr(self._instruments, "closingChanged", None)
-        if closing is not None:
-            cut(closing, self._sync_can_start)
-        cut(self._shell.projectChanged, self._project_moved)
-        cut(self._shell.userChanged, self._project_moved)
-        for signal in (
-            self._instruments.instrumentsChanged,
-            self._instruments.zeroingChanged,
-            self._instruments.notSafeChanged,
-            self._instruments.readyChanged,
-            self._instruments.noLimitsChanged,
-        ):
-            cut(signal, self._check.instruments_moved)
 
 
 def _never() -> bool:

@@ -136,7 +136,6 @@ FocusScope {
                 role: "strong"
                 elide: Text.ElideRight
                 Layout.preferredWidth: Theme.space7 * 2
-                Layout.minimumWidth: 0
             }
             AppComboBox {
                 id: channelBox
@@ -166,9 +165,9 @@ FocusScope {
                 visible: !root.listed && text !== ""
                 text: root.pick !== null ? ExperimentWords.limitsShort(root.candidate.limits) : ""
                 role: "muted"
-                elide: Text.ElideRight
+                wrap: true // the next run's sheet is narrow: nothing of the limits is cut
+                        Layout.preferredWidth: 0
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
         }
         PlanLines {
@@ -206,7 +205,6 @@ FocusScope {
             wrap: true
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            Layout.minimumWidth: 0
         }
             RowLayout {
                 id: noLimitsLine
@@ -215,14 +213,11 @@ FocusScope {
                 spacing: Theme.space3
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                AppLabel {
+                AppMessageLine {
                     text: root.noLimits !== null && root.noLimits.accepted ? qsTr("Working without limits.") : qsTr("No limits are set for this channel, so a run is refused.")
                     role: "small"
-                    color: Theme.warning
-                    wrap: true
-                    Layout.fillWidth: true
+                    tone: "warning"
                     Layout.preferredWidth: 0
-                    Layout.minimumWidth: 0
                 }
                 AppButton {
                     id: noLimitsButton
@@ -235,27 +230,20 @@ FocusScope {
                     onClicked: root.noLimitsRequested()
                 }
             }
-            AppLabel {
+            AppMessageLine {
                 id: keptLine
                 visible: root.kept !== null
                 text: root.kept !== null ? ExperimentWords.keptAt(root.kept) : ""
-                color: Theme.warning
+                tone: "warning"
                 font.features: Theme.tabularDigits
-                wrap: true
-                Layout.fillWidth: true
                 Layout.preferredWidth: 0
-                Layout.minimumWidth: 0
             }
-            AppLabel {
+            AppMessageLine {
                 id: problemLine
                 visible: root.problem !== undefined
                 text: root.problem === undefined ? "" : root.problem.words !== undefined ? Messages.said(root.problem) : ExperimentWords.notOnInstruments(root.channel)
                 role: "small"
-                color: Theme.danger
-                wrap: true
-                Layout.fillWidth: true
                 Layout.preferredWidth: 0
-                Layout.minimumWidth: 0
             }
         }
     }
@@ -263,13 +251,17 @@ FocusScope {
     Component {
         id: settingDelegate
 
-        RunPickSetting {
+        RunParameter {
             id: setting
 
             required property var modelData
             property string settingName: setting.modelData.name
 
-            spec: setting.modelData
+            param: setting.modelData
+            editable: true
+            compact: true // no help under a pick's field
+            inPick: true
+            inputName: "pickInput" // lint-ok: object name, not shown
             visible: !root.hidden.includes(root.field + "." + setting.modelData.name)
             held: root.pick ? root.pick.settings[setting.modelData.name] : undefined
             problem: {

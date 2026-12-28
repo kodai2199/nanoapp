@@ -12,7 +12,7 @@ from nanoapp_core.errors import Refused
 from nanoapp_core.export import EXPORT_KINDS
 from nanoapp_core.problems import Problem
 
-from nanoapp.bridges.run.parts import FINAL, drop_callbacks
+from nanoapp.bridges.run.parts import FINAL
 from nanoapp.bridges.runs.writing import exported_as
 
 log = logging.getLogger("nanoapp.run")
@@ -47,9 +47,6 @@ class RunAsk:
         self._copy = copy
         self._view = view
         self._record = record
-
-    def release(self) -> None:
-        drop_callbacks(self)
 
     def ask(self, call: Callable[[Any], Any]) -> None:
         control = self._hub.control

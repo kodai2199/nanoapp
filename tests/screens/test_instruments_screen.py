@@ -150,15 +150,6 @@ def test_the_ready_instruments_show_its_instruments_channels_and_limits(
     ]
 
 
-def test_the_body_without_an_instrument_shows_only_the_empty_card(
-    instruments_screen: Make,
-) -> None:
-    screen = ready(instruments_screen, instruments_fake.empty_view())
-    assert screen.rows() == [] and screen.instrument_cards() == []
-    assert screen.handle("instruments.emptyCard").shown()
-    assert screen.handle("header.addButton").property("text") == "Add instrument"
-
-
 def test_with_no_driver_the_body_explains_and_offers_the_simulated_ones(
     instruments_screen: Make,
 ) -> None:

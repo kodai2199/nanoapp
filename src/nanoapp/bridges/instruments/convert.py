@@ -192,14 +192,6 @@ def convert(
     }
 
 
-def _kept(found: tuple[float | None, str] | None) -> dict[str, str] | None:
-    """What a run left a channel at, shown like a reading; None when it is not kept."""
-    if found is None:
-        return None
-    value, unit = reading_parts(found[0], found[1])
-    return {"value": value, "unit": unit}
-
-
 def _held(role: RoleView, view: InstrumentsView, language: str) -> dict[str, Any]:
     """A channel the instruments hold: the label it is wired to ("" none), whether the instruments set it
     away from zero (a keep-only kind has no way back, so never away) and the level it set."""
@@ -222,7 +214,7 @@ def _held(role: RoleView, view: InstrumentsView, language: str) -> dict[str, Any
         and role.output != role.zero,
         "output": {"value": value, "unit": shown},
         "accepted": role.accepted,
-        "kept": _kept(role.kept),
+        "kept": role.kept is not None,
         "keepOnly": role.keep_only,
         "zeroFloor": _floor(role),
         "walking": role.walk is not None,

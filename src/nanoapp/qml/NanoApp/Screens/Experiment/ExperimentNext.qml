@@ -17,11 +17,16 @@ Rectangle {
     // what is wrong with each field, in words
     required property var problems
     required property bool queueable
+    // why the channels of this set-up cannot go to a run, "" when they can
+    required property string held
     // the values when the copy opened
     property var was: ({})
     readonly property alias paramsCard: params
     readonly property alias addButton: addButton
     readonly property alias cancelButton: cancelButton
+    readonly property alias heldLine: heldLine
+    readonly property alias confirmInSheetButton: confirmInSheetButton
+    signal sheetRequested
     signal addRequested
     signal cancelRequested
 
@@ -54,7 +59,6 @@ Rectangle {
                 text: qsTr("a copy of this set-up")
                 role: "muted"
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
             }
             AppButton {
                 id: cancelButton
@@ -86,12 +90,31 @@ Rectangle {
             onFileChosen: (name, url) => Run.chooseFile(name, url)
             onFileAgain: name => Run.readFileAgain(name)
         }
+        AppLabel {
+            id: heldLine
+            objectName: "nextHeld"
+            visible: root.held !== ""
+            text: root.held
+            color: Theme.warning
+            wrap: true
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+        }
+        // the card here is shut while the run goes: the sheet has it, with Confirm
+        AppButton {
+            id: confirmInSheetButton
+            objectName: "nextConfirmButton"
+            visible: root.held !== ""
+            text: qsTr("Open the next-run sheet")
+            small: true
+            onClicked: root.sheetRequested()
+        }
         AppButton {
             id: addButton
             objectName: "nextAddButton"
             text: qsTr("＋ Add to runs queue")
             variant: "accent"
-            enabled: root.queueable
+            enabled: root.queueable && root.held === ""
             Layout.alignment: Qt.AlignRight
             onClicked: root.addRequested()
         }

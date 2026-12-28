@@ -755,9 +755,7 @@ class RunControl:
         try:
             held = self._run_roles(plugin, entry, request)
             channels.bind_scope(scope, held, entry.spec.roles)
-            loan = self._live.loans.lend(
-                self._lend_names(entry, held, request), scope=scope
-            )
+            loan = self._live.loans.lend(self._lend_names(entry, held), scope=scope)
         except Refused as error:
             if error.problem is None:
                 raise
@@ -1729,14 +1727,15 @@ class RunControl:
 
     def _run_roles(self, plugin, entry, request: Request, skip=()) -> dict:
         """What the run of `request` binds, by role: its picks (a list role's in pick order:
-        the run numbers its bindings in that order and `Loans.lend` follows it), and for a
-        role it has none for, what the experiment's page bound."""
+        the run numbers its bindings in that order and `Loans.lend` follows it). A role the
+        request names no channel for stays empty; only a request that names no roles at all
+        (the command line's) takes what the experiment's page bound."""
         page = self._live.channels.scope_of(f"{plugin.name}:{entry.ref}")
         held = {}
         for decl in entry.spec.roles:
-            picked = request.roles is not None and decl.name in request.roles
-            if picked and decl.name not in skip:
-                given = request.roles[decl.name]
+            # `skip` (the check's): a pick with a problem, asked about as the page has it
+            if request.roles is not None and decl.name not in skip:
+                given = request.roles.get(decl.name)
                 if given is None:
                     continue
                 picks = given if isinstance(given, (tuple, list)) else (given,)
@@ -1748,16 +1747,14 @@ class RunControl:
                 held[decl.name] = page[decl.name]
         return held
 
-    def _lend_names(self, entry, held: Mapping, request: Request) -> list[str]:
+    def _lend_names(self, entry, held: Mapping) -> list[str]:
         """The channels to lend for `held`. A role with no channel is named as it is, so
         the lend refuses it ("not-bound")."""
         names: list[str] = []
         for decl in entry.spec.roles:
             given = held.get(decl.name)
             if given is None:
-                if decl.shape == "one" and not (
-                    request.roles is not None and decl.name in request.roles
-                ):
+                if decl.shape == "one":
                     names.append(decl.name)  # the instruments say why it cannot be lent
                 continue
             names += [given] if isinstance(given, str) else list(given)

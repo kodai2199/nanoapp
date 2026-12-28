@@ -102,14 +102,11 @@ AppRow {
                 Layout.preferredWidth: 0
             }
 
-            AppLabel {
+            AppMessageLine {
                 objectName: "pluginWhy"
-                visible: root.why !== ""
                 text: root.why
                 role: "detail"
-                color: Theme.danger
-                wrap: true  // the whole cause, whatever its length: a build's own words are what tells what to do
-                Layout.fillWidth: true
+                // the whole cause, whatever its length: a build's own words are what tells what to do
                 Layout.preferredWidth: 0
             }
             AppLabel {

@@ -6,9 +6,10 @@ a lock-in, a list of two sources with settings, an optional meter), by keys and 
 from __future__ import annotations
 
 from dataclasses import replace
+
+import pytest
 from PySide6.QtCore import Qt
 
-from nanoapp.bridges.base import said
 from nanoapp_core.live.views import KeptChannel
 from nanoapp_sdk.problem import Problem
 from tools.fakes import instruments as instruments_fake
@@ -262,18 +263,23 @@ def test_a_problem_of_a_pick_and_of_a_list_shows_under_it(
     experiments_screen: Make,
 ) -> None:
     screen, page = lockin(experiments_screen)
-    page.run._set(
-        problems={
-            "sources[1]": said(
-                Problem("plugin-said", {"message": "Both sources on one axis."})
-            ),
-            "sources": said(Problem("too-many", {"max": 6})),
-        }
-    )
+    long = "Sweep something, or hold every source where it is and sweep nothing at all."
+    problems = {
+        "sources[1]": Problem("plugin-said", {"message": "Both sources on one axis."}),
+        "sources": Problem("too-many", {"max": 6}),
+        "sources[0].use": Problem("plugin-said", {"message": long}),
+    }
+    # the check says them, so that no later check takes them back
+    control = screen.seams.controls[-1]
+    control.check = lambda request: (dict(request.values), problems, ())
+    page.run.setSample("chip")
     screen.shown.wait_until(lambda: pick_problems(screen), "the problem")
-    assert [p.property("text") for p in pick_problems(screen)] == [
-        "Both sources on one axis."
-    ]
+    use = setting(rows(screen, "sources")[0], "use")
+    line = use.part("errorLine")
+    assert (line.shown(), line.property("text")) == (True, long)
+    screen.shown.wait_until(
+        lambda: line.property("width") <= use.property("width") + 1, "wrapped in it"
+    )
     assert [p.property("text") for p in list_problems(screen)] == ["pick at most 6"]
 
 
@@ -306,6 +312,69 @@ def test_a_pick_the_instruments_lost_says_it_is_not_on_the_instruments(
     assert box(second).property("currentText") == "lockin1 · aux2"
     assert [p.property("text") for p in list_problems(screen)] == []
     screen.shown.wait_until(lambda: not page.run.canStart, "Start off")
+
+
+def test_a_saved_list_channel_the_instruments_lack_is_said_and_can_be_removed(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(state="lockin-form", real_open=True, saved_lists=True)
+    fits = screen.live.fits["DCSource"]
+    fits[:] = [c for c in fits if c.channel != "lockin1:aux2"]
+    page = open_page(screen, run_fake.LOCKIN)  # Confirm is pressed where it is on
+    first, second = rows(screen, "sources")
+    said_ = second.part("problemLine")
+    assert said_.property("text") == "lockin1 · aux2 is not on the instruments"
+    assert not page.visible("form.confirmButton").property("enabled")
+    assert not page.visible("form.startButton").property("enabled")
+    assert not page.visible("form.addToQueueButton").property("enabled")  # nor queued
+    sent = page.run.present_request().roles["sources"]
+    assert [pick.channel for pick in sent] == ["lockin1:aux1"]
+    screen.shown.click(second.part("removeButton"))
+    wait_picks(page, "sources", ["lockin1:aux1"])
+    screen.shown.click(page.visible("form.confirmButton"))
+    screen.shown.wait_until(lambda: page.run.canStart, "Start on")
+    assert page.visible("form.startButton").property("enabled")
+
+
+def test_a_channel_dropped_from_a_run_taken_back_is_said_under_its_list(
+    experiments_screen: Make,
+) -> None:
+    screen, page = lockin(experiments_screen)
+    screen.shown.click(page.visible("form.confirmButton"))
+    screen.shown.settle()
+    request = page.run.present_request()
+    gone = replace(request.roles["sources"][0], channel="smu9:a")
+    sources = (*request.roles["sources"], gone)
+    asked = replace(request, roles={**request.roles, "sources": sources})
+    assert page.run.fill_form(asked) is None
+    screen.shown.wait_until(lambda: list_problems(screen), "said under the list")
+    assert [p.property("text") for p in list_problems(screen)] == [
+        "smu9 · a is not on the instruments"
+    ]
+    # pressed, it takes the list as shown
+    screen.shown.click(page.visible("form.confirmButton"))
+    screen.shown.wait_until(lambda: page.run.canStart, "Start on")
+    assert list_problems(screen) == []
+
+
+@pytest.mark.parametrize(
+    ("role", "saved"), [("sources", False), ("meter", True)], ids=["list", "optional"]
+)
+def test_confirm_clears_a_dropped_channel_when_no_pick_of_its_role_is_left(
+    experiments_screen: Make, role: str, saved: bool
+) -> None:
+    screen, page = lockin(experiments_screen, saved=saved)
+    screen.shown.click(page.visible("form.confirmButton"))
+    screen.shown.settle()
+    request = page.run.present_request()
+    had = request.roles["lockin"]
+    gone = replace(had, channel="smu9:a", settings={})
+    roles = {**request.roles, role: (gone,) if role == "sources" else gone}
+    assert page.run.fill_form(replace(request, roles=roles)) is None
+    screen.shown.wait_until(lambda: role in page.run.problems, "the check")
+    assert not page.run.canStart
+    screen.shown.click(page.visible("form.confirmButton"))
+    screen.shown.wait_until(lambda: page.run.canStart, "Start on")
 
 
 def test_the_row_is_locked_while_the_form_is(experiments_screen: Make) -> None:

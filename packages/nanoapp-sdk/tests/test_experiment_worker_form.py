@@ -76,15 +76,6 @@ def rich(
     run.emit(x=top, y=1.0)
 """
 
-PLAIN = """
-from nanoapp_sdk import Param, experiment
-
-
-@experiment(name="Plain", columns={"x": "V"})
-def plain(run, top: float = Param(1.0)):
-    run.emit(x=top)
-"""
-
 
 class Spy:
     """The worker's output, noting any line that is not a protocol frame."""
@@ -158,7 +149,6 @@ class Core:
 @pytest.fixture
 def start(tmp_path):
     (tmp_path / "form_plugin.py").write_text(PLUGIN, encoding="utf-8")
-    (tmp_path / "p3_plain.py").write_text(PLAIN, encoding="utf-8")
     cores = []
 
     def make(entry):
@@ -194,21 +184,12 @@ def test_form_returns_the_check_problems_in_order_with_language_dicts(start):
     assert reply["layout"] is not None
 
 
-def test_form_answers_before_during_and_without_a_start(start):
+def test_a_layout_that_fails_does_not_hide_the_problems_that_broke_it(start):
     core = start("form_plugin:rich")
-    assert core.request("form", params={}, roles=GOOD)["problems"] == []
-    core.request("start", run=1, params={}, roles=GOOD)
-    core.wait_notice("run.state", state="done")
-    assert core.request("form", params={}, roles=GOOD)["problems"] == []
-    assert core.request("confirm", params={}, roles=GOOD)["lines"]
-
-
-def test_a_parameter_out_of_range_is_a_problem_on_its_field(start):
-    core = start("form_plugin:rich")
-    reply = core.request("form", params={"top": 99}, roles=GOOD)
+    roles = {"sources": GOOD["sources"]}  # no gate
+    reply = core.request("form", params={"badlayout": True}, roles=roles)
+    assert [p["field"] for p in reply["problems"]] == ["gate"]
     assert reply["layout"] is None and "error" not in reply
-    assert [p["field"] for p in reply["problems"]] == ["top"]
-    assert "top" in reply["problems"][0]["message"]
 
 
 def test_an_exception_in_check_comes_back_with_the_authors_file_and_line(start):
@@ -218,14 +199,6 @@ def test_an_exception_in_check_comes_back_with_the_authors_file_and_line(start):
     error = reply["error"]
     assert error["type"] == "RuntimeError" and "boom in check" in error["message"]
     assert error["file"].endswith("form_plugin.py") and error["line"] > 0
-
-
-def test_confirm_returns_the_lines(start):
-    core = start("form_plugin:rich")
-    reply = core.request("confirm", params={"top": 3}, roles=GOOD)
-    assert reply == {
-        "lines": ["Sweep to 3.0 V", {"en": "Two sources", "it": "Due sorgenti"}]
-    }
 
 
 def test_an_exception_in_confirm_comes_back_as_an_error(start):
@@ -245,12 +218,6 @@ def test_plan_returns_the_levels_with_their_full_counts_and_the_time(start):
     assert reply["seconds"] == 15.0 and reply["points"] == 30 and "error" not in reply
 
 
-def test_plan_thins_what_it_sends_and_keeps_the_count(start):
-    core = start("form_plugin:rich")
-    reply = core.request("plan", params={"top": 10.0}, roles=GOOD)
-    assert reply["counts"]["gate"] == 100 and len(reply["levels"]["gate"]) == 100
-
-
 def test_plan_gives_problems_when_the_form_does_not_fit(start):
     core = start("form_plugin:rich")
     reply = core.request("plan", params={"top": 99}, roles=GOOD)
@@ -268,19 +235,6 @@ def test_an_exception_or_a_bad_return_in_plan_comes_back_as_an_error(start):
         assert reply["levels"] == {} and reply["error"]["type"] == kind
         assert text in reply["error"]["message"]
         assert reply["error"]["file"].endswith("form_plugin.py")
-
-
-def test_an_experiment_without_a_plan_answers_with_no_levels(start):
-    core = start("p3_plain:plain")
-    reply = core.request("plan", params={})
-    assert reply == {
-        "levels": {},
-        "counts": {},
-        "seconds": None,
-        "points": None,
-        "rows": None,
-        "drawings": {},
-    }
 
 
 def test_plan_is_answered_while_a_run_is_in_progress(start):

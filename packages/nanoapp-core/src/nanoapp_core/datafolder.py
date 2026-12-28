@@ -45,7 +45,6 @@ __all__ = [
 ]
 
 CONNECTIONS_FILE = "connections.toml"
-OLD_ROLES_FILE = "bench.toml"  # an older NanoApp's roles: never read or written
 log = logging.getLogger("nanoapp.core.datafolder")
 
 

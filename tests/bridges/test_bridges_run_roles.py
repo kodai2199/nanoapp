@@ -5,7 +5,10 @@ core with the lock-in sweep test plugin."""
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 from typing import Any
+
+import pytest
 
 from tools.fakes import run as run_fake
 from core_support import live as core_live
@@ -15,12 +18,14 @@ from nanoapp_core.runner import RunSettings
 
 from tests.bridges_support import enter_project, until
 from tests.run_support import (
+    wired,
     collect_refusals,
     LOCKIN_INSTRUMENTS,
     RunSet,
     instruments_role,
     open_lockin,
     open_project,
+    set_instruments_roles,
 )
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -156,6 +161,7 @@ def test_the_first_picks_follow_the_shape_of_each_role(run_set: RunSet) -> None:
 def test_the_start_sends_the_picks_in_the_request(run_set: RunSet) -> None:
     control = open_lockin(run_set)
     until(lambda: run_set.run.canStart, what="Start on")
+    wired(run_set)
     run_set.run.start()  # lock-in sweep declares `confirm`: asks, then starts on confirmStart
     until(lambda: run_set.run.confirmation, what="the summary")
     run_set.run.confirmStart()
@@ -172,7 +178,7 @@ def test_the_start_sends_the_picks_in_the_request(run_set: RunSet) -> None:
     assert request.confirmation == ("Will apply 3 points",)
 
 
-def test_a_form_without_roles_to_pick_sends_none(run_set: RunSet) -> None:
+def test_a_role_without_a_channel_is_named_as_empty(run_set: RunSet) -> None:
     control = open_project(run_set)
     run_set.experiments.open("plug:mod:exp")
     until(lambda: run_set.run.folderName, what="the check")
@@ -180,7 +186,59 @@ def test_a_form_without_roles_to_pick_sends_none(run_set: RunSet) -> None:
         "gate": [],
         "drain": [],
     }  # no channel on the instruments
-    assert requests(control)[-1].roles is None
+    assert requests(control)[-1].roles == {"gate": None, "drain": None}
+
+
+@pytest.mark.parametrize(
+    ("channel", "most", "code"),
+    [
+        ("smu1:a", None, "used-twice"),
+        ("smu1", None, "used-twice"),  # the whole instrument of a channel picked
+        ("dmm:v", 2, "too-many"),
+    ],
+)
+def test_what_a_check_would_refuse_of_the_channels_is_not_confirmable(
+    run_set: RunSet,
+    monkeypatch: pytest.MonkeyPatch,
+    channel: str,
+    most: int | None,
+    code: str,
+) -> None:
+    """One channel picked twice, or a list over its most: neither confirmable nor confirmed."""
+    spec = run_fake.lockin_spec()
+    roles = tuple(
+        replace(r, max=most) if r.name == "sources" else r for r in spec.roles
+    )
+    monkeypatch.setattr(run_fake, "lockin_spec", lambda: replace(spec, roles=roles))
+    control = open_lockin(run_set)
+    run = run_set.run
+    change(run_set, control, lambda: run.movePick("sources", 1, 0))
+    # offered too once the form is touched: only the add below picks it
+    more = instruments_role("sources[1]", channel, "DCSource")
+    set_instruments_roles(run_set, (*LOCKIN_INSTRUMENTS, more))
+    until(lambda: not run.launching("check"), what="the check done")
+    assert run.confirmable
+    change(run_set, control, lambda: run.addPick("sources", channel))
+    assert not run.confirmable
+    assert not run.confirmed
+    assert run.unready["code"] == code
+
+
+def test_a_pick_made_by_hand_follows_a_renamed_instrument(run_set: RunSet) -> None:
+    control = open_lockin(run_set)
+    run = run_set.run
+    change(run_set, control, lambda: run.removePick("sources", 1))
+    change(run_set, control, lambda: run.addPick("sources", "sr830:aux1"))
+    renamed = tuple(
+        {**item, "channel": item["channel"].replace("sr830:", "lab2:")}
+        for item in LOCKIN_INSTRUMENTS
+    )
+    run._instruments.channel_key = lambda text: text.replace("sr830:", "lab2:")
+    set_instruments_roles(run_set, renamed)
+    until(lambda: not run.launching("check"), what="the check done")
+    assert [p["channel"] for p in run.picks["sources"]] == ["smu1:a", "lab2:aux1"]
+    assert [p["channel"] for p in run.picks["lockin"]] == ["lab2:ref"]
+    assert run.confirmable
 
 
 def test_add_remove_and_move_a_pick_re_check_the_form(run_set: RunSet) -> None:
@@ -376,6 +434,10 @@ def test_the_instruments_moving_gives_an_untouched_form_the_new_channels(
     )
     offered = [r for r in run_set.run.experiment["roles"] if r["name"] == "sources"]
     assert offered[0]["offered"] == []
+    until(
+        lambda: requests(run_set.controls.control)[-1].roles["sources"] == (),
+        what="no channel that is gone in the request",
+    )
 
 
 # the real core
@@ -413,6 +475,8 @@ def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
     }
     assert [g["name"] for g in experiment["headings"]] == ["Reference", "Timing"]
     # no instrument on these instruments: the core says so on the role, and no worker starts
-    until(lambda: run_set.run.problems, what="the core's problems")
-    assert run_set.run.problems["lockin"]["code"] == "not-picked"
+    until(
+        lambda: run_set.run.blocker.get("code") == "missing-role",
+        what="the core's problems",
+    )
     assert not run_set.run.canStart

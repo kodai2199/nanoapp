@@ -375,7 +375,10 @@ def test_a_chosen_file_that_changed_on_disk_says_so_and_can_be_read_again(
     assert read_again(page).property("text") == "Read again"
     # the message and the button read one under the other, with no separator between
     message, button = field(page).part("fileChanged"), read_again(page)
-    assert button.rect_in(message).y() >= message.property("height")
+    until(
+        lambda: button.rect_in(message).y() >= message.property("height") > 0,
+        what="the button laid out under the message",
+    )
     # a button the way the app draws one (outlined), its box flush with the message's text
     assert button.property("variant") == "plain"
     assert button.rect_in(message).x() == pytest.approx(0)
@@ -389,8 +392,12 @@ def test_a_chosen_file_that_changed_on_disk_says_so_and_can_be_read_again(
         ),
         what="read again",
     )
-    screen.shown.settle()
-    assert not read_again(page).shown() and not field(page).part("fileChanged").shown()
+    until(
+        lambda: (
+            not read_again(page).shown() and not field(page).part("fileChanged").shown()
+        ),
+        what="the line and its button gone",
+    )
 
 
 # by the name each case goes under: the code, its facts and the sentence under the field

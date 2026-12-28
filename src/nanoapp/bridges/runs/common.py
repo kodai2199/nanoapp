@@ -6,17 +6,12 @@ import logging
 import re
 from collections.abc import Collection
 from pathlib import Path
-from typing import Any
 
 from nanoapp_core.store import resolved
 
 from nanoapp.bridges.context import AnyFolder, AppContext
 
 log = logging.getLogger("nanoapp.runs")
-
-
-def _nothing(*args: Any, **fields: Any) -> None:
-    """What a released part calls in place of the bridge."""
 
 
 # The states a record shows in the list as they are; any other counts as failed.
@@ -26,9 +21,6 @@ _OUTCOMES = ("done", "stopped", "failed", "interrupted", "running")
 def outcome_of(state: str | None) -> str:
     """How a record's state shows in the list: its own word, or "failed" for one not known."""
     return state if state in _OUTCOMES else "failed"
-
-
-JOIN_WAIT = 5.0  # seconds a closing app waits for a job
 
 
 LOG_TAIL = 5  # log lines the error's details end with

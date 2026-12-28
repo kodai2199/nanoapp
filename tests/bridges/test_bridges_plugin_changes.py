@@ -19,8 +19,8 @@ from nanoapp.bridges.queue import Queue
 from tests.bridges_support import until
 from tools.fakes.instruments import blank_view
 from tests.plugins_support import PluginsSet, fake_ensure, make_plugin
-from tools.fakes.run import FORM_REF, make_entry, make_queue_view
-from tests.run_support import open_project
+from tools.fakes.run import FORM_REF, make_entry
+from tests.run_support import open_project, wired
 from tests.bridges.test_bridges_plugins import _instrument
 from tests.bridges.test_bridges_queue import refusals
 
@@ -43,6 +43,7 @@ def ready(ps: PluginsSet) -> tuple[Queue, list[Any]]:
     until(
         lambda: ps.rs.base.instruments.hub.checking is None, what="the check job's end"
     )
+    wired(ps.rs)
     rs = ps.rs
     queue = Queue(
         rs.base.context, rs.base.shell, rs.base.instruments, rs.experiments, rs.run
@@ -86,7 +87,7 @@ def test_a_queue_with_an_entry_of_the_changing_plugin_does_not_start(
     try:
         hub = ps.rs.base.instruments.hub
         hub.set_changing("plug", True)  # as a Plugins job does
-        hub.queue.current = make_queue_view(entries=(make_entry(1),))
+        hub.queue.show(entries=(make_entry(1),))
         queue.run()
         queue.proceed()
         assert [r[:2] for r in queued] == [
@@ -301,7 +302,7 @@ def test_the_leftovers_of_a_cut_short_add_are_removed_when_the_bridge_starts(
     young.mkdir()  # another app may be making it
     os.utime(half.parents[1], times=(0, 0))
     rs = ps.rs
-    Plugins(rs.base.context, rs.base.instruments, rs.experiments).release()
+    Plugins(rs.base.context, rs.base.instruments, rs.experiments).shutdown()
     left = (ps.settings / "plugins" / ".incoming").iterdir()
     assert sorted(left) == [stray, young]
     assert kept.is_dir()  # only .incoming is touched

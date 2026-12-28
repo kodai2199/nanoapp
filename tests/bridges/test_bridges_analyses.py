@@ -11,13 +11,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import shiboken6
 from nanoapp_core import analyses as core_analyses
 from nanoapp_core import samples, table
 from nanoapp_core.instrument_files import InstrumentSet as CoreInstrumentSet
 from nanoapp_core.record import Inputs, read_record
 from nanoapp_core.runner import Runner, RunSettings
 
+from nanoapp.app import _delete_bridges
 from nanoapp.bridges import analyses as analyses_module
+from nanoapp.bridges import base
 from nanoapp.bridges._hub import RunHub
 from nanoapp.bridges.analyses import Analyses
 from core_support import analyses as support
@@ -87,8 +90,8 @@ def lab(rig: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch) -> Any:
         )
     )
     yield Lab(built, bridge, folders, finished, refused)
-    bridge.shutdown()
-    bridge.release()
+    if shiboken6.isValid(bridge):  # a test may have deleted it, as the app does
+        bridge.shutdown()
 
 
 def names(items: list[dict]) -> list[str]:
@@ -516,3 +519,29 @@ def test_the_bridge_is_registered_for_qml_and_the_compare_bridge_with_it(
     )
     assert root.property("idle") is True
     made.close()
+
+
+def test_a_start_that_outlives_the_join_ends_well(
+    lab: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    one = lab.run("r1")
+    real = base._run_launch
+    go, errors, threads = threading.Event(), [], []
+
+    def late(relay: Any, job: Any) -> None:
+        threads.append(threading.current_thread())
+        go.wait(30)  # not yet begun when the bridge is let go
+        real(relay, job)
+        errors.append(job.error)
+
+    monkeypatch.setattr(base, "_run_launch", late)
+    monkeypatch.setattr(Analyses, "join_wait", 0.05)
+    lab.bridge.start("means:means:slow", [one], {}, {"vg": "vg"})
+    assert not lab.refused and threads
+    lab.bridge.shutdown()
+    _delete_bridges([lab.bridge])
+    go.set()
+    for thread in threads:
+        thread.join(30)
+    (error,) = errors  # the stop the shutdown asked is heard, nothing else went wrong
+    assert not isinstance(error, AttributeError)

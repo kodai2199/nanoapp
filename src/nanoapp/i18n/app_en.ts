@@ -514,6 +514,25 @@
     </message>
 </context>
 <context>
+    <name>ConnectionsCard</name>
+    <message>
+        <source>Connections</source>
+        <translation></translation>
+    </message>
+    <message>
+        <source>Not confirmed</source>
+        <translation></translation>
+    </message>
+    <message>
+        <source>Choose the channel that plays each role. Confirm to keep it for next time.</source>
+        <translation type="unfinished">Choose the channel that plays each role. Confirm to keep it for next time.</translation>
+    </message>
+    <message>
+        <source>Confirm connections</source>
+        <translation></translation>
+    </message>
+</context>
+<context>
     <name>EditDetailsSheet</name>
     <message>
         <source>Edit details</source>
@@ -567,26 +586,6 @@
     </message>
     <message>
         <source>no</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Connections</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not confirmed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This project&apos;s roles come from an older NanoApp: choose the channels again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose the channel that plays each role. Your choice is kept for next time.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Confirm connections</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -694,6 +693,10 @@
     <message>
         <source>Cancel</source>
         <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <source>Open the next-run sheet</source>
+        <translation type="unfinished">Open the next-run sheet</translation>
     </message>
     <message>
         <source>＋ Add to runs queue</source>

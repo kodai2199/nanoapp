@@ -9,7 +9,7 @@ from core_support.rolespec import Role, RoleChannel, Roles, chosen, limited
 from core_support.roles import FOLDERS
 from nanoapp_core import plugins
 from nanoapp_core.instrument_files import Instrument, save_instruments
-from nanoapp_core.wiring import choose
+from nanoapp_core.wiring import save
 from core_support.live import PLUGINS
 
 
@@ -123,9 +123,8 @@ def files(tmp_path, instruments, roles):
         for entry in plugin.entries:
             if entry.kind != "experiment":
                 continue
-            for item in entry.spec.roles:
-                if item.name in wanted:
-                    choose(
-                        path, f"{plugin.name}:{entry.ref}", item.name, wanted[item.name]
-                    )
+            names = [r.name for r in entry.spec.roles if r.name in wanted]
+            if names:
+                table = {name: wanted[name] for name in names}
+                save(path, f"{plugin.name}:{entry.ref}", table)
     return cfg

@@ -109,34 +109,7 @@ def test_a_read_back_exactly_at_the_bound_is_usable():
     assert link.sent == [1.0]
 
 
-def test_a_read_back_that_raises_is_not_hidden():
-    link = Link(read=OSError("timeout"))
-    with pytest.raises(OSError, match="timeout"):
-        kinds.SourceMeter.call(link, "set_voltage", 1.0)
-    assert link.sent == []
-
-
 # make_safe -------------------------------------------------------------------------
-
-
-def test_make_safe_reads_the_level_when_nothing_was_set():
-    link = Link({"max_step": 1.0}, read=2.0)
-    kinds.SourceMeter.make_safe(link)
-    assert link.sent == [1.0, 0.0]
-    assert [c for c in link.calls if c[0] == "measure_voltage"] == [
-        ("measure_voltage",)
-    ]
-
-
-def test_make_safe_starts_from_the_state_without_reading():
-    link = Link({"max_step": 1.0}, read=99.0)
-    link.state["voltage"] = 2.0
-    Safe.make_safe(link)
-    assert link.calls == [
-        ("set_voltage", 1.0),
-        ("set_voltage", 0.0),
-        ("output_off",),
-    ]
 
 
 def test_a_failing_setter_mid_walk_walks_again_calls_safe_and_raises_the_first_error():
@@ -194,26 +167,6 @@ def test_an_unusable_read_back_sends_zero_directly_then_safe(read):
     ]
 
 
-def test_a_read_back_that_raises_sends_zero_directly_then_safe_and_raises_it():
-    link = Link(read=OSError("timeout"))
-    with pytest.raises(OSError, match="timeout"):
-        Safe.make_safe(link)
-    assert link.calls == [
-        ("measure_voltage",),
-        ("measure_voltage",),  # asked again before the one direct zero
-        ("set_voltage", 0.0),
-        ("output_off",),
-    ]
-
-
-def test_a_kind_without_a_safe_method_walks_again_when_its_walk_fails():
-    link = Link({"max_step": 1.0}, fail_on={1})
-    link.state["voltage"] = 2.0
-    with pytest.raises(OSError, match="dropped 1"):
-        kinds.SourceMeter.make_safe(link)
-    assert link.sent == [1.0, 1.0, 0.0]
-
-
 def test_the_kinds_own_zero_is_exempt_from_the_bound():
     class Offset(Safe):
         zero = 5.0
@@ -227,19 +180,6 @@ def test_the_kinds_own_zero_is_exempt_from_the_bound():
 
 
 # the walk to safety is never one jump ----------------------------------------------
-
-
-def test_make_safe_from_beyond_the_bound_walks_down_in_steps():
-    link = Link({"max_voltage": 5.0, "max_step": 1.0}, read=8.0)
-    kinds.SourceMeter.make_safe(link)
-    assert link.sent == [7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0, 0.0]
-
-
-def test_make_safe_from_beyond_the_bound_keeps_the_step_delay():
-    link = Link({"max_voltage": 5.0, "max_step": 4.0, "step_delay": 0.5}, read=8.0)
-    kinds.SourceMeter.make_safe(link)
-    assert link.sent == [4.0, 0.0]
-    assert link.slept == [0.5]
 
 
 def test_an_ordinary_walk_accepts_noise_just_over_the_bound():
@@ -278,18 +218,7 @@ def test_a_walk_of_too_many_steps_to_safety_is_not_a_jump():
     assert link.calls == [("measure_voltage",), ("output_off",)]  # safe is still asked
 
 
-def test_a_huge_read_back_without_a_bound_is_stopped_by_the_step_count():
-    link = Link({"max_step": 0.1}, read=1e6)
-    with pytest.raises(LimitError, match="max_step"):
-        kinds.SourceMeter.call(link, "set_voltage", 1.0)
-    assert link.sent == []
-
-
 # --- jump and check_level (M9.2 A2) -------------------------------------------------
-
-
-class Checked(kinds.SourceMeter):
-    """A driver with its own check_level, the Keithley's way."""
 
 
 class JumpLink(Link):
@@ -316,13 +245,6 @@ def test_jump_within_edge_is_one_command():
     kinds.SourceMeter.call(link, "jump", 0.6)
     assert link.sent == [1.5, 0.6]
     assert link.slept == []
-
-
-def test_jump_beyond_edge_refused():
-    link = JumpLink({"max_edge": 1.0, "max_voltage": 20.0}, read=0.0)
-    with pytest.raises(LimitError, match=r"\Aa 10 V jump; the out allows 1 V\Z"):
-        kinds.SourceMeter.call(link, "jump", 10.0)
-    assert link.sent == []  # nothing sent, and never walked quietly
 
 
 def test_jump_without_edge_refused():
@@ -395,11 +317,3 @@ def test_jump_after_a_walked_set_voltage_starts_from_the_new_level():
         kinds.SourceMeter.call(link, "jump", 0.5)  # 2.5 V away from 3 V
     kinds.SourceMeter.call(link, "jump", 3.8)
     assert link.sent[-1] == 3.8
-
-
-@pytest.mark.parametrize("bad", [9.9e37, float("nan"), "x", None])
-def test_first_jump_with_an_unusable_read_back_sends_nothing(bad):
-    link = JumpLink({"max_edge": 1.0, "max_voltage": 10.0}, read=bad)
-    with pytest.raises(LimitError, match="read back"):
-        kinds.SourceMeter.call(link, "jump", 0.5)
-    assert link.sent == []

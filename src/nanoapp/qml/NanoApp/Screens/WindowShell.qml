@@ -195,7 +195,6 @@ Item {
                             onOpenSettings: Navigator.open("settings", {}) // lint-ok: a name or a code, not shown
                             onNewUser: root.win.askNewUser()
                             onNewProject: root.win.askNewProject()
-                onStateChanged: Qt.callLater(root.win.settle)
                             onRemoveProject: row => root.win.overlays.askRemoveProject(row)
                             onProjectMenu: (row, anchor, where) => root.win.overlays.openProjectMenu(row, anchor, where)
                             onEnterSidebar: nav.focusChosen(Qt.TabFocusReason)

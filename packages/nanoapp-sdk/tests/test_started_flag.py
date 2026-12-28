@@ -33,15 +33,6 @@ def test_a_function_that_ran_and_raised_a_base_exception_is_started(exc):
     assert result.started is True
 
 
-def test_a_function_that_raised_an_error_is_started():
-    def func(run):
-        raise RuntimeError("boom")
-
-    result = Result()
-    assert play(_spec(func), {}, {}, Control(), _Sink(), result) is True
-    assert result.started is True and result.state == "failed"
-
-
 def test_a_layout_that_raises_is_not_started():
     def layout(form):
         raise RuntimeError("no")

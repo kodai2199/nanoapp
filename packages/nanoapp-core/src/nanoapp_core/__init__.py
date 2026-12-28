@@ -1,3 +1,3 @@
 """Run control, workers and data for NanoApp. Standard library only, no Qt."""
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"

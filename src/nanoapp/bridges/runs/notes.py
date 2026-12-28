@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -11,14 +12,18 @@ from nanoapp_core.errors import Refused
 from nanoapp_core.problems import Problem, words
 from nanoapp_core.record import RUN_FILE, is_going
 from nanoapp_core.store import read_json, resolved
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges.base import problem_of
+from nanoapp.bridges.context import log
 
-from nanoapp.bridges.runs.common import _nothing
 from nanoapp.bridges.runs.writes import Writes
 
 SETTLE_MS = 3000  # longest the window's close waits for a write before it asks
+# Seconds the writes held at the quit still get when the other jobs used up their limit.
+LAST_WRITE = 1.0
+# Seconds one hung write is waited for before the others that wait to start are looked at again.
+LOOK = 0.05
 
 
 def _no_control() -> None:
@@ -58,6 +63,10 @@ def _write(
     set_notes(folder, text, active=active)
 
 
+def _unheard(_: Any) -> None:
+    """The landing of a write at the quit: nobody is left to tell."""
+
+
 def _notes_in(folder: Path) -> str | None:
     """The notes a run's record has now; None when it cannot be read."""
     try:
@@ -90,6 +99,7 @@ class NotesKeeper:
         refuse: Callable[[str, Problem], None],
         kept: Callable[[Path, str], None],
         written: Callable[[Path, str], None],
+        parent: QObject,
     ) -> None:
         self._writes = writes
         self._active = active
@@ -103,11 +113,13 @@ class NotesKeeper:
         self._changed: set[Path] = set()  # refused: it says something else since
         self._refused: set[Path] = set()
         self._flying: set[Path] = set()
+        # how each run's last write ended, said by its thread: the text, and why not or None
+        self._ended: dict[Path, tuple[str, Exception | None]] = {}
         self._agreed: dict[Path, str] = {}  # texts the person quits without
         # the way out that waits, and whether a run of ours went as it was asked
         self._after: Callable[[], None] | None = None
         self._going = False
-        self._deadline = QTimer()
+        self._deadline = QTimer(parent)
         self._deadline.setSingleShot(True)
         self._deadline.timeout.connect(self._go_on)
 
@@ -124,6 +136,55 @@ class NotesKeeper:
         self._kept(folder, text)
         self._write(folder, told=True)
         self._show()
+
+    def quit(self, seconds: float) -> None:
+        """The app is quitting and no landing is heard any more: every text held is written while
+        the caller waits, `seconds` in all. One that did not reach the disk is logged with its run."""
+        end = time.monotonic() + max(seconds, LAST_WRITE)
+
+        def over(folder: Path, most: float | None = None) -> bool:
+            left = max(0.0, end - time.monotonic())
+            wait = left if most is None else min(left, most)
+            return self._writes.wait(f"setNotes:{folder}", wait)
+
+        waiting = list(self._held)
+        while waiting:  # every write that can start does, before any is waited for
+            # never beside a write still out: the older text could land last
+            for folder in [at for at in waiting if over(at, 0)]:
+                waiting.remove(folder)
+                if self._ended.get(folder) != (self._held[folder], None):
+                    work = self._job(folder, self._active())
+                    key = f"setNotes:{folder}"
+                    self._writes.launch(key, work, _unheard, _unheard, busy=[folder])
+            if time.monotonic() >= end:
+                break
+            if waiting:
+                over(waiting[0], LOOK)
+        for folder, held in list(self._held.items()):
+            over(folder)
+            text, error = self._ended.get(folder, (None, None))
+            if text == held and error is None:
+                self._let_go(folder)
+                continue
+            why = repr(error) if text == held else "no answer from the disk"
+            log.error("The notes of the run %s were not saved: %s", folder, why)
+        self._show()
+
+    def _job(self, folder: Path, active: Collection[Path]) -> Callable[[], None]:
+        """The work that writes what is held of `folder`, for a thread of its own."""
+        text, known = self._held[folder], self._known[folder]
+        control, ended = self.control(), self._ended
+        ended.pop(folder, None)
+
+        def work() -> None:
+            try:
+                _write(control, folder, text, known, active)
+            except Exception as error:
+                ended[folder] = (text, error)
+                raise
+            ended[folder] = (text, None)
+
+        return work
 
     def retry(self) -> None:
         """Write what is held and not being written, with nothing said if it fails again."""
@@ -197,23 +258,14 @@ class NotesKeeper:
             at in self._flying or resolved(at) in active for at in self.unsaved(going)
         )
 
-    def release(self) -> None:
-        self._deadline.stop()
-        self._deadline.timeout.disconnect(self._go_on)
-        self._held, self._flying, self._after = {}, set(), None
-        self._active = tuple
-        self.control = _no_control
-        self._publish = self._refuse = self._kept = self._written = _nothing
-
     def _write(self, folder: Path, told: bool) -> None:
         if folder in self._flying:  # its landing writes the newer text
             return
-        text, control, active = self._held[folder], self.control(), self._active()
-        known = self._known[folder]
+        text, known, active = self._held[folder], self._known[folder], self._active()
         self._flying.add(folder)
         self._writes.launch(
             f"setNotes:{folder}",
-            lambda: _write(control, folder, text, known, active),
+            self._job(folder, active),
             lambda _: self._landed(folder, text, known, active, None, told),
             lambda error: self._landed(folder, text, known, active, error, told),
             busy=[folder],

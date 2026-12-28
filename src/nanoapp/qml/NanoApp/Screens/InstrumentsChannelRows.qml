@@ -103,7 +103,6 @@ ColumnLayout {
                     text: InstrumentsWords.kindsText(line.channel)
                     role: "detail"
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
                     Layout.alignment: Qt.AlignVCenter
                 }
                 // What the channel reads now ("now 0.000 V"), at the end of its row.

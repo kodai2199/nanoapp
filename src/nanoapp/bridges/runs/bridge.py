@@ -9,6 +9,7 @@ destroyed there).
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -23,7 +24,6 @@ from nanoapp.bridges.base import Bridge, action, one_line, said, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.labels import plugin_folders_of
 from nanoapp.bridges.runs.common import (
-    JOIN_WAIT,
     LATEST,
     SCOPES,
     active_runs,
@@ -114,9 +114,6 @@ class Runs(Bridge):
         self._scope = "project"
         # language switches so far: a read begun before one is stale
         self._relabels = 0
-        self._shut = False
-        self._released = False
-        self._heard: list[tuple[Any, Callable[..., None]]] = []
         # The parts, each owning its state; they meet only through what is passed here.
         self._labels = Labels(context)
         self._list = RunList(
@@ -135,6 +132,7 @@ class Runs(Bridge):
         self._writes = Writes(
             self.launch,
             self.launching,
+            self.join_launches,
             self._tell,
         )
         self.keeper = NotesKeeper(
@@ -144,6 +142,7 @@ class Runs(Bridge):
             self._tell,
             lambda folder, text: self.noted.emit(str(folder), text),
             self._notes_written,
+            self,
         )
         self._tidy = Tidy(
             Desk(
@@ -164,15 +163,10 @@ class Runs(Bridge):
             self._writes,
             self._active,
         )
-        self.listen(shell.projectChanged, self._sync)
-        self.listen(shell.userChanged, self._sync)
-        self.listen(shell.sectionChanged, self._section_changed)
+        shell.projectChanged.connect(self._sync)
+        shell.userChanged.connect(self._sync)
+        shell.sectionChanged.connect(self._section_changed)
         self._sync()
-
-    def listen(self, signal: Any, slot: Callable[..., None]) -> None:
-        """Connect `signal` to `slot` (of the bridge or of a part); `release()` disconnects it."""
-        signal.connect(slot)
-        self._heard.append((signal, slot))
 
     # What the parts publish.
 
@@ -507,6 +501,13 @@ class Runs(Bridge):
         """The core writes the exports of the run in `folder` (None: of none)."""
         self._writes.exporting = folder
 
+    def shutdown(self) -> None:
+        end = time.monotonic() + self.limit()
+        self.keeper.retry()  # every note that can start does, before anything is waited for
+        super().shutdown()
+        # also what a write still out held back, within what is left of the limit
+        self.keeper.quit(end - time.monotonic())
+
     @action("setNotes", str, str, str)
     def setNotes(self, folder: str, text: str, over: str | None = None) -> None:
         """Write the notes of the run in `folder`, in a job (`done`/`refused` later). They are in
@@ -774,39 +775,3 @@ class Runs(Bridge):
     def folder_trashed(self, folder: str) -> None:
         """A project or a user, with every run below it, went to the trash."""
         self.keeper.drop([Path(folder)])
-
-    # The end.
-
-    def shutdown(self) -> None:
-        """Wait for the jobs (the app is quitting); one that does not end is left, its result unread."""
-        self._shut = True
-        for key in self.join_launches(JOIN_WAIT):
-            log.error("A runs job (%s) did not end in %s seconds", key, JOIN_WAIT)
-        self.drop_launches()
-
-    def release(self) -> None:
-        """Cut what the bridge keeps itself, after `shutdown()`: what is in flight and the data.
-
-        The bridge then dies at the last name that holds it, by reference counting, on the thread that calls
-        this (see `Running.close`)."""
-        self._shut = True
-        self.release_launches()
-        if self._released:
-            return
-        self._released = True
-        for signal, slot in self._heard:
-            try:
-                signal.disconnect(slot)
-            except RuntimeError, TypeError:
-                pass
-        self._heard = []
-        # The parts stay, emptied (a slot called late finds nothing); their callbacks go into
-        # this bridge: let them go, or only a cyclic collection (on whichever thread) would
-        # free it.
-        self._opened.release()
-        self._list.release()
-        self._selection.release()
-        self._labels.release()
-        self.keeper.release()
-        self._writes.release()
-        self._tidy.release()

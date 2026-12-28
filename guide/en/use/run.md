@@ -32,7 +32,7 @@ taken, the folder gets ` (2)` after it.
 ![A run going](../assets/pictures/run-running.png)
 
 While it runs, **Connections** and **Set up the run** fold into thin rows under the title (**Locked while measuring**{.ui}; only the notes stay editable), and so do the
-instruments (**In a run**{.ui}); the status line shows the state and the time on every section ("Running 00:38").
+instruments (**In a run**{.ui}); the status line shows the state and the time on every section ("Running 00:38"). Opened with **Show**{.ui}, **Connections** and **Set up the run** show what the run going was started with, its channels too, not what you have chosen for the next run.
 
 However the run ends (the experiment reaches its end, **Stop**{.ui} or an error), NanoApp then brings every output to zero.
 The one exception is a channel the experiment is written to **Keep on**{.ui}: it stays on, where it is, after **Done**{.ui}
@@ -207,7 +207,7 @@ buttons to move it and to remove it. <kbd>Esc</kbd> closes it. The list also has
 
 1. Make the set-up and press **Add to runs queue**{.ui} (<kbd>Ctrl Shift ↵</kbd>), at the foot of **Set up the run**.
 2. Change the set-up and add again. The list shows each entry with what differs from the one before
-   ("vds = 0.2 V") and the count (**3 waiting**).
+   ("vds = 0.2 V") and the count (**3 waiting**). A waiting run keeps the channels it was added with: when they are no longer the ones confirmed for its experiment, its row names them.
 3. Press **Run the queue**{.ui}, shown when no run is going.
 
 After each run ends **Done**, the next entry starts ("Run 2 of 5"). Entries can still be added while the queue is on.
@@ -227,9 +227,9 @@ You do not have to wait for a run to end to prepare the next one. There are thre
 
 - **＋ Queue another run**{.ui}, on the folded **Set up the run** row of the page that is running, opens just below it an **editable
   copy** of the next run. It is amber and shows "was …" beside each value you change. Nothing is queued until you press **＋ Add to runs queue**{.ui}
-  in it; **Cancel**{.ui} closes it.
+  in it; **Cancel**{.ui} closes it. If the connections of this copy are not confirmed, **Open the next-run sheet**{.ui} leads to their card and to **Confirm connections**{.ui}.
 - **Add another run…**{.ui} in the queue list, from any page, opens a side sheet, "Next run · Transfer curve", over the right half of the window (over
-  the whole page on a narrow window). It has the same set-up, a box to choose the experiment, and **Add to runs queue**{.ui}.
+  the whole page on a narrow window). It has a box to choose the experiment, the same **Connections**{.ui} card as the page, the same set-up and **Add to runs queue**{.ui}, which waits until the connections shown there are confirmed.
 - On the page of any other experiment, while a run is going, the main button reads **Add to runs queue**{.ui} instead of Start.
 
 A run of another experiment added while a run goes starts by itself once that run ends **Done**. It waits for **Run the queue**{.ui}

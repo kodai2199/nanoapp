@@ -36,7 +36,7 @@ def dones(queue: Any) -> list[tuple[str, object]]:
 def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
     ready(queue_set)
     q = queue_set.queue
-    queue_set.fake.show(
+    queue_set.fake.paint(
         entries=(make_entry(4, 0.1), make_entry(5, 0.25)),
         on=True,
         position=2,
@@ -57,7 +57,7 @@ def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
         "text": "0.1",
         "kind": "parameter",
     }
-    queue_set.fake.show(
+    queue_set.fake.paint(
         entries=(), on=False, position=None, total=None, hold_after=False
     )
     until(lambda: not q.on, what="the view off")
@@ -78,7 +78,7 @@ def test_every_signal_is_told_once_every_property_is_set(queue_set: QueueSet) ->
         signal.connect(
             lambda: seen.append((len(q.entries), q.waiting, q.on, q.position, q.total))
         )
-    queue_set.fake.show(
+    queue_set.fake.paint(
         entries=(make_entry(4, 0.1), make_entry(5, 0.25)), on=True, position=2, total=5
     )
     until(lambda: q.waiting == 2, what="the view")

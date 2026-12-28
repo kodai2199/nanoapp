@@ -12,6 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 
+from nanoapp_core.errors import ProblemError
 from nanoapp_core.settings import MIN_SHARE, save_change
 from nanoapp_core.problems import Problem
 from nanoapp.bridges.base import Bridge, action, problem_of, reason, refuse, said
@@ -268,7 +269,10 @@ class Settings(Bridge):
         except OSError as error:
             if self.report is not None:
                 self.report(
-                    "setShowSimulated", Problem("os-error", {"reason": reason(error)})
+                    "setShowSimulated",
+                    error.problem
+                    if isinstance(error, ProblemError)
+                    else Problem("os-error", {"reason": reason(error)}),
                 )
             else:
                 self.refusedProblem.emit(

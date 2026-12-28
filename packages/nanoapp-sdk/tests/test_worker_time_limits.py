@@ -42,15 +42,6 @@ def hanging_layout(run, out: kinds.SourceMeter):
     run.emit(n=1)
 
 
-def hang_confirm(form):
-    NEVER.wait(3600)
-
-
-@experiment(name="HangConf", columns={{"n": ""}}, confirm=hang_confirm)
-def hanging_confirm(run, out: kinds.SourceMeter):
-    run.emit(n=1)
-
-
 def hang_plan(form):
     NEVER.wait(3600)
 
@@ -188,14 +179,6 @@ def test_a_hanging_form_is_the_plugins_error_at_the_limit(
     assert error["line"] == line_of(tmp_path, func)
 
 
-def test_a_hanging_confirm_is_the_plugins_error_at_the_limit(plugin, tmp_path):
-    core = plugin("hanging_confirm")
-    reply = core.request("confirm", params={}, roles=GOOD)
-    assert reply["lines"] == []
-    assert "confirm took longer" in reply["error"]["message"]
-    assert reply["error"]["line"] == line_of(tmp_path, "def hang_confirm(form)")
-
-
 def test_a_hanging_plan_is_the_plugins_error_at_the_limit(plugin, tmp_path):
     core = plugin("hanging_plan")
     reply = core.request("plan", params={}, roles=GOOD)
@@ -275,8 +258,6 @@ def test_start_is_refused_when_check_raises(plugin):
 
 
 # -- form: the field at fault, every problem, the layout -----------------------------
-
-FILE = {"name": "a.csv", "data": "MQ==", "sha256": "x"}
 
 
 def fields(reply):

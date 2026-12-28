@@ -88,7 +88,3 @@ class Listing:
     def clear(self) -> None:
         self._since.clear()
         self._known_names.clear()
-
-    def release(self) -> None:
-        """Cut the callback into the bridge."""
-        self._shown = list

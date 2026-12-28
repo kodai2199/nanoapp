@@ -9,22 +9,23 @@ from typing import Any
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges.base import problem_of as base_problem_of
-from nanoapp.bridges.runs.common import _nothing
 
 
 class Writes:
     """Owns which run folders the jobs in flight read or write (an export, notes, a trash),
-    by launch key. It launches through `launch` and asks `launching(key)` whether one is
-    still flying; a refusal goes through `refuse(action, problem)`."""
+    by launch key. It launches through `launch`, asks `launching(key)` whether one is
+    still flying and waits for one through `join(seconds, key)`; a refusal goes through `refuse(action, problem)`."""
 
     def __init__(
         self,
         launch: Callable[..., None],
         launching: Callable[[str], bool],
+        join: Callable[[float, str], list[str]],
         refuse: Callable[[str, Problem], None],
     ) -> None:
         self._launch = launch
         self._launching = launching
+        self._join = join
         self._refuse = refuse
         self._writing: dict[str, frozenset[Path]] = {}  # launch key -> folders it holds
         # the run just ended, while the core writes its exports
@@ -42,12 +43,9 @@ class Writes:
         self._writing[key] = frozenset(busy)
         self._launch(key, work, done, failed)
 
-    def release(self) -> None:
-        """Forget the folders held; the callbacks go into the bridge: let them go, or only
-        a cyclic collection frees it."""
-        self._writing = {}
-        self._launch = self._refuse = _nothing
-        self._launching = lambda key: False
+    def wait(self, key: str, seconds: float) -> bool:
+        """Wait up to `seconds` for the job of `key`; False when it still runs."""
+        return not self._join(seconds, key)
 
     def keys(self, *prefixes: str) -> list[str]:
         """The keys of the jobs held that start with one of `prefixes`."""

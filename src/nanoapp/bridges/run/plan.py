@@ -11,7 +11,7 @@ from nanoapp_core.formcheck import PlanResult
 from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import QObject, QTimer
 
-from nanoapp.bridges.run.parts import Face, cut, drop_callbacks
+from nanoapp.bridges.run.parts import Face
 
 log = logging.getLogger("nanoapp.run")
 
@@ -42,6 +42,8 @@ class RunPlan:
         launching: Callable[[str], bool],
         drop_launches: Callable[..., None],
         unavailable: Callable[[], str],
+        key: str = "plan",
+        drawings: str = "drawings",
     ) -> None:
         self._hub = hub
         self._set = face.publish
@@ -52,6 +54,7 @@ class RunPlan:
         self._launching = launching
         self._drop_launches = drop_launches
         self._unavailable = unavailable
+        self._key, self._drawings = key, drawings  # the two it publishes
         self._again = False  # the form changed while an ask was out
         self._shown = False  # a plan or a drawing is on the page
         self.timer = QTimer(parent)
@@ -62,14 +65,9 @@ class RunPlan:
     def stop(self) -> None:
         self.timer.stop()
 
-    def release(self) -> None:
-        self.stop()
-        cut(self.timer.timeout, self.ask)
-        drop_callbacks(self)
-
     def reset(self) -> None:
         """The project moved: no ask is owed and no plan stands."""
-        self._drop_launches("plan")
+        self._drop_launches(self._key)
         self._again = False
         self.timer.stop()
         self._clear()
@@ -84,10 +82,15 @@ class RunPlan:
             return
         self.timer.start()  # restarts the wait
 
+    def moved(self) -> None:
+        """The plan is another request's now: the old one goes at once, the new one is asked."""
+        self._clear()
+        self.schedule()
+
     def _clear(self) -> None:
         if self._shown:
             self._shown = False
-            self._set(plan={}, drawings={})
+            self._set(**{self._key: {}, self._drawings: {}})
 
     def ask(self) -> None:
         request, control = self._request(), self._hub.control
@@ -99,11 +102,11 @@ class RunPlan:
         ):
             self._clear()
             return
-        if self._launching("plan"):
+        if self._launching(self._key):
             self._again = True
             return
         self._launch(
-            "plan",
+            self._key,
             lambda: control.plan(request),
             lambda result: self._answered(request, result, None),
             lambda error: self._answered(request, None, error),
@@ -120,7 +123,7 @@ class RunPlan:
             return
         plan, drawings = _shown(result, error)
         self._shown = bool(plan or drawings)
-        self._set(plan=plan, drawings=drawings)
+        self._set(**{self._key: plan, self._drawings: drawings})
 
 
 def _shown(

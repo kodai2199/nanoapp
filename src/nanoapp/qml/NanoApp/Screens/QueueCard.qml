@@ -90,7 +90,7 @@ AppCard {
         root.focusedId = id
         root.focusedIndex = index
         root.tabIndex = index
-        root.reveal(item)
+        scroller.reveal(item, 0)
     }
 
     // A row of entry `id` was made: it takes the focus if it is the one that waited for it.
@@ -105,16 +105,6 @@ AppCard {
     // Focus on row `index` of the list, if it is made.
     function focusRow(index) {
         root.focusRowAsked(index)
-    }
-
-    // The list shows row `row`: it scrolls just enough.
-    function reveal(row) {
-        const top = row.mapToItem(rows, 0, 0).y
-        const bottom = top + row.height
-        if (top < scroller.contentY)
-            scroller.contentY = top
-        else if (bottom > scroller.contentY + scroller.height)
-            scroller.contentY = Math.min(Math.max(0, scroller.contentHeight - scroller.height), bottom - scroller.height)
     }
 
     // The runs, in queue order, between the entries `from` and `to` (ids).
@@ -231,7 +221,6 @@ AppCard {
         color: Theme.textSecondary
         wrap: true
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
 
     // Why the queue waits, in amber, and the two ways on.
@@ -250,7 +239,6 @@ AppCard {
             color: root.held && ExperimentWords.heldTone(Queue.held.code) === "danger" ? Theme.danger : Theme.warning
             wrap: true
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
         // What a changed summary differs by, line by line (only for `confirm-changed`); a long list scrolls.
         AppScroller {
@@ -286,7 +274,6 @@ AppCard {
                         color: Theme.textSecondary
                         wrap: true
                         Layout.fillWidth: true
-                        Layout.minimumWidth: 0
                     }
                 }
             }

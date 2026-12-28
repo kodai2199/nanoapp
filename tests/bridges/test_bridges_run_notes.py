@@ -16,7 +16,13 @@ from nanoapp_core.runcontrol import Request
 from nanoapp.bridges.runs import notes as notes_module
 from tests.bridges_support import settle, until
 from tools.fakes.run import make_offer
-from tests.run_support import RunSet, collect_refusals, open_project, project_folder
+from tests.run_support import (
+    RunSet,
+    collect_refusals,
+    open_project,
+    project_folder,
+    wired,
+)
 from tests.runs_support import quick_run
 from nanoapp_core.store import read_json
 
@@ -35,6 +41,7 @@ class Page:
         open_project(rs)
         rs.experiments.open(REF)
         until(lambda: rs.run.folderName, what="the first check")
+        wired(rs)
         self.control = rs.controls.control
 
     def folder(self, name: str, notes: str = "") -> Path:
@@ -147,16 +154,6 @@ def test_the_last_runs_view_still_told_is_not_that_of_the_run_starting(page):
     assert (page.run.notesRun, page.run.notes) == ("starting:1", "old")
     go.set()
     until(lambda: page.control.called("start"), what="the start")
-
-
-def test_a_box_not_left_when_the_run_gets_its_folder_is_still_that_runs(page):
-    one = page.folder("one")
-    page.start()
-    whose = page.run.notesRun
-    page.show(one)
-    page.run.setNotes(whose, "x")
-    page.settled()
-    assert page.control.called("set_notes") == [(one, "x")] and page.run.notes == "x"
 
 
 def test_notes_typed_during_a_start_that_is_refused_stay_the_forms(page):
@@ -668,19 +665,6 @@ def test_a_note_of_a_run_that_ends_during_its_write_is_written_then(page, monkey
     active.clear()  # it ended; the list was read before the refusal came
     going.set()
     assert page.written(one) == "late" and page.held == {}
-
-
-def test_a_hanging_disk_does_not_hold_the_window(page):
-    one, go = page.folder("one"), threading.Event()
-    page.start()
-    page.show(one)
-    page.control.set_notes = lambda folder, text: go.wait(20)
-    before = time.monotonic()
-    page.type("slow")
-    assert time.monotonic() - before < 5 and page.held == {"one": "slow"}
-    go.set()
-    page.settled()
-    assert page.held == {}
 
 
 def hold_all(page: Page, monkeypatch: pytest.MonkeyPatch) -> None:

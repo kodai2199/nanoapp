@@ -10,7 +10,6 @@ from nanoapp_core.errors import Refused
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges.base import reason
-from nanoapp.bridges.instruments.relay import _nothing
 from nanoapp.bridges.context import log
 
 
@@ -72,8 +71,3 @@ class Calls:
             self._done(name)
         self._refresh()
         return failure is None
-
-    def release(self) -> None:
-        """Cut the callbacks into the bridge: nothing is live any more, so every call is `closed`."""
-        self._live = self._closing = self._internal = _nothing
-        self._refused = self._done = self._refresh = _nothing

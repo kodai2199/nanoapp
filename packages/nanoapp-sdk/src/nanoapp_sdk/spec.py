@@ -16,7 +16,6 @@ added to a class is one line in its table, and a test fails when it is missing.
 from __future__ import annotations
 
 import copy
-import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import MISSING, dataclass, field, fields
 from typing import Any, ClassVar
@@ -90,11 +89,7 @@ def _flag(value: object, what: str) -> bool:
 
 
 def _number(value: object, what: str) -> float:
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(value)
-    ):
+    if not values.finite_number(value):
         raise ManifestError(f"{what} must be a number")
     return value
 

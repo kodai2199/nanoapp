@@ -115,7 +115,6 @@ class Instruments(Bridge):
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._released = False
         # run control of the open project lives as long as the live instruments: made right after it
         # opens, closed before it closes.
         self.hub = RunHub(context, shell)
@@ -135,7 +134,6 @@ class Instruments(Bridge):
                 launch=self.launch,
                 drop_launches=self.drop_launches,
                 join_launches=self.join_launches,
-                release_launches=self.release_launches,
                 show=self.assign,
                 refused=self.refusedProblem.emit,
                 left=self.left.emit,
@@ -234,12 +232,12 @@ class Instruments(Bridge):
     def fitting(self, kind: str) -> list[Any]:
         """The channels that can play a role of `kind`, with the label each is wired to ([] with
         no instruments open). Python side, for the connections bridge."""
-        live = self._life.live
+        live = None if self._shut else self._life.live
         return [] if live is None else live.channels.fitting(kind)
 
     def channel_key(self, text: str) -> str:
         """`text` ("instrument:channel") with its instrument as the instruments name it now."""
-        live = self._life.live
+        live = None if self._shut else self._life.live
         return text if live is None else live.channels.channel_key(text)
 
     def kept_now(self) -> list[dict[str, str]]:
@@ -267,41 +265,18 @@ class Instruments(Bridge):
     def shutdown(self, run_wait: float = RUN_WAIT) -> None:
         """Close the instruments and wait for it (the app is quitting); safe twice. A run that is going is
         ended first, for about `run_wait` seconds at most."""
+        self._shut = True
         self._life.begin_shutdown()
         self.hub.shutdown(run_wait)
         self._feed.stop()
         self._life.shutdown()
 
     def release(self) -> None:
-        """Cut the references this bridge keeps to itself, after `shutdown()`: the relay's callbacks, the
-        task and the live instruments (the shell's `gate` and the settings' `report`, which point at this bridge,
-        are cut by the app: see `Running.close()`). The bridge then dies when the last name of it goes, by
-        reference counting, on the thread that calls this, instead of waiting for a cyclic collection on
-        whichever thread runs it (a QObject with children must be deleted on the GUI thread)."""
-        if self._released:
-            return
-        self._released = True
-        self._relay.detach()
-        self._life.release()
-        self._feed.release()
-        self._calls.release()
-        self._instruments.release()
-        self._problems.release()
+        """Cut what is held outside the bridges, before this one is deleted: what the run hub
+        calls, and the context's hold on the hub."""
         self.hub.release()
         if self._context.active_runs == self.hub.active_runs:
             self._context.active_runs = _no_runs
-        # what is connected to this bridge's own slots goes too, and the parts keep no callback
-        # into it: it dies by reference counting, and a slot called afterwards finds the parts
-        # empty and does nothing
-        for signal, slot in (
-            (self._shell.projectChanged, self._life.project_moved),
-            (self._shell.userChanged, self._life.sync),
-            (self._settings.showSimulatedChanged, self._life.sync),
-        ):
-            try:
-                signal.disconnect(slot)
-            except RuntimeError, TypeError:
-                pass
 
     def _core_changed(self, gen: int) -> None:
         self._feed.core_changed(gen)
@@ -380,10 +355,11 @@ class Instruments(Bridge):
     def cancelSearch(self) -> None:
         self._calls.act("cancelSearch", "connections.cancel_search")
 
-    @action("setChannelLabel", str, str, str)
-    def setChannelLabel(self, instrument: str, channel: str, label: str) -> None:
-        """Wire a channel ("" for the whole instrument) to a label; empty clears it."""
-        self._calls.act(
+    @action("setChannelLabel", str, str, str, result=bool, nothing=False)
+    def setChannelLabel(self, instrument: str, channel: str, label: str) -> bool:
+        """Wire a channel ("" for the whole instrument) to a label; empty clears it: whether it was
+        taken."""
+        return self._calls.act(
             "setChannelLabel", "connections.set_wired_to", instrument, channel, label
         )
 

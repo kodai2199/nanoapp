@@ -49,7 +49,7 @@ and plan of the milestone in hand (`specs/m<N>_*.html`).
   translations: `uv run python scripts/translations.py --check`; guide: `uv run python scripts/guide.py
   check` (pictures: `guide.py pictures`, once per milestone).
 - Run: `uv run nanoapp` (`nanoapp.app:main`). Do not launch the GUI headless.
-- Release: a `vX.Y.Z` tag on `master` (app, now 0.4.0) or `sdk-vX.Y.Z` (SDK, now 0.13.0) runs `full.yml`,
+- Release: a `vX.Y.Z` tag on `master` (app, now 0.4.1) or `sdk-vX.Y.Z` (SDK, now 0.13.1) runs `full.yml`,
   which publishes only when everything passes.
 
 ## Traps

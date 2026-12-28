@@ -56,7 +56,10 @@ def test_add_hold_and_remove_hold_by_the_run_below(queue_set: QueueSet) -> None:
     queue_set.queue.removeHold(2)
     assert queue_set.fake.called("remove") == [(hold_id,)]
     until(lambda: len(queue_set.queue.entries) == 2, what="the hold gone")
-    assert seen == [("addHold", 2), ("removeHold", 2)]
+    queue_set.queue.removeHold(2)  # none there now: the run above stays
+    until(lambda: len(seen) == 3, what="the second ask")
+    assert queue_set.fake.called("remove") == [(hold_id,)]
+    assert seen == [("addHold", 2), ("removeHold", 2), ("removeHold", 2)]
 
 
 def test_edit_of_a_hold_is_refused_hold(queue_set: QueueSet) -> None:
@@ -71,10 +74,10 @@ def test_edit_of_a_hold_is_refused_hold(queue_set: QueueSet) -> None:
 def test_add_series_passes_wait_between(queue_set: QueueSet) -> None:
     ready(queue_set)
     seen = dones(queue_set.queue)
-    queue_set.queue.addSeries("vds", "1,2,3", True)
+    queue_set.queue.addSeries("vds", "0.1,0.2,0.3", True)
     until(lambda: seen, what="the series added")
     (call,) = queue_set.fake.called("add_series")
-    assert call[1:] == ("vds", "1,2,3", True, None)
+    assert call[1:] == ("vds", "0.1,0.2,0.3", True, None)
     assert seen == [("addSeries", 3)]
     until(
         lambda: (

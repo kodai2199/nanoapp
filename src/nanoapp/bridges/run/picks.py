@@ -11,7 +11,6 @@ from nanoapp_core.experiments import Offer, keep_typed
 from nanoapp_core.plugins import ExperimentSpec, RoleSpec
 from nanoapp_core.problems import Problem
 
-from nanoapp.bridges.run.parts import drop_callbacks
 from nanoapp.bridges.run.fields import (
     _decls,
     _defaults_of,
@@ -39,6 +38,7 @@ class RunPicks:
         offer: Callable[[], Offer | None],
         spec: Callable[[Offer | None], ExperimentSpec | None],
         instruments_roles: Callable[[], list[Mapping[str, Any]]],
+        current: Callable[[str], str],
         not_locked: Callable[..., None],
         changed: Callable[..., None],
     ) -> None:
@@ -46,11 +46,9 @@ class RunPicks:
         self._offer = offer
         self._spec = spec
         self._instruments_roles = instruments_roles
+        self._current = current
         self._not_locked = not_locked
         self._changed = changed
-
-    def release(self) -> None:
-        drop_callbacks(self)
 
     def specs(self) -> tuple[RoleSpec, ...]:
         offer = self._offer()
@@ -65,15 +63,28 @@ class RunPicks:
     def _initial(self, decl: RoleSpec, taken: Collection[str] = ()) -> list[_Pick]:
         """The picks a form starts with: the instruments' channel of a role of one (or an optional
         one); a list starts empty, or with the list the project saved: a channel is driven only
-        once someone added it (Giulio, 17 December)."""
-        offered = self.offered(decl)
+        once someone added it (Giulio, 17 December). A role with no choice of its own is not
+        given the channel chosen for another, declared later too."""
         if decl.shape == "list":
+            # as saved: a channel the instruments lack stays, for the person to see
             rows = [r for r in self._instruments_roles() if r.get("role") == decl.name]
-            kept = {r["channel"] for r in rows if r.get("saved")}
-            offered = [o for o in offered if o["channel"] in kept]
+            offered = [r for r in rows if r.get("saved")]
             offered = offered[: decl.max] if decl.max is not None else offered
         else:
-            offered = [o for o in offered if o["channel"] not in taken][:1]
+            offered = self.offered(decl)
+            chosen = [r for r in self._instruments_roles() if r.get("chosen")]
+            mine = {r["channel"] for r in chosen if r.get("role") == decl.name}
+            free = [o for o in offered if o["channel"] not in taken]
+            spare = {o["channel"] for o in free} - {r["channel"] for r in chosen}
+            offered = [o for o in free if o["channel"] in mine] or [
+                o for o in free if o["channel"] in spare
+            ]
+            none = any(
+                r.get("none")
+                for r in self._instruments_roles()
+                if r["role"] == decl.name
+            )
+            offered = [] if none else offered[:1]
         return [self._new_pick(decl, channel) for channel in offered]
 
     def _initials(self, decls: Sequence[RoleSpec]) -> dict[str, list[_Pick]]:
@@ -100,6 +111,7 @@ class RunPicks:
                 continue
             fitted[decl.name] = list(old[decl.name])
             for pick in fitted[decl.name]:
+                pick.channel = self._current(pick.channel)  # a renamed instrument's
                 found = offered.get(pick.channel)
                 if (
                     found is not None
@@ -124,8 +136,11 @@ class RunPicks:
                 found[decl.name] = gone
         return found
 
-    def shown(self, form: _Form) -> dict[str, list[dict[str, Any]]]:
-        decls = {decl.name: decl for decl in self.specs()}
+    def shown(
+        self, form: _Form, roles: Sequence[RoleSpec] | None = None
+    ) -> dict[str, list[dict[str, Any]]]:
+        """The picks as QML reads them, of the offer's roles unless `roles` are given."""
+        decls = {d.name: d for d in (self.specs() if roles is None else roles)}
         found: dict[str, list[dict[str, Any]]] = {}
         for name, picks in (form.picks or {}).items():
             decl = decls.get(name)
@@ -146,15 +161,14 @@ class RunPicks:
                 hidden += [f"{_field(decl, index)}.{name}" for name in names]
         return hidden
 
-    def roles_of(self, form: _Form) -> dict[str, Any] | None:
-        """The request's picks: a role of one or an optional one gives its pick (an optional one the
-        person left out, None); a list its picks in run order, as many as chosen. None when no role
-        asks for an instrument."""
-        decls = self.specs()
+    def roles_of(self, form: _Form) -> dict[str, Any]:
+        """The request's picks, naming every role: a role of one or an optional one its pick, or
+        None when it has none; a list its picks in run order, as many as chosen. The run takes its
+        channels from this alone."""
         roles: dict[str, Any] = {}
-        for decl in decls:
+        for decl in self.specs():
             offered = {o["channel"] for o in self.offered(decl)}
-            # a pick off the instruments stays in the form, unsent: Start is blocked
+            # a pick off the instruments stays in the form, unsent: the gate refuses
             picks = [
                 _native(decl, p)
                 for p in (form.picks or {}).get(decl.name, ())
@@ -162,11 +176,9 @@ class RunPicks:
             ]
             if decl.shape == "list":
                 roles[decl.name] = tuple(picks)
-            elif picks:
-                roles[decl.name] = picks[0]
-            elif decl.shape == "optional" and self.offered(decl):
-                roles[decl.name] = None
-        return roles or None
+            else:
+                roles[decl.name] = picks[0] if picks else None
+        return roles
 
     def _on_role(self, role: str) -> tuple[_Form, RoleSpec]:
         """The form and declaration of `role` for a pick slot; refuses when there are none."""
@@ -282,33 +294,59 @@ class RunPicks:
             if decl.name not in roles:
                 picks[decl.name] = self._initial(decl, _channels_of(picks))
                 continue
-            given = roles[decl.name]
-            given = [] if given is None else given
-            items = list(given) if isinstance(given, (tuple, list)) else [given]
             kept: list[_Pick] = []
-            for item in items:
+            for item in _items(roles[decl.name]):
                 if item.channel not in offered:
                     form.dropped.setdefault(decl.name, []).append(item.channel)
                     continue
                 settings = _defaults_of(decl.settings)
-                known = {s.name: s for s in decl.settings}
-                given_settings = item.settings or {}
-                if then is not None:  # as typed under the run's own description
-                    given_settings = keep_typed(
-                        then.get(decl.name, ()), decl.settings, given_settings
-                    )
-                for name, value in given_settings.items():
-                    if name in known and value is not None:
-                        settings[name] = _typed(known[name], value)
-                kept.append(
-                    _Pick(
-                        item.channel,
-                        settings,
-                        item.at_end or None,
-                    )
-                )
+                settings.update(_typed_settings(decl, item, then))
+                kept.append(_Pick(item.channel, settings, item.at_end or None))
             picks[decl.name] = kept
         form.picks, form.picked = picks, True
+
+    def started_with(
+        self,
+        roles: Mapping[str, Any] | None,
+        then: Mapping[str, Sequence[Any]],
+        decls: Sequence[RoleSpec],
+    ) -> dict[str, list[_Pick]]:
+        """The picks a run was started with: its channels under the instruments' current names,
+        and the settings it was given (what a `when` hid was not)."""
+        return {
+            decl.name: [
+                _Pick(
+                    self._current(item.channel),
+                    _typed_settings(decl, item, then),
+                    item.at_end or None,
+                )
+                for item in _items((roles or {}).get(decl.name))
+            ]
+            for decl in decls
+        }
+
+
+def _items(given: Any) -> list[Any]:
+    """A request's picks of one role, as a list."""
+    if given is None:
+        return []
+    return list(given) if isinstance(given, (tuple, list)) else [given]
+
+
+def _typed_settings(
+    decl: RoleSpec, item: Any, then: Mapping[str, Sequence[Any]] | None
+) -> dict[str, object]:
+    """The settings a request's pick names, as a form holds them; `then` describes what they
+    were typed under."""
+    given = item.settings or {}
+    if then is not None:
+        given = keep_typed(then.get(decl.name, ()), decl.settings, given)
+    known = {s.name: s for s in decl.settings}
+    return {
+        name: _typed(known[name], value)
+        for name, value in given.items()
+        if name in known and value is not None
+    }
 
 
 def _channels_of(picks: Mapping[str, Sequence[_Pick]]) -> set[str]:

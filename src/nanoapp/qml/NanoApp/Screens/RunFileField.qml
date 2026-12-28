@@ -59,7 +59,6 @@ ColumnLayout {
             role: root.has ? "body" : "muted"
             elide: Text.ElideMiddle
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
         AppLabel {
             id: sizeLabel
@@ -78,7 +77,6 @@ ColumnLayout {
         role: "small"
         wrap: true
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
     ColumnLayout {
         visible: root.changed
@@ -86,15 +84,12 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
 
-        AppLabel {
+        AppMessageLine {
             id: changedLabel
             objectName: "fileChanged"
             text: root.has ? qsTr("%1 changed on disk").arg(root.entry.name) : ""
             role: "small"
-            color: Theme.warning
-            wrap: true
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
+            tone: "warning"
         }
         AppButton {
             id: readButton

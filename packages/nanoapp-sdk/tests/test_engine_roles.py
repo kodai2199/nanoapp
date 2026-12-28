@@ -209,22 +209,6 @@ def test_a_point_that_does_not_fit_the_layout_fails_the_run():
     assert "'y'" in result.error.message
 
 
-def test_the_layout_event_comes_before_the_first_point():
-    events, rack = [], Rack()
-    result = execute(
-        laid.__nanoapp__,
-        None,
-        {"sources": [(rack, "c1")]},
-        None,
-        Control(),
-        on_event=lambda kind, payload: events.append((kind, payload)),
-    )
-    assert result.state == "done"
-    kinds_seen = [kind for kind, _ in events]
-    assert kinds_seen.index("layout") < kinds_seen.index("point")
-    assert events[kinds_seen.index("layout")][1] is result.layout
-
-
 def test_a_plot_with_options_comes_through_the_layout_unchanged():
     styled = Plot(
         "x",

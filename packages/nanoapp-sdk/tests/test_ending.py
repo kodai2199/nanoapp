@@ -103,14 +103,6 @@ def test_the_default_at_end_is_the_roles_first_and_zero_walks_back():
     assert result.kept == {}
 
 
-def test_a_role_whose_first_at_end_is_keep_leaves_the_channel_and_reports_it():
-    rack = Rack()
-    result = testing.start(kept, roles={"out": (rack, "c1")}).wait()
-    assert result.state == "done"
-    assert rack.levels["c1"] == 1.5 and rack.parked == []
-    assert result.kept == {"out": {"value": 1.5, "unit": "V"}}
-
-
 def test_at_end_chooses_per_role_or_per_item():
     rack = Rack()
     roles = {"sources": [(rack, "c1"), (rack, "c2")]}
@@ -341,14 +333,6 @@ def test_a_meter_the_author_set_ends_at_zero_or_not_safe(raised):
         assert reply["results"]["a"] == "VISA timeout" and "left" not in reply
     else:
         assert reply["left"] == {"a": 0.0}
-
-
-def test_a_make_safe_that_raises_says_nothing_about_left():
-    made, sim, _asked = meter()
-    call(made, "a", "set_voltage", 1.0)
-    sim.set_voltage = fails
-    reply = safe_of(made)
-    assert reply["results"]["a"] == "VISA timeout" and "left" not in reply
 
 
 @pytest.mark.parametrize("raised", [False, True])

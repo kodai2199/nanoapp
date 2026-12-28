@@ -84,6 +84,8 @@ class Page:
     def startable(self) -> None:
         try:
             until(lambda: self.run.canStart, timeout=30, what="the form checked")
+            self.run.confirmConnections()
+            until(lambda: self.run.confirmed, timeout=30, what="the confirm")
         except AssertionError:
             raise AssertionError(
                 f"not startable: {self.run.blocker} {self.run.problems}"

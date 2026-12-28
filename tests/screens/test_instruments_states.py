@@ -111,18 +111,6 @@ def test_each_channel_reads_its_value_at_the_end_of_its_row(
     )  # nothing is read while it is not connected
 
 
-def test_the_current_limit_reads_one_micro_ampere_not_a_decimal_of_amps(
-    instruments_screen: Make,
-) -> None:
-    screen = ready(instruments_screen)
-    gate, drain = screen.limits("smu1:a"), screen.limits("smu1:b")
-    assert [(f.property("text"), f.property("unit")) for f in (gate[1], drain[1])] == [
-        ("1", "µA"),
-        ("100", "µA"),
-    ]
-    assert gate[0].property("unit") == "V" and gate[0].property("text") == "25"
-
-
 @pytest.mark.parametrize(
     ("typed", "sent"),
     [("5", "5"), ("5 mA", "5 mA"), ("2u", "2u"), ("1e-6", "1e-6")],

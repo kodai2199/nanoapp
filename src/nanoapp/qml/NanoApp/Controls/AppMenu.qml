@@ -9,18 +9,13 @@ import NanoApp.Theme
 // by the keys and does nothing; its `reason` is said under it). Up, Down, Home, End,
 // Enter and Esc work; a letter jumps to the next item starting with it; a click outside closes it; focus
 // goes back to where it was.
-Popup {
+AppPopup {
     id: root
 
     property var items: []
     property int currentIndex: -1
-    property Item previousFocus
     signal triggered(string itemId)
 
-    // The item is a control that shows its keyboard ring (not every focus item has `visualFocus`).
-    function hasRing(item: var): bool {
-        return item?.visualFocus === true
-    }
     function isAction(entry): bool {
         return entry !== undefined && !entry.separator && !entry.note && entry.off !== true
     }
@@ -79,10 +74,8 @@ Popup {
         open()
     }
 
-    parent: Overlay.overlay
     modal: true
     dim: false
-    focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     padding: Theme.space2 - Theme.space1 / 2
     width: Math.min(Math.max(Theme.menuWidth, wide), parent ? parent.width - Theme.space4 : Theme.menuWidth)
@@ -92,8 +85,7 @@ Popup {
 
     onAboutToShow: {
         measure()
-        previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
-        keyboard = hasRing(previousFocus)
+        saveFocus()
         currentIndex = first()
     }
     onOpened: list.forceActiveFocus(Qt.PopupFocusReason)
@@ -110,25 +102,7 @@ Popup {
         if (root.opened && !list.activeFocus)
             list.forceActiveFocus(Qt.PopupFocusReason)
     }
-    onClosed: {
-        if (previousFocus)
-            // The ring comes back if the keyboard opened the menu or was the last thing used.
-            // Qt may have given the focus back already, with its own reason: take it and give it again.
-            previousFocus.focus = false
-            previousFocus.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
-        previousFocus = null
-    }
-
-    background: Rectangle {
-        radius: Theme.radiusLarge
-        color: Theme.surfaceOverlay
-        border.width: Theme.borderWidth
-        border.color: Theme.dividerStrong
-
-        AppShadow {
-            radius: parent.radius
-        }
-    }
+    onClosed: giveFocusBack()
 
     // The rows scroll when the menu is taller than the window; the current row is kept in view.
     function reveal(): void {
@@ -313,7 +287,4 @@ Popup {
             }
         }
     }
-
-    // True once a key was used: the current item then shows the ring.
-    property bool keyboard: false
 }

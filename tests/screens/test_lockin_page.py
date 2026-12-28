@@ -7,7 +7,8 @@ from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
-from PySide6.QtCore import Qt
+from nanoapp_core import wiring
+from PySide6.QtCore import QMetaObject, Qt
 
 from tests.bridges_support import enter_project, gone, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
@@ -74,9 +75,8 @@ def test_every_role_and_heading_shown(
     keys.wait(
         lambda: keys.reading("form.confirmButton", "enabled"), "Confirm connections"
     )
-    form = keys.handle("form")
-    form.item().metaObject().invokeMethod(form.item(), "confirm")
-    keys.wait(lambda: form.property("wiresReady"), "the connections kept")
+    QMetaObject.invokeMethod(keys.handle("form.confirmButton").item(), "clicked")
+    keys.wait(lambda: keys.run.confirmed, "the connections kept")
     until(lambda: instruments.hub.control._forms.pids(), what="the form's worker")
     pids = set(instruments._life.live.pids()) | set(
         instruments.hub.control._forms.pids()
@@ -84,3 +84,51 @@ def test_every_role_and_heading_shown(
     bridges.shell.leaveProject()  # the form's worker goes with the project
     until(lambda: not instruments.active, what="left")
     assert pids and gone(sorted(pids)), f"workers left: {sorted(pids)}"
+
+
+def test_the_list_says_a_saved_channel_the_instruments_lack_also_after_its_page(
+    start_app: Start,
+    tmp_path: Path,
+    worker_token: str,  # noqa: F811
+) -> None:
+    """The real core: it reads a bound experiment from the instruments, not from the saved
+    choice."""
+    ctx = make_context(tmp_path)
+    shown = start_app(context=ctx)
+    bridges = shown.bridges
+    enter_project(
+        SimpleNamespace(
+            context=ctx,
+            shell=bridges.shell,
+            users=bridges.users,
+            projects=bridges.projects,
+        )  # type: ignore[arg-type]
+    )
+    instruments = bridges.instruments
+    until(
+        lambda: instruments.active and instruments.hub.control is not None,
+        what="the instruments",
+    )
+    path = ctx.data_folder.connections_path(
+        bridges.shell.current_user(), bridges.shell.project
+    )
+    wiring.save(path, REF, {"aux": ["lockin1:aux1", "smu9:a"]})
+    instruments.addInstrument("lockin1", "sim-lock-in", "SIM830::1")
+
+    def says() -> str:
+        found = [o for o in bridges.experiments.offers if o["ref"] == REF]
+        return found[0]["blocker"].get("code", "") if found else "not listed"
+
+    until(lambda: says() == "not-on-instruments", what="the list saying it")
+    bridges.experiments.open(REF)
+    until(lambda: bridges.experimentconnections.experiment == REF, what="the page")
+    shown.settle()
+    bridges.experiments.reload()  # read again with the page's roles bound
+    until(lambda: not bridges.experiments.launching("reload"), what="the read")
+    assert says() == "not-on-instruments"
+    # what Confirm does with the channel that is gone taken out
+    bridges.experimentconnections.save({"aux": ["lockin1:aux1"]})
+    bridges.experiments.reload()
+    until(lambda: says() != "not-on-instruments", what="the list clear of it")
+    bridges.shell.leaveProject()
+    until(lambda: not instruments.active, what="left")

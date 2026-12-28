@@ -1,13 +1,13 @@
 """Which channel plays each role of each experiment: a project's `connections.toml`.
 
 The file maps an experiment id, then a role, to ``"instrument:channel"`` (a list role to a
-list of them). The user's last choice per experiment is kept in the user's settings, so a new
+list of them; a role left empty on purpose is ``""`` or ``[]``). The user's last choice per experiment is kept in the user's settings, so a new
 project starts from it. A channel is picked for a role by the project's saved choice, then by
 its Wired-to label, then by the user's last choice (`resolve`).
 """
 
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,22 +22,27 @@ from nanoapp_core.instrument_files import (
 from nanoapp_core.plugins import Plugin, PluginNotFound
 from nanoapp_core.plugins import resolve as find_entry
 from nanoapp_core.settings import UserSettings
+from nanoapp_core.store import saving
 
 __all__ = [
     "CONNECTIONS_FORMAT",
     "Candidate",
     "Choice",
-    "choose",
+    "channels_of",
     "fitting",
+    "from_table",
+    "holder_of",
     "load_connections",
     "remember",
     "resolve",
     "resolve_picks",
     "resolve_roles",
-    "take_older_roles_note",
+    "save",
+    "saved_lists",
 ]
 
 CONNECTIONS_FORMAT = 1
+# older_roles_noted is accepted and ignored: projects already saved have it.
 _TOP_KEYS = ("format", "older_roles_noted", "experiments")
 
 Chosen = str | list[str]
@@ -63,18 +68,16 @@ class Choice:
 
 
 def load_connections(path: Path) -> dict[str, dict[str, Chosen]]:
-    """Read a project's `connections.toml`; ``{}`` when it does not exist. Raise `InstrumentsError`."""
-    return _read(Path(path))[0]
-
-
-def _read(path: Path) -> tuple[dict[str, dict[str, Chosen]], bool]:
-    """The choices and whether the older-roles note was already given."""
+    """Read a project's `connections.toml`; ``{}`` when it does not exist. Raise `InstrumentsError`
+    (a file that is there and cannot be looked at is not taken as missing)."""
+    path = Path(path)
     try:
-        data = _read_toml(path)
-    except InstrumentsError:
-        if path.exists():
-            raise
-        return {}, False
+        path.stat()
+    except FileNotFoundError:
+        return {}
+    except OSError:
+        pass  # said by the read
+    data = _read_toml(path)
     source = str(path)
     for key in data:
         if key not in _TOP_KEYS:
@@ -94,20 +97,18 @@ def _read(path: Path) -> tuple[dict[str, dict[str, Chosen]], bool]:
         for role, value in roles.items():
             if isinstance(value, list) and all(isinstance(v, str) for v in value):
                 found[str(experiment)][str(role)] = list(value)
-            elif isinstance(value, str) and value:
+            elif isinstance(value, str):
                 found[str(experiment)][str(role)] = value
             else:
                 raise InstrumentsError(
                     f"{source}: experiments.{experiment}.{role} must be "
                     f'"instrument:channel" or a list of them'
                 )
-    return found, data.get("older_roles_noted") is True
+    return found
 
 
-def _write(path: Path, found: Mapping[str, Mapping[str, Chosen]], noted: bool) -> None:
+def _write(path: Path, found: Mapping[str, Mapping[str, Chosen]]) -> None:
     blocks = [f"format = {CONNECTIONS_FORMAT}\n"]
-    if noted:
-        blocks[0] += "older_roles_noted = true\n"
     for experiment, roles in found.items():
         lines = [f"[experiments.{_key(experiment)}]"]
         for role, value in roles.items():
@@ -123,39 +124,94 @@ def _write(path: Path, found: Mapping[str, Mapping[str, Chosen]], noted: bool) -
     _write_text(path, text)
 
 
-def choose(path: Path, experiment: str, role: str, channel: Chosen | None) -> None:
-    """Save ``channel`` for ``role`` of ``experiment`` in the project's file (None clears it)."""
+def save(path: Path, experiment: str, roles: Mapping[str, Chosen]) -> None:
+    """Make ``roles`` the whole table of ``experiment`` in the project's file, in one write; the
+    other experiments' stay. Raise `InstrumentsError` for a file that cannot be read: it is never
+    written over."""
     path = Path(path)
-    found, noted = _read(path)
-    roles = dict(found.get(experiment, {}))
-    if channel is None:
-        roles.pop(role, None)
-    else:
-        roles[role] = channel
-    found[experiment] = roles
-    _write(path, {key: value for key, value in found.items() if value}, noted)
+    with saving(path):  # another app may be confirming too
+        found = load_connections(path)
+        found[experiment] = dict(roles)
+        _write(path, {key: value for key, value in found.items() if value})
 
 
 def remember(
-    settings: UserSettings, experiment: str, role: str, channel: str
+    settings: UserSettings, experiment: str, channels: Mapping[str, str]
 ) -> UserSettings:
-    """The user's settings with ``channel`` as their last choice for ``role`` of ``experiment``."""
+    """The user's settings with ``channels`` as their last choice for roles of ``experiment``."""
     last = {key: dict(value) for key, value in settings.last_channels.items()}
-    last.setdefault(experiment, {})[role] = channel
+    last.setdefault(experiment, {}).update(channels)
     return settings.with_value("last_channels", last)
 
 
-def take_older_roles_note(project: Path, connections: Path, old_name: str) -> bool:
-    """True once for a project that still holds an old ``bench.toml``: its roles come from
-    an older NanoApp and are not read. The old file is never touched; the note is marked as
-    given in `connections.toml`."""
-    if not (Path(project) / old_name).exists():
-        return False
-    found, noted = _read(Path(connections))
-    if noted:
-        return False
-    _write(Path(connections), found, True)
-    return True
+def channels_of(value: Chosen | None) -> list[str]:
+    """The channels a saved value names: a text is one, `""` and `[]` are none."""
+    return [v for v in ([value] if isinstance(value, str) else value or ()) if v]
+
+
+def holder_of(taken: Mapping[str, str], channel: str) -> str | None:
+    """The field that already holds `channel`, or the instrument it is a part of (or a
+    channel of): one instrument is not a whole ("i") and a channel ("i:a") in one run."""
+    if channel in taken:
+        return taken[channel]
+    instrument, colon, _ = channel.partition(":")
+    for other, field_name in taken.items():
+        name, other_colon, _ = other.partition(":")
+        if name == instrument and (not colon or not other_colon):
+            return field_name
+    return None
+
+
+def from_table(
+    roles: Sequence[object],
+    instruments: Mapping[str, Instrument],
+    found: Sequence[Plugin],
+    table: Mapping[str, Chosen],
+    picked: Collection[str] = (),
+) -> dict[str, Chosen]:
+    """The channels of ``roles`` as the project's ``table`` for the experiment says them,
+    with no label or last choice standing in: what the command line runs on. The roles in
+    ``picked`` are the caller's. `ValueError` names the first role the table does not answer."""
+    chosen: dict[str, Chosen] = {}
+    taken: dict[str, str] = {}  # channel -> the role that holds it
+    for item in roles:
+        if item.name in picked:
+            continue
+        kept = channels_of(table.get(item.name))
+        channels = [_current(text, instruments) for text in kept]
+        offered = {c.channel for c in fitting(instruments, found, item.kind)}
+        way = (
+            f"confirm the connections in NanoApp, or give "
+            f"--pick {item.name}=instrument:channel"
+        )
+        for text, channel in zip(kept, channels, strict=True):
+            if channel not in offered:
+                raise ValueError(
+                    f"'{item.name}': the project's connections give it '{text}', which is "
+                    f"gone or is no {item.kind}; {way}"
+                )
+            if holder := holder_of(taken, channel):
+                raise ValueError(
+                    f"'{item.name}': the project's connections give it '{text}', which "
+                    f"is already picked for '{holder}'; {way}"
+                )
+            taken[channel] = item.name
+        if item.shape == "list":
+            needed = item.min > 0
+        else:
+            needed = item.shape == "one"
+            if len(channels) > 1:
+                raise ValueError(
+                    f"'{item.name}': it takes one channel, the project's connections give "
+                    f"it '{', '.join(kept)}'; {way}"
+                )
+        if needed and not channels:
+            raise ValueError(
+                f"'{item.name}': the project's connections give it no channel; {way}"
+            )
+        if channels:
+            chosen[item.name] = channels if item.shape == "list" else channels[0]
+    return chosen
 
 
 def resolve(
@@ -254,22 +310,47 @@ def resolve_picks(
     last: Mapping[str, str],
 ) -> dict[str, Choice]:
     """`resolve_roles` with the channels given by ``candidates(kind)`` and a channel's
-    text brought up to date by ``current`` (the live instruments have both, not the instruments)."""
+    text brought up to date by ``current`` (the live instruments have both, not the instruments).
+    A channel the project saved for a role is not offered to any other, earlier ones too; a role
+    saved empty stays empty."""
+    held = [
+        current(text) or text
+        for item in roles
+        for text in channels_of(saved.get(item.name))
+    ]
     chosen: dict[str, Choice] = {}
     taken: list[str] = []
     for item in roles:
         if item.shape == "list":
             continue
-        kept = saved.get(item.name)
+        kept = channels_of(saved.get(item.name))
+        # confirmed as none: no label or last choice stands in
+        if item.name in saved and not kept:
+            chosen[item.name] = Choice(None, "saved")
+            continue
+        mine = current(kept[0]) if len(kept) == 1 else None
         used = last.get(item.name)
         choice = resolve(
             item.name,
             candidates(item.kind),
-            current(kept) if isinstance(kept, str) else None,
+            mine,
             current(used) if used else None,
-            taken,
+            [*taken, *(c for c in held if c != mine)],
         )
         chosen[item.name] = choice
         if choice.channel is not None:
             taken.append(choice.channel)
     return chosen
+
+
+def saved_lists(
+    roles: Sequence[object],
+    current: Callable[[str], str | None],
+    saved: Mapping[str, Chosen],
+) -> dict[str, list[str]]:
+    """The channels the project saved for each list role of ``roles``, brought up to date."""
+    return {
+        item.name: [current(text) or text for text in channels_of(saved[item.name])]
+        for item in roles
+        if item.shape == "list" and item.name in saved
+    }

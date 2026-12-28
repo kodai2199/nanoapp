@@ -111,7 +111,8 @@ def test_the_worker_names_the_parameter_at_fault(make):
 
 
 def test_the_layout_gives_the_columns_of_the_picks(make):
-    form = make().form(
+    check = make()
+    form = check.form(
         sweep(
             {
                 "sources": (
@@ -125,6 +126,8 @@ def test_the_layout_gives_the_columns_of_the_picks(make):
     names = [c["name"] for c in form.layout["columns"]]
     assert names == ["aux3", "aux1", "X", "Y", "R", "phase"]
     assert form.layout["plots"]
+    wrong = check.form(sweep(frequency=-1.0))
+    assert not wrong.ok and wrong.layout == form.layout  # the plots stay up meanwhile
 
 
 def test_a_downward_sweep_is_drawn_on_increasing_axes(make):
@@ -418,6 +421,15 @@ def test_notes_come_from_the_hook_and_from_the_check(make):
     assert make().form(Request("scenarios:scenarios:reads_file", {})).notes == {}
     assert formcheck._notes_after({"type": "Busy"}) is None  # Busy keeps the last
     assert formcheck._notes_after({"type": "Timeout"}) == {}
+
+
+def test_a_file_not_read_for_an_unbound_role_says_so(make, monkeypatch):
+    """Without the problem, the empty answer would be taken for what the file holds."""
+    check = make(offered={"lockin": [], "sources": SRC, "meter": []})
+    flaw = {"field": "lockin", "message": "Pick a channel"}
+    answer = {"fields": {}, "problems": [flaw]}
+    monkeypatch.setattr(check, "_ask", lambda *_args, **_more: (answer, None))
+    assert check.file_fields(sweep(), "table", new=True).problems == (flaw,)
 
 
 def test_file_fields_overrun(make):

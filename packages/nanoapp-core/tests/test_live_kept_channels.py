@@ -322,10 +322,11 @@ def test_a_kept_third_channel_picked_first_lands_on_the_third_channel(
     b = control(rig)
     request = sweep(
         {
+            "lockin": Pick("lockin1:ref"),
             "sources": (
                 Pick("lockin1:aux3", {"use": "fixed", "value": 0.7}, "keep"),
                 Pick("lockin1:aux1", {"use": "fixed", "value": 0.2}),
-            )
+            ),
         }
     )
     assert b.rc.check(request)[1:] == ({}, ())
@@ -371,16 +372,17 @@ def test_the_lent_roles_follow_the_picks_and_single_and_optional_roles_are_uncha
     def lent(roles):
         request = sweep(roles)
         held = b.rc._run_roles(plugin, entry, request)
-        return b.rc._lend_names(entry, held, request)
+        return b.rc._lend_names(entry, held)
 
+    ref = Pick("lockin1:ref")
     picked = (Pick("lockin1:aux3"), Pick("lockin1:aux1"))
-    names = lent({"sources": picked})
+    names = lent({"lockin": ref, "sources": picked})
     assert names == ["lockin1:ref", "lockin1:aux3", "lockin1:aux1"]  # pick order
     more = {"lockin": Pick("lockin1:ref"), "sources": picked, "meter": None}
     assert lent(more) == names
     saved = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
     assert lent(None) == ["lockin1:ref", *saved]  # no picks: what the page has bound
-    one = {"sources": (Pick("lockin1:aux2"),)}
+    one = {"lockin": ref, "sources": (Pick("lockin1:aux2"),)}
     assert lent(one) == ["lockin1:ref", "lockin1:aux2"]
 
 

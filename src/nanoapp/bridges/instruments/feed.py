@@ -14,7 +14,6 @@ from nanoapp.bridges.instruments.convert import _empty, convert
 from nanoapp.bridges.instruments.listing import Listing
 from nanoapp.bridges.instruments.life import Life
 from nanoapp.bridges.instruments.problems import Problems
-from nanoapp.bridges.instruments.relay import _nothing
 from nanoapp.bridges.instruments.typed import Typed
 from nanoapp.bridges.context import AppContext
 
@@ -146,11 +145,4 @@ class Feed:
     def stop(self) -> None:
         """The app is quitting: no more countdown."""
         self._timer.stop()
-
-    def release(self) -> None:
-        """Cut what this part keeps to itself: the timers, the view and the callback into the
-        bridge."""
-        self._show = _nothing
-        self._timer.stop()
         self._rest_timer.stop()
-        self._view = None

@@ -59,7 +59,6 @@ from nanoapp.bridges.experiments import Experiments
 
 log = logging.getLogger("nanoapp.plugins")
 
-JOIN_WAIT = 5.0  # seconds closing the app waits for a job
 INDEX_CACHE = "plugins-index.json"  # in the settings folder
 GIT_TIMEOUT = 120.0  # seconds one Git command may take (the core's own limit)
 INCOMING_KEPT = 3600.0  # seconds a clone is left alone: another app may be making it
@@ -188,7 +187,6 @@ class Plugins(Bridge):
         self._preparing: set[str] = set()  # plugin folders
         self._changing = ""  # the plugin the job out changes, told to the hub
         self._stop = threading.Event()
-        self._shut = False
         self.git = "git"  # the program Git runs through; tests replace it
         self.fetch_index: Callable[[str], str] = updates.fetch_text
         self.today: Callable[[], date] = date.today
@@ -440,6 +438,8 @@ class Plugins(Bridge):
 
     def _needed(self, name: str) -> str:
         """Why the loaded plugin `name` may not be dropped or replaced now: a code, or ""."""
+        if self._shut:  # closing: a job that goes on drops nothing
+            return "plugins-busy"
         hub = self._hub
         if (
             hub.uses_plugin(name)
@@ -873,29 +873,11 @@ class Plugins(Bridge):
 
     # --- end ----------------------------------------------------------------------------
 
-    def shutdown(self) -> None:
-        """Stop the build and wait for the job (the app is quitting)."""
-        self._shut = True
+    def _stop_work(self) -> None:
         self._follow.stop()
         self._stop.set()
         self._unchanging()
-        if self.join_launches(JOIN_WAIT):
-            log.error("A plugins job did not end in %s seconds", JOIN_WAIT)
-        self.drop_launches()
         self.busy = False
-
-    def release(self) -> None:
-        """Cut what the bridge keeps, after `shutdown()` (see `Running.close`)."""
-        self._shut = True
-        self.drop_launches()
-        if self._experiments is not None:
-            try:
-                self._experiments.done.disconnect(self._experiments_done)
-            except RuntimeError, TypeError:
-                pass  # already gone
-        self._experiments = None
-        self.items = []
-        self.index = {}
 
 
 def _newer_tags(settings: Path, git: str) -> tuple[dict[str, str], list[Problem]]:

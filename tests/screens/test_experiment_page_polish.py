@@ -135,7 +135,7 @@ def test_the_readings_sit_right_under_the_plot(
 def test_the_leg_line_names_the_swept_role(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running", instruments="accepted")
     page.run._set(
-        plan={
+        runPlan={
             "levels": {"gate": [-1.0, 0.0, 1.0, 0.0, -1.0]},
             "points": 5,
             "seconds": 10.0,
@@ -172,7 +172,7 @@ def test_a_map_says_the_line_and_the_inner_roles_way(
         12,
         18,
     ):  # the plan with each, as the form's own answer may come between
-        page.run._set(plan=map_plan(), view={**page.run.view, "points": points})
+        page.run._set(runPlan=map_plan(), view={**page.run.view, "points": points})
         legs.append(" ".join(page.texts("liveLeg")))
     assert legs == [
         "line 1 of 4 · drain going up",
@@ -196,7 +196,7 @@ def test_a_plan_with_rows_says_the_repeat_and_the_row(
     if language == "it":
         page.handle("shell.nav.languageSwitch").activated.emit("it")
     plan = {"levels": {"gate": [0.0, 1.0] * 300}, "points": 600, "rows": 200}
-    page.run._set(plan=plan, view={**page.run.view, "points": 240})
+    page.run._set(runPlan=plan, view={**page.run.view, "points": 240})
     assert " ".join(page.texts("liveLeg")) == words
 
 
@@ -210,7 +210,7 @@ def test_a_plan_with_one_repeat_says_only_the_row(
     if language == "it":
         page.handle("shell.nav.languageSwitch").activated.emit("it")
     plan = {"levels": {"gate": [0.0, 1.0] * 100}, "points": 200, "rows": 200}
-    page.run._set(plan=plan, view={**page.run.view, "points": 40})
+    page.run._set(runPlan=plan, view={**page.run.view, "points": 40})
     assert " ".join(page.texts("liveLeg")) == words
 
 

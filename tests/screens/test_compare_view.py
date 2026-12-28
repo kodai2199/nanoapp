@@ -47,7 +47,6 @@ def view(
         shown.window.close()
         shown.window.deleteLater()
         bridge.shutdown()
-        bridge.release()
 
 
 def test_a_card_for_each_shared_plot_and_a_crumb_with_the_run_count(view) -> None:

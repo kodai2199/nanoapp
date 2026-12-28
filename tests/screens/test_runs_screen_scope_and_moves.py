@@ -387,6 +387,11 @@ def test_a_run_that_is_going_has_edit_move_and_trash_off_with_the_reason(
     # an off entry does nothing: Enter on it is never reached by the keys
     screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: not screen.handle("rowMenu").property("visible"), "closed")
+    screen.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    screen.key(Qt.Key.Key_C)  # compare, the going run among them
+    screen.wait(lambda: screen.present("messageBox"), "the refusal")
+    assert screen.handle("messageBox").property("text") == "A run is going"
+    assert not screen.handle("compareView").property("visible")
 
 
 def test_f2_opens_the_sheet_with_every_field_and_enter_saves_and_renames_the_folder(

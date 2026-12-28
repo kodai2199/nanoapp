@@ -12,7 +12,7 @@ from nanoapp_core.runcontrol import Request
 from tests.bridges_support import settle, until
 from nanoapp.bridges.shell import Reopen
 from tests.queue_support import QueueSet, ready
-from tests.run_support import collect_refusals
+from tests.run_support import collect_refusals, wired
 from tools.fakes.run import FakeControl, make_offer, transfer_spec
 from tests.bridges.test_bridges_run_belongs import OTHER, show
 from tests.bridges.test_bridges_run_run import REF, going
@@ -32,6 +32,7 @@ def running(qs: QueueSet) -> FakeControl:
     going(control, qs.rs)
     show(qs.rs, OTHER)
     until(lambda: qs.rs.run.folderName, what="the other form's check")
+    wired(qs.rs)
     control.blockers = (Problem("run-active", {"experiment": "Transfer curve"}),)
     qs.rs.run.setSample("")  # a check that sees the instruments busy
     until(lambda: qs.rs.run.blocker.get("code") == "run-active", what="the blocker")
@@ -134,7 +135,7 @@ def test_what_is_still_being_added_goes_on_after_the_run_it_was_added_under(
         until(lambda: not run._start.going, what="the start over")
     gate.set()
     until(lambda: not queue.busy and queue.waiting > 0, what="the runs lined up")
-    assert fake.current.on == goes_on
+    assert fake.view().on == goes_on
 
 
 @pytest.mark.parametrize("button", ["proceed", "run"])
@@ -167,6 +168,7 @@ def starting(queue_set: QueueSet, **last: Any) -> tuple[FakeControl, threading.E
     until(lambda: run.canStart, what="Start")
     checks = held(control, "start")
     run.start()
+    control.blockers = (Problem("run-active"),)  # the core's, while that start goes
     show(queue_set.rs, OTHER)
     until(lambda: not run.owed(), what="the other form's check")
     return control, checks
@@ -190,7 +192,7 @@ def test_what_is_added_while_a_run_starts_follows_it_unless_the_start_fails(
     until(lambda: not run._start.going, what="the start over")
     gate.set()
     until(lambda: not queue.busy, what="the run lined up")
-    assert fake.current.on == (not fails)
+    assert fake.view().on == (not fails)
 
 
 def test_the_run_before_says_nothing_of_the_one_that_starts(
@@ -201,7 +203,7 @@ def test_the_run_before_says_nothing_of_the_one_that_starts(
     queue = queue_set.queue
     queue.add()
     until(lambda: not queue.busy, what="the run lined up")
-    assert queue_set.fake.current.on
+    assert queue_set.fake.view().on
     checks.set()
     until(lambda: not queue_set.rs.run._start.going, what="the start over")
 
@@ -217,7 +219,7 @@ def test_adding_to_follow_a_run_does_not_take_a_hold_point_away(
     assert [e.kind for e in fake.view().entries] == ["hold", "run"]
     queue.add()
     until(lambda: not queue.busy and queue.waiting == 2, what="the run lined up")
-    assert not fake.current.on
+    assert not fake.view().on
 
 
 @pytest.mark.parametrize("state", ["stopped", "failed"])
@@ -235,7 +237,7 @@ def test_what_is_added_while_a_run_is_made_safe_does_not_start(
     control.current = replace(control.current, busy=False)
     gate.set()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert not fake.current.on
+    assert not fake.view().on
 
 
 def test_a_run_that_fails_before_its_start_is_told_is_not_followed(
@@ -248,7 +250,7 @@ def test_a_run_that_fails_before_its_start_is_told_is_not_followed(
     fake.renew()  # as the core does at a bad ending
     queue.add()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert not fake.current.on
+    assert not fake.view().on
     checks.set()
     until(lambda: not run._start.going, what="the start over")
 
@@ -266,7 +268,7 @@ def test_leaving_is_a_stop_for_what_is_still_being_added(
     run.leaveConfirm()
     gate.set()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert not fake.current.on
+    assert not fake.view().on
 
 
 @pytest.mark.parametrize("reopens", [False, True])
@@ -285,7 +287,7 @@ def test_a_way_out_with_no_question_is_a_stop_too_and_a_reopen_is_not(
     assert run.leaving == ""  # nothing was asked
     gate.set()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert fake.current.on is reopens
+    assert fake.view().on is reopens
 
 
 def test_another_run_of_the_experiment_that_goes_waits_for_a_person(
@@ -298,7 +300,7 @@ def test_another_run_of_the_experiment_that_goes_waits_for_a_person(
     settle()
     queue.add()
     until(lambda: not queue.busy and queue.waiting == 1, what="the run lined up")
-    assert not queue_set.fake.current.on
+    assert not queue_set.fake.view().on
 
 
 def test_the_lines_of_an_add_stay_up_as_the_going_run_ends(queue_set: QueueSet) -> None:
@@ -343,5 +345,19 @@ def test_nothing_starts_under_the_sheet_a_start_shows(queue_set: QueueSet) -> No
     until(lambda: run.confirming, what="the sheet")
     gate.set()
     until(lambda: not queue.busy and queue.waiting, what="the series lined up")
-    assert not fake.current.on
+    assert not fake.view().on
     run.cancelConfirm()
+
+
+def test_the_connections_of_another_experiment_are_confirmed_while_one_runs(
+    queue_set: QueueSet,
+) -> None:
+    control = running(queue_set)
+    run = queue_set.rs.run
+    run.editConnections()
+    assert run.confirmed is False
+    run.setPickChannel("gate", 0, "n:a")
+    run.setPickChannel("drain", 0, "m:a")
+    run.confirmConnections()
+    assert run.confirmed is True
+    assert control.called("start") == []

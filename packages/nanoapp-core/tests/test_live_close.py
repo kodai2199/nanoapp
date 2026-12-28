@@ -202,13 +202,9 @@ def test_close_from_inside_on_change_does_not_deadlock(make_rig, tmp_path):
         if holder and not answers:
             answers.append(holder[0].live.close(timeout=10))
 
-    rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")],
-        roles=project(gate=("m1:a", FULL)),
-        on_change=on_change,
-    )
-    holder.append(rig)
-    rig.open()
+    rig = instruments_on_m1(make_rig, tmp_path, on_change=on_change)
+    holder.append(rig)  # only now: a close while it still opens refuses the open
+    rig.live.walks.set("gate", "1")
     deadline = time.monotonic() + support.WAIT
     while not answers and time.monotonic() < deadline:
         time.sleep(0.05)

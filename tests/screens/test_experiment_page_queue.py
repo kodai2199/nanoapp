@@ -19,6 +19,7 @@ from tests.bridges_support import until
 from tests.harness.page import (
     open_run,
     PageScreen,
+    press,
     queue_card,
     queue_cards,
     queue_chips,
@@ -158,6 +159,14 @@ def test_an_entry_that_differs_in_several_parameters_says_each(
     entry = replace(entry, differs=(("vds", 0.3, "V"), ("n", 5, ""), ("mode", "b", "")))
     core_says(page, entries=(entry,))
     assert rows(page)[0][2] == "vds = 0.3 V · n = 5 · mode = b"
+
+
+def test_an_entry_says_none_for_a_role_left_empty(experiments_screen: Make) -> None:
+    page = form_page(experiments_screen)
+    entry = run_fake.entries(0.3)[0]
+    entry = replace(entry, differs=(("gate", None, None), ("drain", "smu1:a", None)))
+    core_says(page, entries=(entry,))
+    assert rows(page)[0][2] == "gate = None · drain = smu1:a"
 
 
 def test_the_add_button_adds_the_form_as_it_stands(
@@ -460,6 +469,9 @@ def test_run_the_queue_is_offered_when_nothing_goes_and_asks_the_queue(
     click_on(page, "queueCard.runQueueButton")
     until(lambda: queue_calls(page, "run"), what="the queue asked run")
     assert queue_calls(page, "run") == [("run",)]
+    core_says(page, on=True, position=1, total=3)  # it runs: entries still wait
+    assert count_text(page) == "3 waiting"
+    assert not queue_card(page, "runQueueButton").shown()
 
 
 def hold_after_shown(page: PageScreen) -> tuple[bool, bool, bool]:
@@ -723,8 +735,7 @@ def test_the_click_on_the_button_opens_it_too_and_esc_closes_it_with_the_focus_b
 ) -> None:
     page = form_page(experiments_screen)
     screen = page.screen
-    screen.focus_on(page.visible("form.addSeriesButton"))
-    screen.click(page.visible("form.addSeriesButton"))
+    press(page, "form.addSeriesButton")
     until(lambda: page.handle("dialogs.seriesDialog").property("opened"), what="open")
     screen.shown.key(Qt.Key.Key_Escape)
     until(

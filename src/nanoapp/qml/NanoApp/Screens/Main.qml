@@ -128,10 +128,15 @@ ApplicationWindow {
         win.changed()
     }
 
-    // The window is asked to close: what is being typed in a Notes box is said first.
-    function commitNotes() {
+    // What has the focus, untyped: the text input of a field has a `commitTyped` of its own.
+    readonly property var focused: win.activeFocusItem
+
+    // A way out begins (the window's close, leaving the project or the user): what is typed and not left yet is
+    // handed over first, as on leaving its field. False when that was refused: the way out is not taken.
+    function commitTyped() {
         shell?.runsScreen?.commitNotes()
         shell?.experimentPage?.details?.commit(false)
+        return win.focused?.commitTyped?.() ?? true
     }
 
     // The run bar's Show: the run's page.

@@ -26,7 +26,6 @@ Example:
 from __future__ import annotations
 
 import inspect
-import math
 from types import MappingProxyType
 
 from nanoapp_sdk._text import check_text
@@ -39,7 +38,7 @@ from nanoapp_sdk.declare.experiment import (
     log_columns_of,
 )
 from nanoapp_sdk.declare.params import FromFile, Noted
-from nanoapp_sdk.values import convert_values, sentences
+from nanoapp_sdk.values import convert_values, finite_number, sentences
 
 
 class PluginError(Exception):
@@ -578,11 +577,7 @@ def _levels_of(decl, given) -> list:
     """The checked ``levels`` of a role's plan: floats, or a ``TypeError`` that says why not."""
     levels = []
     for number, level in enumerate(given, 1):
-        if (
-            isinstance(level, bool)
-            or not isinstance(level, (int, float))
-            or not math.isfinite(level)
-        ):
+        if not finite_number(level):
             raise _misuse(
                 decl.plan,
                 "TypeError",
@@ -626,12 +621,7 @@ def run_plan(decl, form: Form) -> dict:
                 f"only 'levels', 'seconds', 'points' and 'rows'; got '{extra[0]}' as well"
             )
         seconds = returned.get("seconds")
-        if seconds is not None and (
-            isinstance(seconds, bool)
-            or not isinstance(seconds, (int, float))
-            or not math.isfinite(seconds)
-            or seconds < 0
-        ):
+        if seconds is not None and (not finite_number(seconds) or seconds < 0):
             raise refuse(
                 f"'seconds' as a number of seconds, 0 or more; got {seconds!r}"
             )

@@ -19,6 +19,7 @@ SCHEMES = ["light", "dark"]
 # One instance of every component, with the words it needs.
 COMPONENTS: dict[str, str] = {
     "AppLabel": 'AppLabel { text: "Hello"; role: "title" }',
+    "AppMessageLine": 'AppMessageLine { text: "Taken"; width: 300 }',
     "Icon": 'Icon { name: "settings" }',
     "AppButton": 'AppButton { text: "Save"; iconName: "check"; variant: "accent" }',
     "AppCopyButton": 'AppCopyButton { value: "a line" }',
@@ -158,6 +159,7 @@ COMPONENTS: dict[str, str] = {
         '    Rectangle { width: 200; height: 400; color: "transparent" } }'
     ),
     "FocusReturn": "Popup { id: host; property var back: FocusReturn { popup: host } }",
+    "AppPopup": "AppPopup { width: 200; height: 100 }",
 }
 
 

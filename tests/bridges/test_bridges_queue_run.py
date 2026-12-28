@@ -22,7 +22,10 @@ def test_a_preview_gives_the_count_and_the_first_values_as_text(
     queue_set: QueueSet,
 ) -> None:
     ready(queue_set)
-    queue_set.fake.series = ((0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1.0, 2.0), None)
+    queue_set.fake.say["series_values"] = (
+        (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1.0, 2.0),
+        None,
+    )
     shown = queue_set.queue.seriesPreview("vds", "0.1:2:0.1")
     assert shown == {
         "count": 8,
@@ -41,7 +44,6 @@ def test_a_preview_gives_the_count_and_the_first_values_as_text(
 
 def test_a_preview_that_reads_nothing_says_why(queue_set: QueueSet) -> None:
     ready(queue_set)
-    queue_set.fake.series = ((), Problem("step-zero"))
     assert queue_set.queue.seriesPreview("vds", "1:2:0") == {
         "count": 0,
         "values": [],
@@ -77,13 +79,13 @@ def test_add_series_adds_one_entry_per_value_off_the_window_thread(
 ) -> None:
     ready(queue_set)
     seen = dones(queue_set.queue)
-    queue_set.queue.addSeries("vds", "1,2,3")
+    queue_set.queue.addSeries("vds", "0.1,0.2,0.3")
     until(lambda: seen, what="the series added")
     (request, parameter, text, wait, settle) = queue_set.fake.called("add_series")[0]
     assert (request.experiment, parameter, text, wait, settle) == (
         FORM_REF,
         "vds",
-        "1,2,3",
+        "0.1,0.2,0.3",
         False,
         None,
     )
@@ -152,15 +154,17 @@ def test_run_switches_the_queue_on_off_the_window_thread(queue_set: QueueSet) ->
     queue_set.fake.show(entries=(make_entry(1), make_entry(2)))
     seen = dones(queue_set.queue)
     queue_set.queue.run()
-    until(lambda: queue_set.queue.on, what="the queue on")
-    assert queue_set.fake.threads["run"] != threading.current_thread().name
-    assert (queue_set.queue.position, queue_set.queue.total) == (1, 2)
-    until(lambda: seen, what="the job's end")  # told after the queue is on
+    # the core says "on" with no run started yet, so the numbers are read at the job's end
+    until(lambda: seen, what="the job's end")
     assert seen == [("run", "")]
+    assert queue_set.fake.threads["run"] != threading.current_thread().name
+    assert queue_set.queue.on
+    assert (queue_set.queue.position, queue_set.queue.total) == (1, 2)
 
 
 def test_hold_after_goes_to_the_queue_and_shows(queue_set: QueueSet) -> None:
     ready(queue_set)
+    queue_set.fake.show(entries=(make_entry(1),), on=True)  # a run waits
     seen = dones(queue_set.queue)
     queue_set.queue.setHoldAfter(True)
     assert queue_set.fake.called("hold_after") == [(True,)]

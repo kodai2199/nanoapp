@@ -220,12 +220,14 @@ def _delete_bridges(bridges: Iterable[Any]) -> None:
     can take a child down later, on another thread or against a shiboken table that has moved on.
     Then each drops all it holds, and its parts the functions they were given, so that what is
     left is freed by reference counting and not by a collection. A part's data stays: a late
-    call from a core thread finds it whole and calls nothing.
+    call from a core thread into a part finds it whole and calls nothing. A bridge itself
+    holds nothing more: it stays shut (its guarded actions do nothing, its other methods fail
+    as on any deleted object), and a job's thread must have taken what it needs before it began.
 
     Only what something outside the bridges holds is cut by name, in a `release()`.
     """
     import shiboken6
-    from PySide6.QtCore import QObject, SignalInstance
+    from PySide6.QtCore import QObject
 
     gone = [bridge for bridge in bridges if bridge is not None]
     for bridge in gone:
@@ -237,12 +239,7 @@ def _delete_bridges(bridges: Iterable[Any]) -> None:
     seen: set[int] = set()
     for bridge in gone:
         _cut_parts(bridge, seen)
-        held = vars(
-            bridge
-        )  # its signals stay: a late emit raises what a thread expects
-        held.update(
-            {k: None for k, v in held.items() if not isinstance(v, SignalInstance)}
-        )
+        vars(bridge).clear()
 
 
 def _cut_parts(owner: Any, seen: set[int]) -> None:

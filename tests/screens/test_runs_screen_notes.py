@@ -286,7 +286,7 @@ def test_a_run_trashed_while_it_is_being_read_does_not_open(
     monkeypatch.setattr("nanoapp.bridges.trash.move_to_trash", lambda path: (True, ""))
     asked = []
     experiments = screen.shown.bridges.experiments
-    monkeypatch.setattr(experiments, "refresh", lambda: asked.append(True))
+    monkeypatch.setitem(vars(experiments), "refresh", lambda: asked.append(True))
     real, read, go = screen.runs._reader, threading.Event(), threading.Event()
 
     def held(path):
@@ -300,7 +300,7 @@ def test_a_run_trashed_while_it_is_being_read_does_not_open(
 
         return later
 
-    monkeypatch.setattr(screen.runs, "_reader", held)
+    monkeypatch.setitem(vars(screen.runs), "_reader", held)
     folder = str(screen.project / "a")
     screen.runs.open(folder)
     screen.wait(read.is_set, "the record read")

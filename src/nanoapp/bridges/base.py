@@ -275,6 +275,7 @@ class Bridge(QObject, metaclass=_Kit):
     _reported = Signal(str, object)
 
     join_wait: float | None = None  # a bridge whose jobs need other than `JOIN_WAIT`
+    _shut = True  # what a deleted bridge is left with, its attributes dropped
 
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
         super().__init__(parent)

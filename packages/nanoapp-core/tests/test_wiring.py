@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 
 from core_support.live import all_plugins
+from nanoapp_core import wiring
 from nanoapp_core.instrument_files import InstrumentsError, Instrument
 from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.settings import UserSettings
@@ -120,6 +123,34 @@ def test_choosing_saves_in_the_project_and_in_the_users_settings(tmp_path):
     save(path, EXPERIMENT, {"gate": "", "sources": []})
     assert load_connections(path)[EXPERIMENT] == {"gate": "", "sources": []}
     assert load_connections(path)["other:exp"] == {"probe": "m:c"}
+
+
+def test_two_saves_at_once_lose_neither_table(tmp_path, monkeypatch):
+    """Two apps confirming at the same moment: the second reads what the first wrote."""
+    path = tmp_path / "connections.toml"
+    write, writing, second_done = (
+        wiring._write_text,
+        threading.Event(),
+        threading.Event(),
+    )
+
+    def slow(target, text):
+        if not writing.is_set():
+            writing.set()
+            second_done.wait(0.1)  # without a lock the other saves in here
+        write(target, text)
+
+    monkeypatch.setattr(wiring, "_write_text", slow)
+    first = threading.Thread(target=save, args=(path, "one:exp", {"gate": "m:a"}))
+    first.start()
+    assert writing.wait(5)
+    save(path, "two:exp", {"gate": "m:b"})
+    second_done.set()
+    first.join(5)
+    assert load_connections(path) == {
+        "one:exp": {"gate": "m:a"},
+        "two:exp": {"gate": "m:b"},
+    }
 
 
 def test_a_role_saved_empty_takes_no_label_or_last_choice():

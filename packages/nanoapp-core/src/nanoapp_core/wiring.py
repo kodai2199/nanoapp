@@ -22,6 +22,7 @@ from nanoapp_core.instrument_files import (
 from nanoapp_core.plugins import Plugin, PluginNotFound
 from nanoapp_core.plugins import resolve as find_entry
 from nanoapp_core.settings import UserSettings
+from nanoapp_core.store import saving
 
 __all__ = [
     "CONNECTIONS_FORMAT",
@@ -126,9 +127,10 @@ def save(path: Path, experiment: str, roles: Mapping[str, Chosen]) -> None:
     other experiments' stay. Raise `InstrumentsError` for a file that cannot be read: it is never
     written over."""
     path = Path(path)
-    found = load_connections(path)
-    found[experiment] = dict(roles)
-    _write(path, {key: value for key, value in found.items() if value})
+    with saving(path):  # another app may be confirming too
+        found = load_connections(path)
+        found[experiment] = dict(roles)
+        _write(path, {key: value for key, value in found.items() if value})
 
 
 def remember(

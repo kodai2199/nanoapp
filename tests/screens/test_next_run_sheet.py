@@ -17,7 +17,7 @@ from nanoapp.bridges.base import said
 from nanoapp_sdk.problem import Problem
 from tests.bridges_support import until
 from tests.harness.experiments import Make
-from tests.harness.page import PageScreen, fields_of, open_run, queue_card
+from tests.harness.page import PageScreen, fields_of, open_page, open_run, queue_card
 from tests.screens.test_experiment_page_queue import queue_calls
 
 pytest_plugins = (
@@ -431,6 +431,24 @@ def test_the_sheet_does_not_add_with_a_channel_that_left_the_instruments(
     until(lambda: page.run.problems, what="the check")
     open_sheet(page)
     assert page.run.picks["gate"][0]["channel"] == gone
+    # the channel picked is the saved one, and still not confirmed
+    assert page.run.confirmed is False
+    assert not sheet(page).part("addButton").property("enabled")
+
+
+def test_the_sheet_does_not_add_a_list_that_lost_a_channel(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(state="lockin-form", real_open=True, saved_lists=True)
+    page = open_page(screen, screen.seams.scene.opened)
+    request = page.run.present_request()
+    gone = replace(request.roles["sources"][0], channel="smu9:a")
+    sources = (*request.roles["sources"], gone)
+    asked = replace(request, roles={**request.roles, "sources": sources})
+    assert page.run.fill_form(asked) is None
+    until(lambda: page.run.problems, what="the check")
+    QMetaObject.invokeMethod(sheet(page).item(), "open")
+    until(lambda: is_open(page), what="the sheet")
     assert not sheet(page).part("addButton").property("enabled")
 
 

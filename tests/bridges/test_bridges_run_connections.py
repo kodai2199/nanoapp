@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+import pytest
 from nanoapp_core import wiring
 from nanoapp_core.errors import Refused
 from nanoapp_core.plugins import ExperimentSpec
@@ -282,20 +283,15 @@ def save(rs: RunSet, role: str, channel: str | list[str]) -> Callable[[], None]:
     return write
 
 
-def test_the_form_does_not_suggest_the_channel_saved_for_a_later_role(
-    run_set: RunSet,
+@pytest.mark.parametrize(
+    "second, saved", [(("drain", "one"), "smu1:a"), (("aux", "list"), ["smu1:a"])]
+)
+def test_the_form_does_not_suggest_a_channel_saved_for_a_later_role(
+    run_set: RunSet, second: tuple[str, str], saved: str | list[str]
 ) -> None:
-    spec = two_roles(("gate", "one"), ("drain", "one"))
-    before = save(run_set, "drain", "smu1:a")
-    open_wired(run_set, {"DCSource": TWO}, before, spec)
-    assert picked(run_set) == {"gate": ["smu1:b"], "drain": ["smu1:a"]}
-
-
-def test_the_form_does_not_suggest_a_channel_of_a_saved_list(run_set: RunSet) -> None:
-    spec = two_roles(("gate", "one"), ("aux", "list"))
-    before = save(run_set, "aux", ["smu1:a"])
-    open_wired(run_set, {"DCSource": TWO}, before, spec)
-    assert picked(run_set) == {"gate": ["smu1:b"], "aux": ["smu1:a"]}
+    spec = two_roles(("gate", "one"), second)
+    open_wired(run_set, {"DCSource": TWO}, save(run_set, second[0], saved), spec)
+    assert picked(run_set) == {"gate": ["smu1:b"], second[0]: ["smu1:a"]}
 
 
 def test_a_saved_list_goes_by_its_instruments_current_name(run_set: RunSet) -> None:
@@ -314,9 +310,9 @@ def test_a_saved_list_goes_by_its_instruments_current_name(run_set: RunSet) -> N
     open_wired(run_set, {"DCSource": TWO}, before, spec)
     assert roles(run_set)["aux"]["choice"] == "smu1:a"
     assert picked(run_set) == {"aux": ["smu1:a"]}
-    names["smu1"] = "bench"  # renamed with the page open
+    names["smu1"] = "rack"  # renamed with the page open
     run_set.connections.relabel()
-    assert roles(run_set)["aux"]["choice"] == "bench:a"
+    assert roles(run_set)["aux"]["choice"] == "rack:a"
 
 
 def test_a_channel_of_a_keep_only_kind_offers_no_way_to_end(run_set: RunSet) -> None:

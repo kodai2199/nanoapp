@@ -512,11 +512,17 @@ def _run_views() -> dict[str, AppView]:
         else:
             views[name] = view(state)
     views["experiments-filter"] = view("list", "f3", "type:res")
+    confirmed = "press:confirmConnectionsButton"  # a series waits for it
     views["series"] = view(
-        "form", "press:addSeriesButton", "type:0.1:0.5:0.1", dialog="seriesDialog"
+        "form",
+        confirmed,
+        "press:addSeriesButton",
+        "type:0.1:0.5:0.1",
+        dialog="seriesDialog",
     )
     views["series-wait"] = view(
         "form",
+        confirmed,
         "press:addSeriesButton",
         "type:0.1:0.5:0.1",
         "click:seriesWaitBetween",

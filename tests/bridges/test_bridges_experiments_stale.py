@@ -1,7 +1,6 @@
 """A list role saved in connections.toml, later renamed by the plugin's author, or made a
 single role: the experiments are all still listed."""
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -39,7 +38,7 @@ def test_a_stale_saved_list_does_not_empty_the_list(run_set, role):
     assert page.experiment == REF
 
 
-def test_the_list_of_experiments_reads_the_saved_lists(tmp_path: Path) -> None:
+def test_the_list_of_experiments_reads_the_saved_lists(tmp_path) -> None:
     path = tmp_path / "connections.toml"
     wiring.choose(path, REF, "sources", ["smu1:b", "smu1:a"])
     data = SimpleNamespace(connections_path=lambda user, project: path)

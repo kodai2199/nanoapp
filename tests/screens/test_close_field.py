@@ -5,6 +5,7 @@ keeps the window and the project, its refusal shown."""
 from __future__ import annotations
 
 import signal
+import sys
 
 import pytest
 from nanoapp_core.errors import Refused
@@ -77,6 +78,7 @@ def test_a_refused_value_keeps_the_window_open_once(instruments_screen, which) -
     assert len(screen.live.called(FIELDS[which][0])) == 1
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS has its own close button")
 def test_the_close_button_keeps_the_window_for_a_refused_limit(
     instruments_screen,
 ) -> None:

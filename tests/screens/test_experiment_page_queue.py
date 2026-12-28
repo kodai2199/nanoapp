@@ -19,6 +19,7 @@ from tests.bridges_support import until
 from tests.harness.page import (
     open_run,
     PageScreen,
+    press,
     queue_card,
     queue_cards,
     queue_chips,
@@ -734,8 +735,7 @@ def test_the_click_on_the_button_opens_it_too_and_esc_closes_it_with_the_focus_b
 ) -> None:
     page = form_page(experiments_screen)
     screen = page.screen
-    screen.focus_on(page.visible("form.addSeriesButton"))
-    screen.click(page.visible("form.addSeriesButton"))
+    press(page, "form.addSeriesButton")
     until(lambda: page.handle("dialogs.seriesDialog").property("opened"), what="open")
     screen.shown.key(Qt.Key.Key_Escape)
     until(

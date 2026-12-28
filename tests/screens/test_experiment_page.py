@@ -12,7 +12,7 @@ from tools.fakes import run as run_fake
 from tests.harness.screen import accessible
 from tests.bridges_support import until
 
-from tests.harness.page import FORM, form_offer, open_page, PageScreen
+from tests.harness.page import FORM, form_offer, open_page, PageScreen, press
 from tests.harness.experiments import ExperimentsScreen, Make, offer
 from tests.harness.items import Handle
 from nanoapp_sdk.problem import Problem
@@ -409,9 +409,7 @@ def test_enter_on_the_start_button_starts_and_plain_enter_in_a_field_does_not(
 
 def test_a_click_on_start_starts(experiments_screen: Make) -> None:
     screen, page = opened_form(experiments_screen)
-    screen.focus_on(page.visible("form.startButton"))  # scrolled into view, as by Tab
-    screen.shown.settle()
-    screen.click(page.visible("form.startButton"))
+    press(PageScreen(screen), "form.startButton")
     until(lambda: starts(page) == 1, what="the start")
 
 

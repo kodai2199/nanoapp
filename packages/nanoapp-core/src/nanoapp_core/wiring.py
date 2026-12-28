@@ -1,7 +1,7 @@
 """Which channel plays each role of each experiment: a project's `connections.toml`.
 
 The file maps an experiment id, then a role, to ``"instrument:channel"`` (a list role to a
-list of them). The user's last choice per experiment is kept in the user's settings, so a new
+list of them; a role left empty on purpose is ``""`` or ``[]``). The user's last choice per experiment is kept in the user's settings, so a new
 project starts from it. A channel is picked for a role by the project's saved choice, then by
 its Wired-to label, then by the user's last choice (`resolve`).
 """
@@ -93,7 +93,7 @@ def load_connections(path: Path) -> dict[str, dict[str, Chosen]]:
         for role, value in roles.items():
             if isinstance(value, list) and all(isinstance(v, str) for v in value):
                 found[str(experiment)][str(role)] = list(value)
-            elif isinstance(value, str) and value:
+            elif isinstance(value, str):
                 found[str(experiment)][str(role)] = value
             else:
                 raise InstrumentsError(
@@ -236,7 +236,8 @@ def resolve_picks(
 ) -> dict[str, Choice]:
     """`resolve_roles` with the channels given by ``candidates(kind)`` and a channel's
     text brought up to date by ``current`` (the live instruments have both, not the instruments).
-    A channel the project saved for a role is not offered to any other, earlier ones too."""
+    A channel the project saved for a role is not offered to any other, earlier ones too; a role
+    saved empty stays empty."""
     held = [c for found in saved_lists(roles, current, saved).values() for c in found]
     held += [
         current(saved[item.name])
@@ -249,6 +250,9 @@ def resolve_picks(
         if item.shape == "list":
             continue
         kept = saved.get(item.name)
+        if kept == "":  # confirmed as none: no label or last choice stands in
+            chosen[item.name] = Choice(None, "saved")
+            continue
         mine = current(kept) if isinstance(kept, str) else None
         used = last.get(item.name)
         choice = resolve(

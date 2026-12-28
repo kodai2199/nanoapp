@@ -118,7 +118,7 @@ When every connection has a channel, press **Confirm connections**{.ui}. The car
 ("gate → smu1 · a (back gate) · drain → smu1 · b") with an **Edit**{.ui} button. Until you confirm,
 **Start**{.ui}, **Add to runs queue**{.ui} and **Repeat as a series…**{.ui} stay off and say **Confirm the connections first**{.ui}.
 Only **Confirm connections**{.ui} saves the channels: a change you leave unconfirmed is forgotten when you leave the project.
-A page whose connections are all as saved opens already confirmed.
+A connection you confirmed as empty stays empty. A page whose connections are all as saved opens already confirmed.
 
 ??? note "Details: the kinds of connection"
     A connection takes one of three shapes:

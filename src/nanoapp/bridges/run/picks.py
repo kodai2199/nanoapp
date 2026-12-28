@@ -77,7 +77,12 @@ class RunPicks:
             offered = [o for o in free if o["channel"] in mine] or [
                 o for o in free if o["channel"] in spare
             ]
-            offered = offered[:1]
+            none = any(
+                r.get("none")
+                for r in self._instruments_roles()
+                if r["role"] == decl.name
+            )
+            offered = [] if none else offered[:1]
         return [self._new_pick(decl, channel) for channel in offered]
 
     def _initials(self, decls: Sequence[RoleSpec]) -> dict[str, list[_Pick]]:

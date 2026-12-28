@@ -135,7 +135,12 @@ def test_a_pick_is_bound_and_shown_and_only_a_confirm_saves_it(
     assert stored(run_set) == {}
     choose(run_set, "lockin", "sr830:other")
     assert roles(run_set)["lockin"]["how"] == "saved"
-    assert stored(run_set) == {"lockin": "sr830:other"}
+    # the whole table, a role left empty too
+    assert stored(run_set) == {
+        "lockin": "sr830:other",
+        "sources": [],
+        "meter": "",
+    }
     last = run_set.shell.current_user().settings.last_channels
     assert last[LOCKIN]["lockin"] == "sr830:other"
 

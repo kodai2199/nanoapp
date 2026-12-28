@@ -54,6 +54,7 @@ class ExperimentConnections(Bridge):
         self._choices: dict[str, wiring.Choice] = {}
         self._lists: dict[str, list[str]] = {}
         self._kept: set[str] = set()  # list roles whose channels the project saved
+        self._none: set[str] = set()  # roles the project confirmed as empty
         self._decls: tuple[Any, ...] = ()
         self._labels: Mapping[str, Any] = {}
         self._scope = ""
@@ -90,6 +91,8 @@ class ExperimentConnections(Bridge):
                 }
                 if channel not in ends:  # saved, and gone: never offered, never sent
                     row["missingCode"] = "not-on-instruments"
+                if role["name"] in self._none:  # the form suggests nothing
+                    row["none"] = True
                 if kept:  # a saved list: only its channels start picked
                     row["saved"] = channel in chosen
                 found.append(row)
@@ -101,7 +104,7 @@ class ExperimentConnections(Bridge):
         if self._chosen is None:
             current = self._instruments.channel_key
             self._chosen = {
-                role: [current(c) for c in ([v] if isinstance(v, str) else v)]
+                role: [current(c) for c in ([v] if isinstance(v, str) else v) if c]
                 for role, v in self._saved().items()
             }
         return self._chosen
@@ -146,7 +149,7 @@ class ExperimentConnections(Bridge):
         self._show()
 
     def save(self, picks: Mapping[str, Sequence[str]]) -> None:
-        """Confirm's one write: the open experiment's whole table. Nothing
+        """Confirm's one write: the open experiment's whole table, a role left empty too. Nothing
         is written over a file that cannot be read."""
         user, project = self._shell.current_user(), self._shell.project
         if user is None or not project:
@@ -155,8 +158,7 @@ class ExperimentConnections(Bridge):
         for decl in self._decls:
             channels = list(picks.get(decl.name, ()))
             one = next(iter(channels), "")
-            if channels:
-                table[decl.name] = channels if decl.shape == "list" else one
+            table[decl.name] = channels if decl.shape == "list" else one
         path = self._context.data_folder.connections_path(user, project)
         try:
             wiring.save(path, self._scope, table)
@@ -171,6 +173,7 @@ class ExperimentConnections(Bridge):
         singles = [d.name for d in self._decls if d.shape != "list"]
         self._lists = {n: list(picks.get(n, ())) for n in lists}
         self._kept = set(lists)
+        self._none = {n for n in singles if not picks.get(n)}
         for name in singles:
             self._choices[name] = wiring.Choice(
                 next(iter(picks.get(name, ())), None), "saved"
@@ -201,6 +204,7 @@ class ExperimentConnections(Bridge):
             d.name: kept.get(d.name, []) for d in self._decls if d.shape == "list"
         }
         self._kept = set(kept)
+        self._none = {d.name for d in self._decls if saved.get(d.name) == ""}
         self._choices = wiring.resolve_picks(
             self._decls, self._instruments.fitting, current, saved, self._last()
         )
@@ -212,7 +216,7 @@ class ExperimentConnections(Bridge):
     def close(self) -> None:
         """The page is shut: what it chose is no longer bound, and nothing is shown."""
         scope, self._scope, self._decls = self._scope, "", ()
-        self._choices, self._lists, self._kept = {}, {}, set()
+        self._choices, self._lists, self._kept, self._none = {}, {}, set(), set()
         self.forget_chosen()
         if scope:
             self._instruments.attempt("channels.unbind_scope", scope)

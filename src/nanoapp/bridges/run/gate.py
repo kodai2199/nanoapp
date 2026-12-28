@@ -41,14 +41,14 @@ class RunGate:
             d.name: [p.channel for p in picks.get(d.name, ())] for d in self._specs()
         }
 
-    def saved(self) -> dict[str, list[str]] | None:
-        """The same as the project saved it; None when the
+    def saved(self) -> dict[str, list[str] | None] | None:
+        """The same as the project saved it (None for a role it never chose); None when the
         connections bridge is not open on the form's experiment."""
         offer, connections = self._offer(), self._connections()
         if offer is None or connections is None or connections.experiment != offer.ref:
             return None
         chosen = connections.chosen()
-        return {d.name: chosen.get(d.name, []) for d in self._specs()}
+        return {d.name: chosen.get(d.name) for d in self._specs()}
 
     def confirmed(self) -> bool:
         if not self._specs():

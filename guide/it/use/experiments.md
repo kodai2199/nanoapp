@@ -130,7 +130,7 @@ Quando ogni collegamento ha un canale si preme **Conferma i collegamenti**{.ui}.
 **riepilogo** («gate → smu1 · a (gate posteriore) · drain → smu1 · b») con un pulsante **Modifica**{.ui}. Finché non si conferma,
 **Avvia**{.ui}, **Aggiungi alla coda delle misure**{.ui} e **Ripeti come serie…**{.ui} restano disattivati e dicono **Conferma prima i collegamenti**{.ui}.
 I canali si salvano solo con **Conferma i collegamenti**{.ui}: una modifica non confermata si perde quando si lascia il progetto.
-Una pagina i cui collegamenti sono tutti come salvati si apre già confermata.
+Un collegamento confermato vuoto resta vuoto. Una pagina i cui collegamenti sono tutti come salvati si apre già confermata.
 
 ??? note "Dettagli: i tipi di collegamento"
     Un collegamento può presentarsi in tre modi:

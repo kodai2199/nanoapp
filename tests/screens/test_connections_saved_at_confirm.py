@@ -168,6 +168,22 @@ def test_a_confirm_leaves_the_other_experiments_table_and_an_unreadable_file_is_
     assert "connections.toml" in said_ and "remove it" in said_
 
 
+def test_an_optional_role_confirmed_as_none_stays_none(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(state="lockin-form", real_open=True)
+    page = open_page(screen, screen.seams.scene.opened, confirm=False)
+    assert page.run.picks["meter"]
+    page.run.setPickChannel("meter", 0, "")
+    confirm(page)
+    assert table(page, screen.seams.scene.opened)["meter"] == ""
+    screen.shown.bridges.shell.leaveProject()
+    screen.settle()
+    enter(screen.shown, PROJECT, PERSON)
+    page = open_page(screen, screen.seams.scene.opened, confirm=False)
+    assert page.run.picks["meter"] == [] and page.run.confirmed
+
+
 def test_the_sheet_closed_unconfirmed_during_a_run_leaves_the_runs_channels(
     experiments_screen: Make,
 ) -> None:

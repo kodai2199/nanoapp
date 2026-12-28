@@ -122,6 +122,13 @@ def test_choosing_saves_in_the_project_and_in_the_users_settings(tmp_path):
     assert load_connections(path)["other:exp"] == {"probe": "m:c"}
 
 
+def test_a_role_saved_empty_takes_no_label_or_last_choice():
+    roles = (RoleSpec("gate", "SourceMeter"),)
+    saved, last = {"gate": ""}, {"gate": "m:b"}
+    found = resolve_picks(roles, lambda kind: [A, B], lambda text: text, saved, last)
+    assert found == {"gate": Choice(None, "saved")}
+
+
 def test_a_file_that_cannot_be_looked_at_is_not_written_over(tmp_path, monkeypatch):
     path = tmp_path / "connections.toml"
     save(path, EXPERIMENT, {"gate": "m:a"})

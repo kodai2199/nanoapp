@@ -1421,7 +1421,7 @@ it = "Ci sono misure in coda, e aggiornando gli strumenti andrebbero perse. Prim
 
 [connections-unconfirmed]
 en = "Confirm the connections first"
-it = "Confermare prima i collegamenti"
+it = "Conferma prima i collegamenti"
 
 [queue-on]
 en = "The queue is on"

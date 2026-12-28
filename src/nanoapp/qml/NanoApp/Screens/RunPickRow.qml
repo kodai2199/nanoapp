@@ -165,7 +165,8 @@ FocusScope {
                 visible: !root.listed && text !== ""
                 text: root.pick !== null ? ExperimentWords.limitsShort(root.candidate.limits) : ""
                 role: "muted"
-                elide: Text.ElideRight
+                wrap: true // the next run's sheet is narrow: nothing of the limits is cut
+                        Layout.preferredWidth: 0
                 Layout.fillWidth: true
             }
         }

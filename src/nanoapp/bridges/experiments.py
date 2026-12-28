@@ -165,19 +165,14 @@ def _picks_of(
         mine, used = saved.get(scope, {}), last.get(scope, {})
         chosen = wiring.resolve_picks(
             roles,
-            lambda kind: instruments.fitting(kind),
+            instruments.fitting,
             instruments.channel_key,
             mine,
             used,
         )
         found: dict[str, Any] = {n: c.channel for n, c in chosen.items()}
-        found.update(  # declared now: a name the author renamed is left alone
-            {
-                r.name: mine[r.name]
-                for r in roles
-                if r.shape == "list" and isinstance(mine.get(r.name), list)
-            }
-        )
+        # declared now: a name the author renamed is left alone
+        found.update(wiring.saved_lists(roles, instruments.channel_key, mine))
         return found
 
     return picks

@@ -78,6 +78,7 @@ class ExperimentConnections(Bridge):
                     "role": role["name"],
                     "channel": channel,
                     "kindLabel": role["kindLabel"],
+                    "chosen": channel in chosen,
                     "atEnds": ends.get(channel, []),
                     "keepOnly": bool(ends.get(channel)) and "zero" not in ends[channel],
                 }
@@ -98,28 +99,15 @@ class ExperimentConnections(Bridge):
             return
         self._scope = offer.ref
         self._decls, self._labels = tuple(spec.roles), offer.kind_labels
-        saved, last = self._saved(), self._last()
-        taken: list[str] = []
-        for decl in self._decls:
-            if decl.shape == "list":
-                kept = saved.get(decl.name)
-                self._lists[decl.name] = list(kept) if isinstance(kept, list) else []
-                if isinstance(kept, list):
-                    self._kept.add(decl.name)
-                continue
-            mine = saved.get(
-                decl.name
-            )  # still a list if the author made it one channel
-            choice = wiring.resolve(
-                decl.name,
-                self._instruments.fitting(decl.kind),
-                self._current(mine if isinstance(mine, str) else None),
-                self._current(last.get(decl.name)),
-                taken,
-            )
-            self._choices[decl.name] = choice
-            if choice.channel is not None:
-                taken.append(choice.channel)
+        saved, current = self._saved(), self._instruments.channel_key
+        kept = wiring.saved_lists(self._decls, current, saved)
+        self._lists = {
+            d.name: kept.get(d.name, []) for d in self._decls if d.shape == "list"
+        }
+        self._kept = set(kept)
+        self._choices = wiring.resolve_picks(
+            self._decls, self._instruments.fitting, current, saved, self._last()
+        )
         self._bind()
         self.assign(experiment=ref)
         self._show()
@@ -192,9 +180,6 @@ class ExperimentConnections(Bridge):
         user = self._shell.current_user()
         return user.settings.last_channels.get(self._scope, {}) if user else {}
 
-    def _current(self, text: str | None) -> str | None:
-        return self._instruments.channel_key(text) if text else None
-
     def _bind(self) -> None:
         """What the page chose is what the live instruments hold for it."""
         roles: dict[str, Any] = {n: c.channel for n, c in self._choices.items()}
@@ -209,7 +194,7 @@ class ExperimentConnections(Bridge):
         """The roles as QML reads them, with the limits the instruments carry now."""
         if not self._scope:
             return
-        language = self._context.language
+        language, current = self._context.language, self._instruments.channel_key
         limits = {i["name"]: i.get("limits", {}) for i in self._instruments.instruments}
         shown = []
         for decl in self._decls:
@@ -223,10 +208,12 @@ class ExperimentConnections(Bridge):
                 for c in self._instruments.fitting(decl.kind)
             ]
             if decl.shape == "list":
-                choice, how = ", ".join(self._lists.get(decl.name, ())), "saved"
+                held = self._lists.get(decl.name, ())
+                choice, how = ", ".join(map(current, held)), "saved"
             else:
                 picked = self._choices.get(decl.name, wiring.Choice())
-                choice, how = picked.channel or "", picked.how
+                choice = current(picked.channel) if picked.channel else ""
+                how = picked.how
             shown.append(
                 {
                     "name": decl.name,

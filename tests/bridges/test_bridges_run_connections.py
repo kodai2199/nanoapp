@@ -171,6 +171,7 @@ def test_the_rows_offer_the_chosen_channel_first_then_the_others(
         "role": "lockin",
         "channel": "sr830:other",
         "kindLabel": "LockIn",
+        "chosen": True,
         "atEnds": [],
         "keepOnly": False,
     }
@@ -268,6 +269,54 @@ def test_the_form_starts_two_roles_of_one_kind_on_two_channels(
     spec = two_roles(("gate", "one"), ("drain", "one"))
     open_wired(run_set, {"DCSource": TWO}, spec=spec)
     assert picked(run_set) == {"gate": ["smu1:a"], "drain": ["smu1:b"]}
+
+
+def save(rs: RunSet, role: str, channel: str | list[str]) -> Callable[[], None]:
+    """Write `channel` in the project's connections, as `open_wired`'s `before`."""
+
+    def write() -> None:
+        shell, data = rs.base.shell, rs.base.context.data_folder
+        path = data.connections_path(shell.current_user(), shell.project)
+        wiring.choose(path, LOCKIN, role, channel)
+
+    return write
+
+
+def test_the_form_does_not_suggest_the_channel_saved_for_a_later_role(
+    run_set: RunSet,
+) -> None:
+    spec = two_roles(("gate", "one"), ("drain", "one"))
+    before = save(run_set, "drain", "smu1:a")
+    open_wired(run_set, {"DCSource": TWO}, before, spec)
+    assert picked(run_set) == {"gate": ["smu1:b"], "drain": ["smu1:a"]}
+
+
+def test_the_form_does_not_suggest_a_channel_of_a_saved_list(run_set: RunSet) -> None:
+    spec = two_roles(("gate", "one"), ("aux", "list"))
+    before = save(run_set, "aux", ["smu1:a"])
+    open_wired(run_set, {"DCSource": TWO}, before, spec)
+    assert picked(run_set) == {"gate": ["smu1:b"], "aux": ["smu1:a"]}
+
+
+def test_a_saved_list_goes_by_its_instruments_current_name(run_set: RunSet) -> None:
+    spec = two_roles(("aux", "list"))
+    marked = run_set.live.setup
+    names = {"old": "smu1"}
+
+    def renaming(live: Any) -> None:
+        marked(live)
+        live.channels.channel_key = lambda text: ":".join(
+            names.get(part, part) for part in text.split(":")
+        )
+
+    run_set.live.setup = renaming
+    before = save(run_set, "aux", ["old:a"])
+    open_wired(run_set, {"DCSource": TWO}, before, spec)
+    assert roles(run_set)["aux"]["choice"] == "smu1:a"
+    assert picked(run_set) == {"aux": ["smu1:a"]}
+    names["smu1"] = "bench"  # renamed with the page open
+    run_set.connections.relabel()
+    assert roles(run_set)["aux"]["choice"] == "bench:a"
 
 
 def test_a_channel_of_a_keep_only_kind_offers_no_way_to_end(run_set: RunSet) -> None:

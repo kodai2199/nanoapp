@@ -61,7 +61,8 @@ class RunPicks:
     def _initial(self, decl: RoleSpec, taken: Collection[str] = ()) -> list[_Pick]:
         """The picks a form starts with: the instruments' channel of a role of one (or an optional
         one); a list starts empty, or with the list the project saved: a channel is driven only
-        once someone added it (Giulio, 17 December)."""
+        once someone added it (Giulio, 17 December). A role with no choice of its own is not
+        given the channel chosen for another, declared later too."""
         offered = self.offered(decl)
         if decl.shape == "list":
             rows = [r for r in self._instruments_roles() if r.get("role") == decl.name]
@@ -69,7 +70,14 @@ class RunPicks:
             offered = [o for o in offered if o["channel"] in kept]
             offered = offered[: decl.max] if decl.max is not None else offered
         else:
-            offered = [o for o in offered if o["channel"] not in taken][:1]
+            chosen = [r for r in self._instruments_roles() if r.get("chosen")]
+            mine = {r["channel"] for r in chosen if r.get("role") == decl.name}
+            free = [o for o in offered if o["channel"] not in taken]
+            spare = {o["channel"] for o in free} - {r["channel"] for r in chosen}
+            offered = [o for o in free if o["channel"] in mine] or [
+                o for o in free if o["channel"] in spare
+            ]
+            offered = offered[:1]
         return [self._new_pick(decl, channel) for channel in offered]
 
     def _initials(self, decls: Sequence[RoleSpec]) -> dict[str, list[_Pick]]:

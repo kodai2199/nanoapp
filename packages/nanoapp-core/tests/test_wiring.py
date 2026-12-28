@@ -8,6 +8,7 @@ from core_support.live import all_plugins
 from nanoapp_core.instrument_files import InstrumentsError, Instrument
 from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.settings import UserSettings
+from nanoapp_core.plugins import RoleSpec
 from nanoapp_core.wiring import (
     Candidate,
     Choice,
@@ -16,7 +17,9 @@ from nanoapp_core.wiring import (
     load_connections,
     remember,
     resolve,
+    resolve_picks,
     resolve_roles,
+    saved_lists,
 )
 
 A, B, C = Candidate("m:a", "gate"), Candidate("m:b", "Drain"), Candidate("m:c")
@@ -132,3 +135,34 @@ def test_a_connections_file_refusal_names_the_file(tmp_path):
     assert load_connections(tmp_path / "none.toml") == {}
     path.write_text("format = 1\nolder_roles_noted = true\n", encoding="utf-8")
     assert load_connections(path) == {}
+
+
+GATE_DRAIN = [RoleSpec("gate", "SourceMeter"), RoleSpec("drain", "SourceMeter")]
+
+
+@pytest.mark.parametrize("last", [{"gate": "m:a"}, {}])  # by last used, by label
+def test_a_saved_channel_is_not_suggested_to_an_earlier_role(last):
+    fits = [Candidate("m:a", "gate"), Candidate("m:b")]
+    chosen = resolve_picks(
+        GATE_DRAIN, lambda kind: fits, str, {"drain": "m:a"}, dict(last)
+    )
+    assert chosen == {"gate": Choice(), "drain": Choice("m:a", "saved")}
+
+
+def test_two_roles_saved_on_one_channel_keep_the_first():
+    saved = {"gate": "m:a", "drain": "m:a"}
+    chosen = resolve_picks(GATE_DRAIN, lambda kind: [A, B], str, saved, {})
+    assert chosen["gate"] == Choice("m:a", "saved")
+    assert chosen["drain"] == Choice("m:b", "label")
+
+
+def test_a_saved_lists_channel_is_not_suggested_and_goes_by_its_current_name():
+    roles = [*GATE_DRAIN, RoleSpec("aux", "SourceMeter", shape="list")]
+
+    def current(text):
+        return text.replace("old:", "m:")
+
+    saved = {"aux": ["old:a"]}
+    assert saved_lists(roles, current, saved) == {"aux": ["m:a"]}
+    chosen = resolve_picks(roles, lambda kind: [A, C], current, saved, {"gate": "m:a"})
+    assert chosen["gate"] == Choice()

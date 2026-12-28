@@ -34,6 +34,7 @@ __all__ = [
     "resolve",
     "resolve_picks",
     "resolve_roles",
+    "saved_lists",
 ]
 
 CONNECTIONS_FORMAT = 1
@@ -235,22 +236,43 @@ def resolve_picks(
     last: Mapping[str, str],
 ) -> dict[str, Choice]:
     """`resolve_roles` with the channels given by ``candidates(kind)`` and a channel's
-    text brought up to date by ``current`` (the live instruments have both, not the instruments)."""
+    text brought up to date by ``current`` (the live instruments have both, not the instruments).
+    A channel the project saved for a role is not offered to any other, earlier ones too."""
+    held = [c for found in saved_lists(roles, current, saved).values() for c in found]
+    held += [
+        current(saved[item.name])
+        for item in roles
+        if item.shape != "list" and isinstance(saved.get(item.name), str)
+    ]
     chosen: dict[str, Choice] = {}
     taken: list[str] = []
     for item in roles:
         if item.shape == "list":
             continue
         kept = saved.get(item.name)
+        mine = current(kept) if isinstance(kept, str) else None
         used = last.get(item.name)
         choice = resolve(
             item.name,
             candidates(item.kind),
-            current(kept) if isinstance(kept, str) else None,
+            mine,
             current(used) if used else None,
-            taken,
+            [*taken, *(c for c in held if c != mine)],
         )
         chosen[item.name] = choice
         if choice.channel is not None:
             taken.append(choice.channel)
     return chosen
+
+
+def saved_lists(
+    roles: Sequence[object],
+    current: Callable[[str], str | None],
+    saved: Mapping[str, Chosen],
+) -> dict[str, list[str]]:
+    """The channels the project saved for each list role of ``roles``, brought up to date."""
+    return {
+        item.name: [current(text) or text for text in saved[item.name]]
+        for item in roles
+        if item.shape == "list" and isinstance(saved.get(item.name), list)
+    }

@@ -159,6 +159,7 @@ COMPONENTS: dict[str, str] = {
         '    Rectangle { width: 200; height: 400; color: "transparent" } }'
     ),
     "FocusReturn": "Popup { id: host; property var back: FocusReturn { popup: host } }",
+    "AppPopup": "AppPopup { width: 200; height: 100 }",
 }
 
 

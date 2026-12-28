@@ -325,6 +325,7 @@ def test_a_saved_list_channel_the_instruments_lack_is_said_and_can_be_removed(
     assert said_.property("text") == "lockin1 · aux2 is not on the instruments"
     assert not page.visible("form.confirmButton").property("enabled")
     assert not page.visible("form.startButton").property("enabled")
+    assert not page.visible("form.addToQueueButton").property("enabled")  # nor queued
     sent = page.run.present_request().roles["sources"]
     assert [pick.channel for pick in sent] == ["lockin1:aux1"]
     screen.shown.click(second.part("removeButton"))

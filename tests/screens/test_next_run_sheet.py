@@ -413,3 +413,19 @@ def test_the_sheet_waits_while_edit_is_open_on_the_page(
     page.screen.settle()
     open_sheet(page)
     assert not sheet(page).part("addButton").property("enabled")
+
+
+def test_the_sheet_does_not_add_with_a_channel_that_left_the_instruments(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    # the person's picks now: they stay when the instruments lose a channel
+    assert page.run.fill_form(page.run.present_request()) is None
+    gone = page.run.picks["gate"][0]["channel"]
+    fits = page.screen.live.fits["SourceMeter"]
+    fits[:] = [c for c in fits if c.channel != gone]
+    page.screen.shown.bridges.instruments.instrumentsChanged.emit()
+    until(lambda: page.run.problems, what="the check")
+    open_sheet(page)
+    assert page.run.picks["gate"][0]["channel"] == gone
+    assert not sheet(page).part("addButton").property("enabled")

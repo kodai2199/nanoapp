@@ -22,6 +22,8 @@ from nanoapp.bridges.runs.writes import Writes
 SETTLE_MS = 3000  # longest the window's close waits for a write before it asks
 # Seconds the writes held at the quit still get when the other jobs used up their limit.
 LAST_WRITE = 1.0
+# Seconds one hung write is waited for before the others that wait to start are looked at again.
+LOOK = 0.05
 
 
 def _no_control() -> None:
@@ -150,16 +152,23 @@ class NotesKeeper:
     def _save(self, folders: list[Path], seconds: float) -> None:
         end = time.monotonic() + seconds
 
-        def over(folder: Path) -> bool:
-            left = max(0.0, end - time.monotonic())
+        def over(folder: Path, most: float = seconds) -> bool:
+            left = max(0.0, min(most, end - time.monotonic()))
             return self._writes.wait(f"setNotes:{folder}", left)
 
-        for folder in folders:
+        waiting = list(folders)
+        while waiting:  # every write that can start does, before any is waited for
             # never beside a write still out: the older text could land last
-            if over(folder) and self._ended.get(folder) != (self._held[folder], None):
-                work = self._job(folder, self._active())
-                key = f"setNotes:{folder}"
-                self._writes.launch(key, work, _unheard, _unheard, busy=[folder])
+            for folder in [at for at in waiting if over(at, 0)]:
+                waiting.remove(folder)
+                if self._ended.get(folder) != (self._held[folder], None):
+                    work = self._job(folder, self._active())
+                    key = f"setNotes:{folder}"
+                    self._writes.launch(key, work, _unheard, _unheard, busy=[folder])
+            if time.monotonic() >= end:
+                break
+            if waiting:
+                over(waiting[0], LOOK)
         for folder in folders:
             over(folder)
             text, error = self._ended.get(folder, (None, None))

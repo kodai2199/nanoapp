@@ -503,6 +503,7 @@ class Runs(Bridge):
 
     def shutdown(self) -> None:
         end = time.monotonic() + self.limit()
+        self.keeper.retry()  # every note that can start does, before anything is waited for
         super().shutdown()
         # also what a write still out held back, within what is left of the limit
         self.keeper.quit(end - time.monotonic(), self.limit())

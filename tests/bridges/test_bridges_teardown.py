@@ -196,6 +196,50 @@ def test_two_runs_on_a_hung_disk_share_one_wait(
     gate.let_go()
 
 
+@pytest.mark.parametrize("behind", [False, True], ids=["free", "behind its own"])
+def test_a_hung_write_does_not_starve_the_notes_of_another_run(
+    rig, behind, monkeypatch: pytest.MonkeyPatch, caplog
+) -> None:
+    runs, hung = noted(rig)
+    other = hung.parent / "b"
+    other.mkdir()
+    (other / "run.json").write_text((hung / "run.json").read_text())
+    monkeypatch.setattr(base, "JOIN_WAIT", 0.3 if behind else 0.6)
+    if not behind:  # the shared limit alone: nothing is left for a write started late
+        monkeypatch.setattr(notes, "LAST_WRITE", 0.05)
+    real = notes.set_notes
+    gate = threading.Event()
+    tries: list[str] = []
+
+    def disk(folder: Any, text: str, **more: Any) -> None:
+        if folder == hung:
+            gate.wait(30)
+            return
+        tries.append(text)
+        if len(tries) == 1 and behind:
+            time.sleep(0.5)  # still out when the quit's own writes start
+        elif len(tries) == 1:
+            raise OSError("not now")  # held, with no write out
+        else:
+            time.sleep(0.2)
+        real(folder, text, **more)
+
+    monkeypatch.setattr(notes, "set_notes", disk)
+    runs.setNotes(str(hung), "never")
+    runs.setNotes(str(other), "first")
+    if behind:
+        until(lambda: tries, what="the write out")
+        runs.setNotes(str(other), "last", "first")
+    else:
+        until(lambda: runs.heldNotes[str(other)]["refused"], what="the refusal")
+    caplog.clear()
+    runs.shutdown()
+    gate.set()
+    assert open_run(other).record["notes"] == ("last" if behind else "first")
+    lost = [r.getMessage() for r in caplog.records if "not saved" in r.getMessage()]
+    assert len(lost) == 1 and str(hung) in lost[0]
+
+
 def test_notes_the_join_saw_written_are_not_written_again(
     rig, monkeypatch: pytest.MonkeyPatch, caplog
 ) -> None:

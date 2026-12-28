@@ -100,7 +100,7 @@ AppPopup {
                 // reached by keyboard below the fold (or above it): brought into sight
                 if (root.reachedByKeys(item) && Tree.holds(contentColumn, item))
                     Qt.callLater(root.reveal, item)
-            } else if (!Tree.holds(Overlay.overlay, item))
+            } else if (!Tree.holds(root.Overlay.overlay, item))
                 Qt.callLater(root.keepFocus)
         }
     }

@@ -268,9 +268,14 @@ def test_a_problem_of_a_pick_and_of_a_list_shows_under_it(
                 Problem("plugin-said", {"message": "Both sources on one axis."})
             ),
             "sources": said(Problem("too-many", {"max": 6})),
+            "sources[0].use": said(
+                Problem("plugin-said", {"message": "Sweep something."})
+            ),
         }
     )
     screen.shown.wait_until(lambda: pick_problems(screen), "the problem")
+    line = setting(rows(screen, "sources")[0], "use").part("errorLine")
+    assert (line.shown(), line.property("text")) == (True, "Sweep something.")
     assert [p.property("text") for p in pick_problems(screen)] == [
         "Both sources on one axis."
     ]

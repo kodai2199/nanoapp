@@ -44,9 +44,6 @@ FocusScope {
     // The entrance played to the end: the focus may go to the cards.
     signal entered
     signal messageClosed
-    // What the screen shows changed (welcome, no projects, nothing found, the grid, the main button).
-    signal viewChanged
-
 
     readonly property string subtitle: {
         if (root.welcome)
@@ -162,10 +159,6 @@ FocusScope {
     }
 
     onRowsChanged: root.reselect()
-    onWelcomeChanged: root.viewChanged()
-    onNoProjectsChanged: root.viewChanged()
-    onNothingFoundChanged: root.viewChanged()
-    onShowGridChanged: root.viewChanged()
     onCurrentChanged: if (current) root.currentPath = current.path
 
     Connections {
@@ -226,7 +219,6 @@ FocusScope {
                 keys: root.blocked ? [KeyLabels.ctrlComma]
                     : root.welcome ? [KeyLabels.ctrlU]
                     : root.noProjects ? [KeyLabels.ctrlN] : [KeyLabels.enter]
-                onEnabledChanged: root.viewChanged()
                 onClicked: root.mainAction()
             }
             AppButton {

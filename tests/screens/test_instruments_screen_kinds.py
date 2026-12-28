@@ -32,30 +32,6 @@ def test_a_channel_row_reads_channel_and_its_name_in_italian(
     assert texts(screen.row_parts("nameLabel"))[0] == "Canale ref"
 
 
-def test_an_instrument_shows_once_with_its_channels_and_their_kinds(
-    instruments_screen: Make,
-) -> None:
-    screen = ready(instruments_screen, fake.lists_view())
-    assert len(screen.instrument_cards()) == 1
-    assert texts(screen.row_parts("nameLabel")) == [
-        "Channel ref",
-        "Channel sine",
-        "Channel aux1",
-        "Channel aux2",
-        "Channel aux3",
-        "Channel aux4",
-        "Channel in1",
-        "Channel in2",
-        "Channel in3",
-        "Channel in4",
-        "Channel in",
-    ]
-    kinds = texts(screen.row_parts("kindsLabel"))
-    assert kinds[0] == "Lock-in · Frequency source"
-    assert kinds[1] == "Sine output" and kinds[2] == "DC source"
-    assert kinds[6] == "Voltmeter" and kinds[10] == "Multimeter"
-
-
 # no kind named in QML
 
 

@@ -184,6 +184,14 @@ def test_form_returns_the_check_problems_in_order_with_language_dicts(start):
     assert reply["layout"] is not None
 
 
+def test_a_layout_that_fails_does_not_hide_the_problems_that_broke_it(start):
+    core = start("form_plugin:rich")
+    roles = {"sources": GOOD["sources"]}  # no gate
+    reply = core.request("form", params={"badlayout": True}, roles=roles)
+    assert [p["field"] for p in reply["problems"]] == ["gate"]
+    assert reply["layout"] is None and "error" not in reply
+
+
 def test_an_exception_in_check_comes_back_with_the_authors_file_and_line(start):
     core = start("form_plugin:rich")
     reply = core.request("form", params={"boom": True}, roles=GOOD)

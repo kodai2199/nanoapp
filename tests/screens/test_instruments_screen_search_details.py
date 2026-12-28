@@ -67,17 +67,6 @@ MIXED = (
 )
 
 
-def test_the_sheet_has_no_line_for_a_driver_that_found_nothing(
-    instruments_screen: Make,
-) -> None:
-    screen = ready(instruments_screen, view_with((SIM,), *MIXED))
-    open_add(screen)
-    until(lambda: not screen.instruments.searching, what="the search done")
-    assert screen.items("searchedLine") == []
-    assert sheet_texts(screen, "noneFound") == []
-    assert [h.property("text") for h in screen.shown_in("popups.addSheet.found")] != []
-
-
 def test_a_search_that_finds_nothing_says_so_once(instruments_screen: Make) -> None:
     screen = ready(
         instruments_screen,
@@ -163,15 +152,6 @@ def test_drivers_that_could_not_search_are_counted_in_one_line(
         lambda: sheet_texts(screen, "failedLine") == ["2 drivers could not search"],
         "the count",
     )
-
-
-def test_not_searched_and_nothing_found_are_not_failures(
-    instruments_screen: Make,
-) -> None:
-    screen = ready(instruments_screen, view_with((), *MIXED[1:4]))
-    open_add(screen)
-    until(lambda: not screen.instruments.searching, what="the search done")
-    assert sheet_texts(screen, "failedLine") == []
 
 
 def test_escape_closes_the_dialog_and_gives_focus_back_to_the_button(

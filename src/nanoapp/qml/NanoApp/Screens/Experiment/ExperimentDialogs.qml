@@ -23,17 +23,6 @@ Item {
         seriesDialog.open()
     }
 
-    function copyText(text) {
-        clipboard.text = text
-        clipboard.selectAll()
-        clipboard.copy()
-    }
-
-    TextEdit {
-        id: clipboard
-        visible: false
-        font.family: Theme.fontFamily
-    }
     AppMenu {
         id: exportMenu
         objectName: "pageExportMenu"

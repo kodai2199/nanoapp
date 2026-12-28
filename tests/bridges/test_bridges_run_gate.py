@@ -19,6 +19,7 @@ from tests.run_support import (
     collect_refusals,
     open_lockin,
     set_instruments_roles,
+    wired,
 )
 from tools.fakes import run as run_fake
 
@@ -232,3 +233,35 @@ def test_a_record_leaves_empty_the_roles_it_has_no_channel_for(run_set: RunSet) 
     }
     run.useParameters(run.experiment["ref"], record)
     assert run.picks["meter"] == [] and run.picks["sources"] == []
+
+
+@pytest.mark.parametrize("adds", [False, True], ids=["start", "add"])
+def test_an_edit_opened_under_the_before_run_sheet_stops_it(
+    queue_set: QueueSet, adds: bool
+) -> None:
+    """The summary's sheet starts (or queues) later than it was asked: the gate again."""
+    rs = queue_set.rs
+    control = open_lockin(rs)
+    until(lambda: queue_set.queue._hub.queue is not None, what="the queue")
+    wired(rs)
+    until(lambda: rs.run.canStart, what="the form")
+    queue_set.queue.add() if adds else rs.run.start()
+    until(lambda: rs.run.confirmation, what="the lines")
+    seen = collect_refusals(rs.run.refusedProblem)
+    queued = collect_refusals(queue_set.queue.refusedProblem)
+    rs.run.editConnections()
+    rs.run.confirmStart()
+    settle()
+    assert codes(queued if adds else seen) == ["connections-unconfirmed"]
+    assert control.called("start") == []
+    assert not [c for c in queue_set.fake.calls if c[0].startswith("add")]
+
+
+def test_a_confirmed_channel_that_leaves_the_instruments_is_confirmed_no_longer(
+    run_set: RunSet,
+) -> None:
+    """The saved choice still equals the picks: it is the channel that is not there."""
+    open_lockin(run_set)
+    confirm(run_set)
+    set_instruments_roles(run_set, LOCKIN_INSTRUMENTS[1:])
+    until(lambda: not run_set.run.confirmed, what="the lost channel")

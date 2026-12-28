@@ -515,3 +515,18 @@ def test_with_nothing_wired_the_sheet_offers_no_confirm_and_no_add(
     assert not sheet(page).part("confirmButton").property("enabled")
     assert not sheet(page).part("addButton").property("enabled")
     assert sheet(page).part("errorLine").property("text")
+
+
+def test_the_next_run_of_the_going_experiment_is_confirmed_in_the_sheet(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    open_sheet(page)
+    page.screen.click(sheet(page).part("connections").part("editButton"))
+    page.screen.settle()
+    assert not sheet(page).part("addButton").property("enabled")
+    page.screen.click(sheet(page).part("confirmButton"))
+    page.screen.settle()
+    assert str(sheet(page).part("errorLine").property("text")) == ""
+    page.screen.click(sheet(page).part("addButton"))
+    until(lambda: queue_calls(page, "add"), what="the add")

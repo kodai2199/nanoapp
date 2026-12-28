@@ -347,3 +347,17 @@ def test_nothing_starts_under_the_sheet_a_start_shows(queue_set: QueueSet) -> No
     until(lambda: not queue.busy and queue.waiting, what="the series lined up")
     assert not fake.view().on
     run.cancelConfirm()
+
+
+def test_the_connections_of_another_experiment_are_confirmed_while_one_runs(
+    queue_set: QueueSet,
+) -> None:
+    control = running(queue_set)
+    run = queue_set.rs.run
+    run.editConnections()
+    assert run.confirmed is False
+    run.setPickChannel("gate", 0, "n:a")
+    run.setPickChannel("drain", 0, "m:a")
+    run.confirmConnections()
+    assert run.confirmed is True
+    assert control.called("start") == []

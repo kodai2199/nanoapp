@@ -55,7 +55,8 @@ def test_aux_outs_side_by_side(experiments_screen: Make) -> None:
     screen, page = wide(experiments_screen)
     first, second = rows(screen, "sources")
     width = int(page.handle("wiresCard").property("width"))
-    plan = page.run.picksLayout(width, page.run.picks, page.run.hidden)
+    run = page.run
+    plan = run.picksLayout(width, run.picks, run.hidden, run.experiment["roles"])
     assert [h["half"] for r in plan["rows"] for h in r] == [True, True]
     # three cells a half, as the spec's mockup at 952 px: the boxes' padding leaves room for them
     assert [h["cells"] for r in plan["rows"] for h in r] == [3, 3]

@@ -253,6 +253,7 @@ def test_a_run_whose_experiment_left_is_named_with_its_own_roles(app) -> None:
     add(a, "smu1", "0.9", "queued")
     a.queue.run()
     until(lambda: a.run.view["busy"], what="going", timeout=60)
+    until(lambda: a.run.runPlan, what="the run's plan", timeout=60)
     experiments = a.shown.bridges.experiments
     other = next(
         o["ref"]

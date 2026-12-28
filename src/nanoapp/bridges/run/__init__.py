@@ -417,7 +417,10 @@ class Run(Bridge):
         shown = self._edit.as_run(request)
         # what a plan is of: not the notes, edited while it runs, nor the lines confirmed
         asked = None if shown is NO_RUN else replace(request, notes="", confirmation=())
-        if asked != self._going:
+        # a run left by its experiment has no plan here: the one shown goes too
+        if asked != self._going or (shown["roles"] is None) != (
+            self.runForm["roles"] is None
+        ):
             self._going = asked
             self._run_plan.moved()  # before the new run is told: never another's plan
         self._set(runForm=shown)

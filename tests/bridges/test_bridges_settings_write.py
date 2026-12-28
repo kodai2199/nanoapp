@@ -7,6 +7,7 @@ from nanoapp_core.settings import (
     UserSettings,
     read_settings,
 )
+from nanoapp_core.store import lock_file, unlock
 
 from tests.bridges_support import Set, collect
 
@@ -87,3 +88,20 @@ def test_a_setting_that_is_not_good_is_refused_and_nothing_changes(
         bridges.context.settings,
         bridges.shell.current_user().settings,
     )
+
+
+def test_a_switch_another_app_holds_up_is_reported_as_such(bridges: Set) -> None:
+    said: list[tuple[str, str]] = []
+    bridges.settings.report = lambda action, problem: said.append(
+        (action, problem.code)
+    )
+    path = bridges.context.folders.settings / SETTINGS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    held = lock_file(path.with_name(path.name + ".lock"))
+    assert held is not None
+    try:
+        bridges.settings.setShowSimulated(True)
+    finally:
+        unlock(held)
+    assert said == [("setShowSimulated", "saving-elsewhere")]
+    assert bridges.context.settings.simulated is False

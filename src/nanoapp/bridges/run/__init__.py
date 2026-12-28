@@ -406,10 +406,10 @@ class Run(Bridge):
 
     def _sync_run_form(self) -> None:
         """`runForm` and its plan: of the request a start is under way with, else of the run
-        going."""
+        going, else of the one just over (its lines go with the page's own change, not before)."""
         view = self._view()
         going = view.request if view is not None and view.busy else None
-        request = self._hub.starting or going
+        request = self._hub.starting or going or self._going
         shown = self._edit.as_run(request)
         self._set(runForm=shown)
         asked = None if shown is NO_RUN else request

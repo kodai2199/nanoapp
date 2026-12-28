@@ -13,7 +13,7 @@ from nanoapp_sdk.problem import Problem
 from tests.bridges.test_bridges_run_file import REF, write
 from tests.bridges_support import until
 from tests.queue_support import QueueSet
-from tests.run_support import RunSet, collect_codes, open_project
+from tests.run_support import RunSet, collect_codes, open_project, wired
 from tools.fakes.run import make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -49,6 +49,7 @@ def opened(rs: RunSet, hook: Any) -> Any:
     rs.experiments.open(REF)
     until(lambda: rs.run.experiment.get("parameters"), what="the form")
     until(lambda: not rs.run.launching(), what="the last read")
+    wired(rs)
     return control
 
 

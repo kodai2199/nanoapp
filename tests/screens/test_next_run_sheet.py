@@ -480,3 +480,38 @@ def test_a_save_refused_in_the_sheet_is_said_there(
     page.screen.settle()
     assert "Permission denied" in str(sheet(page).part("errorLine").property("text"))
     assert not sheet(page).part("addButton").property("enabled")
+
+
+def test_the_connections_are_confirmed_by_keyboard_in_a_small_window(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle", size=min(SIZES))
+    page.screen.click(page.visible("form.connections.editButton"))
+    page.screen.settle()
+    open_sheet(page)
+    confirm = sheet(page).part("confirmButton")
+    for _ in range(60):
+        if confirm.property("activeFocus"):
+            break
+        page.screen.shown.key(Qt.Key.Key_Tab)
+        page.screen.settle()
+    assert confirm.property("activeFocus")
+    bottom = confirm.item().mapToItem(None, 0, confirm.item().height()).y()
+    assert 0 < bottom <= min(SIZES)[1]
+    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.settle()
+    assert sheet(page).part("addButton").property("enabled")
+
+
+def test_with_nothing_wired_the_sheet_offers_no_confirm_and_no_add(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    page.screen.live.fits["SourceMeter"][:] = []
+    page.screen.shown.bridges.instruments.instrumentsChanged.emit()
+    until(lambda: not page.run.confirmed, what="the check")
+    open_sheet(page)
+    assert sheet(page).part("connections").shown()
+    assert not sheet(page).part("confirmButton").property("enabled")
+    assert not sheet(page).part("addButton").property("enabled")
+    assert sheet(page).part("errorLine").property("text")

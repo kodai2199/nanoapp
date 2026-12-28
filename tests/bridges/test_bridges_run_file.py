@@ -11,7 +11,7 @@ from typing import Any
 
 from nanoapp_core.runcontrol import Described, Request
 from tests.bridges_support import until
-from tests.run_support import collect_refusals, RunSet, open_project
+from tests.run_support import collect_refusals, RunSet, open_project, wired
 from tools.fakes.run import FORM_PARAMETERS, make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -35,6 +35,7 @@ def opened(rs: RunSet) -> Any:
     until(lambda: rs.run.experiment.get("parameters"), what="the form")
     # the last run's parameters are read in a job that fills the form when it lands: let it land
     until(lambda: not rs.run.launching(), what="the last read")
+    wired(rs)
     return control
 
 

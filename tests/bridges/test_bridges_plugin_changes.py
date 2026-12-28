@@ -20,7 +20,7 @@ from tests.bridges_support import until
 from tools.fakes.instruments import blank_view
 from tests.plugins_support import PluginsSet, fake_ensure, make_plugin
 from tools.fakes.run import FORM_REF, make_entry
-from tests.run_support import open_project
+from tests.run_support import open_project, wired
 from tests.bridges.test_bridges_plugins import _instrument
 from tests.bridges.test_bridges_queue import refusals
 
@@ -43,6 +43,7 @@ def ready(ps: PluginsSet) -> tuple[Queue, list[Any]]:
     until(
         lambda: ps.rs.base.instruments.hub.checking is None, what="the check job's end"
     )
+    wired(ps.rs)
     rs = ps.rs
     queue = Queue(
         rs.base.context, rs.base.shell, rs.base.instruments, rs.experiments, rs.run

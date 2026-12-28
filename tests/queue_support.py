@@ -16,7 +16,7 @@ import pytest
 
 from nanoapp.bridges.queue import Queue
 from tests.bridges_support import until
-from tests.run_support import RunSet, open_project
+from tests.run_support import RunSet, open_project, wired
 from tools.fakes.run import FORM_REF, FakeControl, WatchedQueue
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -97,4 +97,5 @@ def ready(qs: QueueSet, experiment: str | None = FORM_REF) -> FakeControl:
     if experiment is not None:
         qs.rs.experiments.open(experiment)
         until(lambda: qs.rs.run.folderName, what="the first check")
+        wired(qs.rs)
     return control

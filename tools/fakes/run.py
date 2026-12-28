@@ -1535,7 +1535,19 @@ class FakeControl:
         return dict(request.values), dict(self.problems), tuple(self.blockers)
 
     def spec(self, ref: str) -> ExperimentSpec | None:
-        return self.specs.get(ref)
+        """The test's declaration, or the roles and parameters of the offer
+        (the connections open on a spec)."""
+        found = self.specs.get(ref)
+        offer = next((o for o in self.offer_list if o.ref == ref), None)
+        if found is not None or offer is None or not offer.roles:
+            return found
+        alone = ExperimentSpec.from_data({
+            "entry": "mod:exp",
+            "kind": "experiment",
+            "name": offer.name,
+            "roles": [{"name": n, "kind": k, "methods": []} for n, k in offer.roles],
+        })  # fmt: skip
+        return replace(alone, parameters=offer.parameters)
 
     def problem(self, ref: str) -> None:
         return None

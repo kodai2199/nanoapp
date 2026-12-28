@@ -5,10 +5,11 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
-from nanoapp_core.runcontrol import Request
+from nanoapp_core.runcontrol import Pick, Request
 
 from tests.bridges_support import until
 from tests.run_support import (
+    wired,
     RunSet,
     collect_refusals,
     project_folder,
@@ -22,12 +23,16 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
 REF = "plug:mod:exp"
 
+# what `wired` picks for the two roles of the fake experiment
+WIRED = {"gate": Pick("m:a"), "drain": Pick("n:a")}
+
 
 def form(rs: RunSet, ref: str = REF) -> None:
     """Open the experiment's page and wait for its first check."""
     open_project(rs)
     rs.experiments.open(ref)
     until(lambda: rs.run.folderName, what="the first check")
+    wired(rs)
 
 
 def last_request(rs: RunSet) -> Request:
@@ -143,6 +148,7 @@ def test_every_change_reaches_the_control_check_with_the_request(
         "curve",
         "S1",
         "n1",
+        roles=WIRED,
     )
     assert run.values["vds"] == "0.25" and run.values["fast"] is True
     assert (run.name, run.sample, run.notes) == ("curve", "S1", "n1")
@@ -256,6 +262,7 @@ def test_start_reaches_the_control_in_a_job_with_the_form_as_text(
         "go",
         "",
         "",
+        roles=WIRED,
     )
     assert control.threads["start"] != threading.current_thread().name
     seen = collect_refusals(run_set.run.refusedProblem)

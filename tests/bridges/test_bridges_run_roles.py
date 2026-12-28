@@ -15,6 +15,7 @@ from nanoapp_core.runner import RunSettings
 
 from tests.bridges_support import enter_project, until
 from tests.run_support import (
+    wired,
     collect_refusals,
     LOCKIN_INSTRUMENTS,
     RunSet,
@@ -156,6 +157,7 @@ def test_the_first_picks_follow_the_shape_of_each_role(run_set: RunSet) -> None:
 def test_the_start_sends_the_picks_in_the_request(run_set: RunSet) -> None:
     control = open_lockin(run_set)
     until(lambda: run_set.run.canStart, what="Start on")
+    wired(run_set)
     run_set.run.start()  # lock-in sweep declares `confirm`: asks, then starts on confirmStart
     until(lambda: run_set.run.confirmation, what="the summary")
     run_set.run.confirmStart()
@@ -172,7 +174,7 @@ def test_the_start_sends_the_picks_in_the_request(run_set: RunSet) -> None:
     assert request.confirmation == ("Will apply 3 points",)
 
 
-def test_a_form_without_roles_to_pick_sends_none(run_set: RunSet) -> None:
+def test_a_role_without_a_channel_is_named_as_empty(run_set: RunSet) -> None:
     control = open_project(run_set)
     run_set.experiments.open("plug:mod:exp")
     until(lambda: run_set.run.folderName, what="the check")
@@ -180,7 +182,7 @@ def test_a_form_without_roles_to_pick_sends_none(run_set: RunSet) -> None:
         "gate": [],
         "drain": [],
     }  # no channel on the instruments
-    assert requests(control)[-1].roles is None
+    assert requests(control)[-1].roles == {"gate": None, "drain": None}
 
 
 def test_add_remove_and_move_a_pick_re_check_the_form(run_set: RunSet) -> None:

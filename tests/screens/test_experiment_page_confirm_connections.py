@@ -287,3 +287,31 @@ def test_the_tags_are_yellow_until_the_connections_are_confirmed_then_green(
     assert not page.handle(
         "form.connections.readyTag"
     ).shown()  # folded: its row has no tag
+
+
+@pytest.mark.parametrize(
+    ("asked", "sentence"),
+    [
+        ("Ctrl+Return", "Could not start: Confirm the connections first"),
+        (
+            "Ctrl+Shift+Return",
+            "Could not add to the queue: Confirm the connections first",
+        ),
+        ("series", "Could not add to the queue: Confirm the connections first"),
+    ],
+)
+def test_a_way_past_the_greyed_button_says_why_it_did_nothing(
+    experiments_screen: Make, asked: str, sentence: str
+) -> None:
+    page = fresh(experiments_screen)
+    if asked == "series":
+        page.screen.shown.bridges.queue.addSeries("points", "1, 2", False, None)
+    else:
+        page.screen.key(
+            Qt.Key.Key_Return,
+            CTRL_SHIFT if "Shift" in asked else Qt.KeyboardModifier.ControlModifier,
+        )
+    page.screen.settle()
+    assert str(page.handle("messageLine").property("text")) == sentence
+    control = page.screen.seams.controls[-1]
+    assert control.called("start") == []

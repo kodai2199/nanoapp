@@ -68,7 +68,8 @@ def rig(rs: RunSet, limits: bool = True) -> Any:
 def fill(rs: RunSet, **values: str) -> None:
     for name, value in values.items():
         rs.run.setValue(name, value)
-    until(lambda: rs.run.canStart, what="the form checked")
+    rs.run.confirmConnections()
+    until(lambda: rs.run.canStart and rs.run.confirmed, what="the form checked")
 
 
 def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(

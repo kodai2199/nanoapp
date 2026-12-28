@@ -11,6 +11,7 @@ from nanoapp_core.formcheck import ConfirmResult
 from nanoapp_core.runcontrol import Request
 from tests.bridges_support import until
 from tests.run_support import (
+    wired,
     collect_pairs,
     collect_refusals,
     RunSet,
@@ -27,6 +28,7 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 def ready(rs: RunSet) -> Any:
     """The lock-in sweep (it declares `confirm`) open and checked; its control."""
     control = open_lockin(rs)
+    wired(rs)
     until(lambda: rs.run.canStart, what="the form to be startable")
     return control
 
@@ -53,6 +55,7 @@ def test_an_experiment_that_does_not_declare_confirm_starts_at_once(
     control = open_project(run_set)
     run_set.experiments.open("plug:mod:exp")
     until(lambda: run_set.run.canStart, what="the form")
+    wired(run_set)
     assert run_set.run.experiment["confirms"] is False
     run_set.run.start()
     until(lambda: control.called("start"), what="the start")
@@ -125,6 +128,8 @@ def test_a_sheet_the_form_left_behind_neither_starts_nor_stays(
     assert [item[:2] for item in seen] == [("confirmStart", "stale")]
     assert run_set.run.confirming is False
     until(lambda: run_set.run.canStart, what="the form")
+    set_instruments_roles(run_set, LOCKIN_INSTRUMENTS)  # the channel is back
+    wired(run_set)
     run_set.run.start()
     until(lambda: run_set.run.confirmation, what="the lines again")
     control.offer_list.append(make_offer())

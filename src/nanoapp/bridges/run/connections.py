@@ -12,6 +12,8 @@ on the live instruments for the page, `choose(role, channel)` saves the choice (
 
 from __future__ import annotations
 
+import errno
+import os
 from collections.abc import Mapping
 from typing import Any
 
@@ -100,6 +102,15 @@ class ExperimentConnections(Bridge):
                 for role, v in self._saved().items()
             }
         return self._chosen
+
+    def project_gone(self) -> Problem | None:
+        """The problem of a project whose folder is no longer there (renamed elsewhere):
+        nothing saved in it can be read."""
+        user, project = self._shell.current_user(), self._shell.project
+        if user is None or not project or (user.folder / project).is_dir():
+            return None
+        why = os.strerror(errno.ENOENT)
+        return Problem("save-folder", {"project": project, "why": why})
 
     def forget_chosen(self) -> None:
         """Read the file again the next time."""

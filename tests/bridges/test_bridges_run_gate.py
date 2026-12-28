@@ -17,7 +17,6 @@ from tests.run_support import (
     LOCKIN_INSTRUMENTS,
     RunSet,
     collect_refusals,
-    instruments_role,
     open_lockin,
     set_instruments_roles,
 )
@@ -141,10 +140,7 @@ WAYS = {
 @pytest.mark.parametrize("way", WAYS)
 def test_every_way_into_the_queue_is_refused(queue_set: QueueSet, way: str) -> None:
     queue_ready(queue_set)
-    set_instruments_roles(
-        queue_set.rs,
-        (instruments_role("gate", "m:a"), instruments_role("drain", "n:a")),
-    )
+    queue_set.rs.run.editConnections()
     seen = collect_refusals(queue_set.queue.refusedProblem)
     WAYS[way](queue_set)
     assert codes(seen) == ["connections-unconfirmed"]
@@ -223,3 +219,16 @@ def test_every_start_and_queue_entry_is_written_down_with_its_gate() -> None:
     )
     gated = {"run/__init__.py:run_request:request", "run/start.py:preflight:_request"}
     assert gated <= _calls()
+
+
+def test_a_record_leaves_empty_the_roles_it_has_no_channel_for(run_set: RunSet) -> None:
+    open_lockin(run_set)
+    run = run_set.run
+    run.setPickChannel("meter", 0, "dmm:v")
+    run.addPick("sources", "keithley:a")
+    record = {
+        "experiment": run.experiment["ref"],
+        "picks": {"lockin": [{"channel": "sr830:ref"}]},
+    }
+    run.useParameters(run.experiment["ref"], record)
+    assert run.picks["meter"] == [] and run.picks["sources"] == []

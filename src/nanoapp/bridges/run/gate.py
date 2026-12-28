@@ -89,7 +89,11 @@ class RunGate:
             connections.forget_chosen()
         if problem := self.unready():
             return problem
-        return None if self.confirmed() else Problem("connections-unconfirmed")
+        if self.confirmed():
+            return None
+        # a project renamed elsewhere has no saved choice: that, not Confirm, is what to say
+        gone = connections.project_gone() if connections is not None else None
+        return gone or Problem("connections-unconfirmed")
 
     def _specs(self) -> tuple[RoleSpec, ...]:
         return self._picks.specs()

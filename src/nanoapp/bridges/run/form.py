@@ -583,9 +583,8 @@ class RunForm:
         self._take(offer, form, record.get("values") or {}, record.get("units") or {})
         form.sample = str(record.get("sample") or "")
         self.offer, self.unlisted = offer, None
-        if roles := record.get(
-            "picks"
-        ):  # the old run's picks, put back as a request's are
+        roles = record.get("picks")
+        if roles is not None:  # the old run's picks, put back as a request's are
             decls = _decls(offer, self._spec(offer))
             settings = {d.name: d.settings for d in decls}
             asked = _picks_asked(
@@ -605,9 +604,8 @@ class RunForm:
                 }
             )
             for decl in decls:
-                if (
-                    decl.shape == "optional"
-                ):  # the old run left it out: so does this one
+                # a role the record has no channel for was left empty: it stays empty
+                if decl.shape != "one":
                     asked.setdefault(decl.name, ())
             self.picks.put_back(offer, form, asked)
         form.of_run = False

@@ -5,6 +5,15 @@ import NanoApp.Bridge
 // Whether the picks of the open experiment's roles are the ones a person confirmed. The project keeps that choice, so the
 // two are compared: a flag set by a press would have to be taken back by everything that moves a pick.
 QtObject {
+    // the refs of the experiments with an Edit of their connections open: a changed channel is saved at once, so
+    // the comparison alone would not wait. Here, not on the page: the sheet of the next run asks too
+    property var editing: []
+    function edit(ref: string) {
+        editing = [...editing, ref]
+    }
+    function settle(ref: string) {
+        editing = editing.filter(item => item !== ref)
+    }
     // the fewest channels a role takes: a list says its own, which may be none
     function needed(role: var): int {
         return role.shape === "optional" ? 0 : role.shape === "list" ? role.min ?? 0 : 1
@@ -27,7 +36,8 @@ QtObject {
             return false
         return (wired.how === "saved" ? wired.choice : "") === picked.join(", ")
     }
-    function all(roles: var): bool {
-        return roles.every(role => kept(role))
+    // every role's picks are the saved choice, and no Edit is open on the experiment
+    function confirmed(ref: string, roles: var): bool {
+        return !editing.includes(ref) && roles.every(role => kept(role))
     }
 }

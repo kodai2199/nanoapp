@@ -16,7 +16,7 @@ from PySide6.QtCore import QMetaObject, QRectF, Qt
 from tests.bridges_support import until
 from tests.harness.experiments import Make
 from tests.harness.page import FORM, PageScreen, open_page, open_run
-from tests.screens.test_experiment_page import LISTED
+from tests.screens.test_experiment_page import LISTED, OTHER
 from tests.screens.test_experiment_page_next import open_copy
 
 pytest_plugins = (
@@ -180,6 +180,19 @@ def test_a_refused_save_is_said_stays_unconfirmed_and_can_be_tried_again(
     monkeypatch.setattr(wiring, "choose", real)
     confirm(page)
     assert enabled(page, "form.startButton")
+
+
+def test_edit_on_another_experiment_does_not_end_an_edit_left_open(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(LISTED, real_open=True)
+    for offer in (FORM, OTHER):
+        page = open_page(screen, offer.ref)
+        screen.shown.click(page.visible("form.connections.editButton"))
+        screen.shown.settle()
+    page = open_page(screen, FORM.ref, confirm=False)
+    assert page.present("form.confirmButton")
+    assert not enabled(page, "form.startButton")
 
 
 def test_a_change_of_channel_un_confirms(experiments_screen: Make) -> None:

@@ -58,10 +58,8 @@ ColumnLayout {
             return value ? qsTr("yes") : qsTr("no")
         return String(value ?? "")
     }
-    // Confirmed: every role's picks are the saved choice (`RoleChoices`), and Edit was not pressed on this experiment
-    // since (`editing`: its ref; a changed channel is saved at once, so the comparison alone would not wait).
-    property string editing: ""
-    readonly property bool confirmed: !root.wired || (root.editing !== root.ref && RoleChoices.all(root.roles))
+    // Confirmed: every role's picks are the saved choice, and no Edit is open (`RoleChoices`)
+    readonly property bool confirmed: !root.wired || RoleChoices.confirmed(root.ref, root.roles)
     // the card folds only with nothing left to see in it
     readonly property bool settled: root.confirmed && RoleChoices.lost(root.roles) === undefined
     // Start and Add to runs queue wait for it
@@ -69,19 +67,23 @@ ColumnLayout {
     // every role has the channels it needs
     readonly property bool picksComplete: root.roles.every(role => (Run.picks[role.name] ?? []).length >= RoleChoices.needed(role))
     function unconfirm() {
-        root.editing = root.ref
+        RoleChoices.edit(root.ref)
     }
     // the choices are kept for the project (also the ones the instruments only suggested), then the card folds
     function confirm() {
-        // as shown when pressed: saving one role may move a suggestion of another, which then asks again
-        const shown = root.roles.map(role => (Run.picks[role.name] ?? []).map(pick => pick.channel).join(", "))
-        root.roles.forEach((role, at) => {
-            if (!RoleChoices.kept(role))
-                ExperimentConnections.choose(role.name, shown[at])
-        })
-        if (!RoleChoices.all(root.roles))
+        // all read before the first save, which may move a suggestion of another role: that one then asks again
+        const unsaved = root.roles.filter(role => !RoleChoices.kept(role))
+            .map(role => ({ name: role.name, channels: (Run.picks[role.name] ?? []).map(pick => pick.channel).join(", ") }))
+        for (const role of unsaved)
+            ExperimentConnections.choose(role.name, role.channels)
+        if (!root.roles.every(role => RoleChoices.kept(role)))
             return
-        root.editing = ""
+        RoleChoices.settle(root.ref)
+        // a list shown without a channel a run taken back had is accepted as shown: the check's word on it goes
+        for (const role of root.roles) {
+            if (role.shape === "list" && RoleChoices.lost([role]) !== undefined && (Run.picks[role.name] ?? []).length > 0)
+                Run.movePick(role.name, 0, 0)
+        }
         root.connectionsConfirmed()
     }
     readonly property alias wires: wires

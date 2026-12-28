@@ -349,6 +349,10 @@ def test_a_channel_dropped_from_a_run_taken_back_is_said_under_its_list(
     assert [p.property("text") for p in list_problems(screen)] == [
         "smu9 · a is not on the instruments"
     ]
+    # pressed, it takes the list as shown
+    screen.shown.click(page.visible("form.confirmButton"))
+    screen.shown.wait_until(lambda: page.run.canStart, "Start on")
+    assert list_problems(screen) == []
 
 
 def test_the_row_is_locked_while_the_form_is(experiments_screen: Make) -> None:

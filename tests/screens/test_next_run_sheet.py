@@ -403,3 +403,13 @@ def test_the_sheet_says_a_channel_the_instruments_lack(
     open_sheet(page)
     said_ = sheet(page).part("errorLine").property("text")
     assert said_ == "smu9 · a is not on the instruments"
+
+
+def test_the_sheet_waits_while_edit_is_open_on_the_page(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    page.screen.click(page.visible("form.connections.editButton"))
+    page.screen.settle()
+    open_sheet(page)
+    assert not sheet(page).part("addButton").property("enabled")

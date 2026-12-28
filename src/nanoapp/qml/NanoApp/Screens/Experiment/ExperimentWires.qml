@@ -64,7 +64,7 @@ ColumnLayout {
 
     // the plan of the picks' settings (`Run.picksLayout`) at this width; the bridge reads `hidden`, `picks` and `roles` for it
     function planFor(width: int, ...follows): var {
-        return Run.picksLayout(width)
+        return Run.picksLayout(width, picks, hidden)
     }
     // planned for what a pick's box leaves inside it: two boxes a row, each padded space2 a side
     readonly property var plan: root.planFor(Math.max(0, Math.floor(root.width) - Theme.space2 * 4), root.hidden, root.picks, root.roles)

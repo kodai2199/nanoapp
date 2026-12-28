@@ -51,7 +51,7 @@ from nanoapp.bridges.run.fields import (
     _Form,
     notes_of,
 )
-from nanoapp.bridges.run.form import RunForm
+from nanoapp.bridges.run.form import NO_RUN, RunForm
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
 from nanoapp.bridges.run.notes import RunNotes
@@ -151,6 +151,11 @@ class Run(Bridge):
     nextOpen = state(bool, False)
     sheetOpen = state(bool, False)
     nextWas = state("QVariantMap", {})  # the values when that copy opened
+    # the run going of the experiment on show, as it was started (`RunForm.as_run`): what the
+    # page says of it comes from here, the form's values and picks are the next run's
+    runForm = state("QVariantMap", NO_RUN)
+    runPlan = state("QVariantMap", {})
+    runDrawings = state("QVariantMap", {})
     log = Property(QObject, lambda s: s._log.model, constant=True)
 
     def __init__(
@@ -199,6 +204,7 @@ class Run(Bridge):
             sync_shown=self._sync_shown,
             used_roles=self._used_roles,
             instruments_roles=lambda: self._instruments_roles(),
+            current=lambda text: self._instruments.channel_key(text),
             spec=self._spec,
             open_control=lambda: self._hub.control is not None,
             not_locked=self._not_locked,
@@ -250,6 +256,20 @@ class Run(Bridge):
             launching=self.launching,
             drop_launches=self.drop_launches,
             unavailable=lambda: self.unavailable,
+        )
+        self._going: Request | None = None  # the request `runForm` shows
+        self._run_plan = RunPlan(
+            self,
+            hub=self._hub,
+            face=face,
+            declares=self._declares_plan,
+            request=lambda: self._going,
+            launch=self.launch,
+            launching=self.launching,
+            drop_launches=self.drop_launches,
+            unavailable=lambda: self.unavailable,
+            key="runPlan",
+            drawings="runDrawings",
         )
         self._log = RunLog(self)
         self._confirm = RunConfirm(
@@ -353,6 +373,9 @@ class Run(Bridge):
         )
         self.viewChanged.connect(self._notes.follow)
         self.viewChanged.connect(self._run_moved_on)
+        self.viewChanged.connect(self._sync_run_form)
+        self.runShownChanged.connect(self._sync_run_form)
+        self.experimentChanged.connect(self._sync_run_form)
         hub = self._hub
         runs.keeper.control = lambda: hub.control
         runs.heldNotesChanged.connect(self._leave.refresh, queued)
@@ -380,6 +403,19 @@ class Run(Bridge):
         """The form changed: check it, and ask its plan."""
         self._check.schedule()
         self._plan.schedule()
+
+    def _sync_run_form(self) -> None:
+        """`runForm` and its plan: of the request a start is under way with, else of the run
+        going."""
+        view = self._view()
+        going = view.request if view is not None and view.busy else None
+        request = self._hub.starting or going
+        shown = self._edit.as_run(request)
+        self._set(runForm=shown)
+        asked = None if shown is NO_RUN else request
+        if asked != self._going:
+            self._going = asked
+            self._run_plan.schedule()
 
     def _declares_plan(self) -> bool:
         spec = self._spec(self._offer)
@@ -480,6 +516,7 @@ class Run(Bridge):
         connections.rolesChanged.connect(self._check.instruments_moved)
         connections.rolesChanged.connect(self._hold_picks)
         connections.rolesChanged.connect(self._sync_can_start)
+        connections.rolesChanged.connect(self._sync_run_form)
         self.picksChanged.connect(self._hold_picks)
         self.experimentChanged.connect(self._follow_experiment)
 
@@ -525,13 +562,11 @@ class Run(Bridge):
         )
         return layout.plan(sections, width, _measure())
 
-    @Slot(int, result="QVariantMap")
-    def picksLayout(self, width: int) -> dict[str, Any]:
+    @Slot(int, "QVariantMap", "QVariantList", result="QVariantMap")
+    def picksLayout(self, width: int, picks: Mapping, hidden: list) -> dict[str, Any]:
         """The plan of the picks' settings: one section per pick that has settings, named as
         `_field` (`sources[1]`), in role then pick order; the picks of a list role pair."""
         roles = {r["name"]: r for r in self.experiment.get("roles", ())}
-        picks = (self._form.picks if self._form else None) or {}
-        hidden = self.hidden
         sections = []
         for decl in self._edit.picks.specs():
             fields = roles[decl.name]["settings"] if decl.name in roles else []
@@ -887,6 +922,8 @@ class Run(Bridge):
         self._gate.editing.clear()
         self.drop_launches("confirm")
         self._plan.reset()
+        self._going = None
+        self._run_plan.reset()
         self._edit.drop_reads()
         self._leave.reset()
         self._edit.reset()
@@ -907,6 +944,7 @@ class Run(Bridge):
         self._hub.checking = None
         self._check.stop()
         self._plan.stop()
+        self._run_plan.stop()
         self._edit.files.stop()
         self._leave.stop()
         self._watch.stop()

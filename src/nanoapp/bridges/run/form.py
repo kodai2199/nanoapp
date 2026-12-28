@@ -26,6 +26,7 @@ from nanoapp.bridges.run.fields import (
     _decls,
     _defaults,
     _experiment_map,
+    _field,
     _Form,
     _kind,
     _picks_asked,
@@ -37,6 +38,17 @@ from nanoapp.bridges.run.files import _file_entry, _is_file, _not_read
 from nanoapp.bridges.run.picks import RunPicks
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.run.parts import Face
+
+
+# `as_run` with no run on show
+NO_RUN: dict[str, Any] = {
+    "values": {},
+    "files": {},
+    "hidden": [],
+    "picks": {},
+    "name": "",
+    "sample": "",
+}
 
 
 def _recorded(
@@ -128,6 +140,7 @@ class RunForm:
         sync_shown: Callable[[], None],
         used_roles: Callable[[], list[str]],
         instruments_roles: Callable[[], list[Mapping[str, Any]]],
+        current: Callable[[str], str],
         spec: Callable[[Offer | None], ExperimentSpec | None],
         open_control: Callable[[], bool],
         not_locked: Callable[..., None],
@@ -176,6 +189,7 @@ class RunForm:
             offer=lambda: self.offer,
             spec=spec,
             instruments_roles=instruments_roles,
+            current=current,
             not_locked=not_locked,
             changed=self.picks_changed,
         )
@@ -702,6 +716,45 @@ class RunForm:
             confirmation=tuple(confirmation),
             described=Described(offer.name, form.specs, offer.in_name, form.decls),
         )
+
+    def as_run(self, request: Request | None) -> dict[str, Any]:
+        """What `request` was started with, as the page's cards show it (`NO_RUN` when it is not
+        a run of the experiment on show): nothing of it comes from the form."""
+        offer = self.offer
+        if request is None or offer is None or request.experiment != offer.ref:
+            return NO_RUN
+        ran = request.described
+        given = keep_typed(
+            ran.parameters if ran else offer.parameters,
+            offer.parameters,
+            request.values,
+        )
+        values, files, hidden = {}, {}, []
+        for spec in offer.parameters:
+            if spec.name not in given:  # what `when` hid was not sent
+                hidden.append(spec.name)
+                continue
+            value = _typed(spec, given[spec.name])
+            if _is_file(value):
+                value = files[spec.name] = _file_entry(value, False)
+            values[spec.name] = value
+        then = {d.name: d.settings for d in (ran.roles if ran else self.picks.specs())}
+        form = _Form(values, picks=self.picks.started_with(request.roles, then))
+        hidden += [
+            f"{_field(decl, index)}.{spec.name}"
+            for decl in self.picks.specs()
+            for index, pick in enumerate(form.picks[decl.name])
+            for spec in decl.settings
+            if spec.name not in pick.settings
+        ]
+        return {
+            "values": values,
+            "files": files,
+            "hidden": hidden,
+            "picks": self.picks.shown(form),
+            "name": request.name,
+            "sample": request.sample,
+        }
 
     def refresh_roles(self) -> None:
         """The offer or the instruments changed: the roles' channels and the picks again."""

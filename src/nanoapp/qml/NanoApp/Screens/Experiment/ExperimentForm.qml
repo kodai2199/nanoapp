@@ -38,9 +38,10 @@ ColumnLayout {
     readonly property var roles: root.experiment.roles ?? []
     readonly property alias noLimitsDialog: connections.noLimitsDialog
     readonly property bool wired: root.roles.length > 0
-    // "Drain voltage 0.1 V · Gate sweep…": the form in one line
-    readonly property string setupSummary: root.parameters.filter(item => !Run.hidden.includes(item.name) && item.kind !== "file")
-        .map(item => qsTr("%1 %2").arg(item.label).arg(root.shownValue(Run.values[item.name]) + (item.unit ? " " + item.unit : ""))).join(" · ")
+    // "Drain voltage 0.1 V · Gate sweep…": the form in one line, or what the run going was started with
+    readonly property var told: root.going ? Run.runForm : ({ values: Run.values, hidden: Run.hidden })
+    readonly property string setupSummary: root.parameters.filter(item => !root.told.hidden.includes(item.name) && item.kind !== "file")
+        .map(item => qsTr("%1 %2").arg(item.label).arg(root.shownValue(root.told.values[item.name]) + (item.unit ? " " + item.unit : ""))).join(" · ")
     // A value as a person reads it in the summary: a yes or no, not true or false.
     function shownValue(value: var): string {
         if (typeof value === "boolean")
@@ -82,6 +83,7 @@ ColumnLayout {
         number: 1
         experiment: root.experiment
         locked: root.formLocked
+        going: root.going
         reason: root.wiresReason
         reasonAction: root.wiresAction
         folded: root.going || Run.confirmed
@@ -96,8 +98,8 @@ ColumnLayout {
         number: root.wired ? 2 : 1
         title: qsTr("Set up the run")
         summary: root.setupSummary
-        ready: Object.keys(Run.problems).length === 0 && Run.confirmed
-        held: Run.confirmed ? "" : ExperimentWords.confirmFirst()
+        ready: root.going || Object.keys(Run.problems).length === 0 && Run.confirmed
+        held: root.going || Run.confirmed ? "" : ExperimentWords.confirmFirst()
         reason: root.setupReason
         folded: root.going
         typing: Queue.on && setupBody.detailsCard.notesField.field.activeFocus // a Start pressed there leaves it
@@ -127,6 +129,7 @@ ColumnLayout {
             parameters: root.parameters
             ref: root.ref
             formLocked: root.formLocked
+            going: root.going
             onStartRequested: root.startRequested()
             onAddRequested: root.addToQueueRequested()
         }

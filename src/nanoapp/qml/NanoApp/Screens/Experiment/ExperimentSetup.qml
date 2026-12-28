@@ -18,12 +18,17 @@ ColumnLayout {
     property string ref: root.experiment.ref ?? ""
     // The run of this form goes: values are read-only (the notes stay editable).
     property bool formLocked: false
+    // A run of this experiment goes, on its page: all shown here is what it was started with.
+    property bool going: false
+    readonly property var told: root.going ? Run.runForm
+        : ({ values: Run.values, files: Run.files, hidden: Run.hidden, picks: Run.picks, name: Run.name, sample: Run.sample })
+    readonly property var plan: root.going ? Run.runPlan : Run.plan
     // The set-up of the next run (the "Next run" sheet): its notes are its own, never a run's.
     property bool nextRun: false
     // wrong field, in words
     readonly property var problemTexts: {
         const found = {}
-        for (const name of Object.keys(Run.problems))
+        for (const name of Object.keys(root.going ? {} : Run.problems))
             found[name] = Messages.said(Run.problems[name])
         return found
     }
@@ -39,7 +44,7 @@ ColumnLayout {
     // the unit of a plan key's levels: the set reading of the pick's channel, or the parameter's unit ("" while unknown)
     function unitOf(key) {
         const at = ExperimentWords.planKey(key)
-        const channel = (Run.picks[at.role] ?? [])[at.index]?.channel
+        const channel = (root.told.picks[at.role] ?? [])[at.index]?.channel
         if (channel === undefined)
             return Run.experiment.parameters?.find(item => item.name === key)?.unit ?? ""
         return (Instruments.readings[channel] ?? []).find(item => item.set)?.unit ?? ""
@@ -57,19 +62,19 @@ ColumnLayout {
         editable: true
         titled: false
         compact: true
-        drawings: Run.drawings
+        drawings: root.going ? Run.runDrawings : Run.drawings
         locked: root.formLocked
         cornerText: qsTr("Locked while measuring")
         padding: 0
         border.width: 0
         color: Theme.clear
         parameters: root.parameters
-        values: Run.values
+        values: root.told.values
         problems: root.problemTexts
         headings: root.experiment.headings ?? []
-        hidden: Run.hidden
-        files: Run.files
-        notes: Run.fieldNotes
+        hidden: root.told.hidden
+        files: root.told.files
+        notes: root.going ? ({}) : Run.fieldNotes
         ref: root.ref
         onFileChosen: (name, url) => Run.chooseFile(name, url)
         onFileAgain: name => Run.readFileAgain(name)
@@ -82,7 +87,7 @@ ColumnLayout {
     Rectangle {
         id: previewBox
         objectName: "previewBox"
-        visible: Run.plan.levels !== undefined
+        visible: root.plan.levels !== undefined
         implicitHeight: previewColumn.implicitHeight + Theme.space3 * 2
         radius: Theme.radiusMedium
         color: Theme.surfaceSide
@@ -106,7 +111,7 @@ ColumnLayout {
             AppLabel {
                 id: previewCount
                 objectName: "previewCount"
-                text: ExperimentWords.planCount(Run.plan)
+                text: ExperimentWords.planCount(root.plan)
                 role: "muted"
                 wrap: true
                 Layout.fillWidth: true
@@ -114,15 +119,15 @@ ColumnLayout {
             }
             Repeater {
                 id: previewLines
-                model: Object.keys(Run.plan.levels ?? ({}))
+                model: Object.keys(root.plan.levels ?? ({}))
 
                 AppLabel {
                     required property string modelData
                     objectName: "previewLine"
                     quantity: qsTr("%1 %2").arg(ExperimentWords.planName(modelData, Run.experiment))
-                        .arg(ExperimentWords.planPath(Run.plan.levels?.[modelData], root.unitOf(modelData)))
+                        .arg(ExperimentWords.planPath(root.plan.levels?.[modelData], root.unitOf(modelData)))
                     role: "small"
-                    color: ExperimentWords.planPaths(Run.plan).find(item => item.role === modelData)?.swept ? Theme.accentText : Theme.success
+                    color: ExperimentWords.planPaths(root.plan).find(item => item.role === modelData)?.swept ? Theme.accentText : Theme.success
                     font.features: Theme.tabularDigits
                     wrap: true
                     Layout.fillWidth: true
@@ -132,7 +137,7 @@ ColumnLayout {
             RunPlanDrawing {
                 id: previewDrawing
                 objectName: "previewDrawing"
-                paths: ExperimentWords.planPaths(Run.plan).map(item => ({ levels: item.levels, color: item.swept ? Theme.accent : Theme.success, dashed: !item.swept }))
+                paths: ExperimentWords.planPaths(root.plan).map(item => ({ levels: item.levels, color: item.swept ? Theme.accent : Theme.success, dashed: !item.swept }))
                 implicitHeight: Theme.space7 * 2
                 Layout.fillWidth: true
             }
@@ -157,8 +162,8 @@ ColumnLayout {
         padding: 0
         border.width: 0
         color: Theme.clear
-        name: Run.name
-        sample: Run.sample
+        name: root.told.name
+        sample: root.told.sample
         runKey: root.nextRun ? `next:${root.ref}\nnext:${root.ref}` : Run.notesRun === "" ? `form:${root.ref}\nform:${root.ref}` : (Run.notesRun.startsWith("starting:") ? Run.notesRun : Run.view.run) + "\n" + Run.notesRun // lint-ok: a key, not shown
         notes: root.nextRun ? Run.nextNotes : Run.notes
         unsaved: !root.nextRun && (Runs.heldNotes[Run.notesRun]?.refused ?? false)

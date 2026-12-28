@@ -719,7 +719,10 @@ Module {
         Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 41; isReadonly: true }
         Property { name: "sheetOpen"; type: "bool"; notify: "sheetOpenChanged"; index: 42; isReadonly: true }
         Property { name: "nextWas"; type: "QVariantMap"; notify: "nextWasChanged"; index: 43; isReadonly: true }
-        Property { name: "log"; type: "QObject"; isPointer: true; index: 44; isReadonly: true; isConstant: true }
+        Property { name: "runForm"; type: "QVariantMap"; notify: "runFormChanged"; index: 44; isReadonly: true }
+        Property { name: "runPlan"; type: "QVariantMap"; notify: "runPlanChanged"; index: 45; isReadonly: true }
+        Property { name: "runDrawings"; type: "QVariantMap"; notify: "runDrawingsChanged"; index: 46; isReadonly: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 47; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -774,6 +777,9 @@ Module {
         Signal { name: "nextOpenChanged" }
         Signal { name: "sheetOpenChanged" }
         Signal { name: "nextWasChanged" }
+        Signal { name: "runFormChanged" }
+        Signal { name: "runPlanChanged" }
+        Signal { name: "runDrawingsChanged" }
         Method {
             name: "formLayout"
             type: "QVariantMap"
@@ -783,6 +789,8 @@ Module {
             name: "picksLayout"
             type: "QVariantMap"
             Parameter { name: "width"; type: "int" }
+            Parameter { name: "picks"; type: "QVariantMap" }
+            Parameter { name: "hidden"; type: "QVariantList" }
         }
         Method { name: "editConnections" }
         Method { name: "confirmConnections" }

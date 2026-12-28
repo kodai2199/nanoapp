@@ -38,6 +38,7 @@ class RunPicks:
         offer: Callable[[], Offer | None],
         spec: Callable[[Offer | None], ExperimentSpec | None],
         instruments_roles: Callable[[], list[Mapping[str, Any]]],
+        current: Callable[[str], str],
         not_locked: Callable[..., None],
         changed: Callable[..., None],
     ) -> None:
@@ -45,6 +46,7 @@ class RunPicks:
         self._offer = offer
         self._spec = spec
         self._instruments_roles = instruments_roles
+        self._current = current
         self._not_locked = not_locked
         self._changed = changed
 
@@ -288,33 +290,58 @@ class RunPicks:
             if decl.name not in roles:
                 picks[decl.name] = self._initial(decl, _channels_of(picks))
                 continue
-            given = roles[decl.name]
-            given = [] if given is None else given
-            items = list(given) if isinstance(given, (tuple, list)) else [given]
             kept: list[_Pick] = []
-            for item in items:
+            for item in _items(roles[decl.name]):
                 if item.channel not in offered:
                     form.dropped.setdefault(decl.name, []).append(item.channel)
                     continue
                 settings = _defaults_of(decl.settings)
-                known = {s.name: s for s in decl.settings}
-                given_settings = item.settings or {}
-                if then is not None:  # as typed under the run's own description
-                    given_settings = keep_typed(
-                        then.get(decl.name, ()), decl.settings, given_settings
-                    )
-                for name, value in given_settings.items():
-                    if name in known and value is not None:
-                        settings[name] = _typed(known[name], value)
-                kept.append(
-                    _Pick(
-                        item.channel,
-                        settings,
-                        item.at_end or None,
-                    )
-                )
+                settings.update(_typed_settings(decl, item, then))
+                kept.append(_Pick(item.channel, settings, item.at_end or None))
             picks[decl.name] = kept
         form.picks, form.picked = picks, True
+
+    def started_with(
+        self,
+        roles: Mapping[str, Any] | None,
+        then: Mapping[str, Sequence[Any]],
+    ) -> dict[str, list[_Pick]]:
+        """The picks a run was started with: its channels under the instruments' current names,
+        and the settings it was given (what a `when` hid was not)."""
+        return {
+            decl.name: [
+                _Pick(
+                    self._current(item.channel),
+                    _typed_settings(decl, item, then),
+                    item.at_end or None,
+                )
+                for item in _items((roles or {}).get(decl.name))
+            ]
+            for decl in self.specs()
+        }
+
+
+def _items(given: Any) -> list[Any]:
+    """A request's picks of one role, as a list."""
+    if given is None:
+        return []
+    return list(given) if isinstance(given, (tuple, list)) else [given]
+
+
+def _typed_settings(
+    decl: RoleSpec, item: Any, then: Mapping[str, Sequence[Any]] | None
+) -> dict[str, object]:
+    """The settings a request's pick names, as a form holds them; `then` describes what they
+    were typed under."""
+    given = item.settings or {}
+    if then is not None:
+        given = keep_typed(then.get(decl.name, ()), decl.settings, given)
+    known = {s.name: s for s in decl.settings}
+    return {
+        name: _typed(known[name], value)
+        for name, value in given.items()
+        if name in known and value is not None
+    }
 
 
 def _channels_of(picks: Mapping[str, Sequence[_Pick]]) -> set[str]:

@@ -33,7 +33,7 @@ misura fatta si vede il nome vero, ad esempio `2026-05-21_140213_transfer-curve_
 ![Una misura in corso](../assets/pictures/run-running.png)
 
 Mentre la misura va, **Collegamenti** e **Imposta la misura** si ripiegano in righe sottili sotto il titolo (**Bloccato durante la misura**{.ui}; solo le note restano modificabili), e lo stesso vale per gli
-strumenti (**In una misura**{.ui}); la barra di stato mostra stato e tempo in ogni sezione ("In corso 00:38").
+strumenti (**In una misura**{.ui}); la barra di stato mostra stato e tempo in ogni sezione ("In corso 00:38"). Aperte con **Mostra**{.ui}, mostrano ciò con cui è stata avviata la misura in corso, canali compresi, non quello che hai scelto per la prossima.
 
 In qualunque modo finisca la misura (l’esperimento arriva in fondo, **Ferma**{.ui} o un errore), NanoApp porta poi a zero ogni uscita.
 Fa eccezione un canale che l’esperimento è scritto per lasciare acceso (**Lascia acceso**{.ui}): resta acceso, dov’è, dopo **Completata**{.ui}

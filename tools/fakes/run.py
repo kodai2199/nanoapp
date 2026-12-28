@@ -37,7 +37,7 @@ from nanoapp_core.formcheck import (
     FormResult,
     PlanResult,
 )
-from nanoapp_core.runcontrol import Described, LeftBehind, Request
+from nanoapp_core.runcontrol import Described, LeftBehind, Pick, Request
 from nanoapp_core.runsnapshot import RunSnapshot
 from nanoapp_core.queuestate import Item
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
@@ -822,6 +822,10 @@ def make_view(**changes: Any) -> RunSnapshot:
     return RunSnapshot(**changes)
 
 
+# the channels the fake's runs were started with: the gate and the drain of the ready instruments
+RUN_ROLES = {"gate": Pick("smu1:a"), "drain": Pick("smu1:b")}
+
+
 def run_view(state: str = "running", **changes: Any) -> RunSnapshot:
     """The transfer curve of the mockups: run S12, 47 of 81 points after 38 s, 26 s to go."""
     base: dict[str, Any] = {
@@ -829,7 +833,7 @@ def run_view(state: str = "running", **changes: Any) -> RunSnapshot:
         "run": RUN,
         "experiment": REF,
         "title": "Transfer curve",
-        "request": Request(REF, dict(VALUES), "S12", "", ""),
+        "request": Request(REF, dict(VALUES), "S12", "", "", roles=RUN_ROLES),
         "folder": FOLDER,
         "points": 47,
         "done": 47,
@@ -1164,7 +1168,7 @@ def _family(count: int = 3 * OUTPUT_SWEEP + 7) -> Scene:
         "running",
         experiment=OUTPUT,
         title="Output characteristic",
-        request=Request(OUTPUT, dict(OUTPUT_VALUES), "S12", "", ""),
+        request=Request(OUTPUT, dict(OUTPUT_VALUES), "S12", "", "", roles=RUN_ROLES),
         points=count,
         done=count,
         total=OUTPUT_TOTAL,

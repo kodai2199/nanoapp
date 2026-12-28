@@ -12,6 +12,9 @@ ExperimentSection {
     id: root
     required property var experiment
     property bool locked: false
+    // a run goes: the card says its channels, as it was started, and nothing of the next run
+    property bool going: false
+    readonly property var picks: root.going ? Run.runForm.picks : Run.picks
 
     readonly property alias wires: wires
     readonly property alias confirmButton: confirmButton
@@ -31,10 +34,10 @@ ExperimentSection {
     // "gate → smu1 a (back gate) · drain → smu1 b (drain)": what plays each role
     summary: ExperimentWords.wiresSummary(root.roles.map(role => {
         const candidates = root.wiring.find(item => item.name === role.name)?.candidates ?? []
-        return { role: role.label, channels: (Run.picks[role.name] ?? []).map(pick => ({ channel: pick.channel, label: candidates.find(item => item.channel === pick.channel)?.label })) }
+        return { role: role.label, channels: (root.picks[role.name] ?? []).map(pick => ({ channel: pick.channel, label: candidates.find(item => item.channel === pick.channel)?.label })) }
     }))
-    ready: Run.confirmed
-    held: Run.confirmed ? "" : qsTr("Not confirmed")
+    ready: root.going || Run.confirmed
+    held: root.going || Run.confirmed ? "" : qsTr("Not confirmed")
     // the Edit button folds away: focus goes to Confirm, where the card is open again
     onEditRequested: {
         Run.editConnections()
@@ -43,6 +46,7 @@ ExperimentSection {
 
     AppLabel {
         objectName: "connectionsNote"
+        visible: !root.going
         text: qsTr("Choose the channel that plays each role. Confirm to keep it for next time.")
         role: "muted"
         wrap: true
@@ -52,9 +56,9 @@ ExperimentSection {
     ExperimentWires {
         id: wires
         roles: root.roles
-        picks: Run.picks
-        hidden: Run.hidden
-        problems: Run.problems
+        picks: root.picks
+        hidden: root.going ? Run.runForm.hidden : Run.hidden
+        problems: root.going ? ({}) : Run.problems
         wiring: root.wiring
         noLimits: Instruments.noLimits
         instrumentsRoles: Instruments.kept.map(item => ({ channel: item.instrument + ":" + item.channel, kept: { value: item.value, unit: item.unit } }))
@@ -70,6 +74,7 @@ ExperimentSection {
     AppButton {
         id: confirmButton
         objectName: "confirmConnectionsButton"
+        visible: !root.going
         text: qsTr("Confirm connections")
         variant: "accent"
         enabled: Run.confirmable && !root.locked

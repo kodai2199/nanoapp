@@ -62,6 +62,8 @@ ColumnLayout {
     // since (`editing`: its ref; a changed channel is saved at once, so the comparison alone would not wait).
     property string editing: ""
     readonly property bool confirmed: !root.wired || (root.editing !== root.ref && RoleChoices.all(root.roles))
+    // the card folds only with nothing left to see in it
+    readonly property bool settled: root.confirmed && RoleChoices.lost(root.roles) === undefined
     // Start and Add to runs queue wait for it
     readonly property bool needsConfirm: root.wired && !root.confirmed
     // every role has the channels it needs
@@ -119,7 +121,7 @@ ColumnLayout {
         held: root.confirmed ? "" : qsTr("Not confirmed")
         reason: root.wiresReason
         reasonAction: root.wiresAction
-        folded: root.going || root.confirmed
+        folded: root.going || root.settled
         editable: !root.going
         Layout.alignment: Qt.AlignTop
         // the Edit button folds away: focus goes to Confirm, where the card is open again
@@ -178,7 +180,7 @@ ColumnLayout {
             objectName: "confirmConnectionsButton"
             text: qsTr("Confirm connections")
             variant: "accent"
-            enabled: root.picksComplete && !root.formLocked
+            enabled: root.picksComplete && root.roles.every(role => RoleChoices.present(role)) && !root.formLocked
             onClicked: root.confirm()
         }
     }

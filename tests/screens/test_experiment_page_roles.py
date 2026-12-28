@@ -313,6 +313,44 @@ def test_a_pick_the_instruments_lost_says_it_is_not_on_the_instruments(
     screen.shown.wait_until(lambda: not page.run.canStart, "Start off")
 
 
+def test_a_saved_list_channel_the_instruments_lack_is_said_and_can_be_removed(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(state="lockin-form", real_open=True, saved_lists=True)
+    fits = screen.live.fits["DCSource"]
+    fits[:] = [c for c in fits if c.channel != "lockin1:aux2"]
+    page = open_page(screen, run_fake.LOCKIN)  # Confirm is pressed where it is on
+    first, second = rows(screen, "sources")
+    said_ = second.part("problemLine")
+    assert said_.property("text") == "lockin1 · aux2 is not on the instruments"
+    assert not page.visible("form.confirmButton").property("enabled")
+    assert not page.visible("form.startButton").property("enabled")
+    sent = page.run.present_request().roles["sources"]
+    assert [pick.channel for pick in sent] == ["lockin1:aux1"]
+    screen.shown.click(second.part("removeButton"))
+    wait_picks(page, "sources", ["lockin1:aux1"])
+    screen.shown.click(page.visible("form.confirmButton"))
+    screen.shown.wait_until(lambda: page.run.canStart, "Start on")
+    assert page.visible("form.startButton").property("enabled")
+
+
+def test_a_channel_dropped_from_a_run_taken_back_is_said_under_its_list(
+    experiments_screen: Make,
+) -> None:
+    screen, page = lockin(experiments_screen)
+    screen.shown.click(page.visible("form.confirmButton"))
+    screen.shown.settle()
+    request = page.run.present_request()
+    gone = replace(request.roles["sources"][0], channel="smu9:a")
+    sources = (*request.roles["sources"], gone)
+    asked = replace(request, roles={**request.roles, "sources": sources})
+    assert page.run.fill_form(asked) is None
+    screen.shown.wait_until(lambda: list_problems(screen), "said under the list")
+    assert [p.property("text") for p in list_problems(screen)] == [
+        "smu9 · a is not on the instruments"
+    ]
+
+
 def test_the_row_is_locked_while_the_form_is(experiments_screen: Make) -> None:
     screen, page = lockin(experiments_screen)
     page.run._set(locked=True)

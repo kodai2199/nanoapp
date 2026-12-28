@@ -63,13 +63,13 @@ class RunPicks:
         one); a list starts empty, or with the list the project saved: a channel is driven only
         once someone added it (Giulio, 17 December). A role with no choice of its own is not
         given the channel chosen for another, declared later too."""
-        offered = self.offered(decl)
         if decl.shape == "list":
+            # as saved: a channel the instruments lack stays, for the person to see
             rows = [r for r in self._instruments_roles() if r.get("role") == decl.name]
-            kept = {r["channel"] for r in rows if r.get("saved")}
-            offered = [o for o in offered if o["channel"] in kept]
+            offered = [r for r in rows if r.get("saved")]
             offered = offered[: decl.max] if decl.max is not None else offered
         else:
+            offered = self.offered(decl)
             chosen = [r for r in self._instruments_roles() if r.get("chosen")]
             mine = {r["channel"] for r in chosen if r.get("role") == decl.name}
             free = [o for o in offered if o["channel"] not in taken]

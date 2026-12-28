@@ -22,6 +22,7 @@ AppPopup {
     property string error
     // the channels of the experiment on show were not confirmed (on its page): it cannot be added from here
     readonly property bool held: !RoleChoices.all(Run.experiment.roles ?? [])
+    readonly property var lost: RoleChoices.lost(Run.experiment.roles ?? [])
     readonly property bool narrow: root.parent ? root.parent.width < Theme.sidebarFoldBelow : false
     readonly property var choices: Experiments.offers.filter(offer => !Messages.has(offer.problem)).map(offer => ({ value: offer.ref, text: offer.name }))
     readonly property alias addButton: addButton
@@ -131,7 +132,7 @@ AppPopup {
         AppMessageLine {
             id: errorLine
             objectName: "nextRunError"
-            text: root.held ? ExperimentWords.confirmFirst() : root.error
+            text: root.lost !== undefined ? Messages.said(root.lost) : root.held ? ExperimentWords.confirmFirst() : root.error
         }
         RowLayout {
             spacing: Theme.space2

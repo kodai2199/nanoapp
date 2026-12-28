@@ -9,12 +9,21 @@ QtObject {
     function needed(role: var): int {
         return role.shape === "optional" ? 0 : role.shape === "list" ? role.min ?? 0 : 1
     }
+    // every channel picked for `role` is one the instruments offer it
+    function present(role: var): bool {
+        return (Run.picks[role.name] ?? []).every(pick => role.offered.some(item => item.channel === pick.channel))
+    }
+    // the check's word on the first of `roles` with a channel the instruments lack (picked, or dropped from a run
+    // taken back), or undefined
+    function lost(roles: var): var {
+        return roles.map(role => Run.problems[role.name]).find(problem => problem?.code === "not-on-instruments")
+    }
     // `role` has the channels it needs and the project's connections hold exactly them (a channel the instruments
     // suggested but nobody chose is not saved; a role left at None is saved as none)
     function kept(role: var): bool {
         const picked = (Run.picks[role.name] ?? []).map(pick => pick.channel)
         const wired = ExperimentConnections.roles.find(item => item.name === role.name)
-        if (picked.length < needed(role) || wired === undefined)
+        if (picked.length < needed(role) || wired === undefined || !present(role))
             return false
         return (wired.how === "saved" ? wired.choice : "") === picked.join(", ")
     }

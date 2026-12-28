@@ -160,6 +160,8 @@ def _picks_of(
         log.warning("Connections not read: %s", error)
         saved = {}
     last = user.settings.last_channels
+    # the channels of each experiment's saved lists that its instruments lack
+    gone: dict[str, list[str]] = {}
 
     def picks(scope: str, roles: Any) -> dict[str, Any]:
         mine, used = saved.get(scope, {}), last.get(scope, {})
@@ -172,9 +174,15 @@ def _picks_of(
         )
         found: dict[str, Any] = {n: c.channel for n, c in chosen.items()}
         # declared now: a name the author renamed is left alone
-        found.update(wiring.saved_lists(roles, instruments.channel_key, mine))
+        lists = wiring.saved_lists(roles, instruments.channel_key, mine)
+        for role in roles:
+            have = {c.channel for c in instruments.fitting(role.kind)}
+            lacking = [c for c in lists.get(role.name, ()) if c not in have]
+            gone.setdefault(scope, []).extend(lacking)
+        found.update(lists)
         return found
 
+    picks.gone = gone
     return picks
 
 
@@ -185,6 +193,11 @@ def _read(
     manifest block of each experiment that can be read (the form's roles, settings and headings)
     and the experiments of the newest runs, distinct, newest first, as (ref, name as recorded, start)."""
     offers = list(control.offers() if picks is None else control.offers(picks))
+    gone = getattr(picks, "gone", {})
+    for place, offer in enumerate(offers):
+        if channels := gone.get(offer.ref):  # said first, as the page says it
+            said_first = Problem("not-on-instruments", {"channels": channels})
+            offers[place] = replace(offer, blockers=(said_first, *offer.blockers))
     newest = ""
     recent: list[tuple[str, Any, str]] = []
     seen: set[str] = set()

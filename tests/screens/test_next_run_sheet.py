@@ -389,3 +389,17 @@ def test_the_sheet_adds_only_the_channels_a_person_confirmed(
     assert not sheet(page).part("addButton").property("enabled")
     said_ = sheet(page).part("errorLine").property("text")
     assert said_ == "Confirm the connections first"
+
+
+def test_the_sheet_says_a_channel_the_instruments_lack(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    request = page.run.present_request()
+    gone = replace(request.roles["gate"], channel="smu9:a")
+    asked = replace(request, roles={**request.roles, "gate": gone})
+    assert page.run.fill_form(asked) is None
+    until(lambda: page.run.problems, what="the check")
+    open_sheet(page)
+    said_ = sheet(page).part("errorLine").property("text")
+    assert said_ == "smu9 · a is not on the instruments"

@@ -82,6 +82,8 @@ class ExperimentConnections(Bridge):
                     "atEnds": ends.get(channel, []),
                     "keepOnly": bool(ends.get(channel)) and "zero" not in ends[channel],
                 }
+                if channel not in ends:  # saved, and gone: never offered, never sent
+                    row["missingCode"] = "not-on-instruments"
                 if kept:  # a saved list: only its channels start picked
                     row["saved"] = channel in chosen
                 found.append(row)

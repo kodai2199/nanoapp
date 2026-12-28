@@ -102,6 +102,9 @@ ColumnLayout {
             readonly property bool listed: block.role.shape === "list"
             readonly property var mine: root.picksOf(block.role)
             readonly property var problem: block.listed ? root.problems[block.role.name] : undefined
+            // a channel gone is said by its pick's row; one dropped from a run taken back has no row
+            readonly property bool unsaid: block.problem !== undefined && (block.problem.code !== "not-on-instruments"
+                || block.mine.every(pick => block.role.offered.some(item => item.channel === pick.channel)))
             // a list has room while it is below its largest count (no largest: always)
             readonly property bool below: block.listed && ((block.role.max ?? -1) < 0 || block.mine.length < block.role.max)
             // where each pick stands in the grid: its line, and its column when it shares the line
@@ -208,7 +211,7 @@ ColumnLayout {
             AppMessageLine {
                 id: listProblemLabel
                 objectName: "listProblem"
-                visible: block.problem !== undefined && block.problem.code !== "not-on-instruments"
+                visible: block.unsaid
                 text: block.problem !== undefined ? Messages.said(block.problem) : ""
                 role: "small"
                 Layout.preferredWidth: 0

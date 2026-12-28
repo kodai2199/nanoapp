@@ -1,6 +1,7 @@
 """A list role saved in connections.toml, later renamed by the plugin's author, or made a
 single role: the experiments are all still listed."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -47,3 +48,25 @@ def test_the_list_of_experiments_reads_the_saved_lists(tmp_path) -> None:
     picks = _picks_of(data, live, user, "g")
     roles = [RoleSpec("sources", "SourceMeter", shape="list")]
     assert picks(REF, roles) == {"sources": ["smu1:b", "smu1:a"]}
+
+
+def test_the_list_says_a_saved_list_channel_the_instruments_lack(run_set):
+    wired(run_set, {"a": "gate", "b": "drain"})
+    base = run_set.base
+    user, project = base.shell.current_user(), base.shell.project
+    path = base.context.data_folder.connections_path(user, project)
+    wiring.choose(path, REF, "gate", ["smu1:a", "smu9:a"])
+    control = run_set.instruments.hub.control
+    spec = control.spec(REF)
+    listed = replace(spec.roles[0], shape="list")
+    control.spec = lambda ref: replace(spec, roles=(listed, *spec.roles[1:]))
+    offers = list(run_set.experiments._found.values())
+    control.offers = lambda picks: (picks(REF, (listed,)), offers)[1]
+    run_set.experiments.reload()
+    until(
+        lambda: any(
+            o["blocker"].get("code") == "not-on-instruments"
+            for o in run_set.experiments.offers
+        ),
+        what="the list to say it",
+    )

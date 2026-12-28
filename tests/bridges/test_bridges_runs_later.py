@@ -7,6 +7,7 @@ import threading
 
 import pytest
 from nanoapp.app import _delete_bridges
+from nanoapp.bridges import base
 from nanoapp.bridges.runs import notes
 from nanoapp_core.table import open_run
 from nanoapp_core.tidy import edit_run
@@ -198,6 +199,7 @@ def test_notes_said_after_the_shutdown_are_written_past_the_bridge(
     say = runs.reporter("late")
     broke: list[object] = []
     monkeypatch.setattr(threading, "excepthook", broke.append)
+    monkeypatch.setattr(base, "JOIN_WAIT", 0.05)  # the job is held: not waited out here
     runs.shutdown()
     gate = held("set_notes")
     before = set(threading.enumerate())

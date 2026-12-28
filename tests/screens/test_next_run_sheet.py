@@ -530,3 +530,32 @@ def test_the_next_run_of_the_going_experiment_is_confirmed_in_the_sheet(
     assert str(sheet(page).part("errorLine").property("text")) == ""
     page.screen.click(sheet(page).part("addButton"))
     until(lambda: queue_calls(page, "add"), what="the add")
+
+
+def test_long_channel_names_stay_inside_the_sheet_in_a_small_window(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle", size=min(SIZES))
+    fits = page.screen.live.fits["SourceMeter"]
+    long = "the back gate of the second device, through the breakout box" * 2
+    fits[:] = [replace(c, wired_to=long) for c in fits]
+    page.screen.shown.bridges.instruments.instrumentsChanged.emit()
+    page.screen.settle()
+    page.screen.click(page.visible("form.connections.editButton"))
+    page.screen.settle()
+    open_sheet(page)
+    card = sheet(page).part("connections").item()
+    right = card.mapToItem(None, card.width(), 0).x()
+    assert right <= min(SIZES)[0]
+    rows = [
+        row
+        for block in sheet(page).part("wires").part("blocks").all()
+        for row in block.part("pickRows").all()
+    ]
+    assert len(rows) == 2
+    for row in rows:
+        for name in ("channelBox", "limitsLine"):
+            item = row.part(name).item()
+            assert item.mapToItem(None, item.width(), 0).x() <= right, name
+    confirm = sheet(page).part("confirmButton")
+    assert confirm.shown() and confirm.property("enabled")

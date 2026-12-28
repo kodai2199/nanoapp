@@ -11,6 +11,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from nanoapp_core.formcheck import holder_of
 from nanoapp_core.instrument_files import (
     InstrumentsError,
     Instrument,
@@ -30,6 +31,7 @@ __all__ = [
     "Choice",
     "channels_of",
     "fitting",
+    "from_table",
     "load_connections",
     "remember",
     "resolve",
@@ -158,6 +160,7 @@ def from_table(
     with no label or last choice standing in: what the command line runs on. The roles in
     ``picked`` are the caller's. `ValueError` names the first role the table does not answer."""
     chosen: dict[str, Chosen] = {}
+    taken: dict[str, str] = {}  # channel -> the role that holds it
     for item in roles:
         if item.name in picked:
             continue
@@ -174,6 +177,12 @@ def from_table(
                     f"'{item.name}': the project's connections give it '{text}', which is "
                     f"gone or is no {item.kind}; {way}"
                 )
+            if holder := holder_of(taken, channel):
+                raise ValueError(
+                    f"'{item.name}': the project's connections give it '{text}', which "
+                    f"is already picked for '{holder}'; {way}"
+                )
+            taken[channel] = item.name
         if item.shape == "list":
             needed = item.min > 0
         else:

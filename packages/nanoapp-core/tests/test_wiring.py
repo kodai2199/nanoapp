@@ -232,3 +232,16 @@ def test_a_list_on_a_single_role_is_read_as_the_one_text_would_be(saved, channel
         roles, lambda kind: [A, B], str, {"gate": saved}, {"gate": "m:a"}
     )
     assert (found["gate"].channel, found["gate"].how) == (channel, "saved")
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_table_naming_an_instrument_and_one_of_its_channels_is_refused(order):
+    """A whole instrument for one role and its channel for another is one channel used twice,
+    as the app and `--pick` have it."""
+    smu = Instrument("smu1", "sim-source-meter", "SIM::1", {}, {})
+    roles = [RoleSpec("gate", "SourceMeter"), RoleSpec("probe", "Raw")][::order]
+    table = {"gate": "smu1:a", "probe": "smu1"}
+    with pytest.raises(ValueError, match="already") as caught:
+        wiring.from_table(roles, {"smu1": smu}, all_plugins(), table)
+    assert f"'{roles[1].name}'" in str(caught.value)
+    assert f"--pick {roles[1].name}=" in str(caught.value)

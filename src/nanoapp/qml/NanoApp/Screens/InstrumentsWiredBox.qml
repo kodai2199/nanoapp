@@ -28,6 +28,6 @@ AppSuggestBox {
 
     function send(): void {
         if (text !== saved)
-            Instruments.setChannelLabel(instrument, channel, text.trim())
+            root.refused = !Instruments.setChannelLabel(instrument, channel, text.trim())
     }
 }

@@ -355,10 +355,11 @@ class Instruments(Bridge):
     def cancelSearch(self) -> None:
         self._calls.act("cancelSearch", "connections.cancel_search")
 
-    @action("setChannelLabel", str, str, str)
-    def setChannelLabel(self, instrument: str, channel: str, label: str) -> None:
-        """Wire a channel ("" for the whole instrument) to a label; empty clears it."""
-        self._calls.act(
+    @action("setChannelLabel", str, str, str, result=bool, nothing=False)
+    def setChannelLabel(self, instrument: str, channel: str, label: str) -> bool:
+        """Wire a channel ("" for the whole instrument) to a label; empty clears it: whether it was
+        taken."""
+        return self._calls.act(
             "setChannelLabel", "connections.set_wired_to", instrument, channel, label
         )
 

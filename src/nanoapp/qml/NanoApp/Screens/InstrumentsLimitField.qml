@@ -59,7 +59,8 @@ AppNumberField {
             sentText = text
             const had = saved
             // the limit it had, typed another way ("30,50" for 30.5, "1000 nA"): no new `saved` comes
-            if (Instruments.setChannelLimit(instrument, channel, limit, text) && saved !== "" && saved === had) {
+            root.refused = !Instruments.setChannelLimit(instrument, channel, limit, text)
+            if (!root.refused && saved !== "" && saved === had) {
                 text = saved
                 sentText = ""
             }

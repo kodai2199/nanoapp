@@ -24,6 +24,8 @@ ColumnLayout {
 
     signal accepted
     signal edited
+    // Set by whoever takes `edited`, when what was typed is refused.
+    property bool refused
 
     spacing: Theme.space1
     implicitWidth: Math.max(Theme.space7 * 2, labelItem.implicitWidth)
@@ -76,13 +78,20 @@ ColumnLayout {
             textAtFocus = text
             root.accepted()
         }
+        // Leaving the field, or a way out begun while in it: false when what was typed is refused.
+        function commitTyped(): bool {
+            if (text === textAtFocus)
+                return true
+            textAtFocus = text
+            root.refused = false
+            root.edited()
+            return !root.refused
+        }
         onActiveFocusChanged: {
-            if (activeFocus) {
+            if (activeFocus)
                 textAtFocus = text
-            } else if (text !== textAtFocus) {
-                textAtFocus = text
-                root.edited()
-            }
+            else
+                commitTyped()
         }
         // Down opens the list, then moves in it; Enter on a row picks it (else it accepts the text);
         // Esc closes the list and nothing more.

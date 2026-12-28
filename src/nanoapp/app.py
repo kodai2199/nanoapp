@@ -165,6 +165,10 @@ class Running:
                 collector.pause()
             try:
                 if self.bridges is not None:
+                    if (
+                        self.window is not None
+                    ):  # a quit that did not ask (a signal, tests)
+                        self.window.commitTyped()
                     self.bridges.close() if run_wait is None else self.bridges.close(
                         run_wait
                     )
@@ -342,12 +346,13 @@ def _make_gate_class() -> Any:
     return _gate_class
 
 
-def _ask_to_quit(window: Any, gate: Any, change: Any, hold: bool) -> bool:
-    """A way out that quits (the window's close, the update): what is typed in a box and not
-    left yet is asked about too."""
+def _ask_to_leave(window: Any, gate: Any, change: Any, hold: bool = False) -> bool:
+    """Where every way out begins (the window's close, the update, leaving the project or the user):
+    what is typed and not left yet is handed over first. When that is refused `change` is not made:
+    the window stays as it is, the refusal shown (True, as when the way out waits)."""
     target = window()
-    if target is not None:
-        target.commitNotes()
+    if target is not None and not target.commitTyped():
+        return True
     return gate(change, hold)
 
 
@@ -566,9 +571,10 @@ def _create(
         bridges.health.start()  # a job: the window is not held, an offline machine is silent
     if running.window is not None:
         ask = functools.partial(
-            _ask_to_quit, weakref.ref(running.window), bridges.run.gate
+            _ask_to_leave, weakref.ref(running.window), bridges.run.gate
         )
         running._gate = _close_gate(running.window, ask)
+        bridges.shell.gate = ask
         if bridges.health is not None:
             bridges.health.gate = ask
     return running

@@ -104,7 +104,7 @@ class ExperimentConnections(Bridge):
         if self._chosen is None:
             current = self._instruments.channel_key
             self._chosen = {
-                role: [current(c) for c in ([v] if isinstance(v, str) else v) if c]
+                role: [current(c) for c in wiring.channels_of(v)]
                 for role, v in self._saved().items()
             }
         return self._chosen
@@ -206,7 +206,11 @@ class ExperimentConnections(Bridge):
             d.name: kept.get(d.name, []) for d in self._decls if d.shape == "list"
         }
         self._kept = set(kept)
-        self._none = {d.name for d in self._decls if saved.get(d.name) == ""}
+        self._none = {
+            d.name
+            for d in self._decls
+            if d.name in saved and not wiring.channels_of(saved[d.name])
+        }
         self._choices = wiring.resolve_picks(
             self._decls, self._instruments.fitting, current, saved, self._last()
         )

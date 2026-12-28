@@ -15,6 +15,7 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from nanoapp_core import wiring
 from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runqueue import MAX_SERIES, TEMPERATURE
@@ -324,8 +325,7 @@ class Queue(Bridge):
             listed = isinstance(given, (tuple, list))
             picks = given if listed else (given,)
             mine = [p.channel for p in picks if p is not None]
-            kept = saved.get(request.experiment, {}).get(role) or []
-            kept = [kept] if isinstance(kept, str) else kept
+            kept = wiring.channels_of(saved.get(request.experiment, {}).get(role))
             if [current(c) for c in mine] != [current(c) for c in kept]:
                 found.append((role, mine if listed else next(iter(mine), None), None))
         return found

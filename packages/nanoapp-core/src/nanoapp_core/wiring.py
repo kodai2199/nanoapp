@@ -7,7 +7,7 @@ its Wired-to label, then by the user's last choice (`resolve`).
 """
 
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +27,7 @@ __all__ = [
     "CONNECTIONS_FORMAT",
     "Candidate",
     "Choice",
+    "channels_of",
     "fitting",
     "load_connections",
     "remember",
@@ -139,6 +140,56 @@ def remember(
     return settings.with_value("last_channels", last)
 
 
+def channels_of(value: Chosen | None) -> list[str]:
+    """The channels a saved value names: a text is one, `""` and `[]` are none."""
+    return [v for v in ([value] if isinstance(value, str) else value or ()) if v]
+
+
+def from_table(
+    roles: Sequence[object],
+    instruments: Mapping[str, Instrument],
+    found: Sequence[Plugin],
+    table: Mapping[str, Chosen],
+    picked: Collection[str] = (),
+) -> dict[str, Chosen]:
+    """The channels of ``roles`` as the project's ``table`` for the experiment says them,
+    with no label or last choice standing in: what the command line runs on. The roles in
+    ``picked`` are the caller's. `ValueError` names the first role the table does not answer."""
+    chosen: dict[str, Chosen] = {}
+    for item in roles:
+        if item.name in picked:
+            continue
+        kept = channels_of(table.get(item.name))
+        channels = [_current(text, instruments) for text in kept]
+        offered = {c.channel for c in fitting(instruments, found, item.kind)}
+        way = (
+            f"confirm the connections in NanoApp, or give "
+            f"--pick {item.name}=instrument:channel"
+        )
+        for text, channel in zip(kept, channels, strict=True):
+            if channel not in offered:
+                raise ValueError(
+                    f"'{item.name}': the project's connections give it '{text}', which is "
+                    f"gone or is no {item.kind}; {way}"
+                )
+        if item.shape == "list":
+            needed = item.min > 0
+        else:
+            needed = item.shape == "one"
+            if len(channels) > 1:
+                raise ValueError(
+                    f"'{item.name}': it takes one channel, the project's connections give "
+                    f"it '{', '.join(kept)}'; {way}"
+                )
+        if needed and not channels:
+            raise ValueError(
+                f"'{item.name}': the project's connections give it no channel; {way}"
+            )
+        if channels:
+            chosen[item.name] = channels if item.shape == "list" else channels[0]
+    return chosen
+
+
 def resolve(
     role: str,
     candidates: Sequence[Candidate],
@@ -238,22 +289,23 @@ def resolve_picks(
     text brought up to date by ``current`` (the live instruments have both, not the instruments).
     A channel the project saved for a role is not offered to any other, earlier ones too; a role
     saved empty stays empty."""
-    held = [c for found in saved_lists(roles, current, saved).values() for c in found]
-    held += [
-        current(saved[item.name])
+    held = [
+        current(text) or text
         for item in roles
-        if item.shape != "list" and isinstance(saved.get(item.name), str)
+        for text in channels_of(saved.get(item.name))
     ]
     chosen: dict[str, Choice] = {}
     taken: list[str] = []
     for item in roles:
         if item.shape == "list":
             continue
-        kept = saved.get(item.name)
-        if kept == "":  # confirmed as none: no label or last choice stands in
+        kept = channels_of(saved.get(item.name))
+        if (
+            item.name in saved and not kept
+        ):  # confirmed as none: no label or last choice stands in
             chosen[item.name] = Choice(None, "saved")
             continue
-        mine = current(kept) if isinstance(kept, str) else None
+        mine = current(kept[0]) if len(kept) == 1 else None
         used = last.get(item.name)
         choice = resolve(
             item.name,
@@ -275,7 +327,7 @@ def saved_lists(
 ) -> dict[str, list[str]]:
     """The channels the project saved for each list role of ``roles``, brought up to date."""
     return {
-        item.name: [current(text) or text for text in saved[item.name]]
+        item.name: [current(text) or text for text in channels_of(saved[item.name])]
         for item in roles
-        if item.shape == "list" and isinstance(saved.get(item.name), list)
+        if item.shape == "list" and item.name in saved
     }

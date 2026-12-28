@@ -189,3 +189,15 @@ def test_a_saved_lists_channel_is_not_suggested_and_goes_by_its_current_name():
     assert saved_lists(roles, current, saved) == {"aux": ["m:a"]}
     chosen = resolve_picks(roles, lambda kind: [A, C], current, saved, {"gate": "m:a"})
     assert chosen["gate"] == Choice()
+
+
+@pytest.mark.parametrize(
+    ("saved", "channel"), [([], None), ([""], None), (["m:b"], "m:b")]
+)
+def test_a_list_on_a_single_role_is_read_as_the_one_text_would_be(saved, channel):
+    """One rule for `""`, `[]` and a one-item list, in the app and the command line."""
+    roles = [RoleSpec("gate", "smu")]
+    found = resolve_picks(
+        roles, lambda kind: [A, B], str, {"gate": saved}, {"gate": "m:a"}
+    )
+    assert (found["gate"].channel, found["gate"].how) == (channel, "saved")

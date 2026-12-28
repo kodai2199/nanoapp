@@ -1,0 +1,126 @@
+"""A project with a table for the experiment runs on that table and `--pick` alone, never on
+labels or last use; through the real command line, on the simulated lock-in."""
+
+from dataclasses import replace
+
+import pytest
+
+from nanoapp_core.instrument_files import load_instruments, save_instruments
+
+from core_support.cli_rig import SWEEP, cli_run, lock_in_instruments, save_args
+from core_support.live import FOLDERS
+
+
+@pytest.fixture
+def rig(env, tmp_path):
+    """`rig(table, *args)`: a run with `table` as the experiment's table (None: no table).
+    The labels say what each channel is wired to, so a label match would answer both."""
+    cfg = lock_in_instruments(tmp_path)
+    file = cfg / "instruments.toml"
+    found = dict(load_instruments(file))
+    labels = {"ref": "lockin", "in1": "meter"}
+    found["lockin1"] = replace(found["lockin1"], wired_to=labels)
+    save_instruments(file, found)
+    path = tmp_path / "data" / "Giulio" / "FETs" / "connections.toml"
+
+    def run(table, *args):
+        text = "format = 1\n"
+        if table is not None:
+            text += f'[experiments."{SWEEP}"]\n{table}'
+        path.write_text(text, "utf-8")
+        plugins = [arg for p in FOLDERS for arg in ("--plugins", p)]
+        return cli_run(
+            env,
+            "run",
+            SWEEP,
+            *save_args(tmp_path),
+            "--settings",
+            cfg,
+            *plugins,
+            *args,
+        )
+
+    return run
+
+
+def channel_lines(err):
+    return [
+        line
+        for line in err.splitlines()
+        if line.startswith(("lockin:", "sources:", "meter:"))
+    ]
+
+
+GOOD = 'lockin = "lockin1:ref"\n'
+
+
+@pytest.mark.parametrize(
+    ("table", "role", "said"),
+    [
+        ('lockin = "lockin1:gone"\n', "lockin", "lockin1:gone"),
+        ('lockin = "nowhere:ref"\n', "lockin", "nowhere:ref"),
+        ('lockin = "lockin1:aux1"\n', "lockin", "lockin1:aux1"),  # does not fit
+        (GOOD + 'meter = "lockin1:in9"\n', "meter", "lockin1:in9"),
+        (GOOD + 'sources = ["lockin1:aux1", "lockin1:aux9"]\n', "sources", "aux9"),
+        ("", "lockin", ""),
+        ('meter = "lockin1:in1"\n', "lockin", ""),
+        ('lockin = ""\n', "lockin", ""),
+        ("lockin = []\n", "lockin", ""),
+        ('lockin = ["lockin1:ref", "lockin1:ref"]\n', "lockin", "lockin1:ref"),
+    ],
+)
+def test_a_table_that_does_not_answer_a_role_is_refused(rig, table, role, said):
+    code, out, err = rig(table)
+    assert code != 0, out
+    (line,) = err.splitlines()
+    assert f"'{role}'" in line and said in line, err
+    assert f"--pick {role}=" in line and "NanoApp" in line, err
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        GOOD,
+        GOOD + 'meter = ""\n',
+        GOOD + "meter = []\n",
+        GOOD + "sources = []\n",
+        GOOD + 'sources = ""\n',
+        'lockin = ["lockin1:ref"]\n',
+    ],
+)
+def test_a_role_the_table_leaves_out_stays_empty_and_is_said(rig, table):
+    code, out, err = rig(table)
+    assert code == 0, err
+    assert channel_lines(err) == [
+        "lockin: lockin1:ref",
+        "sources: none",
+        "meter: none",
+    ]
+
+
+def test_one_text_on_a_list_role_is_that_one_channel(rig):
+    code, out, err = rig(GOOD + 'sources = "lockin1:aux2"\n')
+    assert code == 0, err
+    assert "sources: lockin1:aux2" in channel_lines(err)
+
+
+def test_pick_fills_what_the_table_cannot(rig):
+    code, out, err = rig(
+        'lockin = "lockin1:gone"\nmeter = "lockin1:in9"\n',
+        "--pick",
+        "lockin=lockin1:ref",
+        "--pick",
+        "meter=",
+    )
+    assert code == 0, err
+    assert channel_lines(err)[0] == "lockin: lockin1:ref"
+
+
+def test_with_no_table_the_labels_still_choose(rig):
+    code, out, err = rig(None)
+    assert code == 0, err
+    assert channel_lines(err) == [
+        "lockin: lockin1:ref",
+        "sources: none",
+        "meter: lockin1:in1",
+    ]

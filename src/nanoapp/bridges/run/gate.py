@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from nanoapp_core.formcheck import holder_of
 from nanoapp_core.plotmodel import say
 from nanoapp_core.plugins import RoleSpec
 from nanoapp_core.problems import LANGUAGES, Problem
@@ -86,12 +87,11 @@ class RunGate:
             return Problem("not-on-instruments", {"channels": gone})
         if missing := self.unoffered():
             return missing[0]
+        taken: dict[str, str] = {}
         for decl, channels in zip(specs, self.wanted().values()):
             if len(channels) < _needed(decl):
                 label = {n: say(decl.label, n) or decl.name for n in LANGUAGES}
                 return Problem("not-bound", {"role": label})
-        picked: set[str] = set()
-        for decl, channels in zip(specs, self.wanted().values()):
             if (
                 decl.shape == "list"
                 and decl.max is not None
@@ -99,9 +99,9 @@ class RunGate:
             ):
                 return Problem("too-many", {"max": decl.max})
             for channel in channels:
-                if channel in picked:
+                if holder_of(taken, channel):
                     return Problem("used-twice", {"channel": channel})
-                picked.add(channel)
+                taken[channel] = decl.name
         return None
 
     def refusal(self) -> Problem | None:

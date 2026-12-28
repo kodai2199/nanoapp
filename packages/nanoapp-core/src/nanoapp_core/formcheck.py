@@ -82,7 +82,7 @@ def _label(name: str, index: int | None) -> str:
     return name if index is None else f"{name}[{index}]"
 
 
-def _holder(taken: Mapping[str, str], channel: str) -> str | None:
+def holder_of(taken: Mapping[str, str], channel: str) -> str | None:
     """The field that already holds `channel`, or the instrument it is a part of (or a
     channel of): one instrument is not a whole ("i") and a channel ("i:a") in one run."""
     if channel in taken:
@@ -161,7 +161,7 @@ def check_roles(
                 )
             )
             return
-        if holder := _holder(taken, pick.channel):
+        if holder := holder_of(taken, pick.channel):
             problems.append(
                 _flaw(
                     label,

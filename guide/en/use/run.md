@@ -32,7 +32,7 @@ taken, the folder gets ` (2)` after it.
 ![A run going](../assets/pictures/run-running.png)
 
 While it runs, **Connections** and **Set up the run** fold into thin rows under the title (**Locked while measuring**{.ui}; only the notes stay editable), and so do the
-instruments (**In a run**{.ui}); the status line shows the state and the time on every section ("Running 00:38"). Opened with **Show**{.ui}, they show what the run going was started with, its channels too, not what you have chosen for the next run.
+instruments (**In a run**{.ui}); the status line shows the state and the time on every section ("Running 00:38"). Opened with **Show**{.ui}, **Connections** and **Set up the run** show what the run going was started with, its channels too, not what you have chosen for the next run.
 
 However the run ends (the experiment reaches its end, **Stop**{.ui} or an error), NanoApp then brings every output to zero.
 The one exception is a channel the experiment is written to **Keep on**{.ui}: it stays on, where it is, after **Done**{.ui}

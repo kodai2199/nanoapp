@@ -460,7 +460,8 @@ def test_the_sheet_shows_the_connections_and_its_add_waits_for_their_confirm(
     open_sheet(page)
     card = sheet(page).part("connections")
     assert (
-        card.part("summaryLabel").property("text") == "gate → smu1 a · drain → smu1 b"
+        card.part("summaryLabel").property("text")
+        == "gate → smu1 a (back gate) · drain → smu1 b (drain)"
     )
     page.screen.click(card.part("editButton"))
     page.screen.settle()
@@ -488,7 +489,9 @@ def test_a_save_refused_in_the_sheet_is_said_there(
     open_sheet(page)
     page.screen.click(sheet(page).part("connections").part("editButton"))
     page.screen.settle()
-    page.run.setPickChannel("gate", 0, page.run.picks["drain"][0]["channel"])
+    gate, drain = (page.run.picks[r][0]["channel"] for r in ("gate", "drain"))
+    page.run.setPickChannel("gate", 0, drain)
+    page.run.setPickChannel("drain", 0, gate)
 
     def read_only(path: Path, experiment: str, roles: dict) -> None:
         raise PermissionError(13, "Permission denied", str(path))

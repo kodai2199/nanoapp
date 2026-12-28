@@ -191,26 +191,32 @@ def test_a_role_without_a_channel_is_named_as_empty(run_set: RunSet) -> None:
 
 @pytest.mark.parametrize(
     ("channel", "most", "code"),
-    [("smu1:a", None, "used-twice"), ("dmm:v", 1, "too-many")],
+    [
+        ("smu1:a", None, "used-twice"),
+        ("smu1", None, "used-twice"),  # the whole instrument of a channel picked
+        ("dmm:v", 2, "too-many"),
+    ],
 )
 def test_what_a_check_would_refuse_of_the_channels_is_not_confirmable(
-    run_set: RunSet, channel: str, most: int | None, code: str
+    run_set: RunSet,
+    monkeypatch: pytest.MonkeyPatch,
+    channel: str,
+    most: int | None,
+    code: str,
 ) -> None:
     """One channel picked twice, or a list over its most: neither confirmable nor confirmed."""
-    roles = (*LOCKIN_INSTRUMENTS, instruments_role("sources[2]", "dmm:v", "DCSource"))
-    control = open_lockin(run_set, roles)
+    spec = run_fake.lockin_spec()
+    roles = tuple(
+        replace(r, max=most) if r.name == "sources" else r for r in spec.roles
+    )
+    monkeypatch.setattr(run_fake, "lockin_spec", lambda: replace(spec, roles=roles))
+    control = open_lockin(run_set)
     run = run_set.run
-    if most is not None:
-        spec = control.specs[LOCKIN]
-        control.specs[LOCKIN] = replace(
-            spec,
-            roles=tuple(
-                replace(r, max=most) if r.name == "sources" else r for r in spec.roles
-            ),
-        )
-        run_set.experiments.open(LOCKIN)
-    until(lambda: run.confirmable, what="picks that fit")
-    change(run_set, control, lambda: run.removePick("sources", 1))
+    change(run_set, control, lambda: run.movePick("sources", 1, 0))
+    # offered too once the form is touched: only the add below picks it
+    more = instruments_role("sources[1]", channel, "DCSource")
+    set_instruments_roles(run_set, (*LOCKIN_INSTRUMENTS, more))
+    until(lambda: not run.launching("check"), what="the check done")
     assert run.confirmable
     change(run_set, control, lambda: run.addPick("sources", channel))
     assert not run.confirmable

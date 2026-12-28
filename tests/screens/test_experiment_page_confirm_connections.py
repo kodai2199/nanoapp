@@ -79,7 +79,7 @@ def test_confirm_folds_connections_to_one_row_with_its_summary_and_edit(
     assert page.present("form.confirmButton") == []
     assert page.says("form.connections.editButton") == "Edit"
     assert page.says("form.connections.summaryLabel") == (
-        "gate → smu1 a · drain → smu1 b"
+        "gate → smu1 a (back gate) · drain → smu1 b (drain)"
     )
 
 

@@ -33,8 +33,7 @@ ExperimentSection {
     title: qsTr("Connections")
     // "gate → smu1 a (back gate) · drain → smu1 b (drain)": what plays each role
     summary: ExperimentWords.wiresSummary(root.roles.map(role => {
-        const candidates = root.wiring.find(item => item.name === role.name)?.candidates ?? []
-        return { role: role.label, channels: (root.picks[role.name] ?? []).map(pick => ({ channel: pick.channel, label: candidates.find(item => item.channel === pick.channel)?.label })) }
+        return { role: role.label, channels: (root.picks[role.name] ?? []).map(pick => ({ channel: pick.channel, label: InstrumentsWords.wiredLabel(pick.channel) })) }
     }))
     ready: root.going || Run.confirmed
     held: root.going || Run.confirmed ? "" : qsTr("Not confirmed")

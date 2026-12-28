@@ -210,9 +210,10 @@ class ExperimentConnections(Bridge):
         self._choices = wiring.resolve_picks(
             self._decls, self._instruments.fitting, current, saved, self._last()
         )
-        self._bind()
+        # named and shown first: a refused binding leaves the experiment open, to act on
         self.assign(experiment=ref)
         self._show()
+        self._bind()
 
     @action("close")
     def close(self) -> None:

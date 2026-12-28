@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from nanoapp_core.errors import Refused
 
 from tests.bridges_support import settle, until
 from tests.queue_support import QueueSet
@@ -302,6 +303,18 @@ def test_confirm_in_a_project_whose_folder_is_gone_makes_nothing(
     run_set.run.confirmConnections()
     assert codes(seen) == ["save-folder"]
     assert not folder.exists()
+
+
+def test_a_refused_binding_still_leaves_the_experiment_open(run_set: RunSet) -> None:
+    open_lockin(run_set)
+    live = run_set.live.live
+    live.refuse["bind_scope"] = Refused(run_fake.Problem("busy", {"name": "x"}))
+    ref = run_set.connections.experiment
+    run_set.connections.close()
+    seen = collect_refusals(run_set.connections.refusedProblem)
+    run_set.connections.open(ref)
+    assert codes(seen) == ["busy"]
+    assert run_set.connections.experiment == ref and run_set.connections.roles
 
 
 def test_a_waiting_run_names_the_channels_that_are_confirmed_no_longer(

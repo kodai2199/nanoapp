@@ -6,6 +6,8 @@ a lock-in, a list of two sources with settings, an optional meter), by keys and 
 from __future__ import annotations
 
 from dataclasses import replace
+
+import pytest
 from PySide6.QtCore import Qt
 
 from nanoapp.bridges.base import said
@@ -354,6 +356,26 @@ def test_a_channel_dropped_from_a_run_taken_back_is_said_under_its_list(
     screen.shown.click(page.visible("form.confirmButton"))
     screen.shown.wait_until(lambda: page.run.canStart, "Start on")
     assert list_problems(screen) == []
+
+
+@pytest.mark.parametrize(
+    ("role", "saved"), [("sources", False), ("meter", True)], ids=["list", "optional"]
+)
+def test_confirm_clears_a_dropped_channel_when_no_pick_of_its_role_is_left(
+    experiments_screen: Make, role: str, saved: bool
+) -> None:
+    screen, page = lockin(experiments_screen, saved=saved)
+    screen.shown.click(page.visible("form.confirmButton"))
+    screen.shown.settle()
+    request = page.run.present_request()
+    had = request.roles["lockin"]
+    gone = replace(had, channel="smu9:a", settings={})
+    roles = {**request.roles, role: (gone,) if role == "sources" else gone}
+    assert page.run.fill_form(replace(request, roles=roles)) is None
+    screen.shown.wait_until(lambda: role in page.run.problems, "the check")
+    assert not page.run.canStart
+    screen.shown.click(page.visible("form.confirmButton"))
+    screen.shown.wait_until(lambda: page.run.canStart, "Start on")
 
 
 def test_the_row_is_locked_while_the_form_is(experiments_screen: Make) -> None:

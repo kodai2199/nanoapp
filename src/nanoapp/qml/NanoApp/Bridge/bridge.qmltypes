@@ -804,6 +804,7 @@ Module {
             Parameter { name: "index"; type: "int" }
             Parameter { name: "channel"; type: "QString" }
         }
+        Method { name: "acceptDropped" }
         Method {
             name: "setPickSetting"
             Parameter { name: "role"; type: "QString" }

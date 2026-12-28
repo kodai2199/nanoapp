@@ -79,11 +79,8 @@ ColumnLayout {
         if (!root.roles.every(role => RoleChoices.kept(role)))
             return
         RoleChoices.settle(root.ref)
-        // a list shown without a channel a run taken back had is accepted as shown: the check's word on it goes
-        for (const role of root.roles) {
-            if (role.shape === "list" && RoleChoices.lost([role]) !== undefined && (Run.picks[role.name] ?? []).length > 0)
-                Run.movePick(role.name, 0, 0)
-        }
+        // shown without a channel a run taken back had, and confirmed: the check's word on it goes
+        Run.acceptDropped()
         root.connectionsConfirmed()
     }
     readonly property alias wires: wires

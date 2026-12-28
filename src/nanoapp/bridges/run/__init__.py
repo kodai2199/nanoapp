@@ -532,6 +532,12 @@ class Run(Bridge):
         A place just past the end adds a pick to a role with none."""
         self._edit.picks.set_channel(role, index, channel)
 
+    @action("acceptDropped")
+    def acceptDropped(self) -> None:
+        """The person confirmed the form as shown: the channels a run taken back had and the
+        instruments lack are no longer asked about."""
+        self._edit.accept_dropped()
+
     @action("setPickSetting", str, int, str, "QVariant")
     def setPickSetting(self, role: str, index: int, name: str, value: Any) -> None:
         """Set one setting of the pick at `index` to what was typed (text, or a bool switch)."""

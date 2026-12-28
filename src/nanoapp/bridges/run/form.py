@@ -476,6 +476,11 @@ class RunForm:
         )
         self._schedule()
 
+    def accept_dropped(self) -> None:
+        form = self.form
+        for role in list(form.dropped if form is not None else ()):
+            self.picks_changed(form, role)
+
     def touch(self) -> None:
         form = self.form
         if form is not None:

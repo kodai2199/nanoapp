@@ -20,8 +20,9 @@ AppPopup {
     property Component setup: experimentSetup
     // What the last refusal of the queue said, and which add was asked for here.
     property string error
-    // the channels of the experiment on show are not confirmed (on its page): it cannot be added from here
-    readonly property bool held: !RoleChoices.confirmed(Run.experiment.ref ?? "", Run.experiment.roles ?? [])
+    // the channels of the experiment on show are not confirmed (on its page), or one is lost: no add from here
+    readonly property bool held: root.lost !== undefined
+        || !RoleChoices.confirmed(Run.experiment.ref ?? "", Run.experiment.roles ?? [])
     readonly property var lost: RoleChoices.lost(Run.experiment.roles ?? [])
     readonly property bool narrow: root.parent ? root.parent.width < Theme.sidebarFoldBelow : false
     readonly property var choices: Experiments.offers.filter(offer => !Messages.has(offer.problem)).map(offer => ({ value: offer.ref, text: offer.name }))

@@ -165,13 +165,13 @@ class Running:
                 collector.pause()
             try:
                 if self.bridges is not None:
-                    if (
-                        self.window is not None
-                    ):  # a quit that did not ask (a signal, tests)
-                        self.window.commitTyped()
-                    self.bridges.close() if run_wait is None else self.bridges.close(
-                        run_wait
-                    )
+                    try:  # a quit that did not ask (a signal, tests)
+                        if self.window is not None:
+                            self.window.commitTyped()
+                    finally:  # the outputs go to zero whatever the field did
+                        self.bridges.close() if run_wait is None else self.bridges.close(
+                            run_wait
+                        )
                     # The window's own close went through the gate (asking, stopping, the
                     # sheets): nothing is going by now. A run still going (`--check`, a signal,
                     # tests) gets `run_wait` s (RUN_WAIT, 10 s), is then abandoned by force, and

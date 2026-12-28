@@ -48,7 +48,6 @@ from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.confirm import RunConfirm
 from nanoapp.bridges.run.gate import RunGate
 from nanoapp.bridges.run.fields import (
-    _field,
     _Form,
     notes_of,
 )
@@ -207,6 +206,9 @@ class Run(Bridge):
             instruments_roles=lambda: self._instruments_roles(),
             current=lambda text: self._instruments.channel_key(text),
             spec=self._spec,
+            candidates=lambda kind: (
+                self._connections.candidates(kind) if self._connections else []
+            ),
             open_control=lambda: self._hub.control is not None,
             not_locked=self._not_locked,
             locked_for=self._locked_for,
@@ -264,7 +266,8 @@ class Run(Bridge):
             hub=self._hub,
             face=face,
             declares=self._declares_plan,
-            request=lambda: self._going,
+            # none of a run whose experiment left: the page's declares are another's
+            request=lambda: self._going if self.runForm["roles"] is None else None,
             launch=self.launch,
             launching=self.launching,
             drop_launches=self.drop_launches,
@@ -564,18 +567,19 @@ class Run(Bridge):
         )
         return layout.plan(sections, width, _measure())
 
-    @Slot(int, "QVariantMap", "QVariantList", result="QVariantMap")
-    def picksLayout(self, width: int, picks: Mapping, hidden: list) -> dict[str, Any]:
+    @Slot(int, "QVariantMap", "QVariantList", "QVariantList", result="QVariantMap")
+    def picksLayout(
+        self, width: int, picks: Mapping, hidden: list, roles: list
+    ) -> dict[str, Any]:
         """The plan of the picks' settings: one section per pick that has settings, named as
         `_field` (`sources[1]`), in role then pick order; the picks of a list role pair."""
-        roles = {r["name"]: r for r in self.experiment.get("roles", ())}
         sections = []
-        for decl in self._edit.picks.specs():
-            fields = roles[decl.name]["settings"] if decl.name in roles else []
-            for index in range(len(picks.get(decl.name, ())) if fields else 0):
-                key = _field(decl, index)
+        for role in roles:
+            name, fields = role["name"], role["settings"]
+            for index in range(len(picks.get(name, ())) if fields else 0):
+                key = f"{name}[{index}]" if role["shape"] == "list" else name
                 sections.append({
-                    "name": key, "role": decl.name, "fields": fields, "drawing": False,
+                    "name": key, "role": name, "fields": fields, "drawing": False,
                     "hidden": [h[len(key) + 1 :] for h in hidden if h.startswith(f"{key}.")],
                 })  # fmt: skip
         return layout.plan(sections, width, _measure())

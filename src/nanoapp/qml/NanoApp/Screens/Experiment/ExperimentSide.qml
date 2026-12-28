@@ -51,7 +51,7 @@ ColumnLayout {
     // What each channel of the run going reads now, one line each: "gate -1.000 V · 1.24 pA".
     readonly property var readingRows: {
         const found = []
-        for (const role of root.experiment.roles ?? []) {
+        for (const role of Run.runForm.roles ?? root.experiment.roles ?? []) {
             for (const pick of Run.runForm.picks[role.name] ?? []) {
                 const items = Instruments.readings[pick.channel] ?? []
                 if (items.length > 0)

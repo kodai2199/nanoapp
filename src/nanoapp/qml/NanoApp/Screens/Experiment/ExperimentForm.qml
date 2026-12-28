@@ -35,7 +35,7 @@ ColumnLayout {
             found[name] = Messages.said(Run.problems[name])
         return found
     }
-    readonly property var roles: root.experiment.roles ?? []
+    readonly property var roles: (root.going ? Run.runForm.roles : null) ?? root.experiment.roles ?? []
     readonly property alias noLimitsDialog: connections.noLimitsDialog
     readonly property bool wired: root.roles.length > 0
     // "Drain voltage 0.1 V · Gate sweep…": the form in one line, or what the run going was started with

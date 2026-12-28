@@ -214,3 +214,68 @@ def test_the_notes_of_a_going_run_ask_for_no_plan_of_it(app) -> None:
         until(settled.hasExpired, what="the wait after a change")
     assert asked == []
     assert a.run.runPlan["points"] == 900
+
+
+def says_its_roles(a: SimpleNamespace, box: str) -> None:
+    """The going card, shut and open, names the run's roles with their labels and limits."""
+    summary = a.page.visible("form.connections.summaryLabel").property("text")
+    assert summary == f"gate → {box} a · drain → {box} b", summary
+    QMetaObject.invokeMethod(
+        a.page.visible("form.connections.toggle").item(), "clicked"
+    )
+    a.shown.settle()
+    boxes = [str(i.property("displayText")) for i in a.page.items("pickChannel")]
+    assert sorted(boxes) == [f"{box} · a", f"{box} · b"], boxes
+    rows = a.page.items("pickRow")
+    lines = [row.part("problemLine") for row in rows]
+    assert [str(line.property("text")) for line in lines] == ["", ""]
+    limits = [str(i.property("text")) for i in a.page.items("pickLimits")]
+    assert len(limits) == 2 and all("10" in text for text in limits), limits
+
+
+def test_a_going_card_reads_nothing_of_the_pages_connections(app) -> None:
+    a = app
+    add(a, "smu1", "0.9", "queued")
+    a.queue.run()
+    until(lambda: a.run.view["busy"], what="going", timeout=60)
+    a.shown.settle()
+    connections = a.shown.bridges.experimentconnections
+    connections.roles = [  # the same channels, with nothing of their limits
+        {**role, "candidates": [{**c, "limits": {}} for c in role["candidates"]]}
+        for role in connections.roles
+    ]
+    a.shown.settle()
+    says_its_roles(a, "smu1")
+
+
+def test_a_run_whose_experiment_left_is_named_with_its_own_roles(app) -> None:
+    a = app
+    add(a, "smu1", "0.9", "queued")
+    a.queue.run()
+    until(lambda: a.run.view["busy"], what="going", timeout=60)
+    experiments = a.shown.bridges.experiments
+    other = next(
+        o["ref"]
+        for o in experiments.offers
+        if o["ref"] != REF and not {"gate", "drain"} & {r["name"] for r in o["roles"]}
+    )
+    offer = experiments.offer
+    experiments.offer = lambda ref: None if ref == REF else offer(ref)
+    experiments.open(other)
+    until(lambda: a.run.experiment.get("ref") == other, what="the other page")
+    a.shown.settle()
+    assert a.run.runShown
+    says_its_roles(a, "smu1")
+    until(lambda: a.run.view["points"] > 3, what="points", timeout=60)
+    a.run.pause()
+    until(lambda: a.run.view["state"] == "paused", what="paused", timeout=60)
+
+    def read() -> list[str]:
+        return [str(i.property("text")).split()[0] for i in a.page.items("liveReading")]
+
+    until(lambda: read() == ["gate", "drain"], what="the readings", timeout=60)
+    a.shown.settle()
+    paused = a.page.visible("header.pausedLine").property("text")
+    assert "gate at" in paused and "drain at" in paused, paused
+    assert a.run.runPlan == {}
+    experiments.offer = offer

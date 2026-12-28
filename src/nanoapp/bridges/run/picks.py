@@ -136,8 +136,11 @@ class RunPicks:
                 found[decl.name] = gone
         return found
 
-    def shown(self, form: _Form) -> dict[str, list[dict[str, Any]]]:
-        decls = {decl.name: decl for decl in self.specs()}
+    def shown(
+        self, form: _Form, roles: Sequence[RoleSpec] | None = None
+    ) -> dict[str, list[dict[str, Any]]]:
+        """The picks as QML reads them, of the offer's roles unless `roles` are given."""
+        decls = {d.name: d for d in (self.specs() if roles is None else roles)}
         found: dict[str, list[dict[str, Any]]] = {}
         for name, picks in (form.picks or {}).items():
             decl = decls.get(name)
@@ -306,6 +309,7 @@ class RunPicks:
         self,
         roles: Mapping[str, Any] | None,
         then: Mapping[str, Sequence[Any]],
+        decls: Sequence[RoleSpec],
     ) -> dict[str, list[_Pick]]:
         """The picks a run was started with: its channels under the instruments' current names,
         and the settings it was given (what a `when` hid was not)."""
@@ -318,7 +322,7 @@ class RunPicks:
                 )
                 for item in _items((roles or {}).get(decl.name))
             ]
-            for decl in self.specs()
+            for decl in decls
         }
 
 

@@ -791,6 +791,7 @@ Module {
             Parameter { name: "width"; type: "int" }
             Parameter { name: "picks"; type: "QVariantMap" }
             Parameter { name: "hidden"; type: "QVariantList" }
+            Parameter { name: "roles"; type: "QVariantList" }
         }
         Method { name: "editConnections" }
         Method { name: "confirmConnections" }

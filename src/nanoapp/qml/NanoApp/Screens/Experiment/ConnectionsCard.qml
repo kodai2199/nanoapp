@@ -19,8 +19,9 @@ ExperimentSection {
     readonly property alias wires: wires
     readonly property alias confirmButton: confirmButton
     readonly property alias noLimitsDialog: noLimitsDialog
-    readonly property var roles: root.experiment.roles ?? []
-    readonly property var wiring: ExperimentConnections.roles
+    // a run whose experiment left the offers brings its own roles
+    readonly property var roles: (root.going ? Run.runForm.roles : null) ?? root.experiment.roles ?? []
+    readonly property var wiring: root.going ? Run.runForm.wiring : ExperimentConnections.roles
     signal connectionsConfirmed
 
     // the choices are kept for the project (also the ones the instruments only suggested), then the card folds

@@ -273,18 +273,9 @@ class ExperimentConnections(Bridge):
             return
         self.forget_chosen()
         language, current = self._context.language, self._instruments.channel_key
-        limits = {i["name"]: i.get("limits", {}) for i in self._instruments.instruments}
         shown = []
         for decl in self._decls:
-            candidates = [
-                {
-                    "channel": c.channel,
-                    "label": c.wired_to,
-                    "limits": _limits_of(limits, c),
-                    "atEnds": list(c.at_end),
-                }
-                for c in self._instruments.fitting(decl.kind)
-            ]
+            candidates = self.candidates(decl.kind)
             if decl.shape == "list":
                 held = self._lists.get(decl.name, ())
                 choice = ", ".join(map(current, held))
@@ -306,6 +297,19 @@ class ExperimentConnections(Bridge):
                 }
             )
         self.assign(roles=shown)
+
+    def candidates(self, kind: str) -> list[dict[str, Any]]:
+        """The channels that play `kind`, with what each is wired to and its limits."""
+        limits = {i["name"]: i.get("limits", {}) for i in self._instruments.instruments}
+        return [
+            {
+                "channel": c.channel,
+                "label": c.wired_to,
+                "limits": _limits_of(limits, c),
+                "atEnds": list(c.at_end),
+            }
+            for c in self._instruments.fitting(kind)
+        ]
 
     def relabel(self) -> None:
         """The language changed: the role labels again."""

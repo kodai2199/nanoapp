@@ -230,14 +230,14 @@ def test_a_pick_made_by_hand_follows_a_renamed_instrument(run_set: RunSet) -> No
     change(run_set, control, lambda: run.removePick("sources", 1))
     change(run_set, control, lambda: run.addPick("sources", "sr830:aux1"))
     renamed = tuple(
-        {**item, "channel": item["channel"].replace("sr830:", "bench:")}
+        {**item, "channel": item["channel"].replace("sr830:", "lab2:")}
         for item in LOCKIN_INSTRUMENTS
     )
-    run._instruments.channel_key = lambda text: text.replace("sr830:", "bench:")
+    run._instruments.channel_key = lambda text: text.replace("sr830:", "lab2:")
     set_instruments_roles(run_set, renamed)
     until(lambda: not run.launching("check"), what="the check done")
-    assert [p["channel"] for p in run.picks["sources"]] == ["smu1:a", "bench:aux1"]
-    assert [p["channel"] for p in run.picks["lockin"]] == ["bench:ref"]
+    assert [p["channel"] for p in run.picks["sources"]] == ["smu1:a", "lab2:aux1"]
+    assert [p["channel"] for p in run.picks["lockin"]] == ["lab2:ref"]
     assert run.confirmable
 
 

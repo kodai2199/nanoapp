@@ -13,7 +13,7 @@ import NanoApp.Bridge
 // The set-up is a component given to it: `setup`, by default the experiment page's own (`ExperimentSetup`: the same
 // headings, preview and fields). Its notes are the next run's. When a run goes, the form is its record: the
 // bridge holds it aside, and puts it back once the sheet closes.
-Popup {
+AppPopup {
     id: root
     objectName: "nextRunSheet"
 
@@ -31,9 +31,8 @@ Popup {
     readonly property alias errorLine: errorLine
     readonly property FocusReturn focusReturn: FocusReturn { popup: root }
 
-    parent: Overlay.overlay
+    surfaceRadius: 0
     modal: true
-    focus: true
     closePolicy: Popup.CloseOnEscape
     padding: Theme.space5
     x: root.parent ? root.parent.width - width : 0
@@ -84,18 +83,6 @@ Popup {
             property: "x"
             to: root.parent ? root.parent.width : 0
             duration: Theme.durationFast
-        }
-    }
-    Overlay.modal: Rectangle {
-        color: Theme.scrim
-    }
-    background: Rectangle {
-        color: Theme.surfaceOverlay
-        border.width: Theme.borderWidth
-        border.color: Theme.dividerStrong
-
-        AppShadow {
-            radius: 0
         }
     }
     contentItem: ColumnLayout {

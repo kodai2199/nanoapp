@@ -7,7 +7,7 @@ import NanoApp.Theme
 // buttons; the buttons are given in `buttons`. What is inside scrolls when it is more than `bodyShare` of the
 // window's height; the title and the buttons stay. Esc closes it; Tab stays inside; focus goes back to the
 // item that had it.
-Popup {
+AppPopup {
     id: root
 
     property string title
@@ -29,13 +29,9 @@ Popup {
     // The item that gets focus when the dialog opens; the first one in Tab order if empty.
     property Item initialFocus
     readonly property FocusReturn focusReturn: FocusReturn { popup: root }
-    // The ring comes back to the opener if the keyboard opened the dialog or is how it is left.
-    property bool keyboard: false
 
-    parent: Overlay.overlay
     anchors.centerIn: parent
     modal: true
-    focus: true
     closePolicy: Popup.CloseOnEscape
     padding: Theme.space5
     // Wide enough for its buttons, never wider than the window less a margin.
@@ -54,10 +50,6 @@ Popup {
             body.contentY = Math.max(0, top)
     }
 
-    // The item is a control that shows its keyboard ring (not every focus item has `visualFocus`).
-    function hasRing(item: var): bool {
-        return item?.visualFocus === true
-    }
     // a text field has no visualFocus: the reason of its focus says it
     function reachedByKeys(item: var): bool {
         return hasRing(item) || item?.focusReason === Qt.TabFocusReason || item?.focusReason === Qt.BacktabFocusReason
@@ -65,6 +57,7 @@ Popup {
 
     onAboutToShow: {
         focusReturn.save()
+        // `keyboard`: the ring comes back to the opener if the keyboard opened the dialog or is how it is left
         keyboard = hasRing(focusReturn.previous)
         lastInside = null
         up = true
@@ -91,23 +84,9 @@ Popup {
     property Item lastInside
     property bool up: false // from the start of its fade in to the start of its fade out
 
-    function holds(item: var, ancestor: var): bool {
-        for (let p = item; p; p = p.parent) {
-            if (p === ancestor)
-                return true
-        }
-        return false
-    }
-    function inAPopup(item: var): bool {
-        for (let p = item; p; p = p.parent) {
-            if (p === Overlay.overlay)
-                return true
-        }
-        return false
-    }
     function keepFocus(): void {
         const item = root.parent ? root.parent.Window.activeFocusItem : null
-        if (root.up && !holds(item, root.contentItem) && !inAPopup(item))
+        if (root.up && !Tree.holds(root.contentItem, item) && !Tree.holds(Overlay.overlay, item))
             (root.lastInside ?? root.contentItem).forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
     }
     Connections {
@@ -116,12 +95,12 @@ Popup {
             const item = root.parent.Window.activeFocusItem
             if (!root.up)
                 return
-            if (root.holds(item, root.contentItem)) {
+            if (Tree.holds(root.contentItem, item)) {
                 root.lastInside = item
                 // reached by keyboard below the fold (or above it): brought into sight
-                if (root.reachedByKeys(item) && root.holds(item, contentColumn))
+                if (root.reachedByKeys(item) && Tree.holds(contentColumn, item))
                     Qt.callLater(root.reveal, item)
-            } else if (!root.inAPopup(item))
+            } else if (!Tree.holds(Overlay.overlay, item))
                 Qt.callLater(root.keepFocus)
         }
     }
@@ -141,21 +120,6 @@ Popup {
             from: 1
             to: 0
             duration: Theme.durationFast
-        }
-    }
-
-    Overlay.modal: Rectangle {
-        color: Theme.scrim
-    }
-
-    background: Rectangle {
-        radius: Theme.radiusLarge
-        color: Theme.surfaceOverlay
-        border.width: Theme.borderWidth
-        border.color: Theme.dividerStrong
-
-        AppShadow {
-            radius: parent.radius
         }
     }
 

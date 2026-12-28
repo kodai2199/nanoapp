@@ -6,7 +6,7 @@ import NanoApp.Theme
 
 // The finder overlay: a field and the results the caller sets for each query. `results`: `{kind, title,
 // subtitle, trailing, iconName, initials}`; `hints`: `{keys, label}`. Up, Down, Enter and Esc work.
-Popup {
+AppPopup {
     id: root
 
     property alias text: input.text
@@ -16,18 +16,11 @@ Popup {
     property var hints: []
     // Shown under the field when a query has no result.
     property string emptyText
-    property Item previousFocus
-    // The keyboard opened the finder, or the last thing used was a key (not a click).
-    property bool keyboard: false
     readonly property int maxRows: 6
     signal queryChanged(string text)
     signal activated(int index)
 
     // Opens with `query` in the field and the caret at its end.
-    // The item is a control that shows its keyboard ring (not every focus item has `visualFocus`).
-    function hasRing(item: var): bool {
-        return item?.visualFocus === true
-    }
     function openWith(query: string): void {
         text = query
         open()
@@ -50,9 +43,7 @@ Popup {
         }
     }
 
-    parent: Overlay.overlay
     modal: true
-    focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     padding: 0
     x: parent ? (parent.width - width) / 2 : 0
@@ -61,8 +52,7 @@ Popup {
     implicitHeight: contentHeight
 
     onAboutToShow: {
-        previousFocus = root.parent ? root.parent.Window.activeFocusItem : null
-        keyboard = hasRing(previousFocus)
+        saveFocus()
         currentIndex = 0
     }
     onOpened: {
@@ -70,14 +60,7 @@ Popup {
         input.cursorPosition = input.length
         input.deselect()
     }
-    onClosed: {
-        if (previousFocus)
-            // The ring comes back if the keyboard opened the finder or closed it.
-            // Qt may have given the focus back already, with its own reason: take it and give it again.
-            previousFocus.focus = false
-            previousFocus.forceActiveFocus(root.keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason)
-        previousFocus = null
-    }
+    onClosed: giveFocusBack()
     onResultsChanged: {
         currentIndex = 0
         view.positionViewAtBeginning()
@@ -90,21 +73,6 @@ Popup {
             from: 0
             to: 1
             duration: Theme.durationNormal
-        }
-    }
-
-    Overlay.modal: Rectangle {
-        color: Theme.scrim
-    }
-
-    background: Rectangle {
-        radius: Theme.radiusLarge
-        color: Theme.surfaceOverlay
-        border.width: Theme.borderWidth
-        border.color: Theme.dividerStrong
-
-        AppShadow {
-            radius: parent.radius
         }
     }
 

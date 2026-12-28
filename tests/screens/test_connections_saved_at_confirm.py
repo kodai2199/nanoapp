@@ -154,12 +154,17 @@ def test_a_pick_not_confirmed_is_gone_when_the_app_is_reopened(
     ready_instruments(first, first.bridges.run._context)
     user = first.bridges.shell.user
     project = first.bridges.shell.project
+    # a third channel for the gate's box to move to
+    first.bridges.instruments.addInstrument("smu2", "sim-source-meter", "SIM::2")
     page = opened(first)
     page.run.confirmConnections()
     saved = chosen(page)
-    page.run.setPickChannel("gate", 0, saved["drain"])
-    page.run.setPickChannel("drain", 0, saved["gate"])
-    assert chosen(page) != saved and not page.run.confirmed
+    page.run.editConnections()
+    row = page.screen.handle("wiresCard.blocks").all()[0].part("pickRows").all()[0]
+    page.screen.focus_on(row.part("channelBox.field"))
+    first.key(Qt.Key.Key_Down)
+    until(lambda: chosen(page) != saved, what="the pick")
+    assert not page.run.confirmed
     first.running.close()
     second = start_app(context=make_context(tmp_path), pick_user=False)
     assert second.bridges.shell.chooseUser(user)
@@ -183,7 +188,10 @@ def opened(shown) -> SimpleNamespace:
     bridges.experiments.open(REF)
     run = bridges.run
     until(lambda: run.folderName and all(run.picks.values()), what="the picks")
-    return SimpleNamespace(run=run)
+    screen = Page(shown)
+    until(lambda: screen.handle("wiresCard.blocks").all(), what="the wires")
+    shown.settle()
+    return SimpleNamespace(run=run, screen=screen)
 
 
 def chosen(page) -> dict[str, str]:

@@ -87,13 +87,15 @@ def edit(page: PageScreen) -> None:
 
 def again(page: PageScreen) -> PageScreen:
     """Leave the project, come back and open the experiment."""
-    page.screen.shown.bridges.shell.leaveProject()
-    page.screen.settle()
     return back(page.screen, FORM.ref)
 
 
 def back(screen: ExperimentsScreen, ref: str) -> PageScreen:
-    """Into the project again, to the experiment once the list has it."""
+    """Out of the project and into it again, to the experiment once the list has it."""
+    shell = screen.shown.bridges.shell
+    shell.leaveProject()
+    until(lambda: not shell.project, what="left")  # the instruments close first
+    screen.settle()
     enter(screen.shown, PROJECT, PERSON)
     experiments = screen.shown.bridges.experiments
     until(
@@ -255,8 +257,6 @@ def test_an_optional_role_confirmed_as_none_stays_none(
     page.run.setPickChannel("meter", 0, "")
     confirm(page)
     assert table(page, screen.seams.scene.opened)["meter"] == ""
-    screen.shown.bridges.shell.leaveProject()
-    screen.settle()
     page = back(screen, screen.seams.scene.opened)
     assert page.run.picks["meter"] == [] and page.run.confirmed
 

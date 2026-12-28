@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
+from dataclasses import replace
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -411,11 +412,12 @@ class Run(Bridge):
         going = view.request if view is not None and view.busy else None
         request = self._hub.starting or going or self._going
         shown = self._edit.as_run(request)
-        self._set(runForm=shown)
-        asked = None if shown is NO_RUN else request
+        # what a plan is of: not the notes, edited while it runs, nor the lines confirmed
+        asked = None if shown is NO_RUN else replace(request, notes="", confirmation=())
         if asked != self._going:
             self._going = asked
-            self._run_plan.schedule()
+            self._run_plan.moved()  # before the new run is told: never another's plan
+        self._set(runForm=shown)
 
     def _declares_plan(self) -> bool:
         spec = self._spec(self._offer)

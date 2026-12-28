@@ -82,6 +82,11 @@ class RunPlan:
             return
         self.timer.start()  # restarts the wait
 
+    def moved(self) -> None:
+        """The plan is another request's now: the old one goes at once, the new one is asked."""
+        self._clear()
+        self.schedule()
+
     def _clear(self) -> None:
         if self._shown:
             self._shown = False

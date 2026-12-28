@@ -15,8 +15,9 @@ from core_support import live as core_live
 from nanoapp_core import environments
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import RunSettings
-from PySide6.QtCore import QMetaObject, QObject, SIGNAL
+from PySide6.QtCore import SIGNAL, QDeadlineTimer, QMetaObject, QObject
 
+from nanoapp.bridges.run.plan import DEBOUNCE_MS
 from tests.bridges_support import enter_project, until, worker_token  # noqa: F401
 from tests.screens.test_connections_saved_at_confirm import Page
 from tests.screens.test_experiment_page_real import LIMITS, make_context
@@ -46,7 +47,7 @@ class planned(Experiment):
 
     def measure(self, run):
         self.drain.set_voltage(self.level)
-        for n in range(1000):
+        for n in range(int(self.level * 1000)):
             self.gate.set_voltage(self.level + (n % 2) / 100)
             run.emit(n=n)
             time.sleep(0.02)
@@ -144,7 +145,7 @@ def test_the_opened_set_up_card_of_a_going_run_shows_what_it_was_started_with(
     app,
 ) -> None:
     a = app
-    add(a, "smu1", "0.3", "queued")
+    add(a, "smu1", "0.9", "queued")
     a.run.setValue("level", "0.2")  # the form goes on
     a.run.setName("form")
     a.run.setSample("chip of form")
@@ -154,14 +155,14 @@ def test_the_opened_set_up_card_of_a_going_run_shows_what_it_was_started_with(
     until(lambda: a.run.runPlan, what="the run's plan", timeout=60)
     QMetaObject.invokeMethod(a.page.visible("form.setup.toggle").item(), "clicked")
     a.shown.settle()
-    assert float(a.page.handle("form.paramsCard").property("values")["level"]) == 0.3
+    assert float(a.page.handle("form.paramsCard").property("values")["level"]) == 0.9
     details = a.page.handle("form.detailsCard")
     told = (details.property("name"), details.property("sample"))
     assert told == ("queued", "chip of queued")
     count = a.page.visible("form.previewCount").property("text")
     lines = " ".join(str(i.property("text")) for i in a.page.items("previewLine"))
-    assert "300" in count, count
-    assert "0.3" in lines and "0.2" not in lines, lines
+    assert "900" in count, count
+    assert "0.9" in lines and "0.2" not in lines, lines
 
 
 def test_a_pick_changes_no_field_of_the_set_up_card(app) -> None:
@@ -176,3 +177,40 @@ def test_a_pick_changes_no_field_of_the_set_up_card(app) -> None:
     a.run.setPickChannel("gate", 0, "smu2:a")
     a.shown.settle()
     assert told == []
+
+
+def test_a_queued_run_never_shows_the_plan_of_the_run_before(app) -> None:
+    a = app
+    add(a, "smu1", "0.1", "first")
+    add(a, "smu2", "0.2", "second")
+    seen: list[tuple[float, float]] = []  # the run told and the plan told beside it
+
+    def told() -> None:
+        values = a.run.runForm["values"]
+        levels = a.run.runPlan.get("levels", {}).get("drain", [])
+        if values and levels:
+            seen.append((float(values["level"]), levels[0]))
+
+    a.run.runFormChanged.connect(told)
+    a.run.runPlanChanged.connect(told)
+    a.queue.run()
+    until(lambda: (0.2, 0.2) in seen, what="the second run's plan", timeout=60)
+    assert (0.1, 0.1) in seen
+    assert [pair for pair in seen if pair[0] != pair[1]] == []
+
+
+def test_the_notes_of_a_going_run_ask_for_no_plan_of_it(app) -> None:
+    a = app
+    add(a, "smu1", "0.9", "noted")
+    a.queue.run()
+    until(lambda: a.run.view["busy"], what="going", timeout=60)
+    until(lambda: a.run.runPlan, what="the run's plan", timeout=60)
+    launch, asked = a.run._run_plan._launch, []
+    a.run._run_plan._launch = lambda *args: asked.append(args[0]) or launch(*args)
+    for text in ("one", "two", "three"):
+        a.run.setNotes(a.run.notesRun, text, a.run.notes)
+        until(lambda: a.run.view["notes"] == text, what="the notes")
+        settled = QDeadlineTimer(2 * DEBOUNCE_MS)
+        until(settled.hasExpired, what="the wait after a change")
+    assert asked == []
+    assert a.run.runPlan["points"] == 900

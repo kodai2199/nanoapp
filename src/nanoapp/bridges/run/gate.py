@@ -14,8 +14,8 @@ from nanoapp.bridges.run.picks import RunPicks
 
 
 class RunGate:
-    """Confirmed: every role's picks equal what the project saved, for exactly this experiment and
-    project, and no Edit of its connections is open. It knows the form, the offer and the
+    """Confirmed: the picks can run (`unready`), every role's equal what the project saved, for
+    exactly this experiment and project, and no Edit of its connections is open. It knows the form, the offer and the
     connections bridge only through the callables it is given."""
 
     def __init__(
@@ -30,8 +30,7 @@ class RunGate:
         self._offer = offer
         self._picks = picks
         self._connections = connections
-        # the experiments with an Edit of their connections open: a changed channel is saved
-        # at once, so the comparison alone would not wait
+        # the experiments with an Edit of their connections open: not confirmed until Confirm
         self.editing: set[str] = set()
 
     def wanted(self) -> dict[str, list[str]]:
@@ -43,8 +42,8 @@ class RunGate:
         }
 
     def saved(self) -> dict[str, list[str]] | None:
-        """The same as the project saved it; None when the connections bridge is not open on the
-        form's experiment."""
+        """The same as the project saved it; None when the
+        connections bridge is not open on the form's experiment."""
         offer, connections = self._offer(), self._connections()
         if offer is None or connections is None or connections.experiment != offer.ref:
             return None
@@ -55,7 +54,7 @@ class RunGate:
         if not self._specs():
             return True
         offer = self._offer()
-        if offer.ref in self.editing or self._form() is None or self._short():
+        if offer.ref in self.editing or self._form() is None or self.unready():
             return False
         return self.saved() == self.wanted()
 
@@ -69,13 +68,23 @@ class RunGate:
         dropped = [c for channels in form.dropped.values() for c in channels]
         if dropped:
             return Problem("not-on-instruments", {"channels": dropped})
-        return self._short()
+        return self.short()
 
-    def _short(self) -> Problem | None:
+    def unoffered(self) -> list[Problem]:
+        """The roles that need a channel and are offered none."""
+        return [
+            Problem("missing-role", {"role": d.name, "kind": d.kind})
+            for d in self._specs()
+            if _needed(d) and not self._picks.offered(d)
+        ]
+
+    def short(self) -> Problem | None:
         """A picked channel the instruments lack, or a role below what it takes."""
         specs, found = self._specs(), self._picks.off_instruments(self._form())
         if gone := [c for channels in found.values() for c in channels]:
             return Problem("not-on-instruments", {"channels": gone})
+        if missing := self.unoffered():
+            return missing[0]
         for decl, channels in zip(specs, self.wanted().values()):
             if len(channels) < _needed(decl):
                 label = {n: say(decl.label, n) or decl.name for n in LANGUAGES}

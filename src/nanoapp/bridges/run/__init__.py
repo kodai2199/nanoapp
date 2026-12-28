@@ -134,8 +134,10 @@ class Run(Bridge):
     leaveFacts = state("QVariantMap", {})
     leaveCanForce = state(bool, False)
     leaveReason = state("QVariantMap", {})
-    # every role's picks are the project's saved choice and no Edit is open: what QML reads
+    # every role's picks can run and are the project's saved choice, no Edit open: QML reads it
     confirmed = state(bool, False)
+    confirmable = state(bool, False)  # Confirm may be pressed
+    unready = state("QVariantMap", {})  # why the picks cannot run, confirmed or not
     confirming = state(bool, False)
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
@@ -228,6 +230,7 @@ class Run(Bridge):
             unlisted=lambda: self._edit.unlisted,
             request=self._edit.request,
             off_instruments=self._edit.picks.off_instruments,
+            unoffered=self._gate.unoffered,
             refresh_roles=self._edit.refresh_roles,
             launch=self.launch,
             launching=self.launching,
@@ -440,7 +443,13 @@ class Run(Bridge):
             and not (self.leaving or self.unavailable or self.is_leaving())
             and not self.queue_on()
         )
-        self._set(canStart=can, confirmed=self._gate.confirmed())
+        unready = self._gate.unready()
+        self._set(
+            canStart=can,
+            confirmed=self._gate.confirmed(),
+            confirmable=self._form is not None and not self._gate.short(),
+            unready=said(unready) if unready else {},
+        )
 
     def drop_forms(self, path: str) -> None:
         """The plugin in `path` was updated or replaced in Settings (see `RunForm`)."""
@@ -468,7 +477,9 @@ class Run(Bridge):
         experiment's roles) and look again at the form when they change."""
         self._connections = connections
         connections.rolesChanged.connect(self._check.instruments_moved)
+        connections.rolesChanged.connect(self._hold_picks)
         connections.rolesChanged.connect(self._sync_can_start)
+        self.picksChanged.connect(self._hold_picks)
         self.experimentChanged.connect(self._follow_experiment)
 
     def _follow_experiment(self) -> None:
@@ -480,6 +491,16 @@ class Run(Bridge):
                 self._connections.open(ref)
             else:
                 self._connections.close()
+
+    def _hold_picks(self) -> None:
+        """The page's binding and what the card shows follow the form's picks, in memory: only
+        Confirm writes them."""
+        form, offer, connections = self._form, self._offer, self._connections
+        if form is None or offer is None or not form.picked:
+            return
+        if connections.experiment == offer.ref:
+            picks = (form.picks or {}).items()
+            connections.hold({n: [p.channel for p in found] for n, found in picks})
 
     def _instruments_roles(self) -> list[Mapping[str, Any]]:
         """The channels that fit each role of the open experiment (one per role and channel,
@@ -533,30 +554,26 @@ class Run(Bridge):
     @action("confirmConnections")
     def confirmConnections(self) -> None:
         """Save the channels the form shows as the project's choice (also the ones it only
-        suggested). Stays unconfirmed when a role cannot run as shown, or a save is refused
-        (the connections bridge says why)."""
-        offer, form, saved = self._offer, self._form, self._gate.saved()
+        suggested), in one write. Refused, saying why, when they cannot run or cannot be saved."""
+        offer, form, connections = self._offer, self._form, self._connections
         if offer is None or form is None:
             raise Refused(Problem("no-experiment"))
         self._not_locked()
-        if saved is None:
+        if connections is None or connections.experiment != offer.ref:
             raise Refused(Problem("connections-unconfirmed"))
         # a channel dropped from a run taken back is accepted as shown, once the rest can run
-        dropped, form.dropped = form.dropped, {}
-        if problem := self._gate.unready():
-            form.dropped = dropped
+        if problem := self._gate.short():
             raise Refused(problem)
-        # all read before the first save, which may move a suggestion of another role
         wanted = self._gate.wanted()
-        for name, channels in wanted.items():
-            if channels != saved[name]:
-                self._connections.choose(name, ", ".join(channels))
-        if self._gate.saved() == wanted:
-            self._gate.editing.discard(offer.ref)
-        else:
-            form.dropped = dropped
-        self._check.schedule()
-        self._sync_can_start()
+        connections.save(wanted)  # all or nothing
+        form.dropped = {}
+        self._gate.editing.discard(offer.ref)
+        self._edit.carry_picks()
+        try:
+            connections.keep(wanted)
+        finally:  # it is written, whatever else fails
+            self._check.schedule()
+            self._sync_can_start()
 
     def run_request(self) -> Request | None:
         """The one way to a request that is started or queued: refused (`RunGate.refusal`) when

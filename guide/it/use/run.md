@@ -228,7 +228,7 @@ Non occorre aspettare la fine di una misura per preparare la successiva. Ci sono
 
 - **＋ Accoda un'altra misura**{.ui}, sulla riga ripiegata **Imposta la misura** della pagina in corso, apre subito sotto una **copia
   modificabile** della prossima misura. È ambra e mostra «prima …» accanto a ogni valore cambiato. Non viene accodato nulla finché non si preme **＋ Aggiungi alla coda delle misure**{.ui}
-  al suo interno; **Annulla**{.ui} la chiude.
+  al suo interno; **Annulla**{.ui} la chiude. Se i collegamenti di questa copia non sono confermati, **Apri il pannello della prossima misura**{.ui} porta alla loro scheda e a **Conferma i collegamenti**{.ui}.
 - **Aggiungi un'altra misura…**{.ui} nella lista della coda, da qualsiasi pagina, apre un pannello laterale, «Prossima misura · Curva di trasferimento», sulla metà destra della finestra (su tutta
   la pagina in una finestra stretta). Ha una casella per scegliere l’esperimento, la stessa scheda **Collegamenti**{.ui} della pagina, la stessa impostazione e **Aggiungi alla coda delle misure**{.ui}, che aspetta che i collegamenti mostrati lì siano confermati.
 - Nella pagina di un altro esperimento, mentre una misura è in corso, il pulsante principale diventa **Aggiungi alla coda delle misure**{.ui} al posto di Avvia.

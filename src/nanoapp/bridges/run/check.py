@@ -41,6 +41,7 @@ class RunCheck:
         offer: Callable[[], Any],
         unlisted: Callable[[], Problem | None],
         request: Callable[[], Request | None],
+        unoffered: Callable[[], list[Problem]],
         off_instruments: Callable[[_Form], dict[str, list[str]]],
         refresh_roles: Callable[[], None],
         face: Face,
@@ -60,6 +61,7 @@ class RunCheck:
         self._offer = offer
         self._unlisted = unlisted
         self._request = request
+        self._unoffered = unoffered
         self._off_instruments = off_instruments
         self._refresh_roles = refresh_roles
         self._set = face.publish
@@ -258,6 +260,14 @@ class RunCheck:
         if result.request is not None and result.request != self._request():
             return  # the form went on while the answer came: the check after it is the one to show
         mine = self._problem_map(result.problems, form)
+        # a role offered nothing is not one to pick: its blocker says so, with the way out
+        if missing := self._unoffered():
+            for problem in missing:
+                role = problem.facts["role"]
+                if mine.get(role, {}).get("code") in ("not-picked", "too-few"):
+                    del mine[role]
+            if not any(b.code == "missing-role" for b in blockers):
+                blockers = (*blockers, *missing)
         order = [s.name for s in (self._offer().parameters if self._offer() else ())]
         first = next((n for n in order if n in mine), next(iter(mine), None))
         labels = self._offer().kind_labels if self._offer() else None

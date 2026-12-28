@@ -1,0 +1,238 @@
+"""A choice of channel is saved only at Confirm (lead's second and third rulings of 2026-12-28): a pick
+is shown and bound but never written, Confirm writes the experiment's whole table in one go, and a
+state that cannot run says why with a way out."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from nanoapp_core import wiring
+from nanoapp_core.wiring import Candidate
+from PySide6.QtCore import QMetaObject, Qt
+
+from tests.bridges_support import enter_project, until
+from tests.harness.experiments import PERSON, PROJECT, Make, enter
+from tests.harness.page import PageScreen, open_page, open_run
+from tests.harness.screen import Screen
+from tests.screens.test_experiment_page import FORM, LISTED, OTHER
+from tests.screens.test_experiment_page_next import open_copy
+from tests.screens.test_experiment_page_real import make_context
+from tests.screens.test_next_run_sheet import is_open, open_sheet, sheet
+
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.harness.instruments",
+    "tests.harness.experiments",
+)
+
+SAVED = {"gate": "smu1:a", "drain": "smu1:b"}
+
+
+def path_of(page: PageScreen) -> Path:
+    bridges = page.screen.shown.bridges
+    shell, context = bridges.shell, bridges.experimentconnections._context
+    return context.data_folder.connections_path(shell.current_user(), shell.project)
+
+
+def table(page: PageScreen, ref: str = FORM.ref) -> dict:
+    return wiring.load_connections(path_of(page)).get(ref, {})
+
+
+def gate(page: PageScreen) -> list[str]:
+    return [p["channel"] for p in page.run.picks["gate"]]
+
+
+def third(page: PageScreen) -> None:
+    """One more channel the instruments offer: smu2:a, after the two of smu1."""
+    page.screen.live.fits["SourceMeter"].append(Candidate("smu2:a"))
+    page.screen.shown.bridges.instruments.instrumentsChanged.emit()
+    page.screen.settle()
+
+
+def pick_gate(page: PageScreen) -> None:
+    """The next channel in the gate's box, by key, as a person does it."""
+    row = page.handle("wiresCard.blocks").all()[0].part("pickRows").all()[0]
+    page.screen.focus_on(row.part("channelBox.field"))
+    page.screen.shown.key(Qt.Key.Key_Down)
+    until(lambda: gate(page) == ["smu2:a"], what="the pick")
+    page.screen.settle()
+
+
+def confirm(page: PageScreen) -> None:
+    page.screen.click(page.visible("form.confirmButton"))
+    page.screen.settle()
+
+
+def edit(page: PageScreen) -> None:
+    page.screen.click(page.visible("form.connections.editButton"))
+    page.screen.settle()
+
+
+def again(page: PageScreen) -> PageScreen:
+    """Leave the project, come back and open the experiment."""
+    page.screen.shown.bridges.shell.leaveProject()
+    page.screen.settle()
+    enter(page.screen.shown, PROJECT, PERSON)
+    page.screen.settle()
+    return open_page(page.screen, FORM.ref, confirm=False)
+
+
+def fresh(make: Make) -> PageScreen:
+    page = open_page(make(LISTED, real_open=True), FORM.ref, confirm=False)
+    third(page)
+    return page
+
+
+def close_sheet(page: PageScreen) -> None:
+    """Shut it and wait for the end of its closing: the run's form goes back then."""
+    QMetaObject.invokeMethod(sheet(page).item(), "close")
+    until(lambda: not sheet(page).property("visible"), what="closed")
+    page.screen.settle()
+
+
+def test_a_pick_in_a_box_writes_nothing_and_keeps_start_off(
+    experiments_screen: Make,
+) -> None:
+    page = fresh(experiments_screen)
+    pick_gate(page)
+    assert not path_of(page).exists()
+    assert not page.run.confirmed
+    assert not page.visible("form.startButton").property("enabled")
+    assert not page.visible("form.addToQueueButton").property("enabled")
+    assert page.screen.live.called("bind_scope")[-1][1]["gate"] == "smu2:a"
+    confirm(page)
+    assert table(page) == {"gate": "smu2:a", "drain": "smu1:b"}
+    assert page.visible("form.startButton").property("enabled")
+
+
+def test_a_pick_not_confirmed_is_gone_with_the_project(
+    experiments_screen: Make,
+) -> None:
+    page = fresh(experiments_screen)
+    confirm(page)
+    edit(page)
+    pick_gate(page)
+    page = again(page)
+    assert gate(page) == ["smu1:a"] and page.run.confirmed
+    assert table(page) == SAVED
+
+
+def test_a_pick_stays_and_unconfirmed_when_the_instruments_change(
+    experiments_screen: Make,
+) -> None:
+    page = fresh(experiments_screen)
+    pick_gate(page)
+    page.screen.live.fits["SourceMeter"].append(Candidate("smu3:a"))
+    page.screen.shown.bridges.instruments.instrumentsChanged.emit()
+    page.screen.settle()
+    assert gate(page) == ["smu2:a"] and not page.run.confirmed
+    assert not path_of(page).exists()
+
+
+def test_a_refused_write_leaves_the_file_and_the_connections_unconfirmed(
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = fresh(experiments_screen)
+    real = wiring._write_text
+
+    def full(path: Path, text: str) -> None:
+        if "drain" in text:
+            raise OSError(28, "No space left on device", str(path))
+        real(path, text)
+
+    monkeypatch.setattr(wiring, "_write_text", full)
+    confirm(page)
+    assert "No space left" in page.screen.shown.window.property("message")
+    assert not path_of(page).exists() and not page.run.confirmed
+    user = page.screen.shown.bridges.shell.current_user()
+    assert FORM.ref not in user.settings.last_channels  # remembered only once written
+    page = again(page)
+    assert not page.run.confirmed and page.present("form.confirmButton")
+
+
+def test_a_confirm_leaves_the_other_experiments_table_and_an_unreadable_file_is_kept(
+    experiments_screen: Make,
+) -> None:
+    page = open_page(experiments_screen(LISTED, real_open=True), FORM.ref)
+    open_page(page.screen, OTHER.ref)
+    assert table(page) == SAVED and table(page, OTHER.ref) == {"probe": "smu1:a"}
+    page = open_page(page.screen, FORM.ref, confirm=False)
+    broken = path_of(page).read_text() + "not toml\n"
+    path_of(page).write_text(broken)
+    edit(page)
+    confirm(page)
+    assert path_of(page).read_text() == broken and not page.run.confirmed
+    said_ = page.screen.shown.window.property("message")
+    assert "connections.toml" in said_ and "remove it" in said_
+
+
+def test_the_sheet_closed_unconfirmed_during_a_run_leaves_the_runs_channels(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    third(page)
+    open_sheet(page)
+    page.run.setPickChannel("gate", 0, "smu2:a")
+    close_sheet(page)
+    assert gate(page) == ["smu1:a"]
+    assert page.screen.live.called("bind_scope")[-1][1]["gate"] == "smu1:a"
+
+
+def test_the_unconfirmed_copy_for_the_next_run_leads_to_the_sheet(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    third(page)
+    open_copy(page)
+    page.run.editConnections()
+    page.screen.settle()
+    button = page.visible("form.nextRun.confirmInSheetButton")
+    page.screen.focus_on(button)  # as a person does: it scrolls into view
+    page.screen.shown.key(Qt.Key.Key_Space)
+    until(lambda: is_open(page), what="the sheet")
+    page.screen.settle()
+    page.run.setPickChannel("gate", 0, "smu2:a")
+    page.screen.settle()
+    page.screen.click(sheet(page).part("confirmButton"))
+    page.screen.settle()
+    close_sheet(page)
+    # what was confirmed in the sheet is what the page's copy adds
+    assert gate(page) == ["smu2:a"] and page.run.confirmed
+    assert page.visible("form.nextRun.addButton").property("enabled")
+
+
+class Page(Screen):
+    root_name = "experimentPage"
+
+
+def test_with_no_instruments_the_page_and_the_sheet_say_the_role_needs_a_channel(
+    start_app, tmp_path: Path
+) -> None:
+    """The real core (gate-review finding 1): the check's `not-picked` hid the way out."""
+    ctx = make_context(tmp_path)
+    shown = start_app(context=ctx)
+    bridges = shown.bridges
+    base = {name: getattr(bridges, name) for name in ("shell", "users", "projects")}
+    enter_project(SimpleNamespace(context=ctx, **base))  # type: ignore[arg-type]
+    until(lambda: bridges.experiments.offers, what="offers")
+    bridges.shell.setSection("experiments")
+    bridges.experiments.open("scenarios:scenarios:tagged")
+    page = Page(shown)
+    until(lambda: bridges.run.blocker.get("code") == "missing-role", what="blocker")
+    shown.settle()
+    card = page.visible("form.connections.reasonButton")
+    assert card.property("text") == "Go to the instruments"
+    QMetaObject.invokeMethod(page.find("nextRunSheet").item(), "open")
+    until(lambda: page.find("nextRunSheet").property("opened"), what="the sheet")
+    shown.settle()
+    said_ = page.find("nextRunSheet").part("errorLine").property("text")
+    assert "needs" in said_ and "Confirm" not in said_
+    button = page.find("nextRunSheet").part("connections").part("reasonButton")
+    assert button.property("text") == "Go to the instruments"
+    QMetaObject.invokeMethod(button.item(), "clicked")
+    until(lambda: bridges.shell.section == "instruments", what="the instruments")
+    until(lambda: not page.find("nextRunSheet").property("opened"), what="closed")
+    bridges.shell.leaveProject()
+    until(lambda: not bridges.instruments.active, what="left")

@@ -695,6 +695,10 @@
         <translation>Annulla</translation>
     </message>
     <message>
+        <source>Open the next-run sheet</source>
+        <translation>Apri il pannello della prossima misura</translation>
+    </message>
+    <message>
         <source>＋ Add to runs queue</source>
         <translation>＋ Aggiungi alla coda delle misure</translation>
     </message>

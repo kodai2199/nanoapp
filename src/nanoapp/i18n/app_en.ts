@@ -695,6 +695,10 @@
         <translation type="unfinished">Cancel</translation>
     </message>
     <message>
+        <source>Open the next-run sheet</source>
+        <translation type="unfinished">Open the next-run sheet</translation>
+    </message>
+    <message>
         <source>＋ Add to runs queue</source>
         <translation type="unfinished"></translation>
     </message>

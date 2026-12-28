@@ -384,6 +384,8 @@ QtObject {
         // a Stop, Pause or Resume that finds the run over (it ended as the key was pressed): nothing to say
         if (["stop", "pause", "resume"].includes(action) && problem.code === "no-run") // lint-ok: codes, not shown
             return ""
+        if (action === "confirmConnections") // the window says it (`Wiring`)
+            return ""
         const said = Messages.said(problem)
         if (action === "start" || action === "confirmStart")
             return couldNotStart(said)

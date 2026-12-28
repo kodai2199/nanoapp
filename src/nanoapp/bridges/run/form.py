@@ -269,6 +269,8 @@ class RunForm:
             return
         self._copies[who] = copy = _Copy(ref, run_ref, deepcopy(form))
         form.of_run = form.follows = False
+        # held aside with the channels it has: they are the run's, whatever is picked next
+        copy.kept.picked = copy.kept.picks is not None
         if first:
             if form is self.form:
                 form.notes = said  # what the page's box says, to begin with
@@ -300,6 +302,15 @@ class RunForm:
             over.kept = copy.kept
         else:
             self._put_kept(copy.ref, copy.kept)
+
+    def carry_picks(self) -> None:
+        """The channels just confirmed are also those of the copies opened over another copy;
+        the first one held keeps the run's own."""
+        form, offer = self.form, self.offer
+        for copy in [c for c in self._copies.values() if c is not None][1:]:
+            if form is not None and offer is not None and copy.ref == offer.ref:
+                copy.kept.picks, copy.kept.picked = deepcopy(form.picks), True
+                copy.kept.dropped = {}
 
     def outlived(self, who: str, run_ref: str) -> bool:
         """The copy of `who` was opened over a run of another experiment than `run_ref`."""

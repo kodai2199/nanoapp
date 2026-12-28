@@ -49,9 +49,6 @@ ColumnLayout {
     }
     // Start and Add to runs queue wait for it (`Run.confirmed` is true with no roles)
     readonly property bool needsConfirm: !Run.confirmed
-    function unconfirm() {
-        connections.unconfirm()
-    }
     readonly property alias wires: connections.wires
     readonly property alias paramsCard: setupBody.paramsCard
     readonly property alias detailsCard: setupBody.detailsCard
@@ -87,7 +84,7 @@ ColumnLayout {
         locked: root.formLocked
         reason: root.wiresReason
         reasonAction: root.wiresAction
-        folded: root.going || connections.settled
+        folded: root.going || Run.confirmed
         editable: !root.going
         Layout.alignment: Qt.AlignTop
         onReasonActionRequested: action => root.actionRequested(action)
@@ -204,6 +201,7 @@ ColumnLayout {
         Layout.fillWidth: true
         onAddRequested: root.addToQueueRequested()
         onCancelRequested: root.closeNext()
+        onSheetRequested: Navigator.open("nextRun", {}) // lint-ok: a name or a code, not shown
     }
 
     // Start can be pressed again: the page decides where the focus goes.

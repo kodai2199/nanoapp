@@ -116,20 +116,21 @@ di questa pagina diventa **Aggiungi alla coda delle misure**{.ui}.
 ### 1 Collegamenti {#connections}
 
 Un esperimento lavora con gli strumenti attraverso dei **collegamenti**: i nomi che dà ai canali di cui ha bisogno, come `gate` e
-`drain`. Questa scheda ha **una riga per collegamento** e nient’altro. Si sceglie il canale che svolge ogni parte; la scelta viene ricordata per la
-volta successiva. Una riga si legge così:
+`drain`. Questa scheda ha **una riga per collegamento** e nient’altro. Si sceglie il canale che svolge ogni parte; non si salva nulla finché non si
+conferma. Una riga si legge così:
 
 > gate **[ smu1 · a — gate posteriore ]** 25 V · 1 µA · passi di 1 V ogni 0.3 s
 
 La casella propone i canali del tipo giusto, ciascuno con la sua parola **Collegato a** degli [strumenti](instruments.md#wired-to)
 («gate posteriore»), e la riga finisce con i limiti di quel canale, scritti con i prefissi SI. Un canale serve un solo collegamento, quindi
 uno già preso da un altro collegamento non viene proposto. La prima volta, un canale la cui parola coincide con il nome del collegamento viene
-scelto da solo; poi vale l’ultima scelta fatta, per progetto ed esperimento, e un nuovo progetto parte dall’ultima scelta fatta.
+scelto da solo; poi vale l’ultima scelta confermata, per progetto ed esperimento, e un nuovo progetto parte dall’ultima scelta confermata.
 
 Quando ogni collegamento ha un canale si preme **Conferma i collegamenti**{.ui}. La scheda si ripiega allora in un
 **riepilogo** («gate → smu1 · a (gate posteriore) · drain → smu1 · b») con un pulsante **Modifica**{.ui}. Finché non si conferma,
-**Avvia**{.ui} e **Aggiungi alla coda delle misure**{.ui} restano disattivati e dicono **Conferma prima i collegamenti**{.ui}.
-Cambiare un canale toglie la conferma. Una pagina i cui collegamenti hanno tutti una scelta salvata si apre già confermata.
+**Avvia**{.ui}, **Aggiungi alla coda delle misure**{.ui} e **Ripeti come serie…**{.ui} restano disattivati e dicono **Conferma prima i collegamenti**{.ui}.
+I canali si salvano solo con **Conferma i collegamenti**{.ui}: una modifica non confermata si perde quando si lascia il progetto.
+Una pagina i cui collegamenti sono tutti come salvati si apre già confermata.
 
 ??? note "Dettagli: i tipi di collegamento"
     Un collegamento può presentarsi in tre modi:
@@ -232,7 +233,7 @@ In fondo alla scheda:
 - **Aggiungi alla coda delle misure**{.ui} (<kbd>Ctrl Maiusc ↵</kbd>) tiene una copia di questa impostazione da eseguire dopo le altre: si veda [la coda](run.md#queue);
 - **Ripeti come serie…**{.ui} aggiunge una voce per ogni valore di un parametro: si veda [una serie](run.md#series).
 
-Finché i collegamenti non sono confermati i primi due sono disattivati e la riga **Conferma prima i collegamenti**{.ui} ne dice il motivo.
+Finché i collegamenti non sono confermati sono disattivati tutti e tre e la riga **Conferma prima i collegamenti**{.ui} ne dice il motivo.
 
 #### Campi che compaiono quando servono {#when}
 

@@ -20,9 +20,9 @@ AppPopup {
     property Component setup: experimentSetup
     // What the last refusal of the queue said, and which add was asked for here.
     property string error
-    // the channels of the experiment on show are not confirmed, or one is gone: Add waits for the card here
-    readonly property bool held: !Run.confirmed || root.lost !== undefined
-    readonly property var lost: RoleChoices.lost(Run.experiment.roles ?? [])
+    // why the channels of the experiment on show cannot run, and the way out when the instruments hold it
+    readonly property bool unready: Run.unready.code !== undefined
+    readonly property bool unwired: Run.unready.code === "missing-role"
     readonly property bool narrow: root.parent ? root.parent.width < Theme.sidebarFoldBelow : false
     readonly property var choices: Experiments.offers.filter(offer => !Messages.has(offer.problem)).map(offer => ({ value: offer.ref, text: offer.name }))
     readonly property alias addButton: addButton
@@ -149,8 +149,14 @@ AppPopup {
                     visible: connections.roles.length > 0
                     number: 1
                     experiment: Run.experiment
-                    folded: connections.settled
+                    folded: Run.confirmed
                     editable: true
+                    reason: root.unwired ? Messages.saidShort(Run.unready) : ""
+                    reasonAction: root.unwired ? ExperimentWords.startAction(Run.unready, false) : ""
+                    onReasonActionRequested: {
+                        root.close()
+                        Shell.setSection("instruments") // lint-ok: a name or a code, not shown
+                    }
                     onConnectionsConfirmed: {
                         root.error = ""
                         Qt.callLater(() => addButton.forceActiveFocus(Qt.TabFocusReason))
@@ -167,7 +173,8 @@ AppPopup {
         AppMessageLine {
             id: errorLine
             objectName: "nextRunError"
-            text: root.error !== "" ? root.error : root.lost !== undefined ? Messages.said(root.lost) : root.held ? ExperimentWords.confirmFirst() : ""
+            // Add waits for the card here: why the channels cannot run, before "Confirm first"
+            text: root.error !== "" ? root.error : root.unready ? Messages.said(Run.unready) : !Run.confirmed ? ExperimentWords.confirmFirst() : ""
         }
         RowLayout {
             spacing: Theme.space2
@@ -184,7 +191,7 @@ AppPopup {
                 objectName: "nextRunAdd"
                 text: qsTr("Add to runs queue")
                 variant: "accent"
-                enabled: !Queue.busy && (Run.experiment.ref ?? "") !== "" && !root.held
+                enabled: !Queue.busy && (Run.experiment.ref ?? "") !== "" && Run.confirmed
                 onClicked: root.add()
             }
         }

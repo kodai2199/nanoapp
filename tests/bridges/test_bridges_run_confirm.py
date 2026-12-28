@@ -54,8 +54,9 @@ def test_an_experiment_that_does_not_declare_confirm_starts_at_once(
     )
     control = open_project(run_set)
     run_set.experiments.open("plug:mod:exp")
-    until(lambda: run_set.run.canStart, what="the form")
+    until(lambda: run_set.run.folderName, what="the form")
     wired(run_set)
+    until(lambda: run_set.run.canStart, what="the form")
     assert run_set.run.experiment["confirms"] is False
     run_set.run.start()
     until(lambda: control.called("start"), what="the start")

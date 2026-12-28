@@ -7,7 +7,7 @@ import threading
 import time
 
 import pytest
-from nanoapp_core.wiring import choose
+from nanoapp_core.wiring import save
 from nanoapp_core import instrument_files, environments
 
 from core_support import live as support
@@ -379,8 +379,8 @@ def test_the_command_line_run_on_the_saved_instruments_are_refused_beyond_the_li
         rig.live.channels.set_limit(role, "max_step", "0,5")
         rig.live.channels.set_limit(role, "step_delay", "0.01")
     assert rig.close() == ()
-    for role, channel in (("gate", "m:a"), ("drain", "m:b")):  # the project's choices
-        choose(data / "connections.toml", "scenarios:scenarios:sweep", role, channel)
+    chosen = {"gate": "m:a", "drain": "m:b"}  # the project's choices
+    save(data / "connections.toml", "scenarios:scenarios:sweep", chosen)
     env = {**os.environ, "UV_OFFLINE": "1"}
 
     def run(*more):

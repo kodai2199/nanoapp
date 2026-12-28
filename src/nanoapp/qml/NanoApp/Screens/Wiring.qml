@@ -29,6 +29,13 @@ Item {
         target: ExperimentConnections
         function onRefusedProblem(action, problem) { root.win.fail(problem, "connections") } // lint-ok: name of a bridge, not shown
     }
+    Connections {
+        target: Run
+        function onRefusedProblem(action, problem) {
+            if (action === "confirmConnections")
+                root.win.fail(problem, "connections") // lint-ok: name of a bridge, not shown
+        }
+    }
 
     Connections {
         target: Users

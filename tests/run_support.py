@@ -170,7 +170,10 @@ def wired(rs: RunSet) -> None:
     if rs.run._gate.unready() is not None:
         return  # a role without its channel: nothing to confirm yet
     rs.run.confirmConnections()
-    until(lambda: rs.run.confirmed, what="the connections")
+    until(  # and the check after it: an earlier one may still say a role lacks one
+        lambda: rs.run.confirmed and rs.run.ownBlocker.get("code") != "missing-role",
+        what="the connections",
+    )
 
 
 def ready_with_plot(rs: RunSet) -> FakeControl:

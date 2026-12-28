@@ -665,11 +665,6 @@ Module {
             name: "open"
             Parameter { name: "ref"; type: "QString" }
         }
-        Method {
-            name: "choose"
-            Parameter { name: "role"; type: "QString" }
-            Parameter { name: "channel"; type: "QString" }
-        }
         Method { name: "close" }
     }
     Component {
@@ -710,19 +705,21 @@ Module {
         Property { name: "leaveCanForce"; type: "bool"; notify: "leaveCanForceChanged"; index: 27; isReadonly: true }
         Property { name: "leaveReason"; type: "QVariantMap"; notify: "leaveReasonChanged"; index: 28; isReadonly: true }
         Property { name: "confirmed"; type: "bool"; notify: "confirmedChanged"; index: 29; isReadonly: true }
-        Property { name: "confirming"; type: "bool"; notify: "confirmingChanged"; index: 30; isReadonly: true }
-        Property { name: "confirmation"; type: "QVariantList"; notify: "confirmationChanged"; index: 31; isReadonly: true }
-        Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 32; isReadonly: true }
-        Property { name: "confirmAdds"; type: "bool"; notify: "confirmAddsChanged"; index: 33; isReadonly: true }
-        Property { name: "reading"; type: "QString"; notify: "readingChanged"; index: 34; isReadonly: true }
-        Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 35; isReadonly: true }
-        Property { name: "fieldNotes"; type: "QVariantMap"; notify: "fieldNotesChanged"; index: 36; isReadonly: true }
-        Property { name: "plan"; type: "QVariantMap"; notify: "planChanged"; index: 37; isReadonly: true }
-        Property { name: "drawings"; type: "QVariantMap"; notify: "drawingsChanged"; index: 38; isReadonly: true }
-        Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 39; isReadonly: true }
-        Property { name: "sheetOpen"; type: "bool"; notify: "sheetOpenChanged"; index: 40; isReadonly: true }
-        Property { name: "nextWas"; type: "QVariantMap"; notify: "nextWasChanged"; index: 41; isReadonly: true }
-        Property { name: "log"; type: "QObject"; isPointer: true; index: 42; isReadonly: true; isConstant: true }
+        Property { name: "confirmable"; type: "bool"; notify: "confirmableChanged"; index: 30; isReadonly: true }
+        Property { name: "unready"; type: "QVariantMap"; notify: "unreadyChanged"; index: 31; isReadonly: true }
+        Property { name: "confirming"; type: "bool"; notify: "confirmingChanged"; index: 32; isReadonly: true }
+        Property { name: "confirmation"; type: "QVariantList"; notify: "confirmationChanged"; index: 33; isReadonly: true }
+        Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 34; isReadonly: true }
+        Property { name: "confirmAdds"; type: "bool"; notify: "confirmAddsChanged"; index: 35; isReadonly: true }
+        Property { name: "reading"; type: "QString"; notify: "readingChanged"; index: 36; isReadonly: true }
+        Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 37; isReadonly: true }
+        Property { name: "fieldNotes"; type: "QVariantMap"; notify: "fieldNotesChanged"; index: 38; isReadonly: true }
+        Property { name: "plan"; type: "QVariantMap"; notify: "planChanged"; index: 39; isReadonly: true }
+        Property { name: "drawings"; type: "QVariantMap"; notify: "drawingsChanged"; index: 40; isReadonly: true }
+        Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 41; isReadonly: true }
+        Property { name: "sheetOpen"; type: "bool"; notify: "sheetOpenChanged"; index: 42; isReadonly: true }
+        Property { name: "nextWas"; type: "QVariantMap"; notify: "nextWasChanged"; index: 43; isReadonly: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 44; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -762,6 +759,8 @@ Module {
         Signal { name: "leaveCanForceChanged" }
         Signal { name: "leaveReasonChanged" }
         Signal { name: "confirmedChanged" }
+        Signal { name: "confirmableChanged" }
+        Signal { name: "unreadyChanged" }
         Signal { name: "confirmingChanged" }
         Signal { name: "confirmationChanged" }
         Signal { name: "confirmReadyChanged" }

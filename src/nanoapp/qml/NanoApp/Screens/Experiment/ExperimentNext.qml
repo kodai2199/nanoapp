@@ -25,6 +25,8 @@ Rectangle {
     readonly property alias addButton: addButton
     readonly property alias cancelButton: cancelButton
     readonly property alias heldLine: heldLine
+    readonly property alias confirmInSheetButton: confirmInSheetButton
+    signal sheetRequested
     signal addRequested
     signal cancelRequested
 
@@ -97,6 +99,15 @@ Rectangle {
             wrap: true
             Layout.fillWidth: true
             Layout.preferredWidth: 0
+        }
+        // the card here is shut while the run goes: the sheet has it, with Confirm
+        AppButton {
+            id: confirmInSheetButton
+            objectName: "nextConfirmButton"
+            visible: root.held !== ""
+            text: qsTr("Open the next-run sheet")
+            small: true
+            onClicked: root.sheetRequested()
         }
         AppButton {
             id: addButton

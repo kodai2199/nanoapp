@@ -117,9 +117,9 @@ def test_a_role_left_empty_is_named_in_the_request(run_set: RunSet) -> None:
     assert list(request.roles) == ["lockin", "sources", "meter"]
 
 
-def test_a_role_that_lacks_its_channel_is_refused(run_set: RunSet) -> None:
+def test_a_role_offered_no_channel_is_refused(run_set: RunSet) -> None:
     control = open_lockin(run_set, LOCKIN_INSTRUMENTS[1:])
-    refused_start(run_set, control, "not-bound")
+    refused_start(run_set, control, "missing-role")
 
 
 def test_a_pick_gone_from_the_instruments_is_refused(run_set: RunSet) -> None:
@@ -267,3 +267,22 @@ def test_a_confirmed_channel_that_leaves_the_instruments_is_confirmed_no_longer(
     confirm(run_set)
     set_instruments_roles(run_set, LOCKIN_INSTRUMENTS[1:])
     until(lambda: not run_set.run.confirmed, what="the lost channel")
+
+
+def saved_path(rs: RunSet) -> Path:
+    shell, data = rs.base.shell, rs.base.context.data_folder
+    return data.connections_path(shell.current_user(), shell.project)
+
+
+def test_confirm_writes_what_is_shown_over_a_file_changed_elsewhere(
+    run_set: RunSet,
+) -> None:
+    """Attack break 10: the cached choice looked equal, and nothing was written."""
+    open_lockin(run_set)
+    confirm(run_set)
+    path = saved_path(run_set)
+    mine = path.read_text()
+    path.write_text(mine.replace("sr830:aux1", "smu1:b"))
+    run_set.run.editConnections()
+    confirm(run_set)
+    assert path.read_text() == mine

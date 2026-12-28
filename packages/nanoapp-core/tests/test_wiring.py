@@ -12,13 +12,13 @@ from nanoapp_core.plugins import RoleSpec
 from nanoapp_core.wiring import (
     Candidate,
     Choice,
-    choose,
     fitting,
     load_connections,
     remember,
     resolve,
     resolve_picks,
     resolve_roles,
+    save,
     saved_lists,
 )
 
@@ -104,23 +104,39 @@ def test_choosing_saves_in_the_project_and_in_the_users_settings(tmp_path):
     datafolder.create_user("Giulio")
     user = datafolder.user("Giulio")
     path = datafolder.connections_path(user, "FETs")
-    choose(path, EXPERIMENT, "gate", "smu1:a")
-    choose(path, EXPERIMENT, "sources", ["m:a", "m:b"])
+    save(path, "other:exp", {"probe": "m:c"})
+    save(path, EXPERIMENT, {"gate": "smu1:a", "sources": ["m:a", "m:b"]})
     datafolder.save_settings(
-        user, remember(user.settings, EXPERIMENT, "gate", "smu1:a")
+        user, remember(user.settings, EXPERIMENT, {"gate": "smu1:a"})
     )
     assert load_connections(path) == {
-        EXPERIMENT: {"gate": "smu1:a", "sources": ["m:a", "m:b"]}
+        "other:exp": {"probe": "m:c"},
+        EXPERIMENT: {"gate": "smu1:a", "sources": ["m:a", "m:b"]},
     }
     assert datafolder.user("Giulio").settings.last_channels == {
         EXPERIMENT: {"gate": "smu1:a"}
     }
-    choose(path, EXPERIMENT, "gate", None)  # cleared
-    assert load_connections(path) == {EXPERIMENT: {"sources": ["m:a", "m:b"]}}
+    # the whole table is replaced, and a role left empty is written so
+    save(path, EXPERIMENT, {"gate": "", "sources": []})
+    assert load_connections(path)[EXPERIMENT] == {"gate": "", "sources": []}
+    assert load_connections(path)["other:exp"] == {"probe": "m:c"}
+
+
+def test_a_file_that_cannot_be_looked_at_is_not_written_over(tmp_path, monkeypatch):
+    path = tmp_path / "connections.toml"
+    save(path, EXPERIMENT, {"gate": "m:a"})
+
+    def denied(self, **kwargs):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr(type(path), "stat", denied)
+    monkeypatch.setattr(type(path), "read_bytes", denied)
+    with pytest.raises(InstrumentsError):
+        save(path, EXPERIMENT, {"gate": "m:b"})
 
 
 def test_a_new_project_starts_from_the_users_last_choice(tmp_path):
-    settings = remember(UserSettings("Giulio"), EXPERIMENT, "probe", "m:b")
+    settings = remember(UserSettings("Giulio"), EXPERIMENT, {"probe": "m:b"})
     last = settings.last_channels[EXPERIMENT]["probe"]
     assert resolve("probe", [A, B], None, last) == Choice("m:b", "last")
 

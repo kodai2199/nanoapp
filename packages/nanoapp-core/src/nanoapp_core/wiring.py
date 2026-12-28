@@ -27,13 +27,13 @@ __all__ = [
     "CONNECTIONS_FORMAT",
     "Candidate",
     "Choice",
-    "choose",
     "fitting",
     "load_connections",
     "remember",
     "resolve",
     "resolve_picks",
     "resolve_roles",
+    "save",
     "saved_lists",
 ]
 
@@ -64,14 +64,16 @@ class Choice:
 
 
 def load_connections(path: Path) -> dict[str, dict[str, Chosen]]:
-    """Read a project's `connections.toml`; ``{}`` when it does not exist. Raise `InstrumentsError`."""
+    """Read a project's `connections.toml`; ``{}`` when it does not exist. Raise `InstrumentsError`
+    (a file that is there and cannot be looked at is not taken as missing)."""
     path = Path(path)
     try:
-        data = _read_toml(path)
-    except InstrumentsError:
-        if path.exists():
-            raise
+        path.stat()
+    except FileNotFoundError:
         return {}
+    except OSError:
+        pass  # said by the read
+    data = _read_toml(path)
     source = str(path)
     for key in data:
         if key not in _TOP_KEYS:
@@ -118,25 +120,22 @@ def _write(path: Path, found: Mapping[str, Mapping[str, Chosen]]) -> None:
     _write_text(path, text)
 
 
-def choose(path: Path, experiment: str, role: str, channel: Chosen | None) -> None:
-    """Save ``channel`` for ``role`` of ``experiment`` in the project's file (None clears it)."""
+def save(path: Path, experiment: str, roles: Mapping[str, Chosen]) -> None:
+    """Make ``roles`` the whole table of ``experiment`` in the project's file, in one write; the
+    other experiments' stay. Raise `InstrumentsError` for a file that cannot be read: it is never
+    written over."""
     path = Path(path)
     found = load_connections(path)
-    roles = dict(found.get(experiment, {}))
-    if channel is None:
-        roles.pop(role, None)
-    else:
-        roles[role] = channel
-    found[experiment] = roles
+    found[experiment] = dict(roles)
     _write(path, {key: value for key, value in found.items() if value})
 
 
 def remember(
-    settings: UserSettings, experiment: str, role: str, channel: str
+    settings: UserSettings, experiment: str, channels: Mapping[str, str]
 ) -> UserSettings:
-    """The user's settings with ``channel`` as their last choice for ``role`` of ``experiment``."""
+    """The user's settings with ``channels`` as their last choice for roles of ``experiment``."""
     last = {key: dict(value) for key, value in settings.last_channels.items()}
-    last.setdefault(experiment, {})[role] = channel
+    last.setdefault(experiment, {}).update(channels)
     return settings.with_value("last_channels", last)
 
 

@@ -112,7 +112,7 @@ def test_the_list_says_a_saved_channel_the_instruments_lack_also_after_its_page(
     path = ctx.data_folder.connections_path(
         bridges.shell.current_user(), bridges.shell.project
     )
-    wiring.choose(path, REF, "aux", ["lockin1:aux1", "smu9:a"])
+    wiring.save(path, REF, {"aux": ["lockin1:aux1", "smu9:a"]})
     instruments.addInstrument("lockin1", "sim-lock-in", "SIM830::1")
 
     def says() -> str:
@@ -126,7 +126,8 @@ def test_the_list_says_a_saved_channel_the_instruments_lack_also_after_its_page(
     bridges.experiments.reload()  # read again with the page's roles bound
     until(lambda: not bridges.experiments.launching("reload"), what="the read")
     assert says() == "not-on-instruments"
-    bridges.experimentconnections.choose("aux", "lockin1:aux1")
+    # what Confirm does with the channel that is gone taken out
+    bridges.experimentconnections.save({"aux": ["lockin1:aux1"]})
     bridges.experiments.reload()
     until(lambda: says() != "not-on-instruments", what="the list clear of it")
     bridges.shell.leaveProject()

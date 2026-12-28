@@ -1,5 +1,6 @@
 """The experiment page's two cards (M8.2 D2, C5 to C7): Connections ends in Confirm connections and
-folds to one row with an Edit button; a change of channel un-confirms it; Start and Add to queue
+folds to one row with an Edit button; a change of channel un-confirms it (saved only at Confirm:
+`test_connections_saved_at_confirm`); Start and Add to queue
 stay off, with the reason, until it is confirmed; no grey summary while the form is being filled in;
 the page opens at its top; during a run the folded rows stay in sight and "Queue another run" sits on
 the Set up row; each role line ends with its channel's limits."""
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import wiring
-from PySide6.QtCore import QMetaObject, QRectF, Qt
+from PySide6.QtCore import QRectF, Qt
 
 from tests.bridges_support import until
 from tests.harness.experiments import Make
@@ -82,7 +83,7 @@ def test_confirm_folds_connections_to_one_row_with_its_summary_and_edit(
     )
 
 
-def test_edit_and_a_change_of_channel_un_confirm(experiments_screen: Make) -> None:
+def test_edit_un_confirms(experiments_screen: Make) -> None:
     page = fresh(experiments_screen)
     confirm(page)
     page.screen.click(page.visible("form.connections.editButton"))
@@ -165,18 +166,16 @@ def test_the_copy_for_the_next_run_waits_for_the_connections(
     assert page.says("form.nextRun.heldLine") == "Confirm the connections first"
 
 
-def test_a_refused_save_is_said_stays_unconfirmed_and_can_be_tried_again(
+def test_a_refused_save_is_said_and_can_be_tried_again(
     experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     page = fresh(experiments_screen)
-    real = wiring.choose
+    real = wiring.save
 
-    def read_only(path: Path, experiment: str, role: str, channel: str) -> None:
-        if role == "drain":  # the first role saves, the second is refused
-            raise PermissionError(13, "Permission denied", str(path))
-        real(path, experiment, role, channel)
+    def read_only(path: Path, experiment: str, roles: dict) -> None:
+        raise PermissionError(13, "Permission denied", str(path))
 
-    monkeypatch.setattr(wiring, "choose", read_only)
+    monkeypatch.setattr(wiring, "save", read_only)
     confirm(page)
     assert "Permission denied" in page.screen.shown.window.property("message")
     # the instruments are read again: what was not saved does not read as saved
@@ -184,7 +183,7 @@ def test_a_refused_save_is_said_stays_unconfirmed_and_can_be_tried_again(
     page.screen.settle()
     assert page.present("form.confirmButton")
     assert not enabled(page, "form.startButton")
-    monkeypatch.setattr(wiring, "choose", real)
+    monkeypatch.setattr(wiring, "save", real)
     confirm(page)
     assert enabled(page, "form.startButton")
 
@@ -200,19 +199,6 @@ def test_edit_on_another_experiment_does_not_end_an_edit_left_open(
     page = open_page(screen, FORM.ref, confirm=False)
     assert page.present("form.confirmButton")
     assert not enabled(page, "form.startButton")
-
-
-def test_a_change_of_channel_un_confirms(experiments_screen: Make) -> None:
-    """Every channel edit of the Connections card (choose, add, remove, move) calls `unconfirm()`
-    first; the card is folded while confirmed, so the call is made here directly."""
-    page = fresh(experiments_screen)
-    confirm(page)
-    assert enabled(page, "form.startButton")
-    QMetaObject.invokeMethod(page.handle("form").item(), "unconfirm")
-    page.screen.settle()
-    assert page.present("form.confirmButton")
-    assert not enabled(page, "form.startButton")
-    assert page.says("form.confirmReasonLine") == "Confirm the connections first"
 
 
 def test_no_summary_on_either_card_while_the_form_is_being_filled_in(

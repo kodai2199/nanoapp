@@ -1,5 +1,5 @@
 """The connections bridge: the open experiment's roles, the channels that fit each, the choice
-and where it came from, and what choosing saves and binds. Fake instruments and control."""
+and where it came from, and what is bound at a pick and saved at Confirm. Fake instruments and control."""
 
 from __future__ import annotations
 
@@ -58,6 +58,22 @@ def open_wired(
     return rs.live.live
 
 
+def choose(rs: RunSet, role: str, *channels: str) -> None:
+    """A pick of `role` confirmed: what `save` and `keep` do with the table."""
+    held = {r["name"]: r["choice"] for r in rs.connections.roles}
+    table = {n: [c for c in v.split(", ") if c] for n, v in held.items()}
+    table[role] = [c for c in channels if c]
+    rs.connections.save(table)
+    rs.connections.keep(table)
+
+
+def stored(rs: RunSet) -> dict:
+    path = rs.base.context.data_folder.connections_path(
+        rs.shell.current_user(), rs.shell.project
+    )
+    return wiring.load_connections(path).get(LOCKIN, {})
+
+
 def roles(rs: RunSet) -> dict[str, dict[str, Any]]:
     return {r["name"]: r for r in rs.connections.roles}
 
@@ -108,27 +124,25 @@ def test_a_candidate_carries_the_limits_of_its_instrument_and_channel(
     assert other["limits"] == {"max_voltage": 10.0}
 
 
-def test_choosing_saves_for_the_project_remembers_for_the_user_and_binds(
+def test_a_pick_is_bound_and_shown_and_only_a_confirm_saves_it(
     run_set: RunSet,
 ) -> None:
     live = open_wired(run_set)
-    run_set.connections.choose("lockin", "sr830:other")
-    assert (roles(run_set)["lockin"]["choice"], roles(run_set)["lockin"]["how"]) == (
-        "sr830:other",
-        "saved",
-    )
+    run_set.connections.hold({"lockin": ["sr830:other"]})
+    lockin = roles(run_set)["lockin"]
+    assert (lockin["choice"], lockin["how"]) == ("sr830:other", "")
     assert bound(live)["lockin"] == "sr830:other"
-    path = run_set.base.context.data_folder.connections_path(
-        run_set.shell.current_user(), run_set.shell.project
-    )
-    assert wiring.load_connections(path)[LOCKIN]["lockin"] == "sr830:other"
+    assert stored(run_set) == {}
+    choose(run_set, "lockin", "sr830:other")
+    assert roles(run_set)["lockin"]["how"] == "saved"
+    assert stored(run_set) == {"lockin": "sr830:other"}
     last = run_set.shell.current_user().settings.last_channels
     assert last[LOCKIN]["lockin"] == "sr830:other"
 
 
 def test_a_saved_choice_wins_when_the_experiment_opens_again(run_set: RunSet) -> None:
     open_wired(run_set)
-    run_set.connections.choose("lockin", "sr830:other")
+    choose(run_set, "lockin", "sr830:other")
     run_set.connections.close()
     run_set.connections.open(LOCKIN)
     assert (roles(run_set)["lockin"]["choice"], roles(run_set)["lockin"]["how"]) == (
@@ -139,21 +153,18 @@ def test_a_saved_choice_wins_when_the_experiment_opens_again(run_set: RunSet) ->
 
 def test_a_list_role_takes_channels_in_the_order_chosen(run_set: RunSet) -> None:
     live = open_wired(run_set)
-    run_set.connections.choose("sources", "smu1:b, sr830:aux1")
+    choose(run_set, "sources", "smu1:b", "sr830:aux1")
     assert roles(run_set)["sources"]["choice"] == "smu1:b, sr830:aux1"
     assert bound(live)["sources"] == ["smu1:b", "sr830:aux1"]
-    path = run_set.base.context.data_folder.connections_path(
-        run_set.shell.current_user(), run_set.shell.project
-    )
-    assert wiring.load_connections(path)[LOCKIN]["sources"] == ["smu1:b", "sr830:aux1"]
+    assert stored(run_set)["sources"] == ["smu1:b", "sr830:aux1"]
 
 
 def test_choosing_nothing_clears_the_choice_and_leaves_the_last_one(
     run_set: RunSet,
 ) -> None:
     live = open_wired(run_set)
-    run_set.connections.choose("lockin", "sr830:other")
-    run_set.connections.choose("lockin", "")
+    choose(run_set, "lockin", "sr830:other")
+    choose(run_set, "lockin", "")
     assert roles(run_set)["lockin"]["choice"] == ""
     assert bound(live)["lockin"] is None
     last = run_set.shell.current_user().settings.last_channels
@@ -164,7 +175,7 @@ def test_the_rows_offer_the_chosen_channel_first_then_the_others(
     run_set: RunSet,
 ) -> None:
     open_wired(run_set)
-    run_set.connections.choose("lockin", "sr830:other")
+    choose(run_set, "lockin", "sr830:other")
     rows = [r for r in run_set.connections.rows() if r["role"] == "lockin"]
     assert [r["channel"] for r in rows] == ["sr830:other", "sr830:ref"]
     assert rows[0] == {
@@ -180,27 +191,14 @@ def test_the_rows_offer_the_chosen_channel_first_then_the_others(
     assert places == ["sources[0]", "sources[1]", "sources[2]"]
 
 
-def test_a_role_the_experiment_does_not_have_is_refused(run_set: RunSet) -> None:
-    open_wired(run_set)
-    problems: list[tuple[str, dict]] = []
-    run_set.connections.refusedProblem.connect(
-        lambda action, problem: problems.append((action, problem))
-    )
-    run_set.connections.choose("nobody", "sr830:ref")
-    assert problems[0][0] == "choose" and problems[0][1]["code"] == "not-found"
-    assert run_set.connections.roles  # nothing else moved
-
-
-def test_a_refusal_of_the_instruments_is_told_and_the_choice_is_not_shown(
-    run_set: RunSet,
-) -> None:
+def test_a_refusal_of_the_instruments_is_told(run_set: RunSet) -> None:
     live = open_wired(run_set)
     problems: list[str] = []
     run_set.connections.refusedProblem.connect(
         lambda action, problem: problems.append(problem["code"])
     )
     live.refuse["bind_scope"] = Refused(run_fake.Problem("busy", {"name": "x"}))
-    run_set.connections.choose("lockin", "sr830:other")
+    run_set.connections.hold({"lockin": ["sr830:other"]})
     assert problems == ["busy"]
 
 
@@ -223,7 +221,7 @@ def test_a_chosen_list_is_what_the_form_starts_with_when_the_experiment_opens_ag
 ) -> None:
     open_wired(run_set)
     assert run_set.run.picks["sources"] == []  # a list starts empty until one is saved
-    run_set.connections.choose("sources", "smu1:b, sr830:aux1")
+    choose(run_set, "sources", "smu1:b", "sr830:aux1")
     run_set.connections.close()
     run_set.connections.open(LOCKIN)
     until(
@@ -278,7 +276,7 @@ def save(rs: RunSet, role: str, channel: str | list[str]) -> Callable[[], None]:
     def write() -> None:
         shell, data = rs.base.shell, rs.base.context.data_folder
         path = data.connections_path(shell.current_user(), shell.project)
-        wiring.choose(path, LOCKIN, role, channel)
+        wiring.save(path, LOCKIN, {role: channel})
 
     return write
 

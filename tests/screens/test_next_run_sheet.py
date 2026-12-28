@@ -428,6 +428,8 @@ def test_the_sheet_does_not_add_with_a_channel_that_left_the_instruments(
     until(lambda: page.run.problems, what="the check")
     open_sheet(page)
     assert page.run.picks["gate"][0]["channel"] == gone
+    # the channel picked is the saved one, and still not confirmed
+    assert page.handle("form").property("confirmed") is False
     assert not sheet(page).part("addButton").property("enabled")
 
 

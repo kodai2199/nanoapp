@@ -909,6 +909,23 @@ def test_focus_comes_back_with_its_ring_only_when_the_keyboard_was_used(
     assert shown.ring_visible(opener) == (how == "keyboard")
 
 
+@pytest.mark.parametrize("scheme", SCHEMES)
+@pytest.mark.parametrize("overlay", ["menu", "finder", "dialog"])
+def test_the_finder_and_the_dialog_dim_the_window_and_the_menu_does_not(
+    show_window: Callable[..., Any], scheme: str, overlay: str
+) -> None:
+    source = {"menu": OVERLAY, "finder": FINDER, "dialog": DIALOG}[overlay]
+    shown = show_window(source, scheme=scheme, height=600)
+    shown.wait_images()
+    before = shown.grab().pixelColor(*OUTSIDE).name()
+    popup = shown.find(overlay)
+    popup.open()
+    shown.wait_until(lambda: popup.property("opened"), f"the {overlay} did not open")
+    shown.settle()
+    dimmed = shown.grab().pixelColor(*OUTSIDE).name() != before
+    assert dimmed == (overlay != "menu")
+
+
 MANY = (
     "["
     + ", ".join(f'{{ title: "Row {i}", initials: "R{i}" }}' for i in range(10))

@@ -21,7 +21,7 @@ QtObject {
         // Opened while another one fades: what has the focus now goes with it (or is the bare window,
         // the window's root item: it had it meanwhile), so this one returns where that one does.
         for (const other of ClosingPopups.list) {
-            if (other !== root && (item === root.popup.parent.parent || root.inside(item, other.popup.contentItem)))
+            if (other !== root && (item === root.popup.parent.parent || Tree.holds(other.popup.contentItem, item)))
                 previous = other.previous
         }
         ClosingPopups.remove(root)
@@ -42,13 +42,6 @@ QtObject {
         }
     }
 
-    function inside(item: var, ancestor: var): bool {
-        for (let p = item; p; p = p.parent) {
-            if (p === ancestor)
-                return true
-        }
-        return false
-    }
     // the popup `item` is in, as its child of the overlay; null for an item on the page
     function popupOf(item: var): var {
         for (let p = item; p; p = p.parent) {

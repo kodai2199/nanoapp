@@ -17,6 +17,7 @@ from tests.run_support import (
     LOCKIN_INSTRUMENTS,
     RunSet,
     collect_refusals,
+    instruments_role,
     open_lockin,
     set_instruments_roles,
     wired,
@@ -286,3 +287,28 @@ def test_confirm_writes_what_is_shown_over_a_file_changed_elsewhere(
     run_set.run.editConnections()
     confirm(run_set)
     assert path.read_text() == mine
+
+
+def test_a_waiting_run_names_the_channels_that_are_confirmed_no_longer(
+    real_queue_set: QueueSet,
+) -> None:
+    """Attack break 3: the row did not say which channels the run would drive."""
+    qs = real_queue_set
+    queue_ready(qs)
+    qs.queue.add()
+    until(lambda: qs.queue.entries, what="the entry")
+
+    def named() -> dict[str, list[str]]:
+        rows = qs.queue.entries[0]["differs"]
+        return {r["role"]: r["value"] for r in rows if r.get("kind") == "role"}
+
+    assert named() == {}
+    gate, drain = (qs.rs.run.picks[n][0]["channel"] for n in ("gate", "drain"))
+    both = [(n, c) for n in ("gate", "drain") for c in (gate, drain)]
+    set_instruments_roles(qs.rs, tuple(instruments_role(n, c) for n, c in both))
+    qs.rs.run.setPickChannel("gate", 0, drain)
+    qs.rs.run.setPickChannel("drain", 0, gate)
+    assert named() == {}  # nothing confirmed yet: the run's channels still are
+    confirm(qs.rs)
+    until(lambda: named(), what="the channels named")
+    assert named() == {"gate": [gate], "drain": [drain]}

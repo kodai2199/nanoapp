@@ -104,6 +104,7 @@ class Run(Bridge):
 
     done = Signal(str, str)  # action, detail
     ended = Signal(str)  # state
+    connectionsSaved = Signal()  # Confirm wrote the project's connections
 
     experiment = state("QVariantMap", {})
     values = state("QVariantMap", {})
@@ -574,6 +575,7 @@ class Run(Bridge):
         finally:  # it is written, whatever else fails
             self._check.schedule()
             self._sync_can_start()
+            self.connectionsSaved.emit()
 
     def run_request(self) -> Request | None:
         """The one way to a request that is started or queued: refused (`RunGate.refusal`) when

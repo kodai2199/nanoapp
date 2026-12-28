@@ -207,7 +207,7 @@ buttons to move it and to remove it. <kbd>Esc</kbd> closes it. The list also has
 
 1. Make the set-up and press **Add to runs queue**{.ui} (<kbd>Ctrl Shift ↵</kbd>), at the foot of **Set up the run**.
 2. Change the set-up and add again. The list shows each entry with what differs from the one before
-   ("vds = 0.2 V") and the count (**3 waiting**).
+   ("vds = 0.2 V") and the count (**3 waiting**). A waiting run keeps the channels it was added with: when they are no longer the ones confirmed for its experiment, its row names them.
 3. Press **Run the queue**{.ui}, shown when no run is going.
 
 After each run ends **Done**, the next entry starts ("Run 2 of 5"). Entries can still be added while the queue is on.

@@ -208,7 +208,7 @@ pulsanti per spostarla e rimuoverla. <kbd>Esc</kbd> la chiude. La lista ha anche
 
 1. Fare l’impostazione e premere **Aggiungi alla coda delle misure**{.ui} (<kbd>Ctrl Maiusc ↵</kbd>), in fondo a **Imposta la misura**.
 2. Cambiare l’impostazione e aggiungere di nuovo. La lista mostra ogni voce con ciò che la distingue da quella
-   prima («vds = 0.2 V») e il conteggio (**3 in attesa**).
+   prima («vds = 0.2 V») e il conteggio (**3 in attesa**). Una misura in attesa mantiene i canali con cui è stata aggiunta: quando non sono più quelli confermati per il suo esperimento, la sua riga li indica.
 3. Premere **Esegui la coda**{.ui}, mostrato quando nessuna misura è in corso.
 
 Dopo ogni misura terminata **Completata**, parte la voce successiva («Misura 2 di 5»). Si possono aggiungere voci anche mentre la coda è attiva.

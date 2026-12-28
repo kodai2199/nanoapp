@@ -729,6 +729,7 @@ Module {
             name: "ended"
             Parameter { name: "arg1"; type: "QString" }
         }
+        Signal { name: "connectionsSaved" }
         Signal { name: "experimentChanged" }
         Signal { name: "valuesChanged" }
         Signal { name: "problemsChanged" }

@@ -10,7 +10,6 @@ from dataclasses import replace
 import pytest
 from PySide6.QtCore import Qt
 
-from nanoapp.bridges.base import said
 from nanoapp_core.live.views import KeptChannel
 from nanoapp_sdk.problem import Problem
 from tools.fakes import instruments as instruments_fake
@@ -265,15 +264,15 @@ def test_a_problem_of_a_pick_and_of_a_list_shows_under_it(
 ) -> None:
     screen, page = lockin(experiments_screen)
     long = "Sweep something, or hold every source where it is and sweep nothing at all."
-    page.run._set(
-        problems={
-            "sources[1]": said(
-                Problem("plugin-said", {"message": "Both sources on one axis."})
-            ),
-            "sources": said(Problem("too-many", {"max": 6})),
-            "sources[0].use": said(Problem("plugin-said", {"message": long})),
-        }
-    )
+    problems = {
+        "sources[1]": Problem("plugin-said", {"message": "Both sources on one axis."}),
+        "sources": Problem("too-many", {"max": 6}),
+        "sources[0].use": Problem("plugin-said", {"message": long}),
+    }
+    # the check says them, so that no later check takes them back
+    control = screen.seams.controls[-1]
+    control.check = lambda request: (dict(request.values), problems, ())
+    page.run.setSample("chip")
     screen.shown.wait_until(lambda: pick_problems(screen), "the problem")
     use = setting(rows(screen, "sources")[0], "use")
     line = use.part("errorLine")

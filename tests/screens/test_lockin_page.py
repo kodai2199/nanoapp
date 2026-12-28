@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from nanoapp_core import wiring
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QMetaObject, Qt
 
 from tests.bridges_support import enter_project, gone, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
@@ -75,9 +75,8 @@ def test_every_role_and_heading_shown(
     keys.wait(
         lambda: keys.reading("form.confirmButton", "enabled"), "Confirm connections"
     )
-    form = keys.handle("form")
-    form.item().metaObject().invokeMethod(form.item(), "confirm")
-    keys.wait(lambda: form.property("confirmed"), "the connections kept")
+    QMetaObject.invokeMethod(keys.handle("form.confirmButton").item(), "clicked")
+    keys.wait(lambda: keys.run.confirmed, "the connections kept")
     until(lambda: instruments.hub.control._forms.pids(), what="the form's worker")
     pids = set(instruments._life.live.pids()) | set(
         instruments.hub.control._forms.pids()

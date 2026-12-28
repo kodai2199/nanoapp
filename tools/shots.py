@@ -473,7 +473,13 @@ def _run_views() -> dict[str, AppView]:
         elif (
             state == "pulses-confirm"
         ):  # the file chosen, Start pressed: Before this run open
-            views[name] = view(state, "file:file", "leave", dialog="beforeRunDialog")
+            views[name] = view(
+                state,
+                "file:file",
+                "press:confirmConnectionsButton",
+                "leave",
+                dialog="beforeRunDialog",
+            )
         elif state == "failed":  # Details open
             views[name] = view(state, "click:detailsButton")
         elif (

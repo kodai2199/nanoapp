@@ -524,8 +524,8 @@
         <translation>Non confermati</translation>
     </message>
     <message>
-        <source>Choose the channel that plays each role. Your choice is kept for next time.</source>
-        <translation>Scegli il canale che svolge ogni ruolo. La scelta viene ricordata per la prossima volta.</translation>
+        <source>Choose the channel that plays each role. Confirm to keep it for next time.</source>
+        <translation>Scegli il canale che svolge ogni ruolo. Conferma per ritrovarlo la prossima volta.</translation>
     </message>
     <message>
         <source>Confirm connections</source>

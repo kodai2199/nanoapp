@@ -524,8 +524,8 @@
         <translation></translation>
     </message>
     <message>
-        <source>Choose the channel that plays each role. Your choice is kept for next time.</source>
-        <translation></translation>
+        <source>Choose the channel that plays each role. Confirm to keep it for next time.</source>
+        <translation type="unfinished">Choose the channel that plays each role. Confirm to keep it for next time.</translation>
     </message>
     <message>
         <source>Confirm connections</source>

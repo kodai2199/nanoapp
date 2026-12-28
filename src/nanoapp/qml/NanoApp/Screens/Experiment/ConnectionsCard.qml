@@ -43,7 +43,7 @@ ExperimentSection {
 
     AppLabel {
         objectName: "connectionsNote"
-        text: qsTr("Choose the channel that plays each role. Your choice is kept for next time.")
+        text: qsTr("Choose the channel that plays each role. Confirm to keep it for next time.")
         role: "muted"
         wrap: true
         Layout.fillWidth: true

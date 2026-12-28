@@ -15,6 +15,7 @@ on the live instruments for the page, `close()` unbinds the page.
 from __future__ import annotations
 
 import errno
+import logging
 import os
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -31,6 +32,8 @@ from nanoapp.bridges.base import Bridge, action, said, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import _kind_label, _saved_in
 from nanoapp.bridges.shell import Shell
+
+log = logging.getLogger(__name__)
 
 
 class ExperimentConnections(Bridge):
@@ -186,7 +189,12 @@ class ExperimentConnections(Bridge):
         chosen = {n: picks[n][0] for n in singles if picks.get(n)}
         if user is not None and chosen:
             after = wiring.remember(user.settings, self._scope, chosen)
-            self._shell.adopt_user(self._context.data_folder.save_settings(user, after))
+            try:
+                saved = self._context.data_folder.save_settings(user, after)
+            except OSError as error:  # the connections are confirmed all the same
+                log.warning("Last used channels not kept: %s", error)
+                return
+            self._shell.adopt_user(saved)
 
     # QML.
 

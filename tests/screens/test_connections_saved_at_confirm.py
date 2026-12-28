@@ -233,6 +233,24 @@ def test_a_refused_write_leaves_the_file_and_the_connections_unconfirmed(
     assert not page.run.confirmed and page.present("form.confirmButton")
 
 
+def test_a_last_use_that_cannot_be_written_is_not_said_as_a_failed_confirm(
+    experiments_screen: Make,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    page = fresh(experiments_screen)
+
+    def refused(*_: object) -> None:
+        raise PermissionError(13, "Permission denied", "settings.json")
+
+    data = page.screen.shown.bridges.run._context.data_folder
+    monkeypatch.setattr(data, "save_settings", refused)
+    confirm(page)
+    assert page.run.confirmed and path_of(page).exists()
+    assert not page.present("experimentMessage")
+    assert "Permission denied" in caplog.text
+
+
 def test_a_confirm_leaves_the_other_experiments_table_and_an_unreadable_file_is_kept(
     experiments_screen: Make,
 ) -> None:

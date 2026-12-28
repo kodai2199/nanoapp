@@ -506,9 +506,9 @@ class Runs(Bridge):
         self.keeper.retry()  # every note that can start does, before anything is waited for
         super().shutdown()
         # also what a write still out held back, within what is left of the limit
-        self.keeper.quit(end - time.monotonic(), self.limit())
+        self.keeper.quit(end - time.monotonic())
 
-    @action("setNotes", str, str, str, late=True)
+    @action("setNotes", str, str, str)
     def setNotes(self, folder: str, text: str, over: str | None = None) -> None:
         """Write the notes of the run in `folder`, in a job (`done`/`refused` later). They are in
         `heldNotes` until they are on the disk: `notes-held` says a write was refused,

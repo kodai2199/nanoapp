@@ -619,7 +619,7 @@ class Run(Bridge):
     def setSample(self, text: str) -> None:
         self._edit.set_sample(text)
 
-    @action("setNotes", str, str, str, late=True)
+    @action("setNotes", str, str, str)
     def setNotes(self, folder: str, text: str, over: str | None = None) -> None:
         """Set the notes typed in the box while it was that of `folder` (as `notesRun` said, or `form:` or `next:`
         and the experiment); `over` is what the box said before."""

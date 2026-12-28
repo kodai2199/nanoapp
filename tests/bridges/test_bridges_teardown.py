@@ -134,45 +134,29 @@ def noted(rig: Callable[..., Any]) -> tuple[Any, Any]:
     return project.runs, folder
 
 
-@pytest.mark.parametrize("after", [False, True], ids=["before", "as the window goes"])
-def test_the_newest_notes_reach_the_disk_with_a_write_out(rig, held, after) -> None:
+def test_the_newest_notes_reach_the_disk_with_a_write_out(rig, held) -> None:
     runs, folder = noted(rig)
     gate = held("set_notes")
     runs.setNotes(str(folder), "first words")
     assert gate.started.wait(10)
-    if not after:  # held behind the write that is out
-        runs.setNotes(str(folder), "typed last", "first words")
+    runs.setNotes(str(folder), "typed last", "first words")  # held behind it
     threading.Timer(0.3, gate.let_go).start()  # a slow disk, within the limit
     runs.shutdown()
-    if after:  # the box with the focus says it as the window goes
-        runs.setNotes(str(folder), "typed last", "first words")
     assert open_run(folder).record["notes"] == "typed last"
 
 
-def test_notes_said_as_the_window_goes_are_waited_for(rig, held) -> None:
-    runs, folder = noted(rig)
-    runs.shutdown()
-    gate = held("set_notes")
-    threading.Timer(0.3, gate.let_go).start()
-    runs.setNotes(str(folder), "typed last")
-    assert open_run(folder).record["notes"] == "typed last"
-
-
-@pytest.mark.parametrize("out", [False, True], ids=["said late", "a write out"])
 def test_notes_a_disk_does_not_take_in_time_are_logged_with_their_run(
-    rig, held, out, monkeypatch: pytest.MonkeyPatch, caplog
+    rig, held, monkeypatch: pytest.MonkeyPatch, caplog
 ) -> None:
     runs, folder = noted(rig)
     monkeypatch.setattr(base, "JOIN_WAIT", 0.05)
     gate = held("set_notes")
-    if out:
-        runs.setNotes(str(folder), "first words")
-        assert gate.started.wait(10)
+    runs.setNotes(str(folder), "first words")
+    assert gate.started.wait(10)
     runs.shutdown()
-    if not out:
-        runs.setNotes(str(folder), "typed last")
     lost = [r.getMessage() for r in caplog.records if "not saved" in r.getMessage()]
     assert len(lost) == 1 and str(folder) in lost[0]
+    gate.let_go()
 
 
 def test_two_runs_on_a_hung_disk_share_one_wait(

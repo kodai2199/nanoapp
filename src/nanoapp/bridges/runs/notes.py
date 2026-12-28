@@ -119,7 +119,6 @@ class NotesKeeper:
         # the way out that waits, and whether a run of ours went as it was asked
         self._after: Callable[[], None] | None = None
         self._going = False
-        self._quitting: float | None = None  # set: the seconds a write is waited for
         self._deadline = QTimer(parent)
         self._deadline.setSingleShot(True)
         self._deadline.timeout.connect(self._go_on)
@@ -135,28 +134,20 @@ class NotesKeeper:
         self._held[folder] = text
         self._refused.discard(folder)
         self._kept(folder, text)
-        if self._quitting is None:
-            self._write(folder, told=True)
-        else:
-            self._save([folder], self._quitting)
+        self._write(folder, told=True)
         self._show()
 
-    def quit(self, seconds: float, later: float) -> None:
+    def quit(self, seconds: float) -> None:
         """The app is quitting and no landing is heard any more: every text held is written while
-        the caller waits, `seconds` in all; each one said from now on likewise, `later` seconds
-        for it. One that did not reach the disk is logged with its run."""
-        self._quitting = later
-        self._save(list(self._held), max(seconds, LAST_WRITE))
-        self._show()
+        the caller waits, `seconds` in all. One that did not reach the disk is logged with its run."""
+        end = time.monotonic() + max(seconds, LAST_WRITE)
 
-    def _save(self, folders: list[Path], seconds: float) -> None:
-        end = time.monotonic() + seconds
+        def over(folder: Path, most: float | None = None) -> bool:
+            left = max(0.0, end - time.monotonic())
+            wait = left if most is None else min(left, most)
+            return self._writes.wait(f"setNotes:{folder}", wait)
 
-        def over(folder: Path, most: float = seconds) -> bool:
-            left = max(0.0, min(most, end - time.monotonic()))
-            return self._writes.wait(f"setNotes:{folder}", left)
-
-        waiting = list(folders)
+        waiting = list(self._held)
         while waiting:  # every write that can start does, before any is waited for
             # never beside a write still out: the older text could land last
             for folder in [at for at in waiting if over(at, 0)]:
@@ -169,16 +160,15 @@ class NotesKeeper:
                 break
             if waiting:
                 over(waiting[0], LOOK)
-        for folder in folders:
+        for folder, held in list(self._held.items()):
             over(folder)
             text, error = self._ended.get(folder, (None, None))
-            if text == self._held[folder] and error is None:
+            if text == held and error is None:
                 self._let_go(folder)
                 continue
-            why = (
-                repr(error) if text == self._held[folder] else "no answer from the disk"
-            )
+            why = repr(error) if text == held else "no answer from the disk"
             log.error("The notes of the run %s were not saved: %s", folder, why)
+        self._show()
 
     def _job(self, folder: Path, active: Collection[Path]) -> Callable[[], None]:
         """The work that writes what is held of `folder`, for a thread of its own."""

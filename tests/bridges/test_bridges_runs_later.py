@@ -187,11 +187,11 @@ def test_an_opened_run_is_edited_where_it_was_moved_to(rig) -> None:
     )
 
 
-def test_notes_said_after_the_shutdown_are_written_past_the_bridge(
+def test_a_notes_write_that_outlives_the_bridge_ends_well(
     rig, held, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """The box with the focus says its notes while the window goes, after the bridges' shutdown;
-    the app then deletes the bridge, which the job may outlive, its progress with it."""
+    """The app deletes the bridge after its shutdown, which a job may outlive, its progress
+    with it."""
     project = rig()
     folder = project.run("a")
     project.reload()
@@ -200,12 +200,12 @@ def test_notes_said_after_the_shutdown_are_written_past_the_bridge(
     broke: list[object] = []
     monkeypatch.setattr(threading, "excepthook", broke.append)
     monkeypatch.setattr(base, "JOIN_WAIT", 0.05)  # the job is held: not waited out here
-    runs.shutdown()
     gate = held("set_notes")
     before = set(threading.enumerate())
     runs.setNotes(str(folder), "typed last")
     assert gate.started.wait(10)
     jobs = set(threading.enumerate()) - before
+    runs.shutdown()
     capfd.readouterr()
     _delete_bridges([runs])
     gate.let_go()

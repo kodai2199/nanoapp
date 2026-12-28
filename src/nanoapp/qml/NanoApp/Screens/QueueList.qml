@@ -10,13 +10,12 @@ import NanoApp.Bridge
 // reorder, hold, series and remove, "Hold after this run" while a run goes, and "Add another run…". The chip and the
 // side bar's line open it (`Navigator.open("queue")`); Esc or a click outside closes it. It is the queue card in a
 // popup, so it keeps what the card does.
-Popup {
+AppPopup {
     id: root
     objectName: "queueList"
 
     // The item it hangs from (the chip), none: the top right of the window.
     property Item anchorItem: null
-    property Item previousFocus
     readonly property alias card: card
     readonly property alias holdAfter: holdAfter
     readonly property alias addButton: addButton
@@ -39,8 +38,6 @@ Popup {
         root.y = Math.round(corner.y + Theme.space1)
     }
 
-    parent: Overlay.overlay
-    focus: true
     modal: false
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     padding: Theme.space4
@@ -56,11 +53,7 @@ Popup {
 
     function keepFocus(): void {
         const now = root.parent.Window.activeFocusItem
-        for (let item = now; item; item = item.parent) {
-            if (item === root.contentItem)
-                return
-        }
-        if (!root.opened)
+        if (Tree.holds(root.contentItem, now) || !root.opened)
             return
         const target = card.continueButton.visible ? card.continueButton : card.entries.length > 0 ? null : addButton
         if (target)
@@ -105,17 +98,6 @@ Popup {
         function onExistsChanged() {
             if (!QueueWords.exists && root.opened)
                 root.close()
-        }
-    }
-
-    background: Rectangle {
-        radius: Theme.radiusLarge
-        color: Theme.surfaceOverlay
-        border.width: Theme.borderWidth
-        border.color: Theme.dividerStrong
-
-        AppShadow {
-            radius: parent.radius
         }
     }
     contentItem: ColumnLayout {

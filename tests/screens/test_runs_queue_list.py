@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QMetaObject, Qt
 
 from tests.bridges_support import until
 from tests.harness.experiments import Make
@@ -151,6 +151,26 @@ def test_a_click_on_the_chip_opens_the_list_and_esc_closes_it(
     assert str(list_of(page).part("card.countTag").property("text")) == "3 waiting"
     page.screen.shown.key(Qt.Key.Key_Escape)
     until(lambda: not opened(page), what="the list closed")
+
+
+def test_the_list_gives_the_focus_back_to_where_it_was(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    window = page.screen.shown.window
+    draw(page)
+    chips(page)[0].forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    page.screen.shown.key(Qt.Key.Key_Return)
+    until(lambda: opened(page), what="the list opened")
+    page.screen.shown.settle()
+    # the focus taken elsewhere while it is open (a press outside on a control): Qt gives nothing back then
+    elsewhere = page.screen.find("settingsRow")
+    elsewhere.item().forceActiveFocus(Qt.FocusReason.MouseFocusReason)
+    assert window.activeFocusItem() == elsewhere.item()
+    QMetaObject.invokeMethod(list_of(page).item(), "close")
+    until(lambda: not list_of(page).property("visible"), what="the list gone")
+    page.screen.shown.settle()
+    assert window.activeFocusItem() == chips(page)[0]
 
 
 def test_the_dock_opens_the_same_list(experiments_screen: Make) -> None:

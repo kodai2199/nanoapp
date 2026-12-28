@@ -1,5 +1,6 @@
 module NanoApp.Controls
 singleton KeyLabels 1.0 KeyLabels.qml
+singleton Tree 1.0 Tree.qml
 singleton HeaderChips 1.0 HeaderChips.qml
 singleton ClosingPopups 1.0 ClosingPopups.qml
 singleton Clipboard 1.0 Clipboard.qml
@@ -17,6 +18,7 @@ AppTextField 1.0 AppTextField.qml
 AppSearchField 1.0 AppSearchField.qml
 AppComboBox 1.0 AppComboBox.qml
 AppSuggestBox 1.0 AppSuggestBox.qml
+AppPopup 1.0 AppPopup.qml
 AppDialog 1.0 AppDialog.qml
 AppConfirmDialog 1.0 AppConfirmDialog.qml
 AppFormDialog 1.0 AppFormDialog.qml

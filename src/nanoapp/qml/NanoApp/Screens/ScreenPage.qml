@@ -1,5 +1,5 @@
 import QtQuick
-import NanoApp.Screens
+import NanoApp.Controls
 
 // A page of the window that Tab leaves by both ends: on to `nextItem` past its last control, back to
 // `prevItem` from its first.

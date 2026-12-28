@@ -302,9 +302,8 @@ def resolve_picks(
         if item.shape == "list":
             continue
         kept = channels_of(saved.get(item.name))
-        if (
-            item.name in saved and not kept
-        ):  # confirmed as none: no label or last choice stands in
+        # confirmed as none: no label or last choice stands in
+        if item.name in saved and not kept:
             chosen[item.name] = Choice(None, "saved")
             continue
         mine = current(kept[0]) if len(kept) == 1 else None

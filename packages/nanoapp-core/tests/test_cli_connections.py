@@ -66,7 +66,7 @@ GOOD = 'lockin = "lockin1:ref"\n'
         ('meter = "lockin1:in1"\n', "lockin", ""),
         ('lockin = ""\n', "lockin", ""),
         ("lockin = []\n", "lockin", ""),
-        ('lockin = ["lockin1:ref", "lockin1:ref"]\n', "lockin", "lockin1:ref"),
+        (GOOD + 'meter = ["lockin1:in1", "lockin1:in2"]\n', "meter", "one channel"),
     ],
 )
 def test_a_table_that_does_not_answer_a_role_is_refused(rig, table, role, said):

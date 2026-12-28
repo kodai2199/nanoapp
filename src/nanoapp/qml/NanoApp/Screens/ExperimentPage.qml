@@ -299,6 +299,8 @@ ScreenPage {
             root.laidNow(true)
             if (root.followLive)
                 root.showLive()
+            else if (form.setup.typing) // what grows above the notes being typed (the run's plan) does not push them away
+                Qt.callLater(() => root.reveal(root.focused))
         }
         function onHeightChanged() {
             root.laidNow(true)

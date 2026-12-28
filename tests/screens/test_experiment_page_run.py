@@ -439,6 +439,25 @@ def test_a_run_going_fits_the_window(
     inside_window(screen)
 
 
+def test_the_notes_typed_as_the_queue_starts_a_run_stay_in_sight(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running", size=(1120, 700))
+    unfold(page)
+    screen, run, body = page.screen, page.run, page.visible("body")
+    screen.shown.bridges.queue.assign(on=True)
+    plan = run.runPlan
+    run._set(runPlan={})  # the run before's went, this one's is asked
+    screen.settle()
+    short = body.property("contentHeight")
+    screen.focus_on(page.visible(NOTES))
+    run._set(runPlan=plan)
+    screen.wait(lambda: body.property("contentHeight") > short, "the plan back")
+    screen.settle()
+    notes = page.visible(NOTES).rect_in(body)
+    assert notes.top() >= -1 and notes.bottom() <= body.height() + 1
+
+
 def test_ctrl_full_stop_works_from_the_notes_too(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
     unfold(page)

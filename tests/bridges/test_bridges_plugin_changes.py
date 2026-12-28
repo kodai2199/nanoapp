@@ -301,7 +301,7 @@ def test_the_leftovers_of_a_cut_short_add_are_removed_when_the_bridge_starts(
     young.mkdir()  # another app may be making it
     os.utime(half.parents[1], times=(0, 0))
     rs = ps.rs
-    Plugins(rs.base.context, rs.base.instruments, rs.experiments).release()
+    Plugins(rs.base.context, rs.base.instruments, rs.experiments).shutdown()
     left = (ps.settings / "plugins" / ".incoming").iterdir()
     assert sorted(left) == [stray, young]
     assert kept.is_dir()  # only .incoming is touched

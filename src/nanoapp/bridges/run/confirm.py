@@ -11,7 +11,6 @@ from nanoapp_core.errors import Refused
 from nanoapp_core.problems import LANGUAGES, Problem, words
 from nanoapp_core.plotmodel import say
 from nanoapp.bridges.base import said
-from nanoapp.bridges.run.parts import drop_callbacks
 
 
 class RunConfirm:
@@ -41,10 +40,6 @@ class RunConfirm:
         self._asked: Request | None = None
         self._lines: tuple = ()
         self._ready = False
-
-    def release(self) -> None:
-        self._asked, self._lines, self._ready = None, (), False
-        drop_callbacks(self)
 
     @property
     def ready(self) -> bool:

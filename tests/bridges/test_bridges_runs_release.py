@@ -1,4 +1,4 @@
-"""The Runs bridge released: its parts stay, emptied; nothing connected to it is heard or raises."""
+"""The Runs bridge shut down: its actions do nothing; nothing connected to it raises."""
 
 from __future__ import annotations
 
@@ -42,14 +42,14 @@ SLOTS = [
 
 
 @pytest.mark.parametrize("call, args", SLOTS, ids=[name for name, _ in SLOTS])
-def test_a_slot_called_after_release_does_nothing_and_raises_nothing(
+def test_a_slot_called_after_shutdown_does_nothing_and_raises_nothing(
     rig, capfd, call, args
 ):
     project = rig()
     project.run("a", name="Alpha")
     project.reload()
     runs = project.runs
-    runs.release()
+    runs.shutdown()
     done: list[tuple] = []
     runs.done.connect(lambda *a: done.append(a))
     capfd.readouterr()
@@ -59,14 +59,14 @@ def test_a_slot_called_after_release_does_nothing_and_raises_nothing(
     assert done == []
 
 
-def test_the_signals_connected_to_it_say_nothing_after_release(rig, capfd):
+def test_the_signals_connected_to_it_say_nothing_after_shutdown(rig, capfd):
     project = rig()
     project.run("a", name="Alpha")
     project.reload()
     runs = project.runs
     fake = FakeExperiments()
     runs.declared_from(fake)
-    runs.release()
+    runs.shutdown()
     capfd.readouterr()
     fake.offersChanged.emit()
     shell = project.bridges.shell

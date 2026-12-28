@@ -11,7 +11,7 @@ from nanoapp_core.formcheck import PlanResult
 from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import QObject, QTimer
 
-from nanoapp.bridges.run.parts import Face, cut, drop_callbacks
+from nanoapp.bridges.run.parts import Face
 
 log = logging.getLogger("nanoapp.run")
 
@@ -61,11 +61,6 @@ class RunPlan:
 
     def stop(self) -> None:
         self.timer.stop()
-
-    def release(self) -> None:
-        self.stop()
-        cut(self.timer.timeout, self.ask)
-        drop_callbacks(self)
 
     def reset(self) -> None:
         """The project moved: no ask is owed and no plan stands."""

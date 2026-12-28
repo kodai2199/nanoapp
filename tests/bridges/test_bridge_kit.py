@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from nanoapp.app import _release_bridges
 from nanoapp.bridges import Bridges, register
 from nanoapp.bridges.base import Bridge, action, state
 from nanoapp.bridges.instruments import Instruments
@@ -251,10 +250,10 @@ def methods_of(bridge: QObject, kind: QMetaMethod.MethodType) -> list[QMetaMetho
 
 
 @pytest.mark.parametrize("name", RELEASED)
-def test_a_released_bridge_does_nothing(
+def test_a_closed_bridge_does_nothing(
     shared: Bridges, name: str, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """After the app's own release order, a slot the QML still calls raises nothing, prints
+    """After the app's own close, a slot the QML still calls raises nothing, prints
     nothing and reports nothing done: the app closes bridges in a fixed order, and a queued call
     can still arrive."""
     bridge = getattr(shared, name)
@@ -262,7 +261,6 @@ def test_a_released_bridge_does_nothing(
     if hasattr(bridge, "done"):
         bridge.done.connect(lambda *args: done.append(args[0]))
     shared.close()
-    _release_bridges(shared)
     capfd.readouterr()
     slots = methods_of(bridge, QMetaMethod.MethodType.Slot)
     assert slots or name == "notifier"  # the check does see the slots
@@ -308,4 +306,3 @@ def test_a_bridge_re_words_when_the_language_changes(
     made.language.languageChanged.emit()
     assert told == [name]
     made.close()
-    _release_bridges(made)

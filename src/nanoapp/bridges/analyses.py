@@ -41,7 +41,6 @@ from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.analyses")
 
-JOIN_WAIT = 10.0  # seconds closing the app waits for an analysis to stop
 # The problem of a sample field of one sample among several: "<field>@<sample>".
 SEPARATOR = "@"
 
@@ -204,6 +203,8 @@ class Analyses(Bridge):
     or the system's.
     """
 
+    join_wait = 10.0  # seconds closing the app waits for an analysis to stop
+
     running = state(bool, False)
     finished = Signal(
         str, str, "QVariantMap"
@@ -228,7 +229,6 @@ class Analyses(Bridge):
         ) = None
         self._going = ""  # the plugin of the analysis that runs
         self._stopped = threading.Event()  # Stop was asked since the last Start
-        self._shut = False
 
     # reading what fits
 
@@ -451,7 +451,8 @@ class Analyses(Bridge):
         runner = _runner(self._form[4])
         self._going = offer.plugin
         self._runner_now = runner
-        self._stopped.clear()
+        stopped = self._stopped
+        stopped.clear()
         self.running = True
         chosen = {str(k): str(v) for k, v in mapping.items() if v}
         self.launch(
@@ -464,7 +465,7 @@ class Analyses(Bridge):
                 chosen,
                 owner,
                 sample_values,
-                self._stopped,
+                stopped,
             ),
             self._ended,
             self._broke,
@@ -546,17 +547,5 @@ class Analyses(Bridge):
 
     # end
 
-    def shutdown(self) -> None:
-        """Stop the analysis that runs and wait for the job (the app is quitting)."""
-        self._shut = True
+    def _stop_work(self) -> None:
         self.stop()
-        if self.join_launches(JOIN_WAIT):
-            log.error("An analysis job did not end in %s seconds", JOIN_WAIT)
-        self.drop_launches()
-
-    def release(self) -> None:
-        """Cut what this bridge keeps to itself, after `shutdown()`."""
-        self._shut = True
-        self.drop_launches()
-        self._form = None
-        self._runner_now = None

@@ -54,7 +54,7 @@ from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
 from nanoapp.bridges.run.notes import RunNotes
-from nanoapp.bridges.run.parts import IDLE, Face, cut
+from nanoapp.bridges.run.parts import IDLE, Face
 from nanoapp.bridges.run.plan import RunPlan
 from nanoapp.bridges.run.plots import RunPlots
 from nanoapp.bridges.run.start import RunStart
@@ -64,8 +64,6 @@ from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
 
 log = logging.getLogger("nanoapp.run")
-
-JOIN_WAIT = 5.0
 
 
 def copy_text(text: str) -> None:
@@ -174,7 +172,6 @@ class Run(Bridge):
         self.clock: Callable[[], float] = time.monotonic  # the elapsed time's own clock
         # what a start in hand replaced, to put back if it is refused: the run shown, its state,
         # result and log
-        self._shut = False
         self._preview = (
             ""  # the form's check's folder name: what a run not begun would get
         )
@@ -829,10 +826,8 @@ class Run(Bridge):
 
     # The end.
 
-    def shutdown(self) -> None:
-        """Wait for the launches (the app is quitting); one that does not end is left, its
-        result unread."""
-        self._shut = True
+    def _stop_work(self) -> None:
+        self._feed.blockSignals(True)  # nothing more is heard of the run
         self._hub.checking = None
         self._check.stop()
         self._plan.stop()
@@ -840,62 +835,6 @@ class Run(Bridge):
         self._leave.stop()
         self._watch.stop()
         self._log.stop()
-        for key in self.join_launches(JOIN_WAIT):
-            log.error("A run job (%s) did not end in %s seconds", key, JOIN_WAIT)
-        self.drop_launches()
-
-    def release(self) -> None:
-        """Cut what this bridge keeps to itself, after `shutdown()` (see `Running.close`): the
-        parts stay in place and are emptied, the signals connected to the bridge's and the
-        parts' slots are cut."""
-        self._shut = True
-        self.release_launches()
-        self._cut()
-        self._instruments = None
-        for part in (
-            self._edit,
-            self._check,
-            self._plan,
-            self._confirm,
-            self._log,
-            self._leave,
-            self._plots,
-            self._watch,
-            self._start,
-            self._asks,
-            self._notes,
-        ):
-            part.release()
-        self.plots = []
-
-    def _cut(self) -> None:
-        """Disconnect every signal that was connected to a slot of the bridge or of a part."""
-        feed = self._feed
-        for signal in (feed.changed, feed.points, feed.lines, feed.layout, feed.queue):
-            cut(signal)
-        cut(self._experiments.offersChanged, self._edit.offers_changed)
-        cut(self._experiments.loadingChanged, self._edit.offers_changed)
-        cut(self._runs.parametersWanted, self.useParameters)
-        cut(self._runs.noted, self._notes.noted)
-        cut(self._runs.heldNotesChanged, self._leave.refresh)
-        cut(self._runs.moved, self._moved_in_runs)
-        cut(self._runs.trashed, self._watch.trashed)
-        if self._connections is not None:
-            cut(self._connections.rolesChanged, self._check.instruments_moved)
-            cut(self.experimentChanged, self._follow_experiment)
-        closing = getattr(self._instruments, "closingChanged", None)
-        if closing is not None:
-            cut(closing, self._sync_can_start)
-        cut(self._shell.projectChanged, self._project_moved)
-        cut(self._shell.userChanged, self._project_moved)
-        for signal in (
-            self._instruments.instrumentsChanged,
-            self._instruments.zeroingChanged,
-            self._instruments.notSafeChanged,
-            self._instruments.readyChanged,
-            self._instruments.noLimitsChanged,
-        ):
-            cut(signal, self._check.instruments_moved)
 
 
 def _never() -> bool:

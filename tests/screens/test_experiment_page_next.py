@@ -147,7 +147,9 @@ def test_the_copy_stays_until_the_queue_has_the_run(
     edit_first(page, copy, "0.7")
     asked: list[str] = []
     bridge = page.screen.shown.bridges.queue
-    monkeypatch.setattr(bridge, "_submit", lambda action, *more: asked.append(action))
+    monkeypatch.setitem(
+        vars(bridge), "_submit", lambda action, *more: asked.append(action)
+    )
     click(page, "form.nextRun.addButton")
     until(lambda: asked == ["add"], what="the add asked")
     page.screen.shown.settle()

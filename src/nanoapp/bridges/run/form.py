@@ -36,7 +36,7 @@ from nanoapp.bridges.run.filereads import RunFiles
 from nanoapp.bridges.run.files import _file_entry, _is_file, _not_read
 from nanoapp.bridges.run.picks import RunPicks
 from nanoapp.bridges.shell import Shell
-from nanoapp.bridges.run.parts import Face, drop_callbacks
+from nanoapp.bridges.run.parts import Face
 
 
 def _recorded(
@@ -245,15 +245,6 @@ class RunForm:
             mine = [form.name, form.sample, form.notes]
             blank = not (form.touched or form.notes)
             form.of_run = wrote is None or blank or mine == wrote
-
-    def release(self) -> None:
-        self.offer = None
-        self.forms.clear()
-        self.wanted = None
-        self._copies.clear()
-        self.files.release()
-        self.picks.release()
-        drop_callbacks(self)
 
     def _kept_forms(self) -> list[_Form]:
         return [c.kept for c in self._copies.values() if c is not None]

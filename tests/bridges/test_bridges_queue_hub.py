@@ -108,11 +108,11 @@ def test_a_queue_that_changes_on_a_thread_is_heard_on_the_window_thread(
     assert heard == [threading.get_ident()]
 
 
-def test_a_change_after_the_bridge_is_released_does_nothing(
+def test_a_change_after_the_bridge_is_shut_down_does_nothing(
     queue_set: QueueSet,
 ) -> None:
     ready(queue_set)
-    queue_set.queue.release()
+    queue_set.queue.shutdown()
     worker = threading.Thread(target=queue_set.fake.on_change)
     worker.start()
     worker.join()

@@ -14,7 +14,7 @@ from nanoapp_core.runcontrol import Request
 
 from nanoapp.bridges.base import problem_of, said
 from nanoapp.bridges.experiments import blocker_said
-from nanoapp.bridges.run.parts import IDLE, Face, drop_callbacks
+from nanoapp.bridges.run.parts import IDLE, Face
 
 log = logging.getLogger("nanoapp.run")
 
@@ -85,10 +85,6 @@ class RunStart:
         """Another project (or none), or another user: no start is in hand."""
         self.going = False
         self._before = None
-
-    def release(self) -> None:
-        self.reset()
-        drop_callbacks(self)
 
     def preflight(self) -> tuple[Request, Any]:
         """The request and the control, when a run may start now; else the refusal."""

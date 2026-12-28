@@ -154,11 +154,12 @@ def test_run_switches_the_queue_on_off_the_window_thread(queue_set: QueueSet) ->
     queue_set.fake.show(entries=(make_entry(1), make_entry(2)))
     seen = dones(queue_set.queue)
     queue_set.queue.run()
-    until(lambda: queue_set.queue.on, what="the queue on")
-    assert queue_set.fake.threads["run"] != threading.current_thread().name
-    assert (queue_set.queue.position, queue_set.queue.total) == (1, 2)
-    until(lambda: seen, what="the job's end")  # told after the queue is on
+    # the core says "on" with no run started yet, so the numbers are read at the job's end
+    until(lambda: seen, what="the job's end")
     assert seen == [("run", "")]
+    assert queue_set.fake.threads["run"] != threading.current_thread().name
+    assert queue_set.queue.on
+    assert (queue_set.queue.position, queue_set.queue.total) == (1, 2)
 
 
 def test_hold_after_goes_to_the_queue_and_shows(queue_set: QueueSet) -> None:

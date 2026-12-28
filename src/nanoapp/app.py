@@ -11,9 +11,10 @@ import sys
 import threading
 import time
 import weakref
-from collections.abc import MutableMapping, Sequence
+from collections.abc import Iterable, MutableMapping, Sequence
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+from types import FunctionType, MethodType
 from typing import TYPE_CHECKING, Any
 
 from nanoapp_core.names import system_folders
@@ -152,8 +153,8 @@ class Running:
         Safe to call twice and after a failed load. Whatever fails on the way, the collector is dealt with.
         The order is the point, with the automatic collector off throughout and everything on the GUI thread:
         the timer stops; the instruments are shut down and its threads joined; the window and the engine are
-        deleted for real and the deferred deletes run; the bridges' references to one another are cut so
-        that reference counting frees them right here; one collection runs; the deferred deletes run once
+        deleted for real and the deferred deletes run; the bridges are deleted and cut loose so
+        that reference counting frees them right here (`_delete_bridges`); one collection runs; the deferred deletes run once
         more. Only then does the automatic collector come back (`resume_gc` False: never, for a process
         that is ending), and only if no thread of the app is left. A collection earlier, or on another
         thread, could free the wrapper of an object Qt is about to delete, and the object would go twice.
@@ -164,6 +165,7 @@ class Running:
                 collector.pause()
             try:
                 if self.bridges is not None:
+                    _hand_over(self.window)  # a quit that did not ask (a signal, tests)
                     self.bridges.close() if run_wait is None else self.bridges.close(
                         run_wait
                     )
@@ -201,53 +203,67 @@ class Running:
         self._gate = None
         bridges, self.bridges = self.bridges, None
         if bridges is not None:
-            _release_bridges(bridges)
-            _delete_bridges(bridges)
+            _delete_bridges(getattr(bridges, each.name) for each in fields(bridges))
         del bridges
         _flush_deletes()
 
 
-def _release_bridges(bridges: Any) -> None:
-    """Cut what ties the bridges to one another and to the engine, so that each is freed by reference
-    counting as soon as the last name of it goes (the caller's), not by a collection on any thread."""
-    if bridges.health is not None:
-        bridges.health.release()
-    if bridges.plugins is not None:
-        bridges.plugins.release()
-    bridges.instruments.release()
-    bridges.runs.release()
-    bridges.experiments.release()
-    bridges.run.release()
-    bridges.queue.release()
-    if bridges.analyses is not None:
-        bridges.analyses.release()
-    if bridges.compare is not None:
-        bridges.compare.release()
-    if bridges.notifier is not None:
-        bridges.notifier.release()
-    bridges.shell.gate = None
-    bridges.settings.release()
-    bridges.settings.report = None
-    bridges.language.engine = None
+# The packages whose objects are a bridge's own parts.
+_PARTS = tuple(f"nanoapp.bridges.{name}." for name in ("instruments", "run", "runs"))
 
 
-def _delete_bridges(bridges: Any) -> None:
-    """Delete every bridge's Qt object now, here on the GUI thread, its timers and plot feeds with it.
+def _delete_bridges(bridges: Iterable[Any]) -> None:
+    """The one rule for letting bridges go, after their `shutdown()` and the engine.
 
-    Reference counting frees them right after `_release_bridges` only while nothing else names them,
-    and something can: a log record that holds an error (pytest keeps records until the test ends)
-    holds its traceback, and so the frames that built the bridges. A bridge freed later, whenever that
-    last name goes, takes its children down against a shiboken table that has moved on: the process
-    aborted (CI: in pytest's teardown, and in the deferred deletes of the next app's close). The
-    wrappers that outlive this are empty and safe to free anywhere.
+    First every bridge's Qt object is deleted, here on the GUI thread, its children (timers, plot
+    feeds, relay) with it: nothing of Qt then calls into a bridge, and no name of it that outlives
+    this (a log record's traceback: pytest keeps them until the test ends, and CI aborted there)
+    can take a child down later, on another thread or against a shiboken table that has moved on.
+    Then each drops all it holds, and its parts the functions they were given, so that what is
+    left is freed by reference counting and not by a collection. A part's data stays: a late
+    call from a core thread into a part finds it whole and calls nothing. A bridge itself
+    holds nothing more: it stays shut (its guarded actions do nothing, its other methods fail
+    as on any deleted object), and a job's thread must have taken what it needs before it began.
+
+    Only what something outside the bridges holds is cut by name, in a `release()`.
     """
     import shiboken6
     from PySide6.QtCore import QObject
 
-    for each in fields(bridges):
-        bridge = getattr(bridges, each.name)
+    gone = [bridge for bridge in bridges if bridge is not None]
+    for bridge in gone:
+        if release := getattr(bridge, "release", None):
+            release()
+    for bridge in gone:
         if isinstance(bridge, QObject) and shiboken6.isValid(bridge):
             shiboken6.delete(bridge)
+    seen: set[int] = set()
+    for bridge in gone:
+        _cut_parts(bridge, seen)
+        vars(bridge).clear()
+
+
+def _cut_parts(owner: Any, seen: set[int]) -> None:
+    """Replace the functions each part of `owner` holds, and its parts' parts, by `nothing` (a
+    part's `_is_shut` by `yes`)."""
+    for part in list(vars(owner).values()):
+        if not type(part).__module__.startswith(_PARTS) or id(part) in seen:
+            continue
+        if not (held := getattr(part, "__dict__", None)):
+            continue
+        seen.add(id(part))
+        _cut_parts(part, seen)
+        for name, value in list(held.items()):
+            if isinstance(value, (FunctionType, MethodType, functools.partial)):
+                held[name] = _yes if name == "_is_shut" else _nothing
+
+
+def _nothing(*args: Any, **kwargs: Any) -> None:
+    """What a cut part calls in place of a bridge's callables."""
+
+
+def _yes() -> bool:
+    return True
 
 
 # Deleting an object deletes its children, which can post deletes of their own: a few rounds reach the end.
@@ -266,13 +282,27 @@ def _flush_deletes() -> None:
 _gate_class: Any = None
 
 
-def _close_later(window: Any) -> None:
+# A property of the window while a signal closes it: the close goes on whatever a field answers.
+_FORCED = "forcedClose"
+
+
+def _close_window(window: Any, forced: bool) -> None:
+    """Close `window`; `forced` for a signal's close (`_FORCED`)."""
+    target = window()
+    if target is None:
+        return
+    target.setProperty(_FORCED, forced)
+    try:
+        target.close()
+    finally:  # the next close asks for itself
+        target.setProperty(_FORCED, False)
+
+
+def _close_later(window: Any, forced: bool) -> None:
     """Close `window`, not inside the close event that may have asked: Qt does not close from within it."""
     from PySide6.QtCore import QTimer
 
-    target = window()
-    if target is not None:
-        QTimer.singleShot(0, target.close)
+    QTimer.singleShot(0, functools.partial(_close_window, window, forced))
 
 
 def _make_gate_class() -> Any:
@@ -285,7 +315,7 @@ def _make_gate_class() -> Any:
         class Gate(QObject):
             def __init__(self, window: Any, gate: Any) -> None:
                 super().__init__(window)
-                self._later = functools.partial(_close_later, weakref.ref(window))
+                self._window = weakref.ref(window)
                 self._ask = gate
 
             def eventFilter(self, watched: Any, event: Any) -> bool:
@@ -293,7 +323,9 @@ def _make_gate_class() -> Any:
                     return True
                 if event.type() != QEvent.Type.Close:
                     return False
-                if not self._ask(self._later, True):
+                forced = bool(watched.property(_FORCED))
+                later = functools.partial(_close_later, self._window, forced)
+                if not self._ask(later, True):
                     return False
                 event.ignore()
                 return True
@@ -327,12 +359,23 @@ def _make_gate_class() -> Any:
     return _gate_class
 
 
-def _ask_to_quit(window: Any, gate: Any, change: Any, hold: bool) -> bool:
-    """A way out that quits (the window's close, the update): what is typed in a box and not
-    left yet is asked about too."""
+def _hand_over(window: Any) -> bool:
+    """Hand over what is typed in `window` and not left yet; False when refused or it failed."""
+    try:
+        return window is None or window.commitTyped()
+    except Exception:
+        log.exception("What was typed was not handed over")
+        return False
+
+
+def _ask_to_leave(window: Any, gate: Any, change: Any, hold: bool = False) -> bool:
+    """Where every way out begins (the window's close, the update, leaving the project or the user):
+    what is typed and not left yet is handed over first. When that is refused `change` is not made:
+    the window stays as it is, the refusal shown (True, as when the way out waits). Not for a
+    signal's close (`_FORCED`), which goes on after a refusal or an error."""
     target = window()
-    if target is not None:
-        target.commitNotes()
+    if not _hand_over(target) and not target.property(_FORCED):
+        return True
     return gate(change, hold)
 
 
@@ -368,9 +411,9 @@ def _system_dialogs(
 
 
 def _on_signals(running: Running) -> Any:
-    """Ctrl+C in the terminal (SIGINT), or SIGTERM, closes the window as its close button does: a run
-    going is asked about and the instruments close safely. A second one quits at once; `Running.close` then
-    gives a run still going RUN_WAIT s and puts the outputs to zero.
+    """Ctrl+C in the terminal (SIGINT), or SIGTERM, closes the window as its close button does, but for a
+    refused field, which does not keep it: a run going is asked about and the instruments close safely. A
+    second one quits at once (`exit`: the window can refuse a `quit`); `Running.close` then gives a run still going RUN_WAIT s and puts the outputs to zero.
 
     Qt's event loop runs in C++, where Python never sees a signal until some Python code runs: a timer
     hands control back to Python five times a second. Returns the function that puts the previous
@@ -387,7 +430,7 @@ def _on_signals(running: Running) -> Any:
     def act() -> None:
         if asked or running.window is None:
             print("nanoapp: quitting now", file=sys.stderr, flush=True)
-            running.app.quit()
+            running.app.exit(0)
             return
         asked.append(1)
         print(
@@ -395,7 +438,7 @@ def _on_signals(running: Running) -> Any:
             file=sys.stderr,
             flush=True,
         )
-        running.window.close()
+        _close_window(weakref.ref(running.window), True)
 
     def handle(_number: int, _frame: Any) -> None:
         # Python runs a handler at its next line, which may be inside a QML binding or a
@@ -551,9 +594,10 @@ def _create(
         bridges.health.start()  # a job: the window is not held, an offline machine is silent
     if running.window is not None:
         ask = functools.partial(
-            _ask_to_quit, weakref.ref(running.window), bridges.run.gate
+            _ask_to_leave, weakref.ref(running.window), bridges.run.gate
         )
         running._gate = _close_gate(running.window, ask)
+        bridges.shell.gate = ask
         if bridges.health is not None:
             bridges.health.gate = ask
     return running

@@ -45,6 +45,9 @@ CODES = (
 
 log = logging.getLogger(__name__)
 
+# Seconds closing the app waits for a bridge's jobs (the core's own limits are short).
+JOIN_WAIT = 5.0
+
 
 def one_line(text: object) -> str:
     """``text`` on one line: runs of white space become one space."""
@@ -168,7 +171,8 @@ def refuse(code: str, **facts: Any) -> NoReturn:
 def action(
     name: str, *types: Any, result: Any = None, nothing: Any = None
 ) -> Callable[[Callable], Callable]:
-    """A slot for QML whose exception becomes ``refusedProblem(name, problem)``.
+    """A slot for QML whose exception becomes ``refusedProblem(name, problem)``. A bridge that was
+    shut down does none.
 
     ``types`` and ``result`` are the slot's signature; ``nothing`` is what a refused call
     returns. The one guard of the bridges: no exception leaves an action.
@@ -177,6 +181,8 @@ def action(
     def wrap(method: Callable) -> Callable:
         @functools.wraps(method)
         def run(self: Bridge, *args: Any) -> Any:
+            if self._shut:
+                return nothing
             try:
                 return method(self, *args)
             except Exception as error:
@@ -268,9 +274,13 @@ class Bridge(QObject, metaclass=_Kit):
     _landed = Signal(object)
     _reported = Signal(str, object)
 
+    join_wait: float | None = None  # a bridge whose jobs need other than `JOIN_WAIT`
+    _shut = True  # what a deleted bridge is left with, its attributes dropped
+
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._context = context
+        self._shut = False  # closing: what comes late checks it
         self._values = {
             key: copy.copy(one.default) for key, one in self._states.items()
         }
@@ -350,30 +360,41 @@ class Bridge(QObject, metaclass=_Kit):
         for key in keys or list(self._stamps):
             self._stamps[key] = self._stamps.get(key, 0) + 1
 
-    def release_launches(self) -> None:
-        """For a closing bridge: nothing in flight lands, and nothing it would call is held
-        (the bridge then dies by reference counting, on the GUI thread)."""
-        self.drop_launches()
-        self._flying.clear()
-
     def launching(self, key: str | None = None) -> bool:
         """Whether a launch (of ``key``, or any) has not landed yet."""
         return any(key in (None, job.key) for job in self._flying)
 
-    def join_launches(self, seconds: float) -> list[str]:
-        """Wait up to ``seconds`` in all for what is in flight (a closing bridge); the keys
-        still running after it."""
+    def join_launches(self, seconds: float, key: str | None = None) -> list[str]:
+        """Wait up to ``seconds`` in all for what is in flight (of ``key``, or any: a closing
+        bridge); the keys still running after it."""
         end = time.monotonic() + seconds
-        for job in list(self._flying):
+        jobs = [job for job in self._flying if key in (None, job.key)]
+        for job in jobs:
             if job.thread is not None:
                 job.thread.join(max(0.0, end - time.monotonic()))
                 if not job.thread.is_alive():
                     self._flying.pop(
                         job, None
                     )  # over: its landing is no longer waited for
-        return sorted(
-            {job.key for job in self._flying if job.thread and job.thread.is_alive()}
-        )
+        return sorted({job.key for job in jobs if job.thread and job.thread.is_alive()})
+
+    def limit(self) -> float:
+        """Seconds closing the app waits for this bridge's jobs."""
+        return self.join_wait or JOIN_WAIT
+
+    def shutdown(self) -> None:
+        """The app is quitting: stop what goes on and wait for the jobs; one that does not end is
+        left, its result unread. What is shown stays: QML is still there."""
+        self._shut = True
+        self._stop_work()
+        wait = self.limit()
+        for key in self.join_launches(wait):
+            name = type(self).__name__
+            log.error("A %s job (%s) did not end in %s seconds", name, key, wait)
+        self.drop_launches()
+
+    def _stop_work(self) -> None:
+        """What `shutdown` stops before it waits: timers, builds, runs."""
 
     @Slot(object)
     def _land(self, job: _Launch) -> None:

@@ -10,7 +10,7 @@ from nanoapp_core.experiments import Offer
 from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges.labels import column_labels
-from nanoapp.bridges.run.parts import Face, drop_callbacks
+from nanoapp.bridges.run.parts import Face
 from nanoapp_core.plotmodel import plot_spec
 from nanoapp.plot import BuiltPlot, built_plots
 
@@ -83,17 +83,6 @@ class RunPlots:
             for built in self._built:
                 built.relabel(self._language())
             self._publish(plots=self.entries())
-
-    def release(self) -> None:
-        self.timer.stop()
-        try:
-            self.timer.timeout.disconnect(self.due)
-        except RuntimeError, TypeError:  # already cut
-            pass
-        self._built = []
-        self.layout = None
-        self._parent = None  # the bridge names this part: no cycle
-        drop_callbacks(self)
 
     def use_layout(self, ref: str, layout: Mapping[str, Any] | None) -> None:
         """The layout (`{"columns", "plots"}`) the form's last check gave experiment `ref`: a

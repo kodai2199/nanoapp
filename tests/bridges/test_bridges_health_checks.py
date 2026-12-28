@@ -56,7 +56,6 @@ def doctor(plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch) -> Any:
     bridge.seen = seen  # type: ignore[attr-defined]
     yield bridge
     bridge.shutdown()
-    bridge.release()
 
 
 def test_the_checks_run_off_the_gui_thread_and_are_listed(doctor: Health) -> None:

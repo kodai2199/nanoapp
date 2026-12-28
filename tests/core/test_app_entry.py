@@ -128,6 +128,9 @@ class _Window:
     def __init__(self) -> None:
         self.closed = 0
 
+    def setProperty(self, name: str, value: object) -> None:
+        pass
+
     def close(self) -> None:
         self.closed += 1  # held: a run going is being asked about
 
@@ -136,7 +139,7 @@ class _App:
     def __init__(self) -> None:
         self.quit_calls = 0
 
-    def quit(self) -> None:
+    def exit(self, code: int) -> None:
         self.quit_calls += 1
 
 

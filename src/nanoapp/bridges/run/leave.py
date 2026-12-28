@@ -15,7 +15,7 @@ from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges.base import said
 
-from nanoapp.bridges.run.parts import Face, drop_callbacks
+from nanoapp.bridges.run.parts import Face
 from nanoapp.bridges.shell import Reopen
 
 log = logging.getLogger("nanoapp.run")
@@ -78,15 +78,6 @@ class RunLeave:
 
     def stop(self) -> None:
         self.timer.stop()
-
-    def release(self) -> None:
-        self._kept = None
-        self.timer.stop()
-        try:
-            self.timer.timeout.disconnect(self.tick)
-        except RuntimeError, TypeError:  # already cut
-            pass
-        drop_callbacks(self)
 
     def is_leaving(self) -> bool:
         """True while a way out is asked or made, the instruments' own included (it zeroes, closes or

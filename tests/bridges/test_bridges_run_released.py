@@ -1,5 +1,5 @@
-"""A released Run bridge is inert: its slots and the signals that were connected to it do nothing
-and say nothing on stderr, whether it was released on its own or by the app's close."""
+"""A Run bridge that was shut down is inert: its slots and the signals that were connected to it do nothing
+and say nothing on stderr, on its own too, before the app deletes it."""
 
 from __future__ import annotations
 
@@ -93,5 +93,4 @@ def test_the_slots_and_signals_of_a_released_bridge_do_nothing(
 ) -> None:
     open_project(run_set)
     run_set.run.shutdown()
-    run_set.run.release()
     _use_released(run_set, capfd)

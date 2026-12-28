@@ -397,6 +397,7 @@ Module {
         Method { name: "cancelSearch" }
         Method {
             name: "setChannelLabel"
+            type: "bool"
             Parameter { name: "instrument"; type: "QString" }
             Parameter { name: "channel"; type: "QString" }
             Parameter { name: "label"; type: "QString" }

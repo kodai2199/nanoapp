@@ -40,7 +40,6 @@ from nanoapp.plot import BuiltPlot
 
 log = logging.getLogger("nanoapp.compare")
 
-JOIN_WAIT = 5.0  # seconds a closing app waits for a job
 EXPORTS = "exports"  # the folder of a run's exports, where a comparison is written too
 
 
@@ -164,7 +163,6 @@ class Compare(Bridge):
         self._comparison: core_compare.Comparison | None = None
         self._folders: list[Path] = []
         self._exported: Path | None = None  # the folder the last export went to
-        self._shut = False
         # the language switches so far: a read begun before one is worded for the old language
         self._relabels = 0
 
@@ -258,9 +256,10 @@ class Compare(Bridge):
         self._clear()
         self._folders = folders
         self.loading = True
+        context = self._context
         self.launch(
             "compare",
-            lambda: _load(folders, self._context),
+            lambda: _load(folders, context),
             lambda loaded, epoch=self._relabels: self._opened(loaded, epoch),
             self._unopened,
         )
@@ -371,10 +370,10 @@ class Compare(Bridge):
 
     def _reword(self) -> None:
         """Read the legend and the names again, in the app's language now."""
-        folders = list(self._folders)
+        folders, context = list(self._folders), self._context
         self.launch(
             "legend",
-            lambda: _legend(folders, self._context),
+            lambda: _legend(folders, context),
             lambda found: self._worded(folders, *found),
             lambda error: log.warning("legend not worded again: %s", error),
         )
@@ -440,17 +439,3 @@ class Compare(Bridge):
         self.done.emit("show", str(path))
 
     # The end.
-
-    def shutdown(self) -> None:
-        """Wait for the jobs (the app is quitting)."""
-        self._shut = True
-        if self.join_launches(JOIN_WAIT):
-            log.error("A compare job did not end in %s seconds", JOIN_WAIT)
-        self.drop_launches()
-
-    def release(self) -> None:
-        """Cut what this bridge keeps to itself, after `shutdown()`."""
-        self._shut = True
-        self.drop_launches()
-        self._plots = []
-        self._comparison = None

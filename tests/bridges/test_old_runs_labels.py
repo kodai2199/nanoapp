@@ -42,7 +42,6 @@ def compare(rig: Callable[..., Rig]) -> Iterator[tuple[Compare, Rig]]:  # noqa: 
     bridge = Compare(one.bridges.context, one.bridges.shell)
     yield bridge, one
     bridge.shutdown()
-    bridge.release()
 
 
 def test_old_runs_compared_are_named_from_the_manifest_and_the_record_wins(

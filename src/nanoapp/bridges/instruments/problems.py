@@ -9,7 +9,6 @@ from typing import Any
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges.base import said
-from nanoapp.bridges.instruments.relay import _nothing
 from nanoapp.bridges.context import log
 
 
@@ -70,7 +69,3 @@ class Problems:
         """Nothing is shown any more: the unexpected failures are over."""
         self._internal_view = ""
         self._internal_slot = ""
-
-    def release(self) -> None:
-        """Cut the callback into the bridge."""
-        self._show = _nothing

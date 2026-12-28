@@ -25,7 +25,6 @@ def compare(rig: Callable[..., Rig]) -> Iterator[tuple[Compare, Rig]]:  # noqa: 
     bridge = Compare(one.bridges.context, one.bridges.shell)
     yield bridge, one
     bridge.shutdown()
-    bridge.release()
 
 
 def signals(bridge: Compare) -> tuple[list[tuple], list[tuple]]:

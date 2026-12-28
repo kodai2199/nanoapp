@@ -16,7 +16,7 @@ from PySide6.QtCore import QObject, QTimer
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
-from nanoapp.bridges.run.parts import FINAL, IDLE, Face, drop_callbacks
+from nanoapp.bridges.run.parts import FINAL, IDLE, Face
 from nanoapp.bridges.run.plots import RunPlots
 
 log = logging.getLogger("nanoapp.run")
@@ -153,7 +153,14 @@ class RunView:
         )
 
     def stop(self) -> None:
+        """The app is quitting: no more ticks, and the control's endings are left."""
         self.tick_timer.stop()
+        unlisten, self._unlisten = self._unlisten, None
+        if unlisten is not None:
+            try:
+                unlisten()
+            except Exception:  # defensive, the control is going too: logged
+                log.exception("The run control's endings were not left")
 
     def exported(self, paths: list[str], view: Any) -> None:
         """Exports were written after the run: the view lists them too."""
@@ -167,20 +174,6 @@ class RunView:
         if folder == self._get("view")["folder"]:
             self.shown.trashed = folder
             self._publish(view={**self._get("view"), "folder": ""})
-
-    def release(self) -> None:
-        self.tick_timer.stop()
-        try:
-            self.tick_timer.timeout.disconnect(self.tick)
-        except RuntimeError, TypeError:  # already cut
-            pass
-        unlisten, self._unlisten = self._unlisten, None
-        if unlisten is not None:
-            try:
-                unlisten()
-            except Exception:  # defensive, the control is going too: logged
-                log.exception("The run control's endings were not left")
-        drop_callbacks(self)
 
     def new_run(self, view: Any) -> None:
         """A run began: the last one left cleared (plots, log); `apply` shows the new one."""

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import shiboken6
 from PySide6.QtCore import QObject, Signal
 from nanoapp_core import table
 from nanoapp_core.record import RECORD_FORMAT, RecordWriter
@@ -314,8 +315,8 @@ def rig(bridges: Set) -> Iterator[Callable[..., Rig]]:
 
     yield build
     for runs in made:
-        runs.shutdown()
-        runs.release()
+        if shiboken6.isValid(runs):  # a test may have deleted it, as the app does
+            runs.shutdown()
 
 
 class Held:

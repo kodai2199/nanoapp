@@ -104,22 +104,25 @@ class Bridges:
                 self.authors.shutdown()
 
     def _end_work(self, run_wait: float | None) -> None:
-        if self.health is not None:
-            self.health.shutdown()
-        if self.plugins is not None:
-            self.plugins.shutdown()
-        if self.analyses is not None:
-            self.analyses.shutdown()
-        if self.compare is not None:
-            self.compare.shutdown()
-        self.runs.shutdown()
-        if run_wait is None:
-            self.instruments.shutdown()
-        else:
-            self.instruments.shutdown(run_wait)
-        self.experiments.shutdown()
-        self.run.shutdown()
-        self.queue.shutdown()
+        """Shut each bridge down in turn. One that fails is logged and does not skip a later one,
+        the instruments above all; the first error is raised at the end."""
+        wait = () if run_wait is None else (run_wait,)
+        first: Exception | None = None
+        order = "health plugins analyses compare runs instruments experiments run queue"
+        for name in order.split():
+            bridge = getattr(self, name)
+            if bridge is None:
+                continue
+            try:
+                bridge.shutdown(*(wait if name == "instruments" else ()))
+            except Exception as error:
+                log.exception("The %s bridge did not shut down", name)
+                first = first or error
+        if first is not None:
+            try:
+                raise first
+            finally:  # its traceback holds this frame: no cycle is left behind
+                first = None
 
 
 def _factory(name: str) -> Callable[[Any], Any]:
@@ -192,9 +195,9 @@ def _follow_tidying(
     # The runs bridge learns of a rename of a project it shows (once it knows how).
     renamed = getattr(runs, "project_renamed", None)
     if renamed is not None:
-        runs.listen(projects.renamed, renamed)
-        runs.listen(projects.trashed, runs.folder_trashed)
-        runs.listen(users.trashed, runs.folder_trashed)
+        projects.renamed.connect(renamed)
+        projects.trashed.connect(runs.folder_trashed)
+        users.trashed.connect(runs.folder_trashed)
     projects.renamed.connect(lambda *_: finder.refresh())
 
     def done(action: str, *_: str) -> None:
@@ -271,10 +274,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     language.engine = engine
     # the author texts they show, the compare view's axes and legend
     for shown in (instruments, runs, experiments, run, queue, compare, connections):
-        if shown is runs:  # this one is cut loose when it is released
-            runs.listen(language.languageChanged, runs.relabel)
-        else:
-            language.languageChanged.connect(shown.relabel)
+        language.languageChanged.connect(shown.relabel)
     made = Bridges(
         shell,
         users,

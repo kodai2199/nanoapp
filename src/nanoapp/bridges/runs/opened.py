@@ -13,13 +13,8 @@ from nanoapp_core.plugins import ParamSpec
 from nanoapp_core.plotmodel import say
 from nanoapp.bridges._text import analysis_name, heading_name
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.runs.common import _nothing
 from nanoapp.bridges.runs.reading import _exports_of, _worded_choice
 from nanoapp.plot import BuiltPlot, built_plots
-
-
-def _no_project() -> None:
-    return None
 
 
 class OpenedRun:
@@ -109,16 +104,6 @@ class OpenedRun:
         self._drop_plots()
         self.view, self.log = {}, []
         self._publish(opened={}, plots=[], log=[])
-
-    def release(self) -> None:
-        """Forget the run, its plots and the bridge it called, without publishing."""
-        self._plots = []
-        self._opening = self.folder = None
-        self._analyses, self._declared, self.log = [], [], []
-        self.view, self.record = {}, {}
-        self._parent = None
-        self._project = _no_project
-        self._publish = self._renew_plots = _nothing
 
     # What changes the card.
 

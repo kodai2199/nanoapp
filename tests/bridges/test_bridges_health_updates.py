@@ -129,7 +129,6 @@ def kit(
     made = Kit(plugins_set, bridge, net, handover)
     yield made
     bridge.shutdown()
-    bridge.release()
 
 
 def test_start_asks_off_the_gui_thread_and_offers_a_newer_release(kit: Kit) -> None:
@@ -222,7 +221,6 @@ def test_dismiss_hides_the_release_until_a_newer_one_is_out(
     assert later.available["version"] == "0.9.0"
     for one in (again, later):
         one.shutdown()
-        one.release()
 
 
 @pytest.mark.parametrize(
@@ -260,7 +258,6 @@ def test_how_the_install_updates_is_read_from_the_prefix_it_runs_in(
         plugins_set.rs.base.instruments,
     )
     assert (bridge.how, bridge.command) == (how, command)
-    bridge.release()
 
 
 def test_only_a_self_updating_install_can_update(kit: Kit) -> None:
@@ -289,7 +286,6 @@ def test_the_outcome_of_a_hand_over_is_told_once(
     again = make_bridge(plugins_set, kit.net, kit.handover, tmp_path)
     again.start()
     assert again.outcome == {}
-    again.release()
 
 
 def test_a_failed_update_says_why_and_whether_it_was_put_back(kit: Kit) -> None:
@@ -557,8 +553,7 @@ def test_closing_waits_for_a_job_and_leaves_no_thread(kit: Kit) -> None:
     kit.bridge.start()  # after shutdown: nothing more is asked
     kit.bridge.checkAgain()
     assert len(kit.net.threads) == 1 and not kit.bridge.busy
-    kit.bridge.release()
-    assert kit.bridge.available == {} and kit.leave == []
+    assert kit.leave == []
 
 
 def test_cancel_update_removes_the_prepared_folder(kit: Kit, tmp_path: Path) -> None:

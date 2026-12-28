@@ -43,7 +43,6 @@ log = logging.getLogger("nanoapp.experiments")
 REFRESH_MS = 300  # the offers are worked out at most this often (the instruments change all the time)
 # what a run going shows that its end takes away: the run itself, and the outputs it moved (zero again)
 _WITH_THE_RUN = ("run-active", "output-not-zero")
-JOIN_WAIT = 5.0  # seconds a closing app waits for a job
 _BLANKS = re.compile(r"\s+")
 _PLUGIN_WORDS = re.compile(r"[\s\-_.]+")
 
@@ -145,6 +144,43 @@ def _haystack(offer: Mapping[str, Any]) -> list[str]:
     if offer["file"]:
         words += fold_words(Path(offer["file"]).name, _PLUGIN_WORDS)
     return words
+
+
+def _picks_of(
+    data: Any, instruments: Any, user: Any, project: str
+) -> Callable[..., dict[str, Any]] | None:
+    """What the list reads an experiment's roles as before its page binds them: the
+    channels `wiring.resolve_picks` gives (saved choice, then the label match, then the
+    user's last) and its saved lists. Read only; the page binds them when it opens."""
+    if user is None or not project:
+        return None
+    try:
+        saved = wiring.load_connections(data.connections_path(user, project))
+    except (ValueError, OSError) as error:
+        log.warning("Connections not read: %s", error)
+        saved = {}
+    last = user.settings.last_channels
+
+    def picks(scope: str, roles: Any) -> dict[str, Any]:
+        mine, used = saved.get(scope, {}), last.get(scope, {})
+        chosen = wiring.resolve_picks(
+            roles,
+            lambda kind: instruments.fitting(kind),
+            instruments.channel_key,
+            mine,
+            used,
+        )
+        found: dict[str, Any] = {n: c.channel for n, c in chosen.items()}
+        found.update(  # declared now: a name the author renamed is left alone
+            {
+                r.name: mine[r.name]
+                for r in roles
+                if r.shape == "list" and isinstance(mine.get(r.name), list)
+            }
+        )
+        return found
+
+    return picks
 
 
 def _read(
@@ -249,7 +285,6 @@ class Experiments(Bridge):
             0  # reads up to this one began before the core let its control go
         )
         self._listed = False  # the offers of this control were read once
-        self._shut = False
         # Set by the Run bridge: called with the offer that `open` chose.
         self.on_open: Callable[[Offer], None] | None = None
         # Set by the Run bridge: called when a read of the offers ends, changed or not.
@@ -444,7 +479,7 @@ class Experiments(Bridge):
         user = self._shell.current_user()
         project = self._shell.project
         folder = user.folder / project if user is not None and project else None
-        data_folder = self._context.data_folder
+        data_folder, instruments = self._context.data_folder, self._instruments
         # "Reading" shows only until the first read: a later one (the instruments changed) keeps the
         # empty state, which would otherwise flicker away under the user's click
         self.loading = not self.offers and not self._listed
@@ -452,47 +487,15 @@ class Experiments(Bridge):
         number = self._reads
         self.launch(
             "reload",
-            lambda: _read(control, folder, data_folder, self._picks_of(user, project)),
+            lambda: _read(
+                control,
+                folder,
+                data_folder,
+                _picks_of(data_folder, instruments, user, project),
+            ),
             lambda outcome: self._read_done(outcome, number),
             self._read_failed,
         )
-
-    def _picks_of(
-        self, user: Any, project: str
-    ) -> Callable[..., dict[str, Any]] | None:
-        """What the list reads an experiment's roles as before its page binds them: the
-        channels `wiring.resolve_picks` gives (saved choice, then the label match, then the
-        user's last) and its saved lists. Read only; the page binds them when it opens."""
-        if user is None or not project:
-            return None
-        data, instruments = self._context.data_folder, self._instruments
-        try:
-            saved = wiring.load_connections(data.connections_path(user, project))
-        except (ValueError, OSError) as error:
-            log.warning("Connections not read: %s", error)
-            saved = {}
-        last = user.settings.last_channels
-
-        def picks(scope: str, roles: Any) -> dict[str, Any]:
-            mine, used = saved.get(scope, {}), last.get(scope, {})
-            chosen = wiring.resolve_picks(
-                roles,
-                lambda kind: instruments.fitting(kind),
-                instruments.channel_key,
-                mine,
-                used,
-            )
-            found: dict[str, Any] = {n: c.channel for n, c in chosen.items()}
-            found.update(  # declared now: a name the author renamed is left alone
-                {
-                    r.name: mine[r.name]
-                    for r in roles
-                    if r.shape == "list" and isinstance(mine.get(r.name), list)
-                }
-            )
-            return found
-
-        return picks
 
     def relabel(self) -> None:
         """The app's language changed: the offers again, their texts in it."""
@@ -661,21 +664,8 @@ class Experiments(Bridge):
 
     # The end.
 
-    def shutdown(self) -> None:
-        """Stop the builds and wait for the jobs (the app is quitting)."""
-        self._shut = True
+    def _stop_work(self) -> None:
         self._timer.stop()
         for plugin, stop in self._stops.items():
             stop.set()
             self._hub.set_building(plugin, False)
-        if self.join_launches(JOIN_WAIT):
-            log.error("An experiments job did not end in %s seconds", JOIN_WAIT)
-        self.drop_launches()
-
-    def release(self) -> None:
-        """Cut what this bridge keeps to itself, after `shutdown()` (see `Running.close`)."""
-        self._shut = True
-        self.drop_launches()
-        self.on_open = None
-        self.on_listed = None
-        self.offers, self.shown, self._found, self._specs = [], [], {}, {}

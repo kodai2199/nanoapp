@@ -1,15 +1,16 @@
-"""A released Instruments bridge is inert, not broken: the app closes in a fixed order, and a signal
-or a queued slot that still reaches the bridge after `release()` must neither raise nor print."""
+"""An Instruments bridge that was shut down is inert, not broken: the app closes in a fixed order, and a signal
+or a queued slot that still reaches the bridge after `shutdown()` must neither raise nor print."""
 
 from __future__ import annotations
 
-import threading
-from types import ModuleType
+import gc
+import weakref
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QMetaMethod, QObject
+from PySide6.QtCore import QCoreApplication, QMetaMethod
 
+from nanoapp.app import _delete_bridges
 from nanoapp.bridges.instruments import Instruments
 from tests.bridges_support import FakeFactory, Set, enter_project, until
 
@@ -36,7 +37,7 @@ def _slots() -> list[tuple[str, list[Any]]]:
 def _poke(
     instruments: Instruments, set_: Set, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """Call every slot and emit every signal connected to the bridge, after its release."""
+    """Call every slot and emit every signal connected to the bridge, after its shutdown."""
     calls = _slots()
     assert len(calls) > 20  # the check does see the slots
     for name, args in calls:
@@ -48,56 +49,35 @@ def _poke(
     QCoreApplication.processEvents()
     instruments.relabel()
     instruments.shutdown()  # the fixtures close it again
-    instruments.release()
     assert capfd.readouterr().err == ""
 
 
-def test_every_slot_and_connected_signal_is_harmless_after_release(
+def test_every_slot_and_connected_signal_is_harmless_after_shutdown(
     instruments_set: Set, fake_live: FakeFactory, capfd: pytest.CaptureFixture[str]
 ) -> None:
     enter_project(instruments_set, "g")
     until(lambda: instruments_set.instruments.active, what="the instruments")
     instruments = instruments_set.instruments
     instruments.shutdown()
-    instruments.release()
     capfd.readouterr()
     _poke(instruments, instruments_set, capfd)
 
 
-def _holds(owner: object, target: object, seen: set[int]) -> bool:
-    """Whether `owner` reaches `target` through attributes, bound methods and closures."""
-    skip = (str, bytes, int, float, type, ModuleType, threading.Thread)
-    if id(owner) in seen or isinstance(owner, skip):
-        return False
-    seen.add(id(owner))
-    if owner is target:
-        return True
-    todo: list[object] = []
-    if hasattr(owner, "__self__"):
-        todo.append(owner.__self__)
-    for cell in getattr(owner, "__closure__", None) or ():
-        todo.append(cell.cell_contents)
-    if isinstance(owner, (list, tuple, set)):
-        todo.extend(owner)
-    if isinstance(owner, dict):
-        todo.extend(owner.values())
-    if hasattr(owner, "__dict__") and not isinstance(owner, QObject):
-        todo.extend(vars(owner).values())
-    return any(_holds(item, target, seen) for item in todo)
-
-
-def test_no_part_keeps_a_callback_into_the_released_bridge(
+def test_no_part_keeps_a_callback_into_the_bridge_the_app_let_go(
     instruments_set: Set, fake_live: FakeFactory
 ) -> None:
-    """The bridge dies by reference counting only when nothing it built names it."""
+    """The bridge dies by reference counting once deleted: nothing it built names it."""
     enter_project(instruments_set, "g")
     until(lambda: instruments_set.instruments.active, what="the instruments")
-    instruments = instruments_set.instruments
-    instruments_set.shell.gate = (
-        None  # cut by the app (`_release_bridges`), not by the bridge
-    )
-    instruments_set.settings.report = None
+    instruments, instruments_set.instruments = instruments_set.instruments, None
+    instruments_set.shell.gate = instruments_set.settings.report = None
+    instruments_set.settings.reopen_refusal = None
     instruments.shutdown()
-    instruments.release()
-    for name in ("_life", "_feed", "_calls", "_problems", "_instruments", "_typed"):
-        assert not _holds(getattr(instruments, name), instruments, set()), name
+    held = weakref.ref(instruments)
+    gc.disable()
+    try:
+        _delete_bridges([instruments])
+        del instruments
+        assert held() is None
+    finally:
+        gc.enable()

@@ -124,6 +124,27 @@ def test_a_role_offered_no_channel_is_refused(run_set: RunSet) -> None:
     refused_start(run_set, control, "missing-role")
 
 
+def test_a_role_offered_a_channel_and_left_empty_is_refused(run_set: RunSet) -> None:
+    control = open_lockin(run_set)
+    confirm(run_set)
+    # a record that names no channel for it: "Use these parameters" leaves the box empty
+    record = {"picks": {"lockin": [], "sources": [{"channel": "sr830:aux1"}]}}
+    run_set.run.useParameters(run_fake.LOCKIN, record)
+    until(lambda: run_set.run.picks["lockin"] == [], what="left empty")
+    refused_start(run_set, control, "not-bound")
+
+
+def test_a_moved_pick_of_a_list_is_not_confirmed_until_moved_back(
+    run_set: RunSet,
+) -> None:
+    open_lockin(run_set)
+    confirm(run_set)
+    run_set.run.movePick("sources", 0, 1)
+    assert not run_set.run.confirmed
+    run_set.run.movePick("sources", 1, 0)
+    assert run_set.run.confirmed
+
+
 def test_a_pick_gone_from_the_instruments_is_refused(run_set: RunSet) -> None:
     control = open_lockin(run_set)
     confirm(run_set)
@@ -340,3 +361,9 @@ def test_a_waiting_run_names_the_channels_that_are_confirmed_no_longer(
     confirm(qs.rs)
     until(lambda: named(), what="the channels named")
     assert named() == {"gate": [gate], "drain": [drain]}
+    # every run of a series made of it keeps those channels, and its row says so
+    qs.queue.repeatSeries([qs.queue.entries[0]["id"]], "vds", "0.2,0.3", False, {})
+    until(lambda: len(qs.queue.entries) == 2, what="the series")
+    for entry in qs.queue.entries:
+        rows = {r["name"]: r["text"] for r in entry["differs"]}
+        assert (rows["gate"], rows["drain"]) == (gate, drain)

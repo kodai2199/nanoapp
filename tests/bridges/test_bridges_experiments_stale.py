@@ -41,13 +41,17 @@ def test_a_stale_saved_list_does_not_empty_the_list(run_set, role):
 
 def test_the_list_of_experiments_reads_the_saved_lists(tmp_path) -> None:
     path = tmp_path / "connections.toml"
-    wiring.save(path, REF, {"sources": ["smu1:b", "smu1:a"]})
+    wiring.save(path, REF, {"sources": ["smu1:b", "smu1:a"], "meter": ""})
     data = SimpleNamespace(connections_path=lambda user, project: path)
     user = SimpleNamespace(settings=SimpleNamespace(last_channels={}))
     live = SimpleNamespace(fitting=lambda kind: [], channel_key=lambda text: text)
     picks = _picks_of(data, live, user, "g")
-    roles = [RoleSpec("sources", "SourceMeter", shape="list")]
-    assert picks(REF, roles) == {"sources": ["smu1:b", "smu1:a"]}
+    roles = [
+        RoleSpec("sources", "SourceMeter", shape="list"),
+        RoleSpec("meter", "Meter", shape="optional"),
+    ]
+    # a role saved empty is left out (None), not taken for a channel
+    assert picks(REF, roles) == {"sources": ["smu1:b", "smu1:a"], "meter": None}
 
 
 def test_the_list_says_a_saved_list_channel_the_instruments_lack(run_set):

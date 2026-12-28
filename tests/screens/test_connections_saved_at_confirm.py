@@ -24,7 +24,11 @@ from tests.harness.page import PageScreen, open_page, open_run
 from tests.harness.screen import Screen
 from tests.screens.test_experiment_page import FORM, LISTED, OTHER
 from tests.screens.test_experiment_page_next import open_copy
-from tests.screens.test_experiment_page_real import make_context
+from tests.screens.test_experiment_page_real import (
+    REF,
+    make_context,
+    ready_instruments,
+)
 from tests.screens.test_next_run_sheet import is_open, open_sheet, sheet
 
 pytest_plugins = (
@@ -140,6 +144,50 @@ def test_a_pick_not_confirmed_is_gone_with_the_project(
     page = again(page)
     assert gate(page) == ["smu1:a"] and page.run.confirmed
     assert table(page) == SAVED
+
+
+def test_a_pick_not_confirmed_is_gone_when_the_app_is_reopened(
+    start_app, tmp_path: Path
+) -> None:
+    """Attack break 1: after a restart the pick read as confirmed, and ran."""
+    first = start_app(context=make_context(tmp_path))
+    ready_instruments(first, first.bridges.run._context)
+    user = first.bridges.shell.user
+    project = first.bridges.shell.project
+    page = opened(first)
+    page.run.confirmConnections()
+    saved = chosen(page)
+    page.run.setPickChannel("gate", 0, saved["drain"])
+    page.run.setPickChannel("drain", 0, saved["gate"])
+    assert chosen(page) != saved and not page.run.confirmed
+    first.running.close()
+    second = start_app(context=make_context(tmp_path), pick_user=False)
+    assert second.bridges.shell.chooseUser(user)
+    assert second.bridges.shell.chooseProject(project)
+    until(lambda: second.bridges.instruments.active, what="the instruments")
+    page = opened(second)
+    until(lambda: page.run.confirmed, what="the saved choice")
+    request = page.run.run_request()
+    assert {n: p.channel for n, p in request.roles.items()} == saved
+    second.bridges.shell.leaveProject()
+    until(lambda: not second.bridges.instruments.active, what="left")
+
+
+def opened(shown) -> SimpleNamespace:
+    """The real experiment's page once it has its picks."""
+    bridges = shown.bridges
+    until(
+        lambda: any(o["ref"] == REF for o in bridges.experiments.offers), what="offer"
+    )
+    bridges.shell.setSection("experiments")
+    bridges.experiments.open(REF)
+    run = bridges.run
+    until(lambda: run.folderName and all(run.picks.values()), what="the picks")
+    return SimpleNamespace(run=run)
+
+
+def chosen(page) -> dict[str, str]:
+    return {name: picks[0]["channel"] for name, picks in page.run.picks.items()}
 
 
 def test_a_pick_stays_and_unconfirmed_when_the_instruments_change(

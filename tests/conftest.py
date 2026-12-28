@@ -137,7 +137,7 @@ def qml_engine(qapp: Any) -> Iterator[Any]:
     from PySide6.QtQml import QQmlEngine
 
     from nanoapp.app import QML_DIR
-    from nanoapp.formatqml import register_format
+    from nanoapp.formatqml import register_type as register_format
     from nanoapp.plot import register_type
 
     register_format()  # the controls write numbers with it

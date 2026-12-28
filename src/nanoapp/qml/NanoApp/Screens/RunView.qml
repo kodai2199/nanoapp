@@ -8,7 +8,7 @@ import NanoApp.Bridge
 // One run opened, read-only, on the page of a run: what it was asked (parameters, name, sample, notes, instruments),
 // how it ended (the result line, the plot) and what it said (the log). Reads `Runs`; the cards take plain properties
 // (step 9 uses them on the page where a run is started). Notes are the one thing that can be written.
-FocusScope {
+ScreenPage {
     id: root
     objectName: "runView"
 
@@ -17,8 +17,6 @@ FocusScope {
     readonly property bool notSafe: (run.tags ?? []).includes("not-safe")
     // Notes were saved: said quietly until they change again.
     property bool saved: false
-    property Item prevItem
-    property Item nextItem
     readonly property Item firstItem: header.firstLink ?? backButton
     readonly property Item lastItem: logCard.lastItem
     readonly property string when: Format.longWhen(root.run.when ?? "", Language.language)
@@ -72,7 +70,6 @@ FocusScope {
     readonly property alias details: detailsCard
     readonly property alias plotCard: plotCard
     readonly property alias logCard: logCard
-    readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     readonly property int pad: Theme.space2
     // the parameters take a third of the width, never less than a card: the plot gets the rest
     readonly property real leftWidth: Math.max(Theme.cardMinWidth, Math.round((column.width - Theme.gridGap) / 3))
@@ -101,18 +98,6 @@ FocusScope {
         Runs.openLinked(folder)
     }
 
-    // The body shows the focused control: the page scrolls to it.
-    function reveal(item) {
-        if (!item || !Tree.holds(column, item))
-            return
-        const top = item.mapToItem(column, 0, 0).y + column.y
-        const bottom = top + item.height
-        if (top - Theme.space3 < body.contentY)
-            body.contentY = Math.max(0, top - Theme.space3)
-        else if (bottom + Theme.space3 > body.contentY + body.height)
-            body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
-    }
-
     // The experiment of the run, when it is still found: its declared labels name the parameters.
     readonly property var offer: Experiments.offers.find(item => item.ref === (root.run.ref ?? "")) ?? null
     readonly property var parameters: (root.run.parameters ?? []).map(item => Object.assign({}, item,
@@ -138,7 +123,7 @@ FocusScope {
         return parts.join(" · ")
     }
 
-    onFocusedChanged: root.reveal(root.focused)
+    onFocusedChanged: body.reveal(root.focused, Theme.space3)  // the page follows the focus
     Connections {
         target: Runs
         function onOpenedChanged() { root.saved = false }
@@ -152,30 +137,9 @@ FocusScope {
     function choosePlot(index) {
         plotCard.choose(index)
     }
-    Keys.onTabPressed: event => {
-        const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
-        if (root.nextItem && next && !Tree.holds(root, next)) {
-            root.nextItem.forceActiveFocus(Qt.TabFocusReason)
-            event.accepted = true
-        }
-    }
-    Keys.onBacktabPressed: event => {
-        const before = root.focused ? root.focused.nextItemInFocusChain(false) : null
-        if (root.prevItem && before && !Tree.holds(root, before)) {
-            root.prevItem.forceActiveFocus(Qt.TabFocusReason)
-            event.accepted = true
-        }
-    }
 
-    TextEdit {
-        id: clipboard
-        visible: false
-        font.family: Theme.fontFamily
-    }
     function copyText(text) {
-        clipboard.text = text
-        clipboard.selectAll()
-        clipboard.copy()
+        Clipboard.copy(text)
         root.copied(text)
     }
 

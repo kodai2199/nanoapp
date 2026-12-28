@@ -9,7 +9,7 @@ import NanoApp.Screens
 // The instruments: the header with its state and main action, then the instruments of this PC and the channels
 // of this project. It shows what `Instruments` says and passes what is typed or clicked back; it decides nothing.
 // The regions are in `Instruments/`; the screen holds the focus, the keys, the hints and the last refusal.
-FocusScope {
+ScreenPage {
     id: root
     objectName: "instrumentsScreen"
     readonly property alias header: header
@@ -20,8 +20,6 @@ FocusScope {
     readonly property alias preparingTimer: preparingTimer
 
     // Tab order across the frame: where Tab goes from the last stop, and where Shift+Tab goes from the first.
-    property Item prevItem
-    property Item nextItem
     readonly property alias grid: instruments.grid
     readonly property alias body: body
     readonly property bool overlayOpen: popups.overlayOpen
@@ -30,7 +28,6 @@ FocusScope {
     readonly property bool inRun: Instruments.lent
     // The last control of the cards that had the focus: when a run disables it the focus goes to the main item.
     property Item heldFocus
-    readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     // Where the focus is: "overlay", "grid", "card" or "other"; the status line follows it.
     readonly property string section: overlayOpen ? "overlay"  // lint-ok: a code or a format, not shown
         : focused === grid ? "grid" : Tree.holds(grid, focused) ? "card" : "other"  // lint-ok: a code or a format, not shown
@@ -199,15 +196,10 @@ FocusScope {
 
     // The body shows the focused control: the page scrolls to it.
     function reveal(item) {
-        if (!item || !Tree.holds(column, item))
-            return
-        const target = item === grid ? grid : item
-        const top = target.mapToItem(column, 0, 0).y + column.y
-        const bottom = top + target.height
-        if (item === grid || top - Theme.space3 < body.contentY)
-            body.contentY = Math.max(0, item === grid ? 0 : top - Theme.space3)
-        else if (bottom + Theme.space3 > body.contentY + body.height)
-            body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), bottom + Theme.space3 - body.height)
+        if (item === grid)
+            body.contentY = 0
+        else
+            body.reveal(item, Theme.space3)
     }
 
     onInRunChanged: Qt.callLater(root.settleLock)
@@ -234,20 +226,6 @@ FocusScope {
     }
 
     Keys.onEscapePressed: event => { event.accepted = root.keys.handle(event) }
-    Keys.onTabPressed: event => {
-        const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
-        if (root.nextItem && next && !Tree.holds(root, next)) {
-            root.nextItem.forceActiveFocus(Qt.TabFocusReason)
-            event.accepted = true
-        }
-    }
-    Keys.onBacktabPressed: event => {
-        const before = root.focused ? root.focused.nextItemInFocusChain(false) : null
-        if (root.prevItem && before && !Tree.holds(root, before)) {
-            root.prevItem.forceActiveFocus(Qt.TabFocusReason)
-            event.accepted = true
-        }
-    }
 
     Timer {
         id: preparingTimer

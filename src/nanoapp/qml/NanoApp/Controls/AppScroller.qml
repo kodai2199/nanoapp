@@ -16,6 +16,22 @@ Flickable {
         contentY = Math.max(0, Math.min(y, contentHeight - height))
     }
 
+    // Scrolls just far enough to show `item` whole, `margin` around it (its top when it is too tall); an item
+    // outside the content is left where it is.
+    function reveal(item: Item, margin: real): void {
+        let found = item
+        while (found && found !== contentItem)
+            found = found.parent
+        if (!found)
+            return
+        const top = item.mapToItem(contentItem, 0, 0).y - margin
+        const bottom = top + item.height + margin * 2
+        if (top < contentY)
+            contentY = Math.max(0, top)
+        else if (bottom > contentY + height)
+            contentY = Math.min(Math.max(0, contentHeight - height), bottom - height)
+    }
+
     clip: true
     contentWidth: width
     boundsBehavior: Flickable.StopAtBounds

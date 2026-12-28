@@ -14,8 +14,15 @@ from nanoapp.app import _on_signals
 
 from tests.bridges_support import until
 from tests.harness.instruments import InstrumentsScreen, Make, ready
+from tests.harness.runs import record_of
+from tests.runs_support import quick_run
 
-pytest_plugins = ("tests.bridges_support", "tests.harness.instruments")
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.harness.instruments",
+    "tests.harness.runs",
+    "tests.runs_support",
+)
 
 FIELDS = {"label": ("set_wired_to", "top gate"), "limit": ("set_channel_limit", "12")}
 which_field = pytest.mark.parametrize("which", list(FIELDS))
@@ -127,3 +134,14 @@ def test_a_signal_closes_whatever_the_focused_field_answers(
     finally:
         restore()
     assert len(screen.live.called("zero")) == 1
+
+
+def test_a_forced_quit_writes_the_notes_typed_in_the_focused_box(runs_screen) -> None:
+    screen = runs_screen(lambda project: quick_run(project / "a", name="A"))
+    screen.open_run("a")
+    screen.settle()  # the page opened takes the focus first
+    screen.focus_on(screen.handle("view.details.notesField.field"))
+    screen.shown.type("typed, never left")
+    assert record_of(screen.project / "a").get("notes", "") == ""
+    screen.shown.running.close()
+    assert record_of(screen.project / "a")["notes"] == "typed, never left"

@@ -1,0 +1,102 @@
+"""The one gate of a run: whether the connections of the form's experiment are confirmed, and why no
+request for a run or for the queue may be made from it."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from nanoapp_core.plotmodel import say
+from nanoapp_core.plugins import RoleSpec
+from nanoapp_core.problems import LANGUAGES, Problem
+
+from nanoapp.bridges.run.picks import RunPicks
+
+
+class RunGate:
+    """Confirmed: every role's picks equal what the project saved, for exactly this experiment and
+    project, and no Edit of its connections is open. It knows the form, the offer and the
+    connections bridge only through the callables it is given."""
+
+    def __init__(
+        self,
+        *,
+        form: Callable[[], Any],
+        offer: Callable[[], Any],
+        picks: RunPicks,
+        connections: Callable[[], Any],
+    ) -> None:
+        self._form = form
+        self._offer = offer
+        self._picks = picks
+        self._connections = connections
+        # the experiments with an Edit of their connections open: a changed channel is saved
+        # at once, so the comparison alone would not wait
+        self.editing: set[str] = set()
+
+    def wanted(self) -> dict[str, list[str]]:
+        """The channels the form picks for each role it declares."""
+        form = self._form()
+        picks = (form.picks if form is not None else None) or {}
+        return {
+            d.name: [p.channel for p in picks.get(d.name, ())] for d in self._specs()
+        }
+
+    def saved(self) -> dict[str, list[str]] | None:
+        """The same as the project saved it; None when the connections bridge is not open on the
+        form's experiment."""
+        offer, connections = self._offer(), self._connections()
+        if offer is None or connections is None or connections.experiment != offer.ref:
+            return None
+        chosen = connections.chosen()
+        return {d.name: chosen.get(d.name, []) for d in self._specs()}
+
+    def confirmed(self) -> bool:
+        if not self._specs():
+            return True
+        offer = self._offer()
+        if offer.ref in self.editing or self._form() is None or self._short():
+            return False
+        return self.saved() == self.wanted()
+
+    def unready(self) -> Problem | None:
+        """Why the picks cannot go to a run as they are, confirmed or not: a channel the
+        instruments lack (picked, or dropped from a run taken back), or a role without the
+        channels it needs."""
+        form = self._form()
+        if not self._specs() or form is None:
+            return None
+        dropped = [c for channels in form.dropped.values() for c in channels]
+        if dropped:
+            return Problem("not-on-instruments", {"channels": dropped})
+        return self._short()
+
+    def _short(self) -> Problem | None:
+        """A picked channel the instruments lack, or a role below what it takes."""
+        specs, found = self._specs(), self._picks.off_instruments(self._form())
+        if gone := [c for channels in found.values() for c in channels]:
+            return Problem("not-on-instruments", {"channels": gone})
+        for decl, channels in zip(specs, self.wanted().values()):
+            if len(channels) < _needed(decl):
+                label = {n: say(decl.label, n) or decl.name for n in LANGUAGES}
+                return Problem("not-bound", {"role": label})
+        return None
+
+    def refusal(self) -> Problem | None:
+        """Why no request may be made for a run or the queue, else None. The saved choice is read
+        from the file now."""
+        if (connections := self._connections()) is not None:
+            connections.forget_chosen()
+        if problem := self.unready():
+            return problem
+        return None if self.confirmed() else Problem("connections-unconfirmed")
+
+    def _specs(self) -> tuple[RoleSpec, ...]:
+        return self._picks.specs()
+
+
+def _needed(decl: RoleSpec) -> int:
+    """The fewest channels `decl` takes."""
+    if decl.shape == "list":
+        return decl.min
+    return 0 if decl.shape == "optional" else 1

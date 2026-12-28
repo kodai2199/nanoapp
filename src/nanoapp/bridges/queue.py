@@ -15,7 +15,7 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from nanoapp_core.errors import RunRefused
+from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runqueue import MAX_SERIES, TEMPERATURE
 from PySide6.QtCore import Property, QObject, Qt, Signal
@@ -458,7 +458,11 @@ class Queue(Bridge):
         if changing:
             self._refuse(action, "plugin-changing", plugin=changing)
             return None
-        return request
+        try:  # the gate, as Start's
+            return self._run.run_request()
+        except Refused as error:
+            self.refusedProblem.emit(action, said(error.problem))
+            return None
 
     def _changing(self, action: str) -> bool:
         """True (and refused) while a plugin an entry of the queue uses is being changed."""

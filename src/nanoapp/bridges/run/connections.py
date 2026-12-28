@@ -52,6 +52,7 @@ class ExperimentConnections(Bridge):
         self._decls: tuple[Any, ...] = ()
         self._labels: Mapping[str, Any] = {}
         self._scope = ""
+        self._chosen: dict[str, list[str]] | None = None  # `chosen`, read once
         shell.projectChanged.connect(self.close)
         shell.userChanged.connect(self.close)
         instruments.instrumentsChanged.connect(self._show)
@@ -88,6 +89,21 @@ class ExperimentConnections(Bridge):
                     row["saved"] = channel in chosen
                 found.append(row)
         return found
+
+    def chosen(self) -> Mapping[str, list[str]]:
+        """What the project saved for the open experiment: each role's channels, under the
+        instruments' current names."""
+        if self._chosen is None:
+            current = self._instruments.channel_key
+            self._chosen = {
+                role: [current(c) for c in ([v] if isinstance(v, str) else v)]
+                for role, v in self._saved().items()
+            }
+        return self._chosen
+
+    def forget_chosen(self) -> None:
+        """Read the file again the next time."""
+        self._chosen = None
 
     # QML.
 
@@ -134,6 +150,7 @@ class ExperimentConnections(Bridge):
             role,
             channels if listed else channel or None,
         )
+        self.forget_chosen()
         if listed:
             self._lists[role] = channels
             self._kept.add(role)
@@ -152,6 +169,7 @@ class ExperimentConnections(Bridge):
         """The page is shut: what it chose is no longer bound, and nothing is shown."""
         scope, self._scope, self._decls = self._scope, "", ()
         self._choices, self._lists, self._kept = {}, {}, set()
+        self.forget_chosen()
         if scope:
             self._instruments.attempt("channels.unbind_scope", scope)
         self.assign(roles=[], experiment="")
@@ -197,6 +215,7 @@ class ExperimentConnections(Bridge):
         """The roles as QML reads them, with the limits the instruments carry now."""
         if not self._scope:
             return
+        self.forget_chosen()
         language, current = self._context.language, self._instruments.channel_key
         limits = {i["name"]: i.get("limits", {}) for i in self._instruments.instruments}
         shown = []

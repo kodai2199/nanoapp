@@ -45,6 +45,7 @@ from nanoapp.bridges.run import layout
 from nanoapp.bridges.run.ask import RunAsk
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.confirm import RunConfirm
+from nanoapp.bridges.run.gate import RunGate
 from nanoapp.bridges.run.fields import (
     _field,
     _Form,
@@ -133,6 +134,8 @@ class Run(Bridge):
     leaveFacts = state("QVariantMap", {})
     leaveCanForce = state(bool, False)
     leaveReason = state("QVariantMap", {})
+    # every role's picks are the project's saved choice and no Edit is open: what QML reads
+    confirmed = state(bool, False)
     confirming = state(bool, False)
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
@@ -206,6 +209,12 @@ class Run(Bridge):
             launching=self.launching,
             drop_launches=self.drop_launches,
             drop_confirm=lambda: self._confirm.drop(),
+        )
+        self._gate = RunGate(
+            form=lambda: self._form,
+            offer=lambda: self._offer,
+            picks=self._edit.picks,
+            connections=lambda: self._connections,
         )
         self._check = RunCheck(
             self,
@@ -286,7 +295,7 @@ class Run(Bridge):
             run_log=self._log,
             check=self._check,
             face=face,
-            request=self._edit.request,
+            request=self.run_request,
             spec=lambda: self._spec(self._offer),
             offer=lambda: self._offer,
             unlisted=lambda: self._edit.unlisted,
@@ -431,7 +440,7 @@ class Run(Bridge):
             and not (self.leaving or self.unavailable or self.is_leaving())
             and not self.queue_on()
         )
-        self._set(canStart=can)
+        self._set(canStart=can, confirmed=self._gate.confirmed())
 
     def drop_forms(self, path: str) -> None:
         """The plugin in `path` was updated or replaced in Settings (see `RunForm`)."""
@@ -459,6 +468,7 @@ class Run(Bridge):
         experiment's roles) and look again at the form when they change."""
         self._connections = connections
         connections.rolesChanged.connect(self._check.instruments_moved)
+        connections.rolesChanged.connect(self._sync_can_start)
         self.experimentChanged.connect(self._follow_experiment)
 
     def _follow_experiment(self) -> None:
@@ -510,6 +520,52 @@ class Run(Bridge):
                     "hidden": [h[len(key) + 1 :] for h in hidden if h.startswith(f"{key}.")],
                 })  # fmt: skip
         return layout.plan(sections, width, _measure())
+
+    # The connections.
+
+    @action("editConnections")
+    def editConnections(self) -> None:
+        """An Edit of the open experiment's connections: not confirmed until Confirm."""
+        if self._offer is not None:
+            self._gate.editing.add(self._offer.ref)
+            self._sync_can_start()
+
+    @action("confirmConnections")
+    def confirmConnections(self) -> None:
+        """Save the channels the form shows as the project's choice (also the ones it only
+        suggested). Stays unconfirmed when a role cannot run as shown, or a save is refused
+        (the connections bridge says why)."""
+        offer, form, saved = self._offer, self._form, self._gate.saved()
+        if offer is None or form is None:
+            raise Refused(Problem("no-experiment"))
+        self._not_locked()
+        if saved is None:
+            raise Refused(Problem("connections-unconfirmed"))
+        # a channel dropped from a run taken back is accepted as shown, once the rest can run
+        dropped, form.dropped = form.dropped, {}
+        if problem := self._gate.unready():
+            form.dropped = dropped
+            raise Refused(problem)
+        # all read before the first save, which may move a suggestion of another role
+        wanted = self._gate.wanted()
+        for name, channels in wanted.items():
+            if channels != saved[name]:
+                self._connections.choose(name, ", ".join(channels))
+        if self._gate.saved() == wanted:
+            self._gate.editing.discard(offer.ref)
+        else:
+            form.dropped = dropped
+        self._check.schedule()
+        self._sync_can_start()
+
+    def run_request(self) -> Request | None:
+        """The one way to a request that is started or queued: refused (`RunGate.refusal`) when
+        the connections are not confirmed or cannot run. None with no experiment open."""
+        request = self._edit.request()
+        if request is not None and (problem := self._gate.refusal()):
+            self._sync_can_start()
+            raise Refused(problem)
+        return request
 
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:
@@ -694,7 +750,7 @@ class Run(Bridge):
         self._edit.files.again(name)
 
     def present_request(self) -> Request | None:
-        """The form as a request (what the queue adds), or None with no experiment open."""
+        """The form as a request to look at (previews), or None; never started or queued."""
         return self._edit.request()
 
     @property
@@ -809,6 +865,7 @@ class Run(Bridge):
 
     def _project_moved(self) -> None:
         """Another project (or none), or another user: what was typed is dropped."""
+        self._gate.editing.clear()
         self.drop_launches("confirm")
         self._plan.reset()
         self._edit.drop_reads()

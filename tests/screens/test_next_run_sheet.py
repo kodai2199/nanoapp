@@ -5,9 +5,11 @@ without leaving the page. The set-up is a component given to it (`setup`)."""
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
+from nanoapp_core import wiring
 from PySide6.QtCore import QMetaObject, Qt, QUrl
 from PySide6.QtQml import QQmlComponent, qmlEngine
 
@@ -429,4 +431,52 @@ def test_the_sheet_does_not_add_with_a_channel_that_left_the_instruments(
     until(lambda: page.run.problems, what="the check")
     open_sheet(page)
     assert page.run.picks["gate"][0]["channel"] == gone
+    assert not sheet(page).part("addButton").property("enabled")
+
+
+def test_the_sheet_shows_the_connections_and_its_add_waits_for_their_confirm(
+    experiments_screen: Make,
+) -> None:
+    """Break 1 of the attack: the sheet queued channels nobody had confirmed, and named none."""
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    card = sheet(page).part("connections")
+    assert (
+        card.part("summaryLabel").property("text") == "gate → smu1 a · drain → smu1 b"
+    )
+    page.screen.click(card.part("editButton"))
+    page.screen.settle()
+    add = sheet(page).part("addButton")
+    assert sheet(page).part("confirmButton").shown()
+    assert not add.property("enabled")
+    # the gate is behind the button: asked by its key, the queue says why
+    QMetaObject.invokeMethod(sheet(page).item(), "add")
+    page.screen.settle()
+    assert queue_calls(page, "add") == []
+    said_ = str(sheet(page).part("errorLine").property("text"))
+    assert said_ == "Could not add to the queue: Confirm the connections first"
+    page.screen.click(sheet(page).part("confirmButton"))
+    page.screen.settle()
+    assert str(sheet(page).part("errorLine").property("text")) == ""
+    assert add.property("enabled")
+    page.screen.click(add)
+    until(lambda: queue_calls(page, "add"), what="the add")
+
+
+def test_a_save_refused_in_the_sheet_is_said_there(
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    page.screen.click(sheet(page).part("connections").part("editButton"))
+    page.screen.settle()
+    page.run.setPickChannel("gate", 0, page.run.picks["drain"][0]["channel"])
+
+    def read_only(path: Path, experiment: str, role: str, channel: str) -> None:
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(wiring, "choose", read_only)
+    page.screen.click(sheet(page).part("confirmButton"))
+    page.screen.settle()
+    assert "Permission denied" in str(sheet(page).part("errorLine").property("text"))
     assert not sheet(page).part("addButton").property("enabled")

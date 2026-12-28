@@ -1419,6 +1419,10 @@ it = "Il controllore di temperatura è stato impostato, fermato o ricollegato, o
 en = "Runs are waiting in the queue, and refreshing the instruments would lose them. Run them or clear the queue first."
 it = "Ci sono misure in coda, e aggiornando gli strumenti andrebbero perse. Prima eseguirle o svuotare la coda."
 
+[connections-unconfirmed]
+en = "Confirm the connections first"
+it = "Confermare prima i collegamenti"
+
 [queue-on]
 en = "The queue is on"
 it = "La coda è attiva"

@@ -229,7 +229,7 @@ You do not have to wait for a run to end to prepare the next one. There are thre
   copy** of the next run. It is amber and shows "was …" beside each value you change. Nothing is queued until you press **＋ Add to runs queue**{.ui}
   in it; **Cancel**{.ui} closes it.
 - **Add another run…**{.ui} in the queue list, from any page, opens a side sheet, "Next run · Transfer curve", over the right half of the window (over
-  the whole page on a narrow window). It has the same set-up, a box to choose the experiment, and **Add to runs queue**{.ui}.
+  the whole page on a narrow window). It has a box to choose the experiment, the same **Connections**{.ui} card as the page, the same set-up and **Add to runs queue**{.ui}, which waits until the connections shown there are confirmed.
 - On the page of any other experiment, while a run is going, the main button reads **Add to runs queue**{.ui} instead of Start.
 
 A run of another experiment added while a run goes starts by itself once that run ends **Done**. It waits for **Run the queue**{.ui}

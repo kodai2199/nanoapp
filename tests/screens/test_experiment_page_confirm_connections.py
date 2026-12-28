@@ -94,7 +94,7 @@ def test_edit_and_a_change_of_channel_un_confirm(experiments_screen: Make) -> No
 
 
 def test_a_role_that_appears_after_confirming_is_not_confirmed(
-    experiments_screen: Make,
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The plugin was replaced, with one role more: its channel is only a suggestion."""
     page = fresh(experiments_screen)
@@ -103,6 +103,14 @@ def test_a_role_that_appears_after_confirming_is_not_confirmed(
     experiment = page.run.experiment
     more = {**experiment["roles"][0], "name": "probe", "label": "Probe"}
     suggested = {**page.run.picks["gate"][0], "channel": "smu9:a"}
+    picks = page.run._edit.picks
+    decls = picks.specs()
+    monkeypatch.setattr(
+        picks, "specs", lambda: (*decls, replace(decls[0], name="probe"))
+    )
+    page.run._form.picks["probe"] = [
+        replace(page.run._form.picks["gate"][0], channel="smu9:a")
+    ]
     page.run._set(
         experiment={**experiment, "roles": [*experiment["roles"], more]},
         picks={**page.run.picks, "probe": [suggested]},
@@ -151,8 +159,7 @@ def test_the_copy_for_the_next_run_waits_for_the_connections(
     page = open_run(experiments_screen, "queue")
     open_copy(page)
     assert enabled(page, "form.nextRun.addButton")
-    picks = page.run.picks
-    page.run._set(picks={"gate": picks["drain"], "drain": picks["gate"]})
+    page.run.editConnections()
     page.screen.settle()
     assert not enabled(page, "form.nextRun.addButton")
     assert page.says("form.nextRun.heldLine") == "Confirm the connections first"

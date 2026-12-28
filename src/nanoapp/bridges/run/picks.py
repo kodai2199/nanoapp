@@ -150,15 +150,14 @@ class RunPicks:
                 hidden += [f"{_field(decl, index)}.{name}" for name in names]
         return hidden
 
-    def roles_of(self, form: _Form) -> dict[str, Any] | None:
-        """The request's picks: a role of one or an optional one gives its pick (an optional one the
-        person left out, None); a list its picks in run order, as many as chosen. None when no role
-        asks for an instrument."""
-        decls = self.specs()
+    def roles_of(self, form: _Form) -> dict[str, Any]:
+        """The request's picks, naming every role: a role of one or an optional one its pick, or
+        None when it has none; a list its picks in run order, as many as chosen. The run takes its
+        channels from this alone."""
         roles: dict[str, Any] = {}
-        for decl in decls:
+        for decl in self.specs():
             offered = {o["channel"] for o in self.offered(decl)}
-            # a pick off the instruments stays in the form, unsent: Start is blocked
+            # a pick off the instruments stays in the form, unsent: the gate refuses
             picks = [
                 _native(decl, p)
                 for p in (form.picks or {}).get(decl.name, ())
@@ -166,11 +165,9 @@ class RunPicks:
             ]
             if decl.shape == "list":
                 roles[decl.name] = tuple(picks)
-            elif picks:
-                roles[decl.name] = picks[0]
-            elif decl.shape == "optional" and self.offered(decl):
-                roles[decl.name] = None
-        return roles or None
+            else:
+                roles[decl.name] = picks[0] if picks else None
+        return roles
 
     def _on_role(self, role: str) -> tuple[_Form, RoleSpec]:
         """The form and declaration of `role` for a pick slot; refuses when there are none."""

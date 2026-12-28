@@ -514,6 +514,25 @@
     </message>
 </context>
 <context>
+    <name>ConnectionsCard</name>
+    <message>
+        <source>Connections</source>
+        <translation></translation>
+    </message>
+    <message>
+        <source>Not confirmed</source>
+        <translation></translation>
+    </message>
+    <message>
+        <source>Choose the channel that plays each role. Your choice is kept for next time.</source>
+        <translation></translation>
+    </message>
+    <message>
+        <source>Confirm connections</source>
+        <translation></translation>
+    </message>
+</context>
+<context>
     <name>EditDetailsSheet</name>
     <message>
         <source>Edit details</source>
@@ -567,22 +586,6 @@
     </message>
     <message>
         <source>no</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Connections</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not confirmed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose the channel that plays each role. Your choice is kept for next time.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Confirm connections</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

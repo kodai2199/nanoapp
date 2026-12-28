@@ -20,8 +20,8 @@ AppPopup {
     property Component setup: experimentSetup
     // What the last refusal of the queue said, and which add was asked for here.
     property string error
-    // the channels of the experiment on show are not confirmed (on its page): it cannot be added from here
-    readonly property bool held: !RoleChoices.confirmed(Run.experiment.ref ?? "", Run.experiment.roles ?? [])
+    // the channels of the experiment on show are not confirmed, or one is gone: Add waits for the card here
+    readonly property bool held: !Run.confirmed || root.lost !== undefined
     readonly property var lost: RoleChoices.lost(Run.experiment.roles ?? [])
     readonly property bool narrow: root.parent ? root.parent.width < Theme.sidebarFoldBelow : false
     readonly property var choices: Experiments.offers.filter(offer => !Messages.has(offer.problem)).map(offer => ({ value: offer.ref, text: offer.name }))
@@ -30,6 +30,9 @@ AppPopup {
     readonly property alias experimentBox: experimentBox
     readonly property alias body: body
     readonly property alias host: host
+    readonly property alias connections: connections
+    readonly property alias confirmButton: connections.confirmButton
+    readonly property alias wires: connections.wires
     readonly property alias titleLabel: title
     readonly property alias errorLine: errorLine
     readonly property FocusReturn focusReturn: FocusReturn { popup: root }
@@ -46,8 +49,7 @@ AppPopup {
     // Add what the form says to the runs queue.
     function add(): void {
         root.error = ""
-        if (!root.held)
-            Queue.add()
+        Queue.add()
     }
 
     onAboutToShow: {
@@ -71,6 +73,21 @@ AppPopup {
         function onRefusedProblem(action, problem) {
             if (action === "add" && root.opened)
                 root.error = ExperimentWords.queueRefusal(action, problem)
+        }
+    }
+    // the card's refusals are said here too: the window's lines are behind the sheet
+    Connections {
+        target: Run
+        function onRefusedProblem(action, problem) {
+            if (action === "confirmConnections" && root.opened)
+                root.error = Messages.said(problem)
+        }
+    }
+    Connections {
+        target: ExperimentConnections
+        function onRefusedProblem(action, problem) {
+            if (root.opened)
+                root.error = Messages.said(problem)
         }
     }
 
@@ -117,22 +134,40 @@ AppPopup {
             id: body
             objectName: "nextRunBody"
             clip: contentHeight > height
-            contentHeight: host.implicitHeight
+            contentHeight: hosted.implicitHeight
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 0
 
-            Loader {
-                id: host
-                objectName: "nextRunSetup"
+            ColumnLayout {
+                id: hosted
                 width: body.width
-                sourceComponent: root.setup
+                spacing: Theme.space4
+
+                ConnectionsCard {
+                    id: connections
+                    visible: connections.roles.length > 0
+                    number: 1
+                    experiment: Run.experiment
+                    folded: connections.settled
+                    editable: true
+                    onConnectionsConfirmed: {
+                        root.error = ""
+                        Qt.callLater(() => addButton.forceActiveFocus(Qt.TabFocusReason))
+                    }
+                }
+                Loader {
+                    id: host
+                    objectName: "nextRunSetup"
+                    Layout.fillWidth: true
+                    sourceComponent: root.setup
+                }
             }
         }
         AppMessageLine {
             id: errorLine
             objectName: "nextRunError"
-            text: root.lost !== undefined ? Messages.said(root.lost) : root.held ? ExperimentWords.confirmFirst() : root.error
+            text: root.error !== "" ? root.error : root.lost !== undefined ? Messages.said(root.lost) : root.held ? ExperimentWords.confirmFirst() : ""
         }
         RowLayout {
             spacing: Theme.space2

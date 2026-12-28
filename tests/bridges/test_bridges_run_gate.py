@@ -1,0 +1,225 @@
+"""The one gate of a run (lead's ruling of 2026-12-28): no request for a run or for the queue is made
+while the connections are not confirmed, a role lacks a channel it needs or a pick is not on the
+instruments; a request names every role. Fake control and instruments roles."""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.bridges_support import settle, until
+from tests.queue_support import QueueSet
+from tests.queue_support import ready as queue_ready
+from tests.run_support import (
+    LOCKIN_INSTRUMENTS,
+    RunSet,
+    collect_refusals,
+    instruments_role,
+    open_lockin,
+    set_instruments_roles,
+)
+from tools.fakes import run as run_fake
+
+pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
+
+NO_METER = LOCKIN_INSTRUMENTS[:3]
+
+
+def codes(seen: list) -> list[str]:
+    return [code for _action, code, _facts in seen]
+
+
+def started(rs: RunSet, control: Any) -> list:
+    settle()
+    until(lambda: not rs.run.launching("start"), what="the start over")
+    return control.called("start")
+
+
+def confirm(rs: RunSet) -> None:
+    rs.run.confirmConnections()
+    assert rs.run.confirmed
+
+
+def refused_start(rs: RunSet, control: Any, code: str) -> None:
+    seen = collect_refusals(rs.run.refusedProblem)
+    rs.run.start()
+    assert codes(seen) == [code]
+    assert not rs.run.confirming and started(rs, control) == []
+
+
+def test_nothing_starts_until_the_connections_are_confirmed(run_set: RunSet) -> None:
+    control = open_lockin(run_set)
+    assert not run_set.run.confirmed
+    refused_start(run_set, control, "connections-unconfirmed")
+    confirm(run_set)
+    # an Edit left open holds it, the saved choice unchanged
+    run_set.run.editConnections()
+    assert not run_set.run.confirmed
+    refused_start(run_set, control, "connections-unconfirmed")
+
+
+def test_a_pick_that_moved_since_the_confirm_is_not_confirmed(run_set: RunSet) -> None:
+    """Break 2: "Use these parameters" puts old channels back; a confirmed card stayed confirmed."""
+    control = open_lockin(run_set)
+    run_set.run.removePick("sources", 1)
+    confirm(run_set)
+    run_set.run.useParameters(
+        run_fake.LOCKIN,
+        {
+            "picks": {
+                "lockin": [{"channel": "sr830:ref"}],
+                "sources": [{"channel": "sr830:aux1"}, {"channel": "smu1:a"}],
+                "meter": [{"channel": "dmm:v"}],
+            }
+        },
+    )
+    until(lambda: len(run_set.run.picks["sources"]) == 2, what="put back")
+    assert not run_set.run.confirmed
+    refused_start(run_set, control, "connections-unconfirmed")
+
+
+def test_an_empty_form_does_not_start_on_the_last_confirmed_channels(
+    run_set: RunSet,
+) -> None:
+    """Break 3: both boxes empty after channels were dropped, and Ctrl+Enter still started."""
+    control = open_lockin(run_set)
+    confirm(run_set)
+    run_set.run.useParameters(
+        run_fake.LOCKIN,
+        {
+            "picks": {
+                "lockin": [{"channel": "gone:ref"}],
+                "sources": [{"channel": "gone:a"}],
+            }
+        },
+    )
+    until(lambda: run_set.run.picks["lockin"] == [], what="dropped")
+    refused_start(run_set, control, "not-on-instruments")
+
+
+def test_a_role_left_empty_is_named_in_the_request(run_set: RunSet) -> None:
+    """Break 4: a role left out of the request was filled from the page's binding at its turn."""
+    control = open_lockin(run_set, NO_METER)
+    confirm(run_set)
+    run_set.run.removePick("sources", 0)
+    run_set.run.removePick("sources", 0)
+    confirm(run_set)
+    until(lambda: run_set.run.canStart, what="Start on")
+    run_set.run.start()
+    until(lambda: run_set.run.confirmation, what="the summary")
+    run_set.run.confirmStart()
+    until(lambda: control.called("start"), what="the start")
+    ((request,),) = control.called("start")
+    assert request.roles["meter"] is None and request.roles["sources"] == ()
+    assert list(request.roles) == ["lockin", "sources", "meter"]
+
+
+def test_a_role_that_lacks_its_channel_is_refused(run_set: RunSet) -> None:
+    control = open_lockin(run_set, LOCKIN_INSTRUMENTS[1:])
+    refused_start(run_set, control, "not-bound")
+
+
+def test_a_pick_gone_from_the_instruments_is_refused(run_set: RunSet) -> None:
+    control = open_lockin(run_set)
+    confirm(run_set)
+    run_set.run.setPickSetting("sources", 0, "value", "0.1")  # the form is a person's
+    set_instruments_roles(run_set, LOCKIN_INSTRUMENTS[:1] + LOCKIN_INSTRUMENTS[2:])
+    refused_start(run_set, control, "not-on-instruments")
+
+
+# The ways in.
+
+WAYS = {
+    "add": lambda rs: rs.queue.add(),
+    "addSeries": lambda rs: rs.queue.addSeries("frequency", "1,2", False, {}),
+}
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_every_way_into_the_queue_is_refused(queue_set: QueueSet, way: str) -> None:
+    queue_ready(queue_set)
+    set_instruments_roles(
+        queue_set.rs,
+        (instruments_role("gate", "m:a"), instruments_role("drain", "n:a")),
+    )
+    seen = collect_refusals(queue_set.queue.refusedProblem)
+    WAYS[way](queue_set)
+    assert codes(seen) == ["connections-unconfirmed"]
+    settle()
+    assert not [c for c in queue_set.fake.calls if c[0].startswith("add")]
+
+
+# The guard: a new way to start or queue has to be written down here, with how it passes the gate.
+
+BRIDGES = Path(__file__).parents[2] / "src" / "nanoapp" / "bridges"
+ENTRIES = {
+    ("control", "start"),
+    ("queue", "add"),
+    ("queue", "add_series"),
+    ("queue", "repeat_series"),
+}
+ASKS = {"run_request", "present_request", "request", "_request"}
+CALLS = {
+    # the request comes from `RunStart.preflight`, which asks `Run.run_request`
+    "run/start.py:begin:control.start",
+    "run/start.py:job:control.start",
+    # both ask `Queue._request`, which asks `Run.run_request`
+    "queue.py:_add:queue.add",
+    "queue.py:addSeries:queue.add_series",
+    # requests already in the queue, made through the gate when added
+    "queue.py:repeatSeries:queue.repeat_series",
+    "queue.py:_put_back:queue.add",
+    "queue.py:work:queue.add",  # `_put_back`'s job
+    # who asks for a request: the gate, and what only looks at the form
+    "run/__init__.py:run_request:request",  # the gate
+    "run/__init__.py:present_request:request",  # for previews: never started or queued
+    "run/start.py:preflight:_request",  # is `Run.run_request`
+    "run/check.py:recheck:_request",
+    "run/check.py:show:_request",
+    "run/check.py:_preview:_request",
+    "run/plan.py:ask:_request",
+    "run/plan.py:_answered:_request",
+    "run/confirm.py:accept:_request",  # compared with the one asked, never started
+    "run/confirm.py:_answered:_request",
+    "queue.py:_request:run_request",
+    "queue.py:_request:present_request",  # the earlier refusals, before the gate
+    "queue.py:add:_add",
+    "queue.py:_add:_request",
+    "queue.py:addSeries:_request",
+    "queue.py:seriesPreview:present_request",
+    "queue.py:_series_said:present_request",
+}
+
+
+def _calls() -> set[str]:
+    found = set()
+    for path in sorted(BRIDGES.rglob("*.py")):
+        tree = ast.parse(path.read_text("utf-8"))
+        for function in ast.walk(tree):
+            if not isinstance(function, ast.FunctionDef):
+                continue
+            for node in ast.walk(function):
+                if not isinstance(node, ast.Call):
+                    continue
+                call = node.func
+                if not isinstance(call, ast.Attribute):
+                    continue
+                owner = getattr(call.value, "attr", getattr(call.value, "id", ""))
+                where = f"{path.relative_to(BRIDGES).as_posix()}:{function.name}"
+                for thing, name in ENTRIES:
+                    if call.attr == name and owner.lstrip("_") == thing:
+                        found.add(f"{where}:{thing}.{name}")
+                if call.attr in ASKS and owner in ("self", "_run", "_edit"):
+                    found.add(f"{where}:{call.attr}")
+    return found
+
+
+def test_every_start_and_queue_entry_is_written_down_with_its_gate() -> None:
+    assert _calls() - CALLS == set(), (
+        "a new way to a run: send it through Run.run_request"
+    )
+    gated = {"run/__init__.py:run_request:request", "run/start.py:preflight:_request"}
+    assert gated <= _calls()

@@ -11,7 +11,6 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from nanoapp_core.formcheck import holder_of
 from nanoapp_core.instrument_files import (
     InstrumentsError,
     Instrument,
@@ -32,6 +31,7 @@ __all__ = [
     "channels_of",
     "fitting",
     "from_table",
+    "holder_of",
     "load_connections",
     "remember",
     "resolve",
@@ -147,6 +147,19 @@ def remember(
 def channels_of(value: Chosen | None) -> list[str]:
     """The channels a saved value names: a text is one, `""` and `[]` are none."""
     return [v for v in ([value] if isinstance(value, str) else value or ()) if v]
+
+
+def holder_of(taken: Mapping[str, str], channel: str) -> str | None:
+    """The field that already holds `channel`, or the instrument it is a part of (or a
+    channel of): one instrument is not a whole ("i") and a channel ("i:a") in one run."""
+    if channel in taken:
+        return taken[channel]
+    instrument, colon, _ = channel.partition(":")
+    for other, field_name in taken.items():
+        name, other_colon, _ = other.partition(":")
+        if name == instrument and (not colon or not other_colon):
+            return field_name
+    return None
 
 
 def from_table(

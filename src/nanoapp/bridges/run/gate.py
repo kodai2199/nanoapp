@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from nanoapp_core.formcheck import holder_of
+from nanoapp_core.wiring import holder_of
 from nanoapp_core.plotmodel import say
 from nanoapp_core.plugins import RoleSpec
 from nanoapp_core.problems import LANGUAGES, Problem

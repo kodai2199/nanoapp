@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import threading
 
 import pytest
@@ -245,3 +247,8 @@ def test_a_table_naming_an_instrument_and_one_of_its_channels_is_refused(order):
         wiring.from_table(roles, {"smu1": smu}, all_plugins(), table)
     assert f"'{roles[1].name}'" in str(caught.value)
     assert f"--pick {roles[1].name}=" in str(caught.value)
+
+
+@pytest.mark.parametrize("module", ["wiring", "formcheck"])
+def test_the_module_can_be_the_first_one_imported(module):
+    subprocess.run([sys.executable, "-c", f"import nanoapp_core.{module}"], check=True)

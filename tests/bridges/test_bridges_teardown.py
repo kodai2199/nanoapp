@@ -4,6 +4,7 @@ the notes typed reach the disk when the app quits without the window's own close
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -12,7 +13,8 @@ import pytest
 from nanoapp_core.table import open_run
 from nanoapp.app import _delete_bridges
 from nanoapp.bridges.compare import Compare
-from tests.bridges_support import settle
+from nanoapp.bridges.runs import notes
+from tests.bridges_support import settle, until
 from tests.harness.compare import compare_run
 from tests.run_support import RunSet, open_project
 
@@ -143,3 +145,67 @@ def test_notes_a_disk_does_not_take_in_time_are_logged_with_their_run(
         runs.setNotes(str(folder), "typed last")
     lost = [r.getMessage() for r in caplog.records if "not saved" in r.getMessage()]
     assert len(lost) == 1 and str(folder) in lost[0]
+
+
+def test_two_runs_on_a_hung_disk_share_one_wait(
+    rig, held, monkeypatch: pytest.MonkeyPatch, caplog
+) -> None:
+    runs, folder = noted(rig)
+    other = folder.parent / "b"
+    other.mkdir()
+    (other / "run.json").write_text((folder / "run.json").read_text())
+    monkeypatch.setattr(base, "JOIN_WAIT", 1.5)
+    gate = held("set_notes")
+    runs.setNotes(str(folder), "first")
+    runs.setNotes(str(other), "second")
+    began = time.monotonic()
+    runs.shutdown()
+    assert (
+        time.monotonic() - began < 2.9
+    )  # not the limit for the join and then for each
+    lost = [r.getMessage() for r in caplog.records if "not saved" in r.getMessage()]
+    assert len(lost) == 2
+    gate.let_go()
+
+
+def test_notes_the_join_saw_written_are_not_written_again(
+    rig, monkeypatch: pytest.MonkeyPatch, caplog
+) -> None:
+    runs, folder = noted(rig)
+    real = notes.set_notes
+    written: list[str] = []
+
+    def slow(*args: Any, **more: Any) -> None:
+        time.sleep(0.3)
+        real(*args, **more)
+        written.append(args[1])
+
+    monkeypatch.setattr(notes, "set_notes", slow)
+    runs.setNotes(str(folder), "once")
+    runs.shutdown()
+    assert written == ["once"] and runs.heldNotes == {}
+    assert not [r for r in caplog.records if "not saved" in r.getMessage()]
+
+
+def test_a_deleted_instruments_bridge_names_no_channel(instruments_set) -> None:
+    instruments = instruments_set.instruments
+    instruments.shutdown()
+    _delete_bridges([instruments])
+    assert instruments.fitting("SourceMeter") == []
+    assert instruments.channel_key("smu1:a") == "smu1:a"
+
+
+def test_the_legend_read_that_outlives_the_join_ends_well(
+    rig: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = rig()
+    folders = [str(compare_run(project.project / name, name)) for name in ("a", "b")]
+    compare = Compare(project.bridges.context, project.bridges.shell)
+    compare.open(folders)
+    until(lambda: not compare.launching(), what="the comparison")
+    late = Late(monkeypatch)
+    compare._reword()
+    compare.shutdown()
+    _delete_bridges([compare])
+    late.end()
+    assert late.errors == []

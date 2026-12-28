@@ -9,6 +9,7 @@ destroyed there).
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -501,8 +502,10 @@ class Runs(Bridge):
         self._writes.exporting = folder
 
     def shutdown(self) -> None:
+        end = time.monotonic() + self.limit()
         super().shutdown()
-        self.keeper.quit(self.limit())  # also what a write still out held back
+        # also what a write still out held back, within what is left of the limit
+        self.keeper.quit(end - time.monotonic(), self.limit())
 
     @action("setNotes", str, str, str, late=True)
     def setNotes(self, folder: str, text: str, over: str | None = None) -> None:

@@ -28,6 +28,7 @@ ExperimentPage 1.0 ExperimentPage.qml
 ExperimentState 1.0 Experiment/ExperimentState.qml
 ExperimentSection 1.0 Experiment/ExperimentSection.qml
 ExperimentWires 1.0 Experiment/ExperimentWires.qml
+ConnectionsCard 1.0 Experiment/ConnectionsCard.qml
 ExperimentSetup 1.0 Experiment/ExperimentSetup.qml
 ExperimentNext 1.0 Experiment/ExperimentNext.qml
 ExperimentNoLimits 1.0 Experiment/ExperimentNoLimits.qml
@@ -48,7 +49,6 @@ RunPlanDrawing 1.0 RunPlanDrawing.qml
 PlanLines 1.0 PlanLines.qml
 RunFileField 1.0 RunFileField.qml
 RunPickRow 1.0 RunPickRow.qml
-RunPickSetting 1.0 RunPickSetting.qml
 RunDetailsCard 1.0 RunDetailsCard.qml
 EditDetailsSheet 1.0 EditDetailsSheet.qml
 MoveRunsSheet 1.0 MoveRunsSheet.qml

@@ -149,7 +149,31 @@ def ready(rs: RunSet) -> FakeControl:
     control = open_project(rs)
     rs.experiments.open("plug:mod:exp")
     until(lambda: rs.run.folderName, what="the first check")
+    wired(rs)
     return control
+
+
+def wired(rs: RunSet) -> None:
+    """The open experiment's gate and drain on two fake channels (unless the test gave
+    its own), and the connections confirmed: what a person does before the first Start."""
+    from tests.bridges_support import until
+
+    names = [r["name"] for r in rs.run.experiment.get("roles") or ()]
+    if not names:
+        return
+    if names == ["gate", "drain"] and not rs.run._instruments_roles():
+        set_instruments_roles(
+            rs,
+            (instruments_role("gate", "m:a"), instruments_role("drain", "n:a")),
+        )
+        until(lambda: rs.run.picks.get("drain"), what="the channels")
+    if rs.run._gate.unready() is not None:
+        return  # a role without its channel: nothing to confirm yet
+    rs.run.confirmConnections()
+    until(  # and the check after it: an earlier one may still say a role lacks one
+        lambda: rs.run.confirmed and rs.run.ownBlocker.get("code") != "missing-role",
+        what="the connections",
+    )
 
 
 def ready_with_plot(rs: RunSet) -> FakeControl:

@@ -13,7 +13,7 @@ from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, keep_typed
 from nanoapp_core import copies
-from nanoapp_core.plugins import ExperimentSpec, ParamSpec
+from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec
 from nanoapp_core.store import resolved
 from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import Described, Request
@@ -26,7 +26,9 @@ from nanoapp.bridges.run.fields import (
     _decls,
     _defaults,
     _experiment_map,
+    _field,
     _Form,
+    _role_map,
     _kind,
     _picks_asked,
     _typed,
@@ -37,6 +39,19 @@ from nanoapp.bridges.run.files import _file_entry, _is_file, _not_read
 from nanoapp.bridges.run.picks import RunPicks
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.run.parts import Face
+
+
+# `as_run` with no run on show
+NO_RUN: dict[str, Any] = {
+    "values": {},
+    "files": {},
+    "hidden": [],
+    "picks": {},
+    "name": "",
+    "sample": "",
+    "roles": None,  # the run's roles, when the page's are not them
+    "wiring": [],  # the channels of each of its roles, with label and limits
+}
 
 
 def _recorded(
@@ -108,6 +123,17 @@ def _wrote(form: _Form) -> tuple[Any, ...]:
     return deepcopy(parts)
 
 
+def _unsent(decls: Sequence[RoleSpec], form: _Form) -> list[str]:
+    """The settings of picks that were not sent: what a `when` hid."""
+    return [
+        f"{_field(decl, index)}.{spec.name}"
+        for decl in decls
+        for index, pick in enumerate(form.picks[decl.name])
+        for spec in decl.settings
+        if spec.name not in pick.settings
+    ]
+
+
 class RunForm:
     """Owns the forms (one per experiment, kept while the project is open), which one is on show
     (`offer`, `form`), the `useParameters` wish that waits for the offers (`wanted`) and, while a
@@ -128,7 +154,9 @@ class RunForm:
         sync_shown: Callable[[], None],
         used_roles: Callable[[], list[str]],
         instruments_roles: Callable[[], list[Mapping[str, Any]]],
+        current: Callable[[str], str],
         spec: Callable[[Offer | None], ExperimentSpec | None],
+        candidates: Callable[[str], list[dict[str, Any]]],
         open_control: Callable[[], bool],
         not_locked: Callable[..., None],
         locked_for: Callable[[str], bool],
@@ -152,6 +180,7 @@ class RunForm:
         self._used_roles = used_roles
         self._instruments_roles = instruments_roles
         self._spec = spec
+        self._candidates = candidates
         self._open_control = open_control
         self._not_locked = not_locked
         self._locked_for = locked_for
@@ -176,6 +205,7 @@ class RunForm:
             offer=lambda: self.offer,
             spec=spec,
             instruments_roles=instruments_roles,
+            current=current,
             not_locked=not_locked,
             changed=self.picks_changed,
         )
@@ -269,6 +299,8 @@ class RunForm:
             return
         self._copies[who] = copy = _Copy(ref, run_ref, deepcopy(form))
         form.of_run = form.follows = False
+        # held aside with the channels it has: they are the run's, whatever is picked next
+        copy.kept.picked = copy.kept.picks is not None
         if first:
             if form is self.form:
                 form.notes = said  # what the page's box says, to begin with
@@ -300,6 +332,15 @@ class RunForm:
             over.kept = copy.kept
         else:
             self._put_kept(copy.ref, copy.kept)
+
+    def carry_picks(self) -> None:
+        """The channels just confirmed are also those of the copies opened over another copy;
+        the first one held keeps the run's own."""
+        form, offer = self.form, self.offer
+        for copy in [c for c in self._copies.values() if c is not None][1:]:
+            if form is not None and offer is not None and copy.ref == offer.ref:
+                copy.kept.picks, copy.kept.picked = deepcopy(form.picks), True
+                copy.kept.dropped = {}
 
     def outlived(self, who: str, run_ref: str) -> bool:
         """The copy of `who` was opened over a run of another experiment than `run_ref`."""
@@ -583,9 +624,8 @@ class RunForm:
         self._take(offer, form, record.get("values") or {}, record.get("units") or {})
         form.sample = str(record.get("sample") or "")
         self.offer, self.unlisted = offer, None
-        if roles := record.get(
-            "picks"
-        ):  # the old run's picks, put back as a request's are
+        roles = record.get("picks")
+        if roles is not None:  # the old run's picks, put back as a request's are
             decls = _decls(offer, self._spec(offer))
             settings = {d.name: d.settings for d in decls}
             asked = _picks_asked(
@@ -605,9 +645,8 @@ class RunForm:
                 }
             )
             for decl in decls:
-                if (
-                    decl.shape == "optional"
-                ):  # the old run left it out: so does this one
+                # a role the record has no channel for was left empty: it stays empty
+                if decl.shape != "one":
                     asked.setdefault(decl.name, ())
             self.picks.put_back(offer, form, asked)
         form.of_run = False
@@ -693,6 +732,79 @@ class RunForm:
             confirmation=tuple(confirmation),
             described=Described(offer.name, form.specs, offer.in_name, form.decls),
         )
+
+    def as_run(self, request: Request | None) -> dict[str, Any]:
+        """What `request` was started with, as the page's cards show it (`NO_RUN` when it is not
+        a run of the experiment on show): nothing of it comes from the form."""
+        offer = self.offer
+        if request is None or offer is None:
+            return NO_RUN
+        ran = request.described
+        if request.experiment != offer.ref:
+            # a run whose experiment left the offers is every page's: its own roles, never "None"
+            if ran is None or self._experiments.offer(request.experiment) is not None:
+                return NO_RUN
+            return self._as_left(request, ran.roles)
+        given = keep_typed(
+            ran.parameters if ran else offer.parameters,
+            offer.parameters,
+            request.values,
+        )
+        values, files, hidden = {}, {}, []
+        for spec in offer.parameters:
+            if spec.name not in given:  # what `when` hid was not sent
+                hidden.append(spec.name)
+                continue
+            value = _typed(spec, given[spec.name])
+            if _is_file(value):
+                value = files[spec.name] = _file_entry(value, False)
+            values[spec.name] = value
+        then = {d.name: d.settings for d in (ran.roles if ran else self.picks.specs())}
+        decls = self.picks.specs()
+        form = _Form(values, picks=self.picks.started_with(request.roles, then, decls))
+        hidden += _unsent(decls, form)
+        return {
+            **NO_RUN,
+            "wiring": self._wiring(decls),
+            "values": values,
+            "files": files,
+            "hidden": hidden,
+            "picks": self.picks.shown(form, decls),
+            "name": request.name,
+            "sample": request.sample,
+        }
+
+    def _as_left(self, request: Request, decls: Sequence[RoleSpec]) -> dict[str, Any]:
+        """The roles and channels of a run whose experiment is not offered, offering each role
+        the channels it drives."""
+        then = {d.name: d.settings for d in decls}
+        form = _Form({}, picks=self.picks.started_with(request.roles, then, decls))
+        language, labels = self._context.language, self.offer.kind_labels
+        roles = [
+            {
+                **_role_map(decl, [], language, labels),
+                "offered": [
+                    {
+                        "channel": pick.channel,
+                        "atEnds": [pick.at_end] if pick.at_end else [],
+                    }
+                    for pick in form.picks[decl.name]
+                ],
+            }
+            for decl in decls
+        ]
+        return {
+            **NO_RUN,
+            "hidden": _unsent(decls, form),
+            "picks": self.picks.shown(form, decls),
+            "name": request.name,
+            "sample": request.sample,
+            "roles": roles,
+            "wiring": self._wiring(decls),
+        }
+
+    def _wiring(self, decls: Sequence[RoleSpec]) -> list[dict[str, Any]]:
+        return [{"name": d.name, "candidates": self._candidates(d.kind)} for d in decls]
 
     def refresh_roles(self) -> None:
         """The offer or the instruments changed: the roles' channels and the picks again."""

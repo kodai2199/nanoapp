@@ -18,6 +18,8 @@ QtObject {
     // The label a channel is wired to ("" when none).
     function wiredLabel(channel) {
         for (const item of Instruments.instruments) {
+            if (item.name === channel) // a whole instrument
+                return item.wiredTo?.[""] ?? ""
             for (const one of item.channelKinds ?? []) {
                 if (item.name + ":" + one.name === channel)
                     return one.wiredTo

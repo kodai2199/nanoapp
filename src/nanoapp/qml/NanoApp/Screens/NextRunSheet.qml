@@ -20,6 +20,9 @@ AppPopup {
     property Component setup: experimentSetup
     // What the last refusal of the queue said, and which add was asked for here.
     property string error
+    // why the channels of the experiment on show cannot run, and the way out when the instruments hold it
+    readonly property bool unready: Run.unready.code !== undefined
+    readonly property bool unwired: Run.unready.code === "missing-role"
     readonly property bool narrow: root.parent ? root.parent.width < Theme.sidebarFoldBelow : false
     readonly property var choices: Experiments.offers.filter(offer => !Messages.has(offer.problem)).map(offer => ({ value: offer.ref, text: offer.name }))
     readonly property alias addButton: addButton
@@ -27,6 +30,9 @@ AppPopup {
     readonly property alias experimentBox: experimentBox
     readonly property alias body: body
     readonly property alias host: host
+    readonly property alias connections: connections
+    readonly property alias confirmButton: connections.confirmButton
+    readonly property alias wires: connections.wires
     readonly property alias titleLabel: title
     readonly property alias errorLine: errorLine
     readonly property FocusReturn focusReturn: FocusReturn { popup: root }
@@ -67,6 +73,21 @@ AppPopup {
         function onRefusedProblem(action, problem) {
             if (action === "add" && root.opened)
                 root.error = ExperimentWords.queueRefusal(action, problem)
+        }
+    }
+    // the card's refusals are said here too: the window's lines are behind the sheet
+    Connections {
+        target: Run
+        function onRefusedProblem(action, problem) {
+            if (action === "confirmConnections" && root.opened)
+                root.error = Messages.said(problem)
+        }
+    }
+    Connections {
+        target: ExperimentConnections
+        function onRefusedProblem(action, problem) {
+            if (root.opened)
+                root.error = Messages.said(problem)
         }
     }
 
@@ -113,22 +134,47 @@ AppPopup {
             id: body
             objectName: "nextRunBody"
             clip: contentHeight > height
-            contentHeight: host.implicitHeight
+            contentHeight: hosted.implicitHeight
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 0
 
-            Loader {
-                id: host
-                objectName: "nextRunSetup"
+            ColumnLayout {
+                id: hosted
                 width: body.width
-                sourceComponent: root.setup
+                spacing: Theme.space4
+
+                ConnectionsCard {
+                    id: connections
+                    visible: connections.roles.length > 0
+                    number: 1
+                    experiment: Run.experiment
+                    folded: Run.confirmed
+                    editable: true
+                    reason: root.unwired ? Messages.saidShort(Run.unready) : ""
+                    reasonAction: root.unwired ? ExperimentWords.startAction(Run.unready, false) : ""
+                    onReasonActionRequested: {
+                        root.close()
+                        Shell.setSection("instruments") // lint-ok: a name or a code, not shown
+                    }
+                    onConnectionsConfirmed: {
+                        root.error = ""
+                        Qt.callLater(() => addButton.forceActiveFocus(Qt.TabFocusReason))
+                    }
+                }
+                Loader {
+                    id: host
+                    objectName: "nextRunSetup"
+                    Layout.fillWidth: true
+                    sourceComponent: root.setup
+                }
             }
         }
         AppMessageLine {
             id: errorLine
             objectName: "nextRunError"
-            text: root.error
+            // Add waits for the card here: why the channels cannot run, before "Confirm first"
+            text: root.error !== "" ? root.error : root.unready ? Messages.said(Run.unready) : !Run.confirmed ? ExperimentWords.confirmFirst() : ""
         }
         RowLayout {
             spacing: Theme.space2
@@ -145,7 +191,7 @@ AppPopup {
                 objectName: "nextRunAdd"
                 text: qsTr("Add to runs queue")
                 variant: "accent"
-                enabled: !Queue.busy && (Run.experiment.ref ?? "") !== ""
+                enabled: !Queue.busy && (Run.experiment.ref ?? "") !== "" && Run.confirmed
                 onClicked: root.add()
             }
         }

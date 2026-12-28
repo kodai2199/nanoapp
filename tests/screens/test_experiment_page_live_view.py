@@ -64,6 +64,7 @@ def test_a_run_that_starts_scrolls_the_least_to_show_the_live_card(
     experiments_screen: Make, size: tuple[int, int]
 ) -> None:
     page = open_run(experiments_screen, "form", size=size)
+    draw(page)  # laid out, as a window a person presses Start in is
     assert contentY(page) == 0
     go(page, "running")
     draw(page)

@@ -25,6 +25,7 @@ from nanoapp_sdk.spec import RoleSpec
 from nanoapp_core import environments, experiments, plugins
 from nanoapp_core.plugins import PluginEntry
 from nanoapp_core.problems import sentence
+from nanoapp_core.wiring import holder_of
 from nanoapp_core.worker import (
     HELLO_TIMEOUT,
     WorkerDied,
@@ -80,19 +81,6 @@ class Chosen:
 
 def _label(name: str, index: int | None) -> str:
     return name if index is None else f"{name}[{index}]"
-
-
-def _holder(taken: Mapping[str, str], channel: str) -> str | None:
-    """The field that already holds `channel`, or the instrument it is a part of (or a
-    channel of): one instrument is not a whole ("i") and a channel ("i:a") in one run."""
-    if channel in taken:
-        return taken[channel]
-    instrument, colon, _ = channel.partition(":")
-    for other, field_name in taken.items():
-        name, other_colon, _ = other.partition(":")
-        if name == instrument and (not colon or not other_colon):
-            return field_name
-    return None
 
 
 def _flaw(field_name: str, message: str, code: str = "", **facts: object) -> dict:
@@ -161,7 +149,7 @@ def check_roles(
                 )
             )
             return
-        if holder := _holder(taken, pick.channel):
+        if holder := holder_of(taken, pick.channel):
             problems.append(
                 _flaw(
                     label,

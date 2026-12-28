@@ -200,8 +200,6 @@ ScreenPage {
 
     // The notes are kept first, then the run starts (a refusal comes back through `Run.refused`).
     function start() {
-        if (form.needsConfirm)
-            return
         root.refused = null
         form.detailsCard.commit(true)
         // one instruments: while another experiment runs, Start waits and the form goes to the queue
@@ -226,8 +224,6 @@ ScreenPage {
         Queue.repeatSeries(ids, parameter, text, waitBetween, settle)
     }
     function addToQueue() {
-        if (form.needsConfirm)
-            return
         root.refused = null
         form.detailsCard.commit(true)
         Queue.add()

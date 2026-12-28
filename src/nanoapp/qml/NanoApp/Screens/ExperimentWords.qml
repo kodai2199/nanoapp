@@ -392,9 +392,10 @@ QtObject {
         return said
     }
 
-    // "vds = 0.2 V" for each parameter that differs, one entry of the queue.
+    // "vds = 0.2 V" for each parameter that differs, one entry of the queue; "gate = None" for a role left empty.
     function differs(list) {
-        return list.map(item => qsTr("%1 = %2").arg(item.name).arg(Format.quantity(item.text, item.unit))).join(" · ")
+        const text = item => item.kind === "role" && item.text === "" ? noPick() : Format.quantity(item.text, item.unit)
+        return list.map(item => qsTr("%1 = %2").arg(item.name).arg(text(item))).join(" · ")
     }
 
     // A detail from a signal as a JS array (a list from a signal is a list-like object, not always an array).

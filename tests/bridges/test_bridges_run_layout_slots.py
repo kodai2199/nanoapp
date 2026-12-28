@@ -59,7 +59,9 @@ def test_form_layout_without_an_experiment_is_empty(run_set: RunSet) -> None:
 
 def test_picks_of_a_list_role_pair(run_set: RunSet) -> None:
     open_lockin(run_set)
-    found = run_set.run.picksLayout(WIDTH)
+    found = run_set.run.picksLayout(
+        WIDTH, run_set.run.picks, run_set.run.hidden, run_set.run.experiment["roles"]
+    )
     assert names(found) == [["sources[0]", "sources[1]"]]
     assert all(h["half"] for h in found["rows"][0])
     assert "use" in items({"rows": [found["rows"][0][1:]]})
@@ -72,7 +74,9 @@ def test_pick_choice_moves_nothing_beside_it(run_set: RunSet) -> None:
     def places() -> dict[tuple[str, str], tuple[int, int]]:
         return {
             (h["name"], i["name"]): (i["cell"], i["span"])
-            for row in run.picksLayout(WIDTH)["rows"]
+            for row in run.picksLayout(
+                WIDTH, run.picks, run.hidden, run.experiment["roles"]
+            )["rows"]
             for h in row
             for line in h["lines"]
             for i in line["items"]

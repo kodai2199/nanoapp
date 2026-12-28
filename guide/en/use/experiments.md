@@ -104,7 +104,7 @@ section 2. During a run **Pause**{.ui} and **Stop**{.ui} are in the title line. 
 ### 1 Connections {#connections}
 
 An experiment works with instruments through **connections**: the names it gives to the channels it needs, such as `gate` and
-`drain`. This card has **one line per connection** and nothing else. Choose the channel that plays each part; your choice is kept for next time.
+`drain`. This card has **one line per connection** and nothing else. Choose which channel plays each part; nothing is saved until you confirm.
 A line reads like this:
 
 > gate **[ smu1 · a — back gate ]** 25 V · 1 µA · steps of 1 V every 0.3 s
@@ -112,12 +112,13 @@ A line reads like this:
 The box offers the channels of the right kind, each by its **Wired to** word from the [instruments](instruments.md#wired-to) ("back gate"),
 and the line ends with that channel's limits, written with SI prefixes. A channel serves one connection only, so one taken by another connection
 is not offered. The first time, a channel whose word matches the connection's name is chosen for you; after that, your last choice wins,
-per project and experiment, and a new project starts from the last choice you made.
+per project and experiment, and a new project starts from the last choice you confirmed.
 
 When every connection has a channel, press **Confirm connections**{.ui}. The card then folds to a **summary**
 ("gate → smu1 · a (back gate) · drain → smu1 · b") with an **Edit**{.ui} button. Until you confirm,
-**Start**{.ui} and **Add to runs queue**{.ui} stay off and say **Confirm the connections first**{.ui}. Changing a channel un-confirms the card.
-A page whose connections all have a saved choice opens already confirmed.
+**Start**{.ui}, **Add to runs queue**{.ui} and **Repeat as a series…**{.ui} stay off and say **Confirm the connections first**{.ui}.
+Only **Confirm connections**{.ui} saves the channels: a change you leave unconfirmed is forgotten when you leave the project.
+A connection you confirmed as empty stays empty. A page whose connections are all as saved opens already confirmed.
 
 ??? note "Details: the kinds of connection"
     A connection takes one of three shapes:
@@ -217,7 +218,7 @@ At the foot of the card:
 - **Add to runs queue**{.ui} (<kbd>Ctrl Shift ↵</kbd>) keeps a copy of this set-up to run after the others: see [the queue](run.md#queue);
 - **Repeat as a series…**{.ui} adds one entry for each value of a parameter: see [a series](run.md#series).
 
-While the connections are not confirmed, the first two are off and the line **Confirm the connections first**{.ui} says why.
+While the connections are not confirmed, all three are off and the line **Confirm the connections first**{.ui} says why.
 
 #### Fields that appear when needed {#when}
 

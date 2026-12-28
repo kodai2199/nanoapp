@@ -48,12 +48,12 @@ ColumnLayout {
             parts.push(problem)
         return parts.join(" · ")
     }
-    // What each channel the form picks reads now, one line each: "gate -1.000 V · 1.24 pA".
+    // What each channel of the run going reads now, one line each: "gate -1.000 V · 1.24 pA".
     readonly property var readingRows: {
         const found = []
-        for (const role of ExperimentConnections.roles) {
-            for (const channel of (Run.picks[role.name] ?? []).map(pick => pick.channel)) {
-                const items = Instruments.readings[channel] ?? []
+        for (const role of Run.runForm.roles ?? root.experiment.roles ?? []) {
+            for (const pick of Run.runForm.picks[role.name] ?? []) {
+                const items = Instruments.readings[pick.channel] ?? []
                 if (items.length > 0)
                     found.push({ role: role.label, items: items })
             }
@@ -68,7 +68,7 @@ ColumnLayout {
     readonly property alias plotCard: plotCard
     readonly property alias readingsLine: readingsLine
     // which way the swept role goes and which leg of its path this is ("gate going up · leg 1 of 2")
-    readonly property string legText: ExperimentWords.legText(Run.plan, Run.view.points, root.experiment)
+    readonly property string legText: ExperimentWords.legText(Run.runPlan, Run.view.points, root.experiment)
     readonly property alias liveCard: liveCard
     property int number: 3
     // The window's height, and what the page's scrolling area shows of it. The plot's card aims at `Theme.plotShare` of the

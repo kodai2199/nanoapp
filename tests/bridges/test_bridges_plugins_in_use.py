@@ -28,7 +28,7 @@ from tests.plugins_support import (
     needs_git,
     use,
 )
-from tests.run_support import open_project
+from tests.run_support import open_project, wired
 from tools.fakes.instruments import blank_view, instrument
 from tools.fakes.run import FORM_REF
 
@@ -151,6 +151,8 @@ def test_a_run_still_in_its_checks_holds_its_plugin(
     ps.rs.experiments.open(FORM_REF)
     until(lambda: ps.rs.run.folderName, what="the first check")
     hub = ps.rs.base.instruments.hub
+    until(lambda: hub.checking is None, what="the check's end")
+    wired(ps.rs)
     until(lambda: hub.checking is None, what="the check's end")
     gate, entered = threading.Event(), threading.Event()
 

@@ -160,6 +160,14 @@ def test_an_entry_that_differs_in_several_parameters_says_each(
     assert rows(page)[0][2] == "vds = 0.3 V · n = 5 · mode = b"
 
 
+def test_an_entry_says_none_for_a_role_left_empty(experiments_screen: Make) -> None:
+    page = form_page(experiments_screen)
+    entry = run_fake.entries(0.3)[0]
+    entry = replace(entry, differs=(("gate", None, None), ("drain", "smu1:a", None)))
+    core_says(page, entries=(entry,))
+    assert rows(page)[0][2] == "gate = None · drain = smu1:a"
+
+
 def test_the_add_button_adds_the_form_as_it_stands(
     experiments_screen: Make,
 ) -> None:

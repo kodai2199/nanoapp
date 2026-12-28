@@ -52,7 +52,7 @@ from nanoapp_core.runstate import RunResult, RunState
 from nanoapp_core.service import Service
 from nanoapp_core.settings import instruments_path, plugin_folders
 from nanoapp_core.table import StoredRun, open_run
-from nanoapp_core.wiring import load_connections, resolve_roles
+from nanoapp_core.wiring import from_table, load_connections, resolve_roles
 from nanoapp_sdk.problem import Problem
 
 
@@ -444,32 +444,44 @@ def _load_instruments(path) -> InstrumentSet:
     return load(Path(path))
 
 
-def _compose(datafolder, found, project, settings, folders=(), entry=None) -> Composed:
-    """The instruments of this PC's instruments, with ``entry``'s roles on the channels chosen for them
-    in ``project`` (else the label match, else the user's last choice).
+def _compose(
+    datafolder, found, project, settings, folders=(), entry=None, picked=None
+) -> Composed:
+    """This PC's instruments, with ``entry``'s roles on the channels chosen for them in
+    ``project``: by its table for the experiment, the ``picked`` roles left out, else (no
+    table) by label match or the user's last choice.
     ``found`` is the user, None when there is none yet (then no choice is saved)."""
     folder = Path(settings) if settings else system_folders().settings
     instruments = load_instruments(instruments_path(folder))
+    picked = picked or {}
     roles = {}
     if entry is not None:
-        saved, last = {}, {}
+        saved, last = None, {}
         experiment = f"{entry.plugin}:{entry.ref}"
         if found is not None:
             try:
                 path = datafolder.connections_path(found, project)
             except ValueError as error:
                 raise CliError(str(error)) from None
-            saved = load_connections(path).get(experiment, {})
+            saved = load_connections(path).get(experiment)
             last = found.settings.last_channels.get(experiment, {})
-        chosen = resolve_roles(
-            entry.spec.roles, instruments, find(folders), saved, last
-        )
-        roles = {name: choice.channel for name, choice in chosen.items()}
-        # a saved list counts only for a role that is still a list, under this name
-        lists = {r.name for r in entry.spec.roles if r.shape == "list"}
-        roles.update(
-            {k: v for k, v in saved.items() if k in lists and isinstance(v, list)}
-        )
+        if saved is None:
+            chosen = resolve_roles(
+                entry.spec.roles, instruments, find(folders), {}, last
+            )
+            roles = {name: choice.channel for name, choice in chosen.items()}
+        else:
+            try:
+                roles = from_table(
+                    entry.spec.roles, instruments, find(folders), saved, picked
+                )
+            except ValueError as error:
+                raise CliError(str(error)) from None
+            # what `--pick` names is offered to the run too, in the table or not
+            for item in entry.spec.roles:
+                if channels := picked.get(item.name):
+                    many = item.shape == "list"
+                    roles[item.name] = channels if many else channels[0]
     return compose(instruments, roles)
 
 
@@ -538,7 +550,8 @@ def _instruments(folders, instruments, label) -> int:
 class _Printer:
     """What a run shows: rows on stdout, the rest on stderr. Called from one thread."""
 
-    def __init__(self, columns) -> None:
+    def __init__(self, columns, channels: Sequence[str] = ()) -> None:
+        self.channels = list(channels)
         self.rows = 0
         self.progress = sys.stderr.isatty()
         self._lock = threading.Lock()
@@ -566,6 +579,10 @@ class _Printer:
 
     def event(self, event: Event) -> None:
         data = event.data
+        # said once the run is accepted (a refusal is one error line), ahead of all it does
+        for line in self.channels:
+            print(line, file=sys.stderr, flush=True)
+        self.channels = []
         if event.kind == "layout":
             with self._lock:
                 if not self._header_shown:
@@ -635,6 +652,36 @@ def _place(text: str, what: str, decls) -> tuple[str, int | None]:
     return name, index
 
 
+def _channel_lines(entry, instruments, roles) -> list[str]:
+    """Which channel plays each role of the run, a line each (a role with none says so): the
+    ones `--pick` names, else the instruments'."""
+    asked = roles or {}
+    lines = []
+    for item in entry.spec.roles:
+        if item.name in asked:
+            given = asked[item.name]
+            picks = given if isinstance(given, (tuple, list)) else (given,)
+            found = [p.channel for p in picks if p is not None]
+        elif item.name in instruments.lists:
+            found = [_channel_text(*at) for at in instruments.lists[item.name]]
+        else:
+            one = instruments.roles.get(item.name)
+            found = [_channel_text(*one)] if one else []
+        lines.append(f"{item.name}: {', '.join(found) or 'none'}")
+    return lines
+
+
+def _picked(picks) -> dict[str, list[str]]:
+    """The channels each role's `--pick` names, in order."""
+    channels: dict[str, list[str]] = {}
+    for item in picks:
+        name, equals, text = item.partition("=")
+        if not equals:
+            raise CliError(f"--pick needs role=instrument:channel; got '{item}'")
+        channels.setdefault(name, []).extend(c for c in text.split(",") if c)
+    return channels
+
+
 def _roles_of(entry, instruments, picks, role_settings, at_ends):
     """The request's `roles` from `--pick`, `--setting` and `--at-end`; None without any.
     `--pick role=` leaves an optional role empty (a list role: no picks; refused for a role
@@ -642,15 +689,10 @@ def _roles_of(entry, instruments, picks, role_settings, at_ends):
     if not (picks or role_settings or at_ends):
         return None
     decls = {item.name: item for item in entry.spec.roles}
-    channels: dict[str, list[str]] = {}
-    asked: set[str] = set()  # roles a --pick names, even with no channel
-    for item in picks:
-        name, equals, text = item.partition("=")
-        if not equals:
-            raise CliError(f"--pick needs role=instrument:channel; got '{item}'")
+    channels = _picked(picks)
+    for name in channels:
         _declared(decls, name)
-        channels.setdefault(name, []).extend(c for c in text.split(",") if c)
-        asked.add(name)
+    asked = set(channels)  # the roles a --pick names, even with no channel
     extra: dict[str, dict[int, dict]] = {}  # role -> index -> {"settings", "at_end"}
     for item in role_settings:
         left, equals, text = item.partition("=")
@@ -749,7 +791,9 @@ def _run(
     if instruments_path is not None:
         instruments = _load_instruments(instruments_path)
     else:
-        composed = _compose(datafolder, found, project, settings, folders, entry)
+        composed = _compose(
+            datafolder, found, project, settings, folders, entry, _picked(picks)
+        )
         instruments = composed.instruments
     if composed is not None:
         for item in entry.spec.roles:
@@ -779,7 +823,8 @@ def _run(
             sample,
             notes,
         )
-    printer = _Printer([c.to_data() for c in entry.spec.columns])
+    channels = _channel_lines(entry, instruments, roles)
+    printer = _Printer([c.to_data() for c in entry.spec.columns], channels)
     runner = Runner(folders, instruments, on_event=printer.event)
     guard = Guard("NanoApp is running an experiment", _warn)
     gave_up = False

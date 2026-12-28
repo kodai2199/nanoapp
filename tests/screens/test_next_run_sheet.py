@@ -4,9 +4,12 @@ without leaving the page. The set-up is a component given to it (`setup`)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
+from nanoapp_core import wiring
 from PySide6.QtCore import QMetaObject, Qt, QUrl
 from PySide6.QtQml import QQmlComponent, qmlEngine
 
@@ -14,7 +17,7 @@ from nanoapp.bridges.base import said
 from nanoapp_sdk.problem import Problem
 from tests.bridges_support import until
 from tests.harness.experiments import Make
-from tests.harness.page import PageScreen, fields_of, open_run, queue_card
+from tests.harness.page import PageScreen, fields_of, open_page, open_run, queue_card
 from tests.screens.test_experiment_page_queue import queue_calls
 
 pytest_plugins = (
@@ -376,3 +379,204 @@ def test_a_path_that_turns_back_too_often_to_draw_is_drawn_as_a_band(
         for s in drawing.childItems()
         if s.property("band") is not None
     ] == [False]
+
+
+def test_the_sheet_adds_only_the_channels_a_person_confirmed(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    request = page.run.present_request()
+    swapped = {"gate": request.roles["drain"], "drain": request.roles["gate"]}
+    assert page.run.fill_form(replace(request, roles=swapped)) is None
+    open_sheet(page)
+    assert not sheet(page).part("addButton").property("enabled")
+    said_ = sheet(page).part("errorLine").property("text")
+    assert said_ == "Confirm the connections first"
+
+
+def test_the_sheet_says_a_channel_the_instruments_lack(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    request = page.run.present_request()
+    gone = replace(request.roles["gate"], channel="smu9:a")
+    asked = replace(request, roles={**request.roles, "gate": gone})
+    assert page.run.fill_form(asked) is None
+    until(lambda: page.run.problems, what="the check")
+    open_sheet(page)
+    said_ = sheet(page).part("errorLine").property("text")
+    assert said_ == "smu9 · a is not on the instruments"
+
+
+def test_the_sheet_waits_while_edit_is_open_on_the_page(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    page.screen.click(page.visible("form.connections.editButton"))
+    page.screen.settle()
+    open_sheet(page)
+    assert not sheet(page).part("addButton").property("enabled")
+
+
+def test_the_sheet_does_not_add_with_a_channel_that_left_the_instruments(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    # the person's picks now: they stay when the instruments lose a channel
+    assert page.run.fill_form(page.run.present_request()) is None
+    gone = page.run.picks["gate"][0]["channel"]
+    fits = page.screen.live.fits["SourceMeter"]
+    fits[:] = [c for c in fits if c.channel != gone]
+    page.screen.shown.bridges.instruments.instrumentsChanged.emit()
+    until(lambda: page.run.problems, what="the check")
+    open_sheet(page)
+    assert page.run.picks["gate"][0]["channel"] == gone
+    # the channel picked is the saved one, and still not confirmed
+    assert page.run.confirmed is False
+    assert not sheet(page).part("addButton").property("enabled")
+
+
+def test_the_sheet_does_not_add_a_list_that_lost_a_channel(
+    experiments_screen: Make,
+) -> None:
+    screen = experiments_screen(state="lockin-form", real_open=True, saved_lists=True)
+    page = open_page(screen, screen.seams.scene.opened)
+    request = page.run.present_request()
+    gone = replace(request.roles["sources"][0], channel="smu9:a")
+    sources = (*request.roles["sources"], gone)
+    asked = replace(request, roles={**request.roles, "sources": sources})
+    assert page.run.fill_form(asked) is None
+    until(lambda: page.run.problems, what="the check")
+    QMetaObject.invokeMethod(sheet(page).item(), "open")
+    until(lambda: is_open(page), what="the sheet")
+    assert not sheet(page).part("addButton").property("enabled")
+
+
+def test_the_sheet_shows_the_connections_and_its_add_waits_for_their_confirm(
+    experiments_screen: Make,
+) -> None:
+    """Break 1 of the attack: the sheet queued channels nobody had confirmed, and named none."""
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    card = sheet(page).part("connections")
+    assert (
+        card.part("summaryLabel").property("text")
+        == "gate → smu1 a (back gate) · drain → smu1 b (drain)"
+    )
+    page.screen.click(card.part("editButton"))
+    page.screen.settle()
+    add = sheet(page).part("addButton")
+    assert sheet(page).part("confirmButton").shown()
+    assert not add.property("enabled")
+    # the gate is behind the button: asked by its key, the queue says why
+    QMetaObject.invokeMethod(sheet(page).item(), "add")
+    page.screen.settle()
+    assert queue_calls(page, "add") == []
+    said_ = str(sheet(page).part("errorLine").property("text"))
+    assert said_ == "Could not add to the queue: Confirm the connections first"
+    page.screen.click(sheet(page).part("confirmButton"))
+    page.screen.settle()
+    assert str(sheet(page).part("errorLine").property("text")) == ""
+    assert add.property("enabled")
+    page.screen.click(add)
+    until(lambda: queue_calls(page, "add"), what="the add")
+
+
+def test_a_save_refused_in_the_sheet_is_said_there(
+    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    open_sheet(page)
+    page.screen.click(sheet(page).part("connections").part("editButton"))
+    page.screen.settle()
+    gate, drain = (page.run.picks[r][0]["channel"] for r in ("gate", "drain"))
+    page.run.setPickChannel("gate", 0, drain)
+    page.run.setPickChannel("drain", 0, gate)
+
+    def read_only(path: Path, experiment: str, roles: dict) -> None:
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(wiring, "save", read_only)
+    page.screen.click(sheet(page).part("confirmButton"))
+    page.screen.settle()
+    assert "Permission denied" in str(sheet(page).part("errorLine").property("text"))
+    assert not sheet(page).part("addButton").property("enabled")
+
+
+def test_the_connections_are_confirmed_by_keyboard_in_a_small_window(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle", size=min(SIZES))
+    page.screen.click(page.visible("form.connections.editButton"))
+    page.screen.settle()
+    open_sheet(page)
+    confirm = sheet(page).part("confirmButton")
+    for _ in range(60):
+        if confirm.property("activeFocus"):
+            break
+        page.screen.shown.key(Qt.Key.Key_Tab)
+        page.screen.settle()
+    assert confirm.property("activeFocus")
+    bottom = confirm.item().mapToItem(None, 0, confirm.item().height()).y()
+    assert 0 < bottom <= min(SIZES)[1]
+    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.settle()
+    assert sheet(page).part("addButton").property("enabled")
+
+
+def test_with_nothing_wired_the_sheet_offers_no_confirm_and_no_add(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle")
+    page.screen.live.fits["SourceMeter"][:] = []
+    page.screen.shown.bridges.instruments.instrumentsChanged.emit()
+    until(lambda: not page.run.confirmed, what="the check")
+    open_sheet(page)
+    assert sheet(page).part("connections").shown()
+    assert not sheet(page).part("confirmButton").property("enabled")
+    assert not sheet(page).part("addButton").property("enabled")
+    assert sheet(page).part("errorLine").property("text")
+
+
+def test_the_next_run_of_the_going_experiment_is_confirmed_in_the_sheet(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    open_sheet(page)
+    page.screen.click(sheet(page).part("connections").part("editButton"))
+    page.screen.settle()
+    assert not sheet(page).part("addButton").property("enabled")
+    page.screen.click(sheet(page).part("confirmButton"))
+    page.screen.settle()
+    assert str(sheet(page).part("errorLine").property("text")) == ""
+    page.screen.click(sheet(page).part("addButton"))
+    until(lambda: queue_calls(page, "add"), what="the add")
+
+
+def test_long_channel_names_stay_inside_the_sheet_in_a_small_window(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue-idle", size=min(SIZES))
+    fits = page.screen.live.fits["SourceMeter"]
+    long = "the back gate of the second device, through the breakout box" * 2
+    fits[:] = [replace(c, wired_to=long) for c in fits]
+    page.screen.shown.bridges.instruments.instrumentsChanged.emit()
+    page.screen.settle()
+    page.screen.click(page.visible("form.connections.editButton"))
+    page.screen.settle()
+    open_sheet(page)
+    card = sheet(page).part("connections").item()
+    right = card.mapToItem(None, card.width(), 0).x()
+    assert right <= min(SIZES)[0]
+    rows = [
+        row
+        for block in sheet(page).part("wires").part("blocks").all()
+        for row in block.part("pickRows").all()
+    ]
+    assert len(rows) == 2
+    for row in rows:
+        for name in ("channelBox", "limitsLine"):
+            item = row.part(name).item()
+            assert item.mapToItem(None, item.width(), 0).x() <= right, name
+    confirm = sheet(page).part("confirmButton")
+    assert confirm.shown() and confirm.property("enabled")

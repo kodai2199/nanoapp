@@ -15,7 +15,8 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from nanoapp_core.errors import RunRefused
+from nanoapp_core import wiring
+from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runqueue import MAX_SERIES, TEMPERATURE
 from PySide6.QtCore import Property, QObject, Qt, Signal
@@ -26,7 +27,7 @@ from nanoapp.bridges._hub import Feed
 from nanoapp.bridges.base import Bridge, action, one_line, said, state
 from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.experiments import Experiments, blocker_said
+from nanoapp.bridges.experiments import Experiments, _saved_in, blocker_said
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.run.fields import (
     _parameter,
@@ -220,6 +221,8 @@ class Queue(Bridge):
         parent: QObject | None = None,
     ) -> None:
         super().__init__(context, parent)
+        self._shell = shell
+        self._instruments = instruments
         self._hub = instruments.hub
         self._experiments = experiments
         self._run = run
@@ -237,6 +240,7 @@ class Queue(Bridge):
         run.queue_on = lambda: (me := weak()) is not None and me.on
         run.queue_add = lambda: me._add(True) if (me := weak()) is not None else None
         self.onChanged.connect(run.queue_moved)  # Start's `canStart` follows the queue
+        run.connectionsSaved.connect(self._on_changed)  # the rows' channels
         self._hub.subscribe(self._control_moved)
         experiments.offersChanged.connect(
             self._on_changed
@@ -294,7 +298,11 @@ class Queue(Bridge):
         else:
             self._place = (0, 0)
         first = next((e.id for e in view.entries if e.kind == "run"), None)
-        entries = [self._entry(entry, entry.id == first) for entry in view.entries]
+        data, user = self._context.data_folder, self._shell.current_user()
+        saved = _saved_in(data, user, self._shell.project)
+        entries = [
+            self._entry(entry, entry.id == first, saved) for entry in view.entries
+        ]
         self._hold = view.hold  # the hold on screen, which "Continue" answers
         self.assign(
             entries=entries,
@@ -307,7 +315,24 @@ class Queue(Bridge):
             settling={} if view.settling is None else said(view.settling),
         )
 
-    def _entry(self, entry: Any, first: bool) -> dict[str, Any]:
+    def _moved(
+        self, request: Any, saved: Mapping[str, Any]
+    ) -> list[tuple[str, Any, None]]:
+        """A `differs` row for each role of `request` whose channels are not the ones confirmed
+        now for its experiment."""
+        current, found = self._instruments.channel_key, []
+        for role, given in (request.roles or {}).items():
+            listed = isinstance(given, (tuple, list))
+            picks = given if listed else (given,)
+            mine = [p.channel for p in picks if p is not None]
+            kept = wiring.channels_of(saved.get(request.experiment, {}).get(role))
+            if [current(c) for c in mine] != [current(c) for c in kept]:
+                found.append((role, mine if listed else next(iter(mine), None), None))
+        return found
+
+    def _entry(
+        self, entry: Any, first: bool, saved: Mapping[str, Any]
+    ) -> dict[str, Any]:
         if entry.kind == "hold":
             return {
                 "id": entry.id,
@@ -337,7 +362,14 @@ class Queue(Bridge):
         }
         differs = [
             _row(name, value, unit, labels, roles, form_roles, language, choices)
-            for name, value, unit in entry.differs
+            for name, value, unit in (
+                *entry.differs,
+                *(
+                    row
+                    for row in self._moved(request, saved)
+                    if row[0] not in {d[0] for d in entry.differs}
+                ),
+            )
         ]
         return {
             "id": entry.id,
@@ -458,7 +490,11 @@ class Queue(Bridge):
         if changing:
             self._refuse(action, "plugin-changing", plugin=changing)
             return None
-        return request
+        try:  # the gate, as Start's
+            return self._run.run_request()
+        except Refused as error:
+            self.refusedProblem.emit(action, said(error.problem))
+            return None
 
     def _changing(self, action: str) -> bool:
         """True (and refused) while a plugin an entry of the queue uses is being changed."""

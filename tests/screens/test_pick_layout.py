@@ -54,7 +54,9 @@ def wide(experiments_screen: Make) -> tuple[ExperimentsScreen, PageScreen]:
 def test_aux_outs_side_by_side(experiments_screen: Make) -> None:
     screen, page = wide(experiments_screen)
     first, second = rows(screen, "sources")
-    plan = page.run.picksLayout(int(page.handle("wiresCard").property("width")))
+    width = int(page.handle("wiresCard").property("width"))
+    run = page.run
+    plan = run.picksLayout(width, run.picks, run.hidden, run.experiment["roles"])
     assert [h["half"] for r in plan["rows"] for h in r] == [True, True]
     # three cells a half, as the spec's mockup at 952 px: the boxes' padding leaves room for them
     assert [h["cells"] for r in plan["rows"] for h in r] == [3, 3]
@@ -167,6 +169,15 @@ def test_switch_and_name_share_a_line(
     shown, keys = open_lockin(start_app, tmp_path)
     run = keys.run
     add_first(keys, "keithley_sources")
+    # an instrument that fails to connect adds a reason to the card's head: not between the two looks
+    instruments = keys.bridges.instruments
+    keys.wait(
+        lambda: all(
+            i["state"] in ("connected", "not reachable")
+            for i in instruments.instruments
+        ),
+        "the instruments settled",
+    )
     keys.shown.settle()
 
     def line() -> tuple[QRectF, QRectF | None]:

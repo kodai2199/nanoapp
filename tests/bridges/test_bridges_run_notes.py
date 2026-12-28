@@ -16,7 +16,13 @@ from nanoapp_core.runcontrol import Request
 from nanoapp.bridges.runs import notes as notes_module
 from tests.bridges_support import settle, until
 from tools.fakes.run import make_offer
-from tests.run_support import RunSet, collect_refusals, open_project, project_folder
+from tests.run_support import (
+    RunSet,
+    collect_refusals,
+    open_project,
+    project_folder,
+    wired,
+)
 from tests.runs_support import quick_run
 from nanoapp_core.store import read_json
 
@@ -35,6 +41,7 @@ class Page:
         open_project(rs)
         rs.experiments.open(REF)
         until(lambda: rs.run.folderName, what="the first check")
+        wired(rs)
         self.control = rs.controls.control
 
     def folder(self, name: str, notes: str = "") -> Path:

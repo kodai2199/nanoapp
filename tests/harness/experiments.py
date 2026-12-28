@@ -243,33 +243,28 @@ def experiments_screen(
                 r.name: r.channel for r in instruments_fake.STATES[instruments]().roles
             }
             for offer in scene.offers:
-                for role, _kind in offer.roles:
-                    if wired.get(role):
-                        wiring.choose(
-                            data_folder.connections_path(user, PROJECT),
-                            offer.ref,
-                            role,
-                            wired[role],
-                        )
+                if table := {r: wired[r] for r, _ in offer.roles if wired.get(r)}:
+                    path = data_folder.connections_path(user, PROJECT)
+                    wiring.save(path, offer.ref, table)
         if (
             saved_lists
         ):  # the project saved each list role's channels: the form starts with them
+            path = data_folder.connections_path(user, PROJECT)
+            roles = instruments_fake.STATES[instruments]().roles
             for offer in scene.offers:
+                table = wiring.load_connections(path).get(offer.ref, {})
                 for role, _kind in offer.roles:
                     kept = [
                         r.channel
-                        for r in instruments_fake.STATES[instruments]().roles
+                        for r in roles
                         if r.role == role
                         and r.channel
                         and r.name.startswith(role + "[")
                     ]
                     if kept:
-                        wiring.choose(
-                            data_folder.connections_path(user, PROJECT),
-                            offer.ref,
-                            role,
-                            kept,
-                        )
+                        table[role] = kept
+                if table:
+                    wiring.save(path, offer.ref, table)
 
         builds: list[str] = []
         release = threading.Event()

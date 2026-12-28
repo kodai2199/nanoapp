@@ -514,6 +514,25 @@
     </message>
 </context>
 <context>
+    <name>ConnectionsCard</name>
+    <message>
+        <source>Connections</source>
+        <translation>Collegamenti</translation>
+    </message>
+    <message>
+        <source>Not confirmed</source>
+        <translation>Non confermati</translation>
+    </message>
+    <message>
+        <source>Choose the channel that plays each role. Confirm to keep it for next time.</source>
+        <translation>Scegli il canale che svolge ogni ruolo. Conferma per ritrovarlo la prossima volta.</translation>
+    </message>
+    <message>
+        <source>Confirm connections</source>
+        <translation>Conferma i collegamenti</translation>
+    </message>
+</context>
+<context>
     <name>EditDetailsSheet</name>
     <message>
         <source>Edit details</source>
@@ -568,22 +587,6 @@
     <message>
         <source>no</source>
         <translation>no</translation>
-    </message>
-    <message>
-        <source>Connections</source>
-        <translation>Collegamenti</translation>
-    </message>
-    <message>
-        <source>Not confirmed</source>
-        <translation>Non confermati</translation>
-    </message>
-    <message>
-        <source>Choose the channel that plays each role. Your choice is kept for next time.</source>
-        <translation>Scegli il canale che svolge ogni ruolo. La scelta viene ricordata per la prossima volta.</translation>
-    </message>
-    <message>
-        <source>Confirm connections</source>
-        <translation>Conferma i collegamenti</translation>
     </message>
     <message>
         <source>Set up the run</source>
@@ -690,6 +693,10 @@
     <message>
         <source>Cancel</source>
         <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Open the next-run sheet</source>
+        <translation>Apri il pannello della prossima misura</translation>
     </message>
     <message>
         <source>＋ Add to runs queue</source>

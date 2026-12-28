@@ -33,7 +33,7 @@ misura fatta si vede il nome vero, ad esempio `2026-05-21_140213_transfer-curve_
 ![Una misura in corso](../assets/pictures/run-running.png)
 
 Mentre la misura va, **Collegamenti** e **Imposta la misura** si ripiegano in righe sottili sotto il titolo (**Bloccato durante la misura**{.ui}; solo le note restano modificabili), e lo stesso vale per gli
-strumenti (**In una misura**{.ui}); la barra di stato mostra stato e tempo in ogni sezione ("In corso 00:38").
+strumenti (**In una misura**{.ui}); la barra di stato mostra stato e tempo in ogni sezione ("In corso 00:38"). Aperte con **Mostra**{.ui}, **Collegamenti** e **Imposta la misura** mostrano ciò con cui è stata avviata la misura in corso, canali compresi, non quello che hai scelto per la prossima.
 
 In qualunque modo finisca la misura (l’esperimento arriva in fondo, **Ferma**{.ui} o un errore), NanoApp porta poi a zero ogni uscita.
 Fa eccezione un canale che l’esperimento è scritto per lasciare acceso (**Lascia acceso**{.ui}): resta acceso, dov’è, dopo **Completata**{.ui}
@@ -208,7 +208,7 @@ pulsanti per spostarla e rimuoverla. <kbd>Esc</kbd> la chiude. La lista ha anche
 
 1. Fare l’impostazione e premere **Aggiungi alla coda delle misure**{.ui} (<kbd>Ctrl Maiusc ↵</kbd>), in fondo a **Imposta la misura**.
 2. Cambiare l’impostazione e aggiungere di nuovo. La lista mostra ogni voce con ciò che la distingue da quella
-   prima («vds = 0.2 V») e il conteggio (**3 in attesa**).
+   prima («vds = 0.2 V») e il conteggio (**3 in attesa**). Una misura in attesa mantiene i canali con cui è stata aggiunta: quando non sono più quelli confermati per il suo esperimento, la sua riga li indica.
 3. Premere **Esegui la coda**{.ui}, mostrato quando nessuna misura è in corso.
 
 Dopo ogni misura terminata **Completata**, parte la voce successiva («Misura 2 di 5»). Si possono aggiungere voci anche mentre la coda è attiva.
@@ -228,9 +228,9 @@ Non occorre aspettare la fine di una misura per preparare la successiva. Ci sono
 
 - **＋ Accoda un'altra misura**{.ui}, sulla riga ripiegata **Imposta la misura** della pagina in corso, apre subito sotto una **copia
   modificabile** della prossima misura. È ambra e mostra «prima …» accanto a ogni valore cambiato. Non viene accodato nulla finché non si preme **＋ Aggiungi alla coda delle misure**{.ui}
-  al suo interno; **Annulla**{.ui} la chiude.
+  al suo interno; **Annulla**{.ui} la chiude. Se i collegamenti di questa copia non sono confermati, **Apri il pannello della prossima misura**{.ui} porta alla loro scheda e a **Conferma i collegamenti**{.ui}.
 - **Aggiungi un'altra misura…**{.ui} nella lista della coda, da qualsiasi pagina, apre un pannello laterale, «Prossima misura · Curva di trasferimento», sulla metà destra della finestra (su tutta
-  la pagina in una finestra stretta). Ha la stessa impostazione, una casella per scegliere l’esperimento e **Aggiungi alla coda delle misure**{.ui}.
+  la pagina in una finestra stretta). Ha una casella per scegliere l’esperimento, la stessa scheda **Collegamenti**{.ui} della pagina, la stessa impostazione e **Aggiungi alla coda delle misure**{.ui}, che aspetta che i collegamenti mostrati lì siano confermati.
 - Nella pagina di un altro esperimento, mentre una misura è in corso, il pulsante principale diventa **Aggiungi alla coda delle misure**{.ui} al posto di Avvia.
 
 La misura di un altro esperimento, aggiunta mentre una misura è in corso, parte da sola quando questa termina **Completata**. Aspetta invece

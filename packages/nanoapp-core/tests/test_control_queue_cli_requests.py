@@ -360,8 +360,8 @@ def test_a_run_that_uses_a_missing_list_item_is_refused_and_one_that_skips_it_is
         return code, capsys.readouterr().err
 
     code, err = run()  # every instruments channel: the missing one included
-    assert code != 0 and "sources[1] is bound to ghost" in err
+    assert code != 0 and "'sources'" in err and "ghost:aux1" in err
     code, err = run("--pick", "sources=ghost:aux1")
-    assert code != 0 and "sources[1]" in err
+    assert code != 0 and "sources[0] is bound to ghost" in err  # the one picked
     code, err = run("--pick", "sources=lockin1:aux1")  # leaves it out
     assert "ghost" not in err and code == 0, err

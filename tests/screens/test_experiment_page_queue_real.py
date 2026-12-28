@@ -136,6 +136,7 @@ def dialog_prop(keys: Keys, name: str, prop: str) -> Any:
 
 def add_the_series(keys: Keys, values: str = VALUES, wait: bool = False) -> None:
     """Add a series…, the parameter `stop`, the values, "Wait for me between runs" if `wait`, Add."""
+    keys.confirm_connections()  # a series waits for it, as Add to runs queue does
     tab_to(keys, "form.addSeriesButton")
     keys.key(Qt.Key.Key_Return)
     keys.wait(

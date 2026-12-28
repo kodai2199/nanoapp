@@ -20,6 +20,13 @@ CHOICES = (
 )
 
 
+def choose(page: PageScreen) -> None:
+    """The choices saved, as Confirm does."""
+    table = {role: channels.split(", ") for role, channels in CHOICES}
+    page.run._connections.save(table)
+    page.run._connections.keep(table)
+
+
 def summary(page: PageScreen, section: str) -> str | None:
     """What the section's summary says, None while it is not shown."""
     line = page.handle(f"form.{section}.summaryLabel")
@@ -30,8 +37,7 @@ def test_no_summary_before_the_run_even_when_every_step_is_complete(
     experiments_screen,
 ) -> None:
     screen, page = lockin(experiments_screen)
-    for role, channel in CHOICES:
-        page.run._connections.choose(role, channel)
+    choose(page)
     page.run._set(problems={})
     screen.settle()
     # the choices are saved, so the Connections card is confirmed and folded: its row says them
@@ -41,8 +47,7 @@ def test_no_summary_before_the_run_even_when_every_step_is_complete(
 
 def test_a_folded_section_shows_its_summary(experiments_screen) -> None:
     screen, page = lockin(experiments_screen)
-    for role, channel in CHOICES:
-        page.run._connections.choose(role, channel)
+    choose(page)
     for section in ("connections", "setup"):
         page.handle(f"form.{section}").setProperty("folded", True)
     screen.shown.wait_until(lambda: summary(page, "setup"), "the set-up summary")

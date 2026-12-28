@@ -6,6 +6,7 @@ import pytest
 from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.runstate import RunState
+from nanoapp_sdk.spec import RoleSpec
 
 from core_support.lend import until
 from core_support.live import WAIT
@@ -81,3 +82,15 @@ def test_the_form_check_reads_the_facts_of_the_pick(control):
     b = control()
     (problem,) = b.rc.form(keeps("facts", {"gate": Pick("m:a")})).problems
     assert problem["message"].startswith("File source meter|{'spare': False}|")
+
+
+def test_a_request_with_picks_takes_no_channel_from_the_experiments_page(control):
+    """A role the request names no channel for stays empty, whatever the page has bound since."""
+    b = control()
+    ref = "keeps:keeps:keeps_gate"
+    decls = [RoleSpec(n, "SourceMeter", ("set_voltage",)) for n in ("gate", "drain")]
+    b.rig.live.channels.bind_scope(ref, {"gate": "m:a", "drain": "n:a"}, decls)
+    for roles in ({"drain": Pick("n:a")}, {"gate": None, "drain": Pick("n:a")}):
+        with pytest.raises(RunRefused):
+            b.rc.start(keeps("keeps_gate", roles))
+    assert b.spy.lent == []

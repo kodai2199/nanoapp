@@ -12,7 +12,7 @@ from nanoapp_core.runcontrol import Request
 from tests.bridges_support import settle, until
 from nanoapp.bridges.shell import Reopen
 from tests.queue_support import QueueSet, ready
-from tests.run_support import collect_refusals
+from tests.run_support import collect_refusals, wired
 from tools.fakes.run import FakeControl, make_offer, transfer_spec
 from tests.bridges.test_bridges_run_belongs import OTHER, show
 from tests.bridges.test_bridges_run_run import REF, going
@@ -32,6 +32,7 @@ def running(qs: QueueSet) -> FakeControl:
     going(control, qs.rs)
     show(qs.rs, OTHER)
     until(lambda: qs.rs.run.folderName, what="the other form's check")
+    wired(qs.rs)
     control.blockers = (Problem("run-active", {"experiment": "Transfer curve"}),)
     qs.rs.run.setSample("")  # a check that sees the instruments busy
     until(lambda: qs.rs.run.blocker.get("code") == "run-active", what="the blocker")
@@ -346,3 +347,17 @@ def test_nothing_starts_under_the_sheet_a_start_shows(queue_set: QueueSet) -> No
     until(lambda: not queue.busy and queue.waiting, what="the series lined up")
     assert not fake.view().on
     run.cancelConfirm()
+
+
+def test_the_connections_of_another_experiment_are_confirmed_while_one_runs(
+    queue_set: QueueSet,
+) -> None:
+    control = running(queue_set)
+    run = queue_set.rs.run
+    run.editConnections()
+    assert run.confirmed is False
+    run.setPickChannel("gate", 0, "n:a")
+    run.setPickChannel("drain", 0, "m:a")
+    run.confirmConnections()
+    assert run.confirmed is True
+    assert control.called("start") == []

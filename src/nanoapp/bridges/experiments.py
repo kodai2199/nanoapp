@@ -154,37 +154,62 @@ def _picks_of(
     user's last) and its saved lists. Read only; the page binds them when it opens."""
     if user is None or not project:
         return None
-    try:
-        saved = wiring.load_connections(data.connections_path(user, project))
-    except (ValueError, OSError) as error:
-        log.warning("Connections not read: %s", error)
-        saved = {}
+    saved = _saved_in(data, user, project)
     last = user.settings.last_channels
 
     def picks(scope: str, roles: Any) -> dict[str, Any]:
         mine, used = saved.get(scope, {}), last.get(scope, {})
         chosen = wiring.resolve_picks(
             roles,
-            lambda kind: instruments.fitting(kind),
+            instruments.fitting,
             instruments.channel_key,
             mine,
             used,
         )
         found: dict[str, Any] = {n: c.channel for n, c in chosen.items()}
-        found.update(  # declared now: a name the author renamed is left alone
-            {
-                r.name: mine[r.name]
-                for r in roles
-                if r.shape == "list" and isinstance(mine.get(r.name), list)
-            }
-        )
+        # declared now: a name the author renamed is left alone
+        found.update(wiring.saved_lists(roles, instruments.channel_key, mine))
         return found
 
     return picks
 
 
+def _saved_in(data: Any, user: Any, project: str) -> Mapping[str, Mapping[str, Any]]:
+    """The project's saved connections ({} with no project, or a file that cannot be read)."""
+    if user is None or not project:
+        return {}
+    try:
+        return wiring.load_connections(data.connections_path(user, project))
+    except (ValueError, OSError) as error:
+        log.warning("Connections not read: %s", error)
+        return {}
+
+
+def _lacking_of(
+    data: Any, instruments: Any, user: Any, project: str
+) -> Callable[[str, Any], list[str]]:
+    """The channels an experiment's saved lists name that its instruments lack, by its ref and
+    roles. The page's bindings have no say: the saved list is what it opens with."""
+    saved = _saved_in(data, user, project)
+
+    def lacking(ref: str, roles: Any) -> list[str]:
+        lists = wiring.saved_lists(roles, instruments.channel_key, saved.get(ref, {}))
+        return [
+            channel
+            for role in roles
+            for channel in lists.get(role.name, ())
+            if channel not in {c.channel for c in instruments.fitting(role.kind)}
+        ]
+
+    return lacking
+
+
 def _read(
-    control: Any, project_folder: Path | None, data_folder: Any, picks: Any = None
+    control: Any,
+    project_folder: Path | None,
+    data_folder: Any,
+    picks: Any = None,
+    lacking: Callable[[str, Any], list[str]] | None = None,
 ) -> tuple[list, str, dict[str, Mapping], list[tuple[str, Any, str]]]:
     """The offers, the experiment of the project's newest run, as a ref ("" when not offered), the
     manifest block of each experiment that can be read (the form's roles, settings and headings)
@@ -224,6 +249,11 @@ def _read(
         found = None if offer.problem else ask(offer.ref)
         if found is not None:
             specs[offer.ref] = found
+    for place, offer in enumerate(offers):
+        spec = specs.get(offer.ref)
+        if lacking and spec and (channels := lacking(offer.ref, spec.roles)):
+            first = Problem("not-on-instruments", {"channels": channels})
+            offers[place] = replace(offer, blockers=(first, *offer.blockers))
     return offers, newest, specs, recent
 
 
@@ -492,6 +522,7 @@ class Experiments(Bridge):
                 folder,
                 data_folder,
                 _picks_of(data_folder, instruments, user, project),
+                _lacking_of(data_folder, instruments, user, project),
             ),
             lambda outcome: self._read_done(outcome, number),
             self._read_failed,

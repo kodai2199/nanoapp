@@ -451,7 +451,8 @@ class Analyses(Bridge):
         runner = _runner(self._form[4])
         self._going = offer.plugin
         self._runner_now = runner
-        self._stopped.clear()
+        stopped = self._stopped
+        stopped.clear()
         self.running = True
         chosen = {str(k): str(v) for k, v in mapping.items() if v}
         self.launch(
@@ -464,7 +465,7 @@ class Analyses(Bridge):
                 chosen,
                 owner,
                 sample_values,
-                self._stopped,
+                stopped,
             ),
             self._ended,
             self._broke,

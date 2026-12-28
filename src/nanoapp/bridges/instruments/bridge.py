@@ -232,12 +232,12 @@ class Instruments(Bridge):
     def fitting(self, kind: str) -> list[Any]:
         """The channels that can play a role of `kind`, with the label each is wired to ([] with
         no instruments open). Python side, for the connections bridge."""
-        live = self._life.live
+        live = None if self._shut else self._life.live
         return [] if live is None else live.channels.fitting(kind)
 
     def channel_key(self, text: str) -> str:
         """`text` ("instrument:channel") with its instrument as the instruments name it now."""
-        live = self._life.live
+        live = None if self._shut else self._life.live
         return text if live is None else live.channels.channel_key(text)
 
     def kept_now(self) -> list[dict[str, str]]:

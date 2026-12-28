@@ -256,9 +256,10 @@ class Compare(Bridge):
         self._clear()
         self._folders = folders
         self.loading = True
+        context = self._context
         self.launch(
             "compare",
-            lambda: _load(folders, self._context),
+            lambda: _load(folders, context),
             lambda loaded, epoch=self._relabels: self._opened(loaded, epoch),
             self._unopened,
         )
@@ -369,10 +370,10 @@ class Compare(Bridge):
 
     def _reword(self) -> None:
         """Read the legend and the names again, in the app's language now."""
-        folders = list(self._folders)
+        folders, context = list(self._folders), self._context
         self.launch(
             "legend",
-            lambda: _legend(folders, self._context),
+            lambda: _legend(folders, context),
             lambda found: self._worded(folders, *found),
             lambda error: log.warning("legend not worded again: %s", error),
         )

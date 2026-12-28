@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import shiboken6
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.run.connections import ExperimentConnections
@@ -120,9 +121,9 @@ def run_set(
     )
     yield made
     connections.close()
-    experiments.shutdown()
-    run.shutdown()
-    runs.shutdown()
+    for each in (experiments, run, runs):
+        if shiboken6.isValid(each):  # a test may have deleted it, as the app does
+            each.shutdown()
 
 
 def open_project(rs: RunSet, name: str = "g") -> FakeControl:

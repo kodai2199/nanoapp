@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import shiboken6
 from nanoapp_core import environments
 from nanoapp_core.runcontrol import Request
 
@@ -173,7 +174,8 @@ def plugins_set(
     made = PluginsSet(run_set, bridge, shipped, collect(bridge), [])
     bridge.done.connect(lambda action, detail: made.done.append((action, detail)))
     yield made
-    bridge.shutdown()
+    if shiboken6.isValid(bridge):  # a test may have deleted it, as the app does
+        bridge.shutdown()
 
 
 def fake_ensure(

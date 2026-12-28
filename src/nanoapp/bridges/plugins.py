@@ -438,6 +438,8 @@ class Plugins(Bridge):
 
     def _needed(self, name: str) -> str:
         """Why the loaded plugin `name` may not be dropped or replaced now: a code, or ""."""
+        if self._shut:  # closing: a job that goes on drops nothing
+            return "plugins-busy"
         hub = self._hub
         if (
             hub.uses_plugin(name)

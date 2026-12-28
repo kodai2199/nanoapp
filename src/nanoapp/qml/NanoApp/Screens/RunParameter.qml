@@ -26,8 +26,11 @@ ColumnLayout {
     property bool locked: false
     // the label is the heading's text: no line of its own (the control keeps it as its name)
     property bool nameless: false
+    property string inputName: "parameterInput" // lint-ok: object name, not shown
     // an editable switch carries its label itself: no line above it, and beside other fields it sits at the foot of the row, level with their inputs
     readonly property bool ownLabel: item.param.kind === "switch" && item.editable
+    // in a pick's plan the line stays, blank, so a switch levels with the fields beside it
+    property bool blankLine: false
     // a field in the lines of a form plan (a number, a switch): its help is said once under the lines
     property bool compact: false
     readonly property alias label: labelLine
@@ -62,8 +65,9 @@ ColumnLayout {
     AppLabel {
         id: labelLine
         objectName: "parameterLabel"
-        visible: !item.nameless && !item.ownLabel
-        quantity: item.param.label
+        visible: !item.nameless && (!item.ownLabel || item.blankLine)
+        quantity: item.ownLabel ? "\u00a0" : item.param.label
+        Accessible.ignored: item.ownLabel
         role: "muted"
         // a long label takes a second line, never cut
         wrap: true
@@ -117,6 +121,7 @@ ColumnLayout {
         problem: item.problem
         locked: item.locked
         entry: item.entry
+        inputName: item.inputName
         onEdited: value => item.edited(item.param.name, value)
         onFileChosen: url => item.fileChosen(item.param.name, url)
         onFileAgain: item.fileAgain(item.param.name)

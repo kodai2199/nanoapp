@@ -250,13 +250,17 @@ FocusScope {
     Component {
         id: settingDelegate
 
-        RunPickSetting {
+        RunParameter {
             id: setting
 
             required property var modelData
             property string settingName: setting.modelData.name
 
-            spec: setting.modelData
+            param: setting.modelData
+            editable: true
+            compact: true // no help under a pick's field
+            blankLine: true
+            inputName: "pickInput" // lint-ok: object name, not shown
             visible: !root.hidden.includes(root.field + "." + setting.modelData.name)
             held: root.pick ? root.pick.settings[setting.modelData.name] : undefined
             problem: {

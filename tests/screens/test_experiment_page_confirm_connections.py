@@ -87,6 +87,25 @@ def test_edit_and_a_change_of_channel_un_confirm(experiments_screen: Make) -> No
     assert enabled(page, "form.startButton")
 
 
+def test_a_role_that_appears_after_confirming_is_not_confirmed(
+    experiments_screen: Make,
+) -> None:
+    """The plugin was replaced, with one role more: its channel is only a suggestion."""
+    page = fresh(experiments_screen)
+    confirm(page)
+    assert enabled(page, "form.startButton")
+    experiment = page.run.experiment
+    more = {**experiment["roles"][0], "name": "probe", "label": "Probe"}
+    suggested = {**page.run.picks["gate"][0], "channel": "smu9:a"}
+    page.run._set(
+        experiment={**experiment, "roles": [*experiment["roles"], more]},
+        picks={**page.run.picks, "probe": [suggested]},
+    )
+    page.screen.settle()
+    assert not enabled(page, "form.startButton")
+    assert page.present("form.confirmButton")
+
+
 def test_a_change_of_channel_un_confirms(experiments_screen: Make) -> None:
     """Every channel edit of the Connections card (choose, add, remove, move) calls `unconfirm()`
     first; the card is folded while confirmed, so the call is made here directly."""

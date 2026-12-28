@@ -82,6 +82,9 @@ ColumnLayout {
     // every role has the channels it needs
     readonly property bool picksComplete: root.roles.every(role => (Run.picks[role.name] ?? []).length >= root.needed(role))
     onRefChanged: root.confirmMode = "auto" // lint-ok: internal mode name, not shown
+    // what the experiment asks to be wired: confirmed for other roles (the plugin was replaced) does not stand
+    readonly property string declared: root.roles.map(role => [role.name, role.kind, role.shape].join(" ")).join()
+    onDeclaredChanged: root.confirmMode = "auto" // lint-ok: internal mode name, not shown
     function unconfirm() {
         root.confirmMode = "no" // lint-ok: internal mode name, not shown
     }

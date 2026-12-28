@@ -20,8 +20,8 @@ ColumnLayout {
     property bool formLocked: false
     // A run of this experiment goes, on its page: all shown here is what it was started with.
     property bool going: false
-    readonly property var told: root.going ? Run.runForm
-        : ({ values: Run.values, files: Run.files, hidden: Run.hidden, picks: Run.picks, name: Run.name, sample: Run.sample })
+    // each bound on its own: one object of them all would rebind every field when any of them changes
+    readonly property var picks: root.going ? Run.runForm.picks : Run.picks
     readonly property var plan: root.going ? Run.runPlan : Run.plan
     // The set-up of the next run (the "Next run" sheet): its notes are its own, never a run's.
     property bool nextRun: false
@@ -44,7 +44,7 @@ ColumnLayout {
     // the unit of a plan key's levels: the set reading of the pick's channel, or the parameter's unit ("" while unknown)
     function unitOf(key) {
         const at = ExperimentWords.planKey(key)
-        const channel = (root.told.picks[at.role] ?? [])[at.index]?.channel
+        const channel = (root.picks[at.role] ?? [])[at.index]?.channel
         if (channel === undefined)
             return Run.experiment.parameters?.find(item => item.name === key)?.unit ?? ""
         return (Instruments.readings[channel] ?? []).find(item => item.set)?.unit ?? ""
@@ -69,11 +69,11 @@ ColumnLayout {
         border.width: 0
         color: Theme.clear
         parameters: root.parameters
-        values: root.told.values
+        values: root.going ? Run.runForm.values : Run.values
         problems: root.problemTexts
         headings: root.experiment.headings ?? []
-        hidden: root.told.hidden
-        files: root.told.files
+        hidden: root.going ? Run.runForm.hidden : Run.hidden
+        files: root.going ? Run.runForm.files : Run.files
         notes: root.going ? ({}) : Run.fieldNotes
         ref: root.ref
         onFileChosen: (name, url) => Run.chooseFile(name, url)
@@ -162,8 +162,8 @@ ColumnLayout {
         padding: 0
         border.width: 0
         color: Theme.clear
-        name: root.told.name
-        sample: root.told.sample
+        name: root.going ? Run.runForm.name : Run.name
+        sample: root.going ? Run.runForm.sample : Run.sample
         runKey: root.nextRun ? `next:${root.ref}\nnext:${root.ref}` : Run.notesRun === "" ? `form:${root.ref}\nform:${root.ref}` : (Run.notesRun.startsWith("starting:") ? Run.notesRun : Run.view.run) + "\n" + Run.notesRun // lint-ok: a key, not shown
         notes: root.nextRun ? Run.nextNotes : Run.notes
         unsaved: !root.nextRun && (Runs.heldNotes[Run.notesRun]?.refused ?? false)

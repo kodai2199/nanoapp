@@ -52,7 +52,7 @@ from nanoapp_core.runstate import RunResult, RunState
 from nanoapp_core.service import Service
 from nanoapp_core.settings import instruments_path, plugin_folders
 from nanoapp_core.table import StoredRun, open_run
-from nanoapp_core.wiring import from_table, load_connections, resolve_roles
+from nanoapp_core.wiring import from_table, load_connections
 from nanoapp_sdk.problem import Problem
 
 
@@ -261,7 +261,8 @@ def _parser(
         default=[],
         metavar="ROLE=INSTRUMENT:CHANNEL[,...]",
         help="the instruments channels a role uses, in run order (a list role takes several, "
-        "comma-separated or one --pick each; repeatable)",
+        "comma-separated or one --pick each; repeatable). With --data, a role not picked "
+        "uses the channels confirmed for it in the project; with none, the run is refused",
     )
     run.add_argument(
         "--setting",
@@ -447,41 +448,33 @@ def _load_instruments(path) -> InstrumentSet:
 def _compose(
     datafolder, found, project, settings, folders=(), entry=None, picked=None
 ) -> Composed:
-    """This PC's instruments, with ``entry``'s roles on the channels chosen for them in
-    ``project``: by its table for the experiment, the ``picked`` roles left out, else (no
-    table) by label match or the user's last choice.
-    ``found`` is the user, None when there is none yet (then no choice is saved)."""
+    """This PC's instruments, with ``entry``'s roles on the channels ``picked`` for them, else
+    on the ones confirmed in ``project``; nothing is guessed for the others.
+    ``found`` is the user, None when there is none yet (then nothing is confirmed)."""
     folder = Path(settings) if settings else system_folders().settings
     instruments = load_instruments(instruments_path(folder))
     picked = picked or {}
     roles = {}
     if entry is not None:
-        saved, last = None, {}
-        experiment = f"{entry.plugin}:{entry.ref}"
+        saved = {}
         if found is not None:
             try:
                 path = datafolder.connections_path(found, project)
             except ValueError as error:
                 raise CliError(str(error)) from None
-            saved = load_connections(path).get(experiment)
-            last = found.settings.last_channels.get(experiment, {})
-        if saved is None:
-            chosen = resolve_roles(
-                entry.spec.roles, instruments, find(folders), {}, last
+            confirmed = load_connections(path)
+            saved = confirmed.get(f"{entry.plugin}:{entry.ref}", {})
+        try:
+            roles = from_table(
+                entry.spec.roles, instruments, find(folders), saved, picked
             )
-            roles = {name: choice.channel for name, choice in chosen.items()}
-        else:
-            try:
-                roles = from_table(
-                    entry.spec.roles, instruments, find(folders), saved, picked
-                )
-            except ValueError as error:
-                raise CliError(str(error)) from None
-            # what `--pick` names is offered to the run too, in the table or not
-            for item in entry.spec.roles:
-                if channels := picked.get(item.name):
-                    many = item.shape == "list"
-                    roles[item.name] = channels if many else channels[0]
+        except ValueError as error:
+            raise CliError(str(error)) from None
+        # what `--pick` names is offered to the run too, in the table or not
+        for item in entry.spec.roles:
+            if channels := picked.get(item.name):
+                many = item.shape == "list"
+                roles[item.name] = channels if many else channels[0]
     return compose(instruments, roles)
 
 

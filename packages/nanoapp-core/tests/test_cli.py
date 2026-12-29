@@ -19,6 +19,7 @@ from nanoapp_core.instrument_files import Instrument, save_instruments
 from nanoapp_core.record import RUN_FILE
 from nanoapp_core.store import read_json
 from nanoapp_core.runstate import RunState, RunResult
+from nanoapp_core.wiring import save
 
 from core_support import filemeter
 
@@ -792,12 +793,14 @@ def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
                 "SIM::1",
                 {},
                 {"a": limits, "b": limits},
-                wired_to={
-                    "a": "Gate",
-                    "b": "drain",
-                },  # no choice saved: the label connects
+                wired_to={"a": "Gate", "b": "drain"},
             )
         },
+    )
+    save(
+        tmp_path / "data" / "Giulio" / "FETs" / "connections.toml",
+        "fet-sweeps:fet_sweeps:transfer_curve",
+        {"gate": "smu1:a", "drain": "smu1:b"},
     )
     args = ("--settings", cfg, *save_args(tmp_path))
     code, out, err = cli_run(

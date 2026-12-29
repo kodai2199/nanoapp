@@ -3,7 +3,8 @@
 The file maps an experiment id, then a role, to ``"instrument:channel"`` (a list role to a
 list of them; a role left empty on purpose is ``""`` or ``[]``). The user's last choice per experiment is kept in the user's settings, so a new
 project starts from it. A channel is picked for a role by the project's saved choice, then by
-its Wired-to label, then by the user's last choice (`resolve`).
+its Wired-to label, then by the user's last choice (`resolve`); the command line, where nobody
+confirms, takes the saved one alone (`from_table`).
 """
 
 import tomllib
@@ -36,7 +37,6 @@ __all__ = [
     "remember",
     "resolve",
     "resolve_picks",
-    "resolve_roles",
     "save",
     "saved_lists",
 ]
@@ -170,8 +170,9 @@ def from_table(
     picked: Collection[str] = (),
 ) -> dict[str, Chosen]:
     """The channels of ``roles`` as the project's ``table`` for the experiment says them,
-    with no label or last choice standing in: what the command line runs on. The roles in
-    ``picked`` are the caller's. `ValueError` names the first role the table does not answer."""
+    with no label or last choice standing in: what the command line runs on (nothing
+    confirmed is an empty ``table``). The roles in ``picked`` are the caller's. `ValueError`
+    names the first role the table does not answer."""
     chosen: dict[str, Chosen] = {}
     taken: dict[str, str] = {}  # channel -> the role that holds it
     for item in roles:
@@ -207,7 +208,7 @@ def from_table(
                 )
         if needed and not channels:
             raise ValueError(
-                f"'{item.name}': the project's connections give it no channel; {way}"
+                f"'{item.name}': no channel is confirmed for it in the project; {way}"
             )
         if channels:
             chosen[item.name] = channels if item.shape == "list" else channels[0]
@@ -284,24 +285,6 @@ def _current(text: str | None, instruments: Mapping[str, Instrument]) -> str | N
     return text
 
 
-def resolve_roles(
-    roles: Sequence[object],
-    instruments: Mapping[str, Instrument],
-    found: Sequence[Plugin],
-    saved: Mapping[str, Chosen],
-    last: Mapping[str, str],
-) -> dict[str, Choice]:
-    """`resolve` every single role of an experiment (``roles``: its declared roles), in
-    order; a channel chosen for one role is not offered to the next. List roles are left out."""
-    return resolve_picks(
-        roles,
-        lambda kind: fitting(instruments, found, kind),
-        lambda text: _current(text, instruments),
-        saved,
-        last,
-    )
-
-
 def resolve_picks(
     roles: Sequence[object],
     candidates: Callable[[str], Sequence[Candidate]],
@@ -309,8 +292,9 @@ def resolve_picks(
     saved: Mapping[str, Chosen],
     last: Mapping[str, str],
 ) -> dict[str, Choice]:
-    """`resolve_roles` with the channels given by ``candidates(kind)`` and a channel's
-    text brought up to date by ``current`` (the live instruments have both, not the instruments).
+    """`resolve` every single role of an experiment (``roles``: its declared roles), in
+    order; a channel chosen for one role is not offered to the next. List roles are left out.
+    ``candidates(kind)`` gives the channels, ``current`` brings a channel's text up to date.
     A channel the project saved for a role is not offered to any other, earlier ones too; a role
     saved empty stays empty."""
     held = [

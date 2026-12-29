@@ -1,4 +1,4 @@
-"""A project with a table for the experiment runs on that table and `--pick` alone, never on
+"""The command line runs on the project's confirmed connections and `--pick` alone, never on
 labels or last use; through the real command line, on the simulated lock-in."""
 
 from dataclasses import replace
@@ -6,6 +6,8 @@ from dataclasses import replace
 import pytest
 
 from nanoapp_core.instrument_files import load_instruments, save_instruments
+from nanoapp_core.datafolder import DataFolder
+from nanoapp_core.wiring import remember
 
 from core_support.cli_rig import SWEEP, cli_run, lock_in_instruments, save_args
 from core_support.live import FOLDERS
@@ -116,11 +118,30 @@ def test_pick_fills_what_the_table_cannot(rig):
     assert channel_lines(err)[0] == "lockin: lockin1:ref"
 
 
-def test_with_no_table_the_labels_still_choose(rig):
+def test_with_nothing_confirmed_a_run_is_refused_whatever_the_labels_say(rig, tmp_path):
     code, out, err = rig(None)
+    assert code != 0, out
+    (line,) = err.splitlines()
+    assert "'lockin'" in line and "--pick lockin=" in line and "NanoApp" in line, err
+    assert not list(tmp_path.rglob("run.json")), "a refused run left a record"
+
+
+def test_with_nothing_confirmed_the_last_use_does_not_choose(rig, tmp_path):
+    datafolder = DataFolder(tmp_path / "data")
+    user = datafolder.user("Giulio")
+    datafolder.save_settings(
+        user, remember(user.settings, SWEEP, {"lockin": "lockin1:ref"})
+    )
+    code, out, err = rig(None)
+    assert code != 0 and "'lockin'" in err, err
+
+
+def test_with_nothing_confirmed_pick_alone_chooses(rig):
+    """The meter's label would answer it: it is left empty, and said."""
+    code, out, err = rig(None, "--pick", "lockin=lockin1:ref")
     assert code == 0, err
     assert channel_lines(err) == [
         "lockin: lockin1:ref",
         "sources: none",
-        "meter: lockin1:in1",
+        "meter: none",
     ]

@@ -119,6 +119,8 @@ When every connection has a channel, press **Confirm connections**{.ui}. The car
 **Start**{.ui}, **Add to runs queue**{.ui} and **Repeat as a series…**{.ui} stay off and say **Confirm the connections first**{.ui}.
 Only **Confirm connections**{.ui} saves the channels: a change you leave unconfirmed is forgotten when you leave the project.
 A connection you confirmed as empty stays empty. A page whose connections are all as saved opens already confirmed.
+In the terminal, `nanoapp run --data …` uses the channels confirmed here and never chooses one for you: without them it
+refuses the run, unless you name each channel yourself, as in `--pick gate=smu1:a`.
 
 ??? note "Details: the kinds of connection"
     A connection takes one of three shapes:

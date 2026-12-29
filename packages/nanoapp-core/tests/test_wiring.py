@@ -22,7 +22,6 @@ from nanoapp_core.wiring import (
     remember,
     resolve,
     resolve_picks,
-    resolve_roles,
     save,
     saved_lists,
 )
@@ -80,11 +79,15 @@ def test_roles_of_an_experiment_resolve_on_the_real_drivers():
         {},
         wired_to={"a": "gate", "b": "other"},
     )
-    chosen = resolve_roles(entry.spec.roles, {"smu1": smu}, found, {}, {})
+
+    def candidates(kind):
+        return fitting({"smu1": smu}, found, kind)
+
+    chosen = resolve_picks(entry.spec.roles, candidates, str, {}, {})
     assert chosen["gate"] == Choice("smu1:a", "label")
     assert chosen["drain"] == Choice()  # no label, no choice saved, no last choice
-    chosen = resolve_roles(
-        entry.spec.roles, {"smu1": smu}, found, {"drain": "smu1:c"}, {"gate": "smu1:b"}
+    chosen = resolve_picks(
+        entry.spec.roles, candidates, str, {"drain": "smu1:c"}, {"gate": "smu1:b"}
     )
     assert chosen["drain"] == Choice("smu1:c", "saved")
     assert chosen["gate"] == Choice(

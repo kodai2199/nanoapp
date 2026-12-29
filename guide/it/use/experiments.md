@@ -131,6 +131,8 @@ Quando ogni collegamento ha un canale si preme **Conferma i collegamenti**{.ui}.
 **Avvia**{.ui}, **Aggiungi alla coda delle misure**{.ui} e **Ripeti come serie…**{.ui} restano disattivati e dicono **Conferma prima i collegamenti**{.ui}.
 I canali si salvano solo con **Conferma i collegamenti**{.ui}: una modifica non confermata si perde quando si lascia il progetto.
 Un collegamento confermato vuoto resta vuoto. Una pagina i cui collegamenti sono tutti come salvati si apre già confermata.
+Nel terminale, `nanoapp run --data …` usa i canali confermati qui e non ne sceglie mai uno da solo: se mancano rifiuta
+la misura, a meno che non si indichi ogni canale, per esempio con `--pick gate=smu1:a`.
 
 ??? note "Dettagli: i tipi di collegamento"
     Un collegamento può presentarsi in tre modi:

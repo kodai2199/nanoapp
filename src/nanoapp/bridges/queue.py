@@ -787,10 +787,17 @@ class Queue(Bridge):
         self, action: str, queue: Any, requests: list[Any], target: str
     ) -> dict[str, Any] | None:
         """What a series of `requests` over `target` takes besides its values: over the
-        temperature the confirmed controller, read now. None: refused, and said."""
+        temperature the confirmed controller, read now, which is the one the dialog shows.
+        None: refused, and said."""
         if not (requests and queue.sets_temperature(requests[0], target)):
             return {}
         found = self._controller.confirmed([r.experiment for r in requests])
+        shown = (self.controller.get("pick") or {}).get("channel")
+        if not isinstance(found, Problem) and found[0] != shown:  # confirmed elsewhere
+            found = Problem("controller-changed", {"channel": found[0]})
+            if self._asked is not None:
+                self._asked = (self._asked[0], "")  # show the one confirmed now
+                self._show_controller()
         if isinstance(found, Problem):
             self.refusedProblem.emit(action, said(found))
             return None

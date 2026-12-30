@@ -232,6 +232,26 @@ def cryostat(address: str) -> SimpleNamespace:
     return SimpleNamespace(driver="sim-cryostat", address=address, aliases=())
 
 
+def test_a_series_goes_to_no_other_controller_than_the_dialog_shows(
+    queue_set: QueueSet,
+) -> None:
+    controllers(queue_set, "cryo:sample", "other:sample")
+    queue, rs = queue_set.queue, queue_set.rs
+    data = rs.base.context.data_folder
+    path = data.connections_path(rs.shell.current_user(), rs.shell.project)
+    queue.lookController(True, [1, 2], "other:sample")
+    queue.confirmController()
+    theirs = path.read_bytes()  # what another app will have confirmed
+    queue.lookController(True, [1, 2], "cryo:sample")
+    queue.confirmController()
+    path.write_bytes(theirs)
+    seen = refusals(queue)
+    queue.repeatSeries([1, 2], "temperature", "80", False, {})
+    assert [code for _, code, *_ in seen] == ["controller-changed"]
+    assert not queue_set.fake.called("repeat_series")
+    assert queue.controller["pick"]["channel"] == "other:sample"
+
+
 def test_a_controller_replaced_since_it_was_confirmed_is_refused(
     queue_set: QueueSet,
 ) -> None:

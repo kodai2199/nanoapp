@@ -808,6 +808,10 @@ it = "Non è stato modificato nulla: non è stato possibile scrivere il file ({d
 en = "Nothing was changed: another window is saving. Try again."
 it = "Non è stato modificato nulla: un’altra finestra sta salvando. Riprovare."
 
+[controller-changed]
+en = "The confirmed controller is {channel} now. Nothing added: check it and try again."
+it = "Il controllore confermato ora è {channel}. Non è stato aggiunto nulla: controllare e riprovare."
+
 [changed-elsewhere]
 en = "{name} was changed in another window. Nothing was done: open the project again."
 it = "{name} è stato modificato in un’altra finestra. Non è stato fatto nulla: riaprire il progetto."

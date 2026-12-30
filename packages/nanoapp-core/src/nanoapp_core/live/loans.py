@@ -420,8 +420,7 @@ class Loans(Part):
                         self._channels.lose(
                             role, f"{why}: {reclaimed}" if reclaimed else why
                         )
-                    return
-                if result is not None:
+                elif result is not None:
                     only = None  # the lent roles the result speaks for: all
                     if not getattr(result, "started", True):
                         # the experiment never ran: no channel was touched but those of an
@@ -446,6 +445,10 @@ class Loans(Part):
                     target = self._channels.target(role)
                     if target is not None and target.instrument in named:
                         self._channels.lose(role, None)
+                # no zero acts on a kind that only keeps: as after a reconnect
+                for name in loan.instruments:
+                    if self._connections.state_of(name) is State.CONNECTED:
+                        self._channels.reconnected(name)
         except Exception:
             traceback.print_exc(file=sys.stderr)
             with self._lock:

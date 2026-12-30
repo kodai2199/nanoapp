@@ -302,7 +302,7 @@ def test_the_unconfirmed_copy_for_the_next_run_leads_to_the_sheet(
     page.screen.settle()
     button = page.visible("form.nextRun.confirmInSheetButton")
     page.screen.focus_on(button)  # as a person does: it scrolls into view
-    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.shown.key(Qt.Key.Key_Return)  # Space pauses the run
     until(lambda: is_open(page), what="the sheet")
     page.screen.settle()
     page.run.setPickChannel("gate", 0, "smu2:a")

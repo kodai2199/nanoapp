@@ -17,6 +17,7 @@ from core_support.live import instruments_on_m1, finished, volts, step_limits
 import tomllib
 from core_support.live import FULL, WAIT
 from nanoapp_core import instrument_files, store
+from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.live.walk import Walks
 from nanoapp_core.store import lock_file, unlock
@@ -794,4 +795,30 @@ def test_a_delay_typed_while_zero_walks_on_a_stand_in_is_taken_next_step(
         channel = "a" if typed_as == "channel" else None
         rig.live.channels.set_channel_limit("m1", channel, "step_delay", "0")
     rig.wait_until(lambda v: v.zero.state != "running", what="zero")  # not a minute
+    assert volts(rig)[-1] == 0.0 and rig.view().zero.not_safe == ()
+
+
+@pytest.mark.parametrize("wrong", ["50", "0.5"], ids=["at once", "after a step"])
+def test_a_delay_typed_on_a_stand_in_may_be_corrected_until_the_walk_ends(
+    make_rig, tmp_path, wrong
+):
+    (tmp_path / "m1").mkdir()
+    left = {"channel": "a", "volts": 3.0}
+    (tmp_path / "m1" / "voltages.jsonl").write_text(json.dumps(left) + "\n")
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1")],
+        roles=project(gate=("m1:a", step_limits(1.0, 61.0))),
+        wait=threading.Event.wait,
+        clock=time.monotonic,
+    ).open()
+    rig.connected("m1")
+    rig.live.zeroing.zero()
+    rig.wait_until(lambda v: volts(rig)[-1] == 2.0, what="the first step")
+    rig.live.channels.set_limit("gate", "step_delay", wrong)
+    if wrong == "0.5":
+        rig.wait_until(lambda v: volts(rig)[-1] == 1.0, what="the next step")
+    with pytest.raises(Refused):  # cleared: no delay to go at
+        rig.live.channels.set_limit("gate", "step_delay", None)
+    rig.live.channels.set_limit("gate", "step_delay", "0")
+    rig.wait_until(lambda v: v.zero.state != "running", what="zero")
     assert volts(rig)[-1] == 0.0 and rig.view().zero.not_safe == ()

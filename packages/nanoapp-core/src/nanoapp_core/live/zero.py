@@ -57,15 +57,18 @@ class Zeroing(Part):
         return [
             name
             for name in self.pending()
-            if (a := agents.get(name)) and a.zero_requested and self._walks.coming(a)
+            if (a := agents.get(name))
+            and a.zero_requested
+            and self._walks.coming(a)
+            and self._channels.zeroed_on(name)
         ]
 
     def leave_connecting(self) -> None:
-        """Wait no longer for the instruments still connecting: what is bound on them did not
-        reach zero. One that connects all the same is zeroed."""
+        """Wait no longer for the instruments still connecting: what a zero acts on there did
+        not reach it. One that connects all the same is zeroed."""
         for name in self.waiting():
             with self._lock:
-                report = [self._late(role) for role in self._channels.roles_on(name)]
+                report = [self._late(role) for role in self._channels.zeroed_on(name)]
             self._zero_done(name, report)
 
     def late(self) -> list[NotSafe]:
@@ -73,7 +76,7 @@ class Zeroing(Part):
         return [
             self._late(role)
             for name in self.pending()
-            for role in self._channels.roles_on(name)
+            for role in self._channels.zeroed_on(name)
         ]
 
     def _late(self, role: str) -> NotSafe:
@@ -170,10 +173,11 @@ class Zeroing(Part):
                         )  # it is at zero: no problem
             except Exception as error:
                 text = _why(error)
-                for role in a.bindings:
-                    self._unmade(a, role, failed.setdefault(role, text))
+                for role, binding in a.bindings.items():
+                    if self._channels.kind_for(role, binding["kind"]).zeroable:
+                        self._unmade(a, role, failed.setdefault(role, text))
         else:
-            for role in self._channels.bindings(a.name):
+            for role in self._channels.zeroed_on(a.name):
                 failed.setdefault(role, Problem("no-run-begun"))
         report = [
             NotSafe(
@@ -257,7 +261,7 @@ class Zeroing(Part):
                     if role in failed:
                         reason = failed[role]
                     elif self._channels.off(role, value) or (
-                        gone and self._channels.floored(role)
+                        gone and value is not None and self._channels.floored(role)
                     ):
                         reason = Problem("lost")
                     elif (

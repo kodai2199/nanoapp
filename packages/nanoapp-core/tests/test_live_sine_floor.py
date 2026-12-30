@@ -6,6 +6,9 @@ from __future__ import annotations
 import pytest
 
 from core_support import live as support
+from nanoapp_core.errors import Refused
+from nanoapp_core.live.records import _Kept
+from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.spec import RoleSpec
 from test_live_kinds import probe_rig, sent
 
@@ -67,6 +70,51 @@ def test_zero_and_close_bring_a_hand_set_sine_to_its_floor_once_its_page_is_left
     assert amplitudes(tmp_path)[-1] == 0.004
 
 
+@pytest.mark.parametrize("page", ["open", "left"])
+def test_an_instrument_does_not_leave_with_a_hand_set_sine_above_its_floor(
+    make_rig, tmp_path, page
+):
+    rig = on_a_page(make_rig, tmp_path)
+    set_by_hand(rig, tmp_path)
+    if page == "left":
+        leave_the_page(rig)
+    for leave in (
+        lambda: rig.live.connections.disconnect("probe"),
+        lambda: rig.live.connections.remove_instrument("probe"),
+        lambda: rig.live.connections.set_address("probe", str(tmp_path / "other")),
+    ):
+        with pytest.raises(Refused) as refused:
+            leave()
+        assert refused.value.problem == Problem(
+            "output-not-zero", {"role": KEY, "value": 0.5}
+        )
+    assert rig.live.uses("kindprobe")  # nor is its driver's plugin replaced
+    rig.live.zeroing.zero()
+    rig.wait_until(lambda v: v.zero.state != "running", what="zero")
+    rig.live.connections.disconnect("probe")
+
+
+def test_a_sine_at_a_level_not_known_can_be_brought_down_by_zero(make_rig, tmp_path):
+    rig = on_a_page(make_rig, tmp_path)
+    set_by_hand(rig, tmp_path)
+    record = tmp_path / "probe" / "sets.jsonl"
+    record.chmod(0o400)
+    rig.live.walks.set(KEY, "1")
+    rig.wait_until(
+        lambda v: any(p.code == "set-failed" for p in v.problems), what="failed"
+    )
+    record.chmod(0o600)
+    leave_the_page(rig)
+    view = rig.view()
+    assert [n.role for n in view.zero.not_safe] == [KEY]
+    assert [r.floored for r in view.roles if r.name == KEY] == [True]  # Zero offered
+    with pytest.raises(Refused):
+        rig.live.connections.disconnect("probe")
+    support.kill(rig.live.pids()[0])
+    rig.wait_until(lambda v: rig.instrument_view("probe").state != "connected")
+    assert [n.reason.code for n in rig.close()] == ["lost-unknown"]  # as any other
+
+
 def test_a_sine_the_app_never_set_is_let_go_with_its_page(make_rig, tmp_path):
     rig = on_a_page(make_rig, tmp_path)
     leave_the_page(rig)
@@ -97,3 +145,12 @@ def test_a_lost_hand_set_sine_is_walked_once_its_instrument_is_back(make_rig, tm
     rig.wait_until(lambda v: v.zero.state != "running", what="zero")
     assert amplitudes(tmp_path)[-1] == 0.004
     assert rig.view().zero.not_safe == ()
+
+
+def test_a_sine_a_run_kept_on_does_not_hold_its_instrument(make_rig, tmp_path):
+    rig = on_a_page(make_rig, tmp_path)
+    channels = rig.live.channels
+    with channels._lock:
+        channels.keep(_Kept(KEY, "probe", "floor", 0.5, "V", "r1", False))
+        channels.set_out(KEY, 0.5)
+    rig.live.connections.disconnect("probe")

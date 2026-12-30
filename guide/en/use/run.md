@@ -55,7 +55,7 @@ flowchart LR
   F --> H["Failed"]
 ```
 
-- **Pause**{.ui} (or <kbd>Space</kbd>, whatever has the focus, unless it is a text field or a dialog or menu is open; to press a focused **Stop**{.ui}, use <kbd>↵</kbd>) works only while the
+- **Pause**{.ui} (or <kbd>Space</kbd>, whatever has the focus, unless it is a text field or a dialog or menu is open; also with the run bar's **Stop**{.ui} in focus. <kbd>Space</kbd> never presses **Start**{.ui} or **Stop**{.ui}: click them, or use <kbd>↵</kbd>) works only while the
   run is running. It stops the run at the next checkpoint, a point the experiment chose as safe to wait. The instruments stay where they
   are. **Resume**{.ui} goes on.
 - **Stop**{.ui} (or <kbd>Ctrl .</kbd>) works while the run starts, runs or is paused. It ends the run at its next checkpoint,

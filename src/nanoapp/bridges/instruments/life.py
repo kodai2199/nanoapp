@@ -242,7 +242,7 @@ class Life:
         work = zero_work(live)
 
         self._phase = "zero"
-        self._ports.show(closing=True)
+        self._ports.show(closing=True, lettingGo=False)
         self._start(task, work)
         self._close_timer.start(int(CLOSE_WAIT * 1000))
 
@@ -255,7 +255,7 @@ class Life:
         close = close_work(live, ended, wait_connects)
 
         self._phase = "close"
-        self._ports.show(closing=True)
+        self._ports.show(closing=True, lettingGo=True)
         self._start(task, close)
         self._close_timer.start(int(CLOSE_WAIT * 1000))
 

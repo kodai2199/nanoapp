@@ -69,6 +69,7 @@ class Instruments(Bridge):
     # While opening waits for a plugin's environment: how that goes (`progress_map`), else {}.
     openingProgress = state("QVariantMap", {})
     closing = state(bool, False)
+    lettingGo = state(bool, False)  # the second phase: too late to stay or to hurry it
     stuck = state(bool, False)
     ready = state(bool, False)
     todo = state("QVariantMap", {"code": "", "name": ""})

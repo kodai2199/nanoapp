@@ -304,3 +304,26 @@ def test_a_zero_waiting_to_connect_says_so_and_can_be_left_at_once(
     until(lambda: at_the_projects(screen), what="the projects")
     assert screen.live.waited is False
     gate.set()
+
+
+def test_once_the_instruments_are_let_go_no_button_is_left_to_press(
+    instruments_screen: Make,
+) -> None:
+    screen, gate = gated(instruments_screen)
+    screen.live.close_gate = hold = threading.Event()
+    screen.to_overview()
+    screen.key(Qt.Key.Key_Escape)
+    screen.open_at("popups.zeroing")
+    until(lambda: screen.live.called("zero"), what="the zero")
+    screen.live.fire("zero")
+    until(lambda: screen.instruments.zeroing, what="zeroing")
+    sheet(screen).setProperty("late", True)
+    leave = screen.handle("popups.zeroing.leaveButton")
+    screen.shown.click(leave)
+    until(lambda: screen.live.closing.is_set(), what="closing")
+    assert screen.instruments.closing and screen.instruments.zeroing  # still on its way
+    until(lambda: not leave.shown(), what="no dead Leave anyway")
+    assert not screen.handle("popups.zeroing.stayButton").shown()
+    hold.set()
+    gate.set()
+    until(lambda: at_the_projects(screen), what="the projects")

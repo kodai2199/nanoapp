@@ -133,7 +133,7 @@ AppDialog {
     }
     AppLabel {
         id: waitingExplanation
-        visible: root.waiting && !root.stuck
+        visible: root.waiting && !root.stuck && !Instruments.lettingGo
         text: root.late && Instruments.canLeaveAnyway ? qsTr("It is taking long. “Stay” goes back to the instruments, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.")
             : Instruments.canLeaveAnyway ? qsTr("“Stay” goes back to the instruments: the outputs keep going to zero there.")
             : qsTr("“Cancel” goes back to the instruments: the outputs keep going to zero there.")
@@ -155,7 +155,7 @@ AppDialog {
         AppButton {
             id: stayButton
             objectName: "stayButton"
-            visible: root.stuck || root.waiting
+            visible: root.stuck || (root.waiting && !Instruments.lettingGo)
             // a refresh that cannot go on is cancelled: there is nothing to stay in or leave
             text: Instruments.canLeaveAnyway ? qsTr("Stay") : qsTr("Cancel")
             variant: "quiet"
@@ -169,7 +169,7 @@ AppDialog {
         },
         AppButton {
             id: leave
-            visible: Instruments.canLeaveAnyway && (root.stuck || (root.waiting && (root.late || root.awaited !== "")))
+            visible: Instruments.canLeaveAnyway && (root.stuck || (root.waiting && !Instruments.lettingGo && (root.late || root.awaited !== "")))
             text: qsTr("Leave anyway")
             variant: "danger"
             onClicked: Instruments.leaveAnyway()

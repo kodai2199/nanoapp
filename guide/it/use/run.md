@@ -282,8 +282,6 @@ impostazione.
 
 **Attesa tra un passo e l’altro**{.ui} mette un punto di attesa tra i blocchi (si chiama **Attesa tra una misura e l’altra**{.ui} quando ogni
 blocco è una sola misura).
-Quando gli strumenti hanno più controllori di temperatura, una riga ambra dice che la serie usa il primo; questo non impedisce
-**Aggiungi**{.ui}.
 
 Nella lista le righe restano righe normali (spostare, modificare, rimuovere, punti di attesa). Ogni serie ha una fascia accanto alle sue righe e
 un’intestazione sopra, «Serie 1 · passo 3 di 30, 80 K». **Rimuovi**{.ui} nel menu **⋯** dell’intestazione toglie le righe di quella
@@ -293,6 +291,11 @@ serie ancora in attesa; una misura in corso non viene toccata.
 
 Con il parametro **Temperatura**, la finestra chiede anche che cosa aspetta ogni passo: la **Tolleranza (K)**{.ui} (in K, 0,1 di base),
 la **Permanenza (s)**{.ui} (in s, 60) e il **Tempo massimo (s)**{.ui} (in s, 1800, cioè 30 minuti), che deve superare la permanenza. Appartengono alla serie.
+
+La finestra ha anche una riga **Controllore**: il controllore di temperatura che la serie comanda. Si sceglie e si conferma come
+ogni [collegamento](experiments.md) di una misura: scegliere il canale e premere **Conferma i collegamenti**{.ui}; fino ad allora
+**Aggiungi**{.ui} resta spento, anche quando c’è un solo controllore. La scelta è salvata nel progetto, per ogni esperimento. Un controllore
+sostituito da un altro strumento va confermato di nuovo, e un passo già in coda non comanda quello nuovo.
 Ogni passo porta prima il controllore al valore del passo, alla **Velocità massima**{.ui} del suo canale e mai oltre la sua
 **Temperatura massima**{.ui}, e legge la temperatura circa una volta al secondo. Le misure del passo partono quando la temperatura impostata è arrivata al valore e quella letta
 è rimasta entro la tolleranza dal valore per tutta la permanenza; se ne esce, il conteggio ricomincia. Mentre aspetta, la coda lo dice

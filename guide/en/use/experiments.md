@@ -111,8 +111,12 @@ A line reads like this:
 
 The box offers the channels of the right kind, each by its **Wired to** word from the [instruments](instruments.md#wired-to) ("back gate"),
 and the line ends with that channel's limits, written with SI prefixes. A channel serves one connection only, so one taken by another connection
-is not offered. The first time, a channel whose word matches the connection's name is chosen for you; after that, your last choice wins,
-per project and experiment, and a new project starts from the last choice you confirmed.
+is not offered. A channel is chosen for you only when the project saved it, when its word matches the connection's name, or when you
+used it last for this experiment; otherwise the box stays empty and you pick. A free channel is never picked by itself.
+
+A confirmation holds for the instrument it was made on. If that instrument is removed and another is added under the same name, or its
+address or driver changes, the card says "… is another instrument now: confirm again": the earlier channel is still in the box, to
+confirm in one press. A rename keeps the confirmation. A run already waiting in the queue on the old instrument does not start: the queue waits at its turn.
 
 When every connection has a channel, press **Confirm connections**{.ui}. The card then folds to a **summary**
 ("gate → smu1 · a (back gate) · drain → smu1 · b") with an **Edit**{.ui} button. Until you confirm,

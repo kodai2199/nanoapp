@@ -3933,6 +3933,10 @@
         <translation>0.1, 0.2, 0.5 oppure 0.1:0.5:0.1</translation>
     </message>
     <message>
+        <source>Confirm connections</source>
+        <translation>Conferma i collegamenti</translation>
+    </message>
+    <message>
         <source>Tolerance (K)</source>
         <translation>Tolleranza (K)</translation>
     </message>

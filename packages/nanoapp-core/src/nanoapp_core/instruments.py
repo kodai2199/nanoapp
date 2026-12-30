@@ -27,7 +27,7 @@ from nanoapp_sdk.wire import (
 )
 
 from nanoapp_core import environments, names, plugins
-from nanoapp_core.instrument_files import InstrumentSet, Instrument
+from nanoapp_core.instrument_files import InstrumentSet, Instrument, same_address
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import ProblemError
 from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
@@ -133,12 +133,8 @@ def _lock_of(address: str) -> str:
         folder.mkdir(parents=True, exist_ok=True)
     except OSError as error:  # never connect without
         raise _Failed(Problem("instrument-lock", {"detail": str(error)})) from None
-    key = _same_address(address).encode("utf-8", "surrogatepass")
+    key = same_address(address).encode("utf-8", "surrogatepass")
     return str(folder / hashlib.sha256(key).hexdigest())
-
-
-def _same_address(address: str) -> str:
-    return address.strip().casefold()
 
 
 def _refusal(error: RemoteError) -> Problem:
@@ -640,9 +636,9 @@ class Instruments:
                 for s in self._slots.values()
                 if s.status.state is State.CONNECTED
             ]
-        mine = _same_address(slot.instrument.address)
+        mine = same_address(slot.instrument.address)
         for other in open_now:
-            if other is not slot.instrument and _same_address(other.address) == mine:
+            if other is not slot.instrument and same_address(other.address) == mine:
                 if not self._driver_of(other)[0].simulated:  # that one takes no lock
                     return other.name
         return None

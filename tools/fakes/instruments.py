@@ -124,6 +124,8 @@ class FakeLive:
         # what `fitting(kind)` answers: kind -> [wiring.Candidate]; a channel is its own key
         self.fits: dict[str, list[Any]] = {}
         self.channels.fitting = lambda kind: list(self.fits.get(kind, ()))
+        # the instruments as their file has them, by name; none: nothing is compared
+        self.channels.defined = lambda: {}
         self.channels.channel_key = lambda text: text
         self.channels.scope_of = lambda scope: {}
         self.channels.release_scope = lambda scope: None

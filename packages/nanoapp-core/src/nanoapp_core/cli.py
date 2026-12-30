@@ -52,7 +52,7 @@ from nanoapp_core.runstate import RunResult, RunState
 from nanoapp_core.service import Service
 from nanoapp_core.settings import instruments_path, plugin_folders
 from nanoapp_core.table import StoredRun, open_run
-from nanoapp_core.wiring import from_table, load_connections
+from nanoapp_core.wiring import from_table, load_connections, load_made_on
 from nanoapp_sdk.problem import Problem
 
 
@@ -456,17 +456,18 @@ def _compose(
     picked = picked or {}
     roles = {}
     if entry is not None:
-        saved = {}
+        saved, made_on = {}, {}
+        ref = f"{entry.plugin}:{entry.ref}"
         if found is not None:
             try:
                 path = datafolder.connections_path(found, project)
             except ValueError as error:
                 raise CliError(str(error)) from None
-            confirmed = load_connections(path)
-            saved = confirmed.get(f"{entry.plugin}:{entry.ref}", {})
+            saved = load_connections(path).get(ref, {})
+            made_on = load_made_on(path).get(ref, {})
         try:
             roles = from_table(
-                entry.spec.roles, instruments, find(folders), saved, picked
+                entry.spec.roles, instruments, find(folders), saved, picked, made_on
             )
         except ValueError as error:
             raise CliError(str(error)) from None

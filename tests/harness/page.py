@@ -216,6 +216,20 @@ def open_page(
     return found
 
 
+def open_picked(
+    screen: ExperimentsScreen, ref: str, role: str, channel: str
+) -> PageScreen:
+    """`open_page` of an experiment whose `role` nothing suggests: pick `channel`, confirm."""
+    found = open_page(screen, ref, confirm=False)
+    screen.shown.bridges.run.addPick(role, channel)
+    screen.settle()
+    screen.click(found.visible("form.confirmButton"))
+    screen.settle()
+    QMetaObject.invokeMethod(screen.shown.window, "focusMain")
+    screen.settle()
+    return found
+
+
 def drawn(page_: PageScreen) -> bool:
     plots = page_.run.plots
     want = page_.screen.seams.scene.view.points

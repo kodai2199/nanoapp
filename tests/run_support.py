@@ -254,10 +254,11 @@ def instruments_role(
     missing: str = "",
     at_ends: tuple[str, ...] = (),
     saved: bool = True,
+    chosen: bool = True,
 ) -> dict[str, Any]:
     """One entry of the Instruments bridge's `roles`, as the form reads it (`name` "sources[1]" is the
     role `sources`, place 1). A list's channel is one the project saved (`saved`), so the form starts
-    with it; `saved=False` is a channel that only fits."""
+    with it; `saved=False` is a channel that only fits. `chosen`: what the connections chose."""
     role, _, rest = name.partition("[")
     return {
         "name": name,
@@ -270,6 +271,7 @@ def instruments_role(
         "keepOnly": keep_only,
         "atEnds": list(at_ends),
         "saved": saved,
+        "chosen": chosen,
     }
 
 

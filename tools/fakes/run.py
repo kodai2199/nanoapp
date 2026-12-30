@@ -27,6 +27,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from nanoapp_core import wiring
 from nanoapp_core import names
 from nanoapp_core.errors import RunRefused
 from nanoapp_core import plugins
@@ -1705,6 +1706,13 @@ class StillControl(FakeControl):
             None  # what the check says under fields
         )
 
+    def channels_of(self, kind: str) -> tuple[str, ...]:
+        fitting = self.live.channels.fitting if self.live else lambda kind: ()
+        return tuple(c.channel for c in fitting(kind))
+
+    def channel_key(self, channel: str) -> str:
+        return self.live.channels.channel_key(channel) if self.live else channel
+
     def _find(self, ref: str) -> Offer | None:
         return next((o for o in self.scene.offers if o.ref == ref), None)
 
@@ -1844,7 +1852,7 @@ def _described(
 
 
 _WATCHED = (
-    *("add", "series_values", "add_series", "shared_targets", "series_note"),
+    *("add", "series_values", "add_series", "shared_targets"),
     *("repeat_series", "remove_series", "add_hold", "move", "remove", "take"),
     *("clear", "run", "stop", "hold_after", "proceed", "close"),
 )
@@ -1965,7 +1973,6 @@ class StillQueue:
         self.begun = False
         self.epoch = 0
         self.shared: tuple[str, ...] = ("vds",)  # `shared_targets` answers
-        self.note: Problem | None = None  # `series_note` answers
 
     # the pure series functions are the core's own (they read the experiment's parameters
     # through `_spec_of`, the instruments' controllers through `_control`)
@@ -1975,6 +1982,8 @@ class StillQueue:
     _over_temperature = RunQueue._over_temperature
     sets_temperature = RunQueue.sets_temperature
     controllers = RunQueue.controllers
+    controller_problem = RunQueue.controller_problem
+    _is_controller = RunQueue._is_controller
     series_runs = RunQueue.series_runs
 
     def _spec_of(self, request: Request) -> Described | None:
@@ -2009,9 +2018,6 @@ class StillQueue:
         self.calls.append(("series_values", request, parameter, text, settle))
         return RunQueue.series_values(self, request, parameter, text, settle)  # type: ignore[arg-type]
 
-    def series_note(self, parameter: str) -> Problem | None:
-        return self.note
-
     def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
         self.calls.append(("shared_targets", tuple(ids)))
         return self.shared
@@ -2034,6 +2040,23 @@ class StillQueue:
             return _ACTIONS[name]
 
         return heard
+
+
+def used_before(context: Any, shell: Any, offers: Sequence[Offer], fits: Any) -> None:
+    """The user has run these experiments before: their last channels are what a form suggests
+    (the app never takes a free channel by itself). `fits` is the fake instruments' kind -> [Candidate]."""
+    settings = shell.current_user().settings
+    for offer in offers:
+        table: dict[str, str] = {}
+        for name, kind in offer.roles:
+            free = (
+                c.channel for c in fits.get(kind, ()) if c.channel not in table.values()
+            )
+            if channel := next(free, None):
+                table[name] = channel
+        settings = wiring.remember(settings, offer.ref, table)
+    saved = context.data_folder.save_settings(shell.current_user(), settings)
+    shell.adopt_user(saved)
 
 
 @dataclass

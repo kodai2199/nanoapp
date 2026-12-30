@@ -47,6 +47,7 @@ from nanoapp_core.record import now_iso
 from nanoapp_core.runsnapshot import RunSnapshot, snapshot
 from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
 from nanoapp_core.store import resolved
+from nanoapp_core.wiring import MadeOn, replaced
 from nanoapp_core.tidy import NAME_LIMIT
 from nanoapp_core.runstate import (
     RELEASE_STEPS,
@@ -79,12 +80,28 @@ from nanoapp_sdk.problem import Problem
 _logger = logging.getLogger("nanoapp.core.runcontrol")
 
 __all__ = [
+    "CONTROLLER",
+    "controller_scope",
     "Guard",
     "LeftBehind",
     "Pick",
     "Request",
     "RunControl",
 ]
+
+# the role a series over temperature drives: connected, confirmed and saved as any role
+CONTROLLER = RoleSpec(
+    "temperature",
+    "TemperatureController",
+    label={"en": "Controller", "it": "Controllore"},
+)
+
+
+def controller_scope(experiment: str) -> str:
+    """The table of `connections.toml` that holds the controller of `experiment`'s series:
+    apart from the experiment's own, which may declare a role of that name."""
+    return f"{experiment}#{CONTROLLER.name}"
+
 
 _SLEEP_CHECK = 1.0  # seconds between two looks at the sleep watch
 _NOTIFY_EVERY = 0.1  # progress and points tell the window at most this often
@@ -129,6 +146,8 @@ class Request:
     # what its numbers were typed under (the form's, else `RunQueue`'s at add): a plugin
     # replaced since must still read them the same way
     described: Described | None = field(default=None, compare=False, repr=False)
+    # the instruments its channels were confirmed on (`wiring.replaced`); None: the caller's own
+    made_on: MadeOn | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -542,8 +561,12 @@ class RunControl:
 
     def channels_of(self, kind: str) -> tuple[str, ...]:
         """The usable instruments channels ("instrument:channel", in instruments order) for roles of
-        `kind`: a series over temperature takes the first."""
+        `kind`."""
         return tuple(item.channel for item in self._live.channels.fitting(kind))
+
+    def channel_key(self, channel: str) -> str:
+        """`channel` with its instrument as the instruments name it now."""
+        return self._live.channels.channel_key(channel)
 
     def set_temperature(self, channel: str, value: float) -> object:
         """Walk the temperature controller on `channel` to `value`, as the Instruments page
@@ -552,9 +575,9 @@ class RunControl:
         What it returns is `asked` until anybody sets the controller again."""
         channel = self._live.channels.channel_key(channel)  # renamed in case only
         asked = self._live.walks.set(channel, repr(float(value)))
-        role = RoleSpec("temperature", "TemperatureController")
         try:
-            self._live.channels.bind_scope(_STEP, {role.name: channel}, (role,))
+            bound = {CONTROLLER.name: channel}
+            self._live.channels.bind_scope(_STEP, bound, (CONTROLLER,))
         except BaseException:  # nobody would wait for it
             self.stop_temperature(channel, asked)
             raise
@@ -1866,6 +1889,14 @@ class RunControl:
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
+        if request.made_on:
+            now = self._live.channels.defined()
+            for name, another in replaced(
+                request.made_on, request.made_on, now
+            ).items():
+                if another:
+                    gone = Problem("instrument-replaced", {"instrument": name})
+                    blockers = (gone, *blockers)
         return converted, problems, blockers, found
 
 

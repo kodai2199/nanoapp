@@ -174,7 +174,7 @@ AppPopup {
             id: errorLine
             objectName: "nextRunError"
             // Add waits for the card here: why the channels cannot run, before "Confirm first"
-            text: root.error !== "" ? root.error : root.unready ? Messages.said(Run.unready) : !Run.confirmed ? ExperimentWords.confirmFirst() : ""
+            text: root.error !== "" ? root.error : root.unready ? Messages.said(Run.unready) : !Run.confirmed ? (Run.replaced.code !== undefined ? Messages.said(Run.replaced) : ExperimentWords.confirmFirst()) : ""
         }
         RowLayout {
             spacing: Theme.space2

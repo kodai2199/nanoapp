@@ -123,8 +123,14 @@ conferma. Una riga si legge così:
 
 La casella propone i canali del tipo giusto, ciascuno con la sua parola **Collegato a** degli [strumenti](instruments.md#wired-to)
 («gate posteriore»), e la riga finisce con i limiti di quel canale, scritti con i prefissi SI. Un canale serve un solo collegamento, quindi
-uno già preso da un altro collegamento non viene proposto. La prima volta, un canale la cui parola coincide con il nome del collegamento viene
-scelto da solo; poi vale l’ultima scelta confermata, per progetto ed esperimento, e un nuovo progetto parte dall’ultima scelta confermata.
+uno già preso da un altro collegamento non viene proposto. Un canale è scelto da solo soltanto se il progetto lo ha salvato, se la sua
+parola coincide con il nome del collegamento o se è l’ultimo usato per questo esperimento; altrimenti la casella resta vuota e si sceglie a
+mano. Un canale libero non viene mai scelto da solo.
+
+Una conferma vale per lo strumento su cui è stata data. Se lo strumento viene rimosso e se ne aggiunge un altro con lo stesso nome, o ne
+cambiano indirizzo o driver, la scheda dice «… ora è un altro strumento: conferma di nuovo»: il canale di prima è ancora nella
+casella, da confermare con un tasto. Rinominare lo strumento conserva la conferma. Una misura già in coda sul vecchio strumento viene
+trattenuta al suo turno.
 
 Quando ogni collegamento ha un canale si preme **Conferma i collegamenti**{.ui}. La scheda si ripiega allora in un
 **riepilogo** («gate → smu1 · a (gate posteriore) · drain → smu1 · b») con un pulsante **Modifica**{.ui}. Finché non si conferma,

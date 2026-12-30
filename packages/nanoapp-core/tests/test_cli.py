@@ -15,7 +15,7 @@ import pytest
 
 from nanoapp_core import cli
 from nanoapp_core.plugins import find, resolve
-from nanoapp_core.instrument_files import Instrument, save_instruments
+from nanoapp_core.instrument_files import Instrument, save_instruments, load_instruments
 from nanoapp_core.record import RUN_FILE
 from nanoapp_core.store import read_json
 from nanoapp_core.runstate import RunState, RunResult
@@ -801,6 +801,7 @@ def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
         tmp_path / "data" / "Giulio" / "FETs" / "connections.toml",
         "fet-sweeps:fet_sweeps:transfer_curve",
         {"gate": "smu1:a", "drain": "smu1:b"},
+        load_instruments(cfg / "instruments.toml"),
     )
     args = ("--settings", cfg, *save_args(tmp_path))
     code, out, err = cli_run(
@@ -989,6 +990,8 @@ def test_run_with_data_leaves_a_stale_saved_list_out(env, tmp_path):
     folder = tmp_path / "data" / "Giulio" / "FETs"
     folder.mkdir(parents=True, exist_ok=True)
     text = f'format = 1\n[experiments."{SWEEP}"]\ngate = "m:a"\ndrain = "m:b"\n'
-    (folder / "connections.toml").write_text(text + 'old = ["m:a"]\n', "utf-8")
+    text += 'old = ["m:a"]\n'
+    on = f'[confirmed_on."{SWEEP}"]\nm = ["file-source-meter", "{tmp_path / "m"}"]\n'
+    (folder / "connections.toml").write_text(text + on, "utf-8")
     code, _, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
     assert code == 0, err

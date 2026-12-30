@@ -1,7 +1,9 @@
 """Which channel plays each role of each experiment: a project's `connections.toml`.
 
 The file maps an experiment id, then a role, to ``"instrument:channel"`` (a list role to a
-list of them; a role left empty on purpose is ``""`` or ``[]``). The user's last choice per experiment is kept in the user's settings, so a new
+list of them; a role left empty on purpose is ``""`` or ``[]``). ``confirmed_on`` says for each
+experiment which instrument (driver and address) each name was when it was confirmed: a
+connection holds only while that is so (`replaced`). The user's last choice per experiment is kept in the user's settings, so a new
 project starts from it. A channel is picked for a role by the project's saved choice, then by
 its Wired-to label, then by the user's last choice (`resolve`); the command line, where nobody
 confirms, takes the saved one alone (`from_table`).
@@ -19,6 +21,7 @@ from nanoapp_core.instrument_files import (
     _read_toml,
     _string,
     _write_text,
+    same_address,
 )
 from nanoapp_core.plugins import Plugin, PluginNotFound
 from nanoapp_core.plugins import resolve as find_entry
@@ -34,7 +37,9 @@ __all__ = [
     "from_table",
     "holder_of",
     "load_connections",
+    "load_made_on",
     "remember",
+    "replaced",
     "resolve",
     "resolve_picks",
     "save",
@@ -43,9 +48,11 @@ __all__ = [
 
 CONNECTIONS_FORMAT = 1
 # older_roles_noted is accepted and ignored: projects already saved have it.
-_TOP_KEYS = ("format", "older_roles_noted", "experiments")
+_TOP_KEYS = ("format", "older_roles_noted", "experiments", "confirmed_on")
 
 Chosen = str | list[str]
+# instrument name -> (driver, address): what it was when a connection to it was confirmed
+MadeOn = Mapping[str, Sequence[str]]
 
 
 @dataclass(frozen=True)
@@ -70,11 +77,20 @@ class Choice:
 def load_connections(path: Path) -> dict[str, dict[str, Chosen]]:
     """Read a project's `connections.toml`; ``{}`` when it does not exist. Raise `InstrumentsError`
     (a file that is there and cannot be looked at is not taken as missing)."""
+    return _load(path)[0]
+
+
+def load_made_on(path: Path) -> dict[str, MadeOn]:
+    """By experiment, the instruments its connections were confirmed on; as `load_connections`."""
+    return _load(path)[1]
+
+
+def _load(path: Path) -> tuple[dict[str, dict[str, Chosen]], dict[str, MadeOn]]:
     path = Path(path)
     try:
         path.stat()
     except FileNotFoundError:
-        return {}
+        return {}, {}
     except OSError:
         pass  # said by the read
     data = _read_toml(path)
@@ -104,10 +120,26 @@ def load_connections(path: Path) -> dict[str, dict[str, Chosen]]:
                     f"{source}: experiments.{experiment}.{role} must be "
                     f'"instrument:channel" or a list of them'
                 )
-    return found
+    made = data.get("confirmed_on", {})
+    if not isinstance(made, Mapping) or not all(
+        isinstance(names, Mapping)
+        and all(
+            isinstance(v, list) and len(v) == 2 and all(isinstance(t, str) for t in v)
+            for v in names.values()
+        )
+        for names in made.values()
+    ):
+        raise InstrumentsError(
+            f"{source}: confirmed_on must say [driver, address] by experiment and name"
+        )
+    return found, made
 
 
-def _write(path: Path, found: Mapping[str, Mapping[str, Chosen]]) -> None:
+def _write(
+    path: Path,
+    found: Mapping[str, Mapping[str, Chosen]],
+    made_on: Mapping[str, MadeOn],
+) -> None:
     blocks = [f"format = {CONNECTIONS_FORMAT}\n"]
     for experiment, roles in found.items():
         lines = [f"[experiments.{_key(experiment)}]"]
@@ -119,20 +151,64 @@ def _write(path: Path, found: Mapping[str, Mapping[str, Chosen]]) -> None:
             )
             lines.append(f"{_key(role)} = {text}")
         blocks.append("\n".join(lines) + "\n")
+    for experiment, names in made_on.items():
+        lines = [f"[confirmed_on.{_key(experiment)}]"]
+        for name, (driver, address) in names.items():
+            lines.append(f"{_key(name)} = [{_string(driver)}, {_string(address)}]")
+        blocks.append("\n".join(lines) + "\n")
     text = "\n".join(blocks)
     tomllib.loads(text)  # what is written must load
     _write_text(path, text)
 
 
-def save(path: Path, experiment: str, roles: Mapping[str, Chosen]) -> None:
+def save(
+    path: Path,
+    experiment: str,
+    roles: Mapping[str, Chosen],
+    instruments: Mapping[str, Instrument] | None = None,
+) -> None:
     """Make ``roles`` the whole table of ``experiment`` in the project's file, in one write; the
-    other experiments' stay. Raise `InstrumentsError` for a file that cannot be read: it is never
+    other experiments' stay. ``instruments`` is what it is confirmed on: without, nothing says
+    so and no run goes on it. Raise `InstrumentsError` for a file that cannot be read: it is never
     written over."""
     path = Path(path)
     with saving(path):  # another app may be confirming too
-        found = load_connections(path)
+        found, made_on = _load(path)
         found[experiment] = dict(roles)
-        _write(path, {key: value for key, value in found.items() if value})
+        made_on.pop(experiment, None)
+        names = {
+            _current(text, instruments or {}).partition(":")[0]
+            for value in roles.values()
+            for text in channels_of(value)
+        }
+        if on := {
+            name: (item.driver, item.address)
+            for name, item in (instruments or {}).items()
+            if name in names
+        }:
+            made_on[experiment] = on
+        _write(path, {key: value for key, value in found.items() if value}, made_on)
+
+
+def replaced(
+    channels: Collection[str], made_on: MadeOn, instruments: Mapping[str, Instrument]
+) -> dict[str, bool]:
+    """The instruments of ``channels`` that ``made_on`` does not vouch for, by name: True when
+    another is under the name now (driver or address), False when ``made_on`` says nothing of
+    it. One that ``instruments`` lacks is left out: that is said as gone."""
+    was = {_current(name, instruments): held for name, held in made_on.items()}
+    found: dict[str, bool] = {}
+    for channel in channels:
+        name = _current(channel, instruments).partition(":")[0]
+        if (item := instruments.get(name)) is None:
+            continue
+        if (held := was.get(name)) is None:
+            found[name] = False
+        elif held[0] != item.driver or same_address(held[1]) != same_address(
+            item.address
+        ):
+            found[name] = True
+    return found
 
 
 def remember(
@@ -168,6 +244,7 @@ def from_table(
     found: Sequence[Plugin],
     table: Mapping[str, Chosen],
     picked: Collection[str] = (),
+    made_on: MadeOn = {},
 ) -> dict[str, Chosen]:
     """The channels of ``roles`` as the project's ``table`` for the experiment says them,
     with no label or last choice standing in: what the command line runs on (nothing
@@ -195,6 +272,17 @@ def from_table(
                 raise ValueError(
                     f"'{item.name}': the project's connections give it '{text}', which "
                     f"is already picked for '{holder}'; {way}"
+                )
+            if other := replaced([channel], made_on, instruments):
+                name, another = next(iter(other.items()))
+                why = (
+                    f"{name} is another instrument now than the one confirmed"
+                    if another
+                    else f"nothing says which instrument {name} was when confirmed"
+                )
+                raise ValueError(
+                    f"'{item.name}': the project's connections give it '{text}', but "
+                    f"{why}; {way}"
                 )
             taken[channel] = item.name
         if item.shape == "list":

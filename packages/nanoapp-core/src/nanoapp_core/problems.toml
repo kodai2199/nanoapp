@@ -1092,10 +1092,6 @@ some = "Reaching {target:short} K: {temperature} K now"
 none = "Verso {target:short} K"
 some = "Verso {target:short} K: ora {temperature} K"
 
-[temperature-first-controller]
-en = "The instruments have several temperature controllers: the series uses {channel}"
-it = "Gli strumenti hanno più controllori di temperatura: la serie usa {channel}"
-
 [series-too-many]
 en = "That makes {count} runs: too many for one series"
 it = "Sono {count} misure: troppe per una sola serie"
@@ -1422,6 +1418,10 @@ it = "Ci sono misure in coda, e aggiornando gli strumenti andrebbero perse. Prim
 [unreadable-connections]
 en = "Nothing was saved: {detail}. Put that file right, or remove it, then confirm again."
 it = "Non è stato salvato nulla: {detail}. Correggere il file, o rimuoverlo, e confermare di nuovo."
+
+[instrument-replaced]
+en = "{instrument} is another instrument now: confirm again"
+it = "{instrument} ora è un altro strumento: conferma di nuovo"
 
 [connections-unconfirmed]
 en = "Confirm the connections first"

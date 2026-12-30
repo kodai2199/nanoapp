@@ -247,7 +247,8 @@ def test_a_table_naming_an_instrument_and_one_of_its_channels_is_refused(order):
     roles = [RoleSpec("gate", "SourceMeter"), RoleSpec("probe", "Raw")][::order]
     table = {"gate": "smu1:a", "probe": "smu1"}
     with pytest.raises(ValueError, match="already") as caught:
-        wiring.from_table(roles, {"smu1": smu}, all_plugins(), table)
+        made_on = {"smu1": [smu.driver, smu.address]}
+        wiring.from_table(roles, {"smu1": smu}, all_plugins(), table, made_on=made_on)
     assert f"'{roles[1].name}'" in str(caught.value)
     assert f"--pick {roles[1].name}=" in str(caught.value)
 

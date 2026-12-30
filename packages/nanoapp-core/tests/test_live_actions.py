@@ -380,7 +380,8 @@ def test_the_command_line_run_on_the_saved_instruments_are_refused_beyond_the_li
         rig.live.channels.set_limit(role, "step_delay", "0.01")
     assert rig.close() == ()
     chosen = {"gate": "m:a", "drain": "m:b"}  # the project's choices
-    save(data / "connections.toml", "scenarios:scenarios:sweep", chosen)
+    on = instrument_files.load_instruments(cfg / "instruments.toml")
+    save(data / "connections.toml", "scenarios:scenarios:sweep", chosen, on)
     env = {**os.environ, "UV_OFFLINE": "1"}
 
     def run(*more):

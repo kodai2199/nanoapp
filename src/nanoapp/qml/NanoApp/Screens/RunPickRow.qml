@@ -33,6 +33,8 @@ FocusScope {
     // the instruments' word on this channel's missing limits (`{accepted, remaining}`), or null
     property var noLimits: null
     property bool locked: false
+    // the box takes what the row has, where the row is narrow (the series dialog)
+    property bool stretch: false
     // the first pick of a list is not the last: where Alt+Up and Alt+Down may go
     property int count: 1
 
@@ -144,8 +146,8 @@ FocusScope {
                 currentValue: root.channel
                 accessibleName: root.role.label
                 field.objectName: "pickChannel"
-                Layout.fillWidth: root.listed
-                Layout.preferredWidth: root.listed ? -1 : Theme.space7 * 6
+                Layout.fillWidth: root.listed || root.stretch
+                Layout.preferredWidth: root.listed || root.stretch ? -1 : Theme.space7 * 6
                 Layout.minimumWidth: 0
                 onActivated: value => root.channelChosen(String(value))
             }

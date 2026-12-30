@@ -13,6 +13,7 @@ import pytest
 from PySide6.QtCore import QObject, Qt
 
 from tools.fakes import run as run_fake
+from nanoapp_core.wiring import Candidate
 from nanoapp_sdk.problem import Problem
 from nanoapp.bridges.base import said
 from tests.bridges_support import until
@@ -1049,8 +1050,13 @@ def test_the_settings_typed_for_the_temperature_go_to_the_queue_with_the_series(
     page = form_page(experiments_screen)
     series_says(page, ((80.0, 120.0), None))
     page.screen.seams.queues[-1].sets_temperature = lambda request, parameter: True
+    page.screen.fake.live.fits["TemperatureController"] = [Candidate("cryo:sample")]
     open_series(page)
     type_series(page, "80, 120")
+    dialog = page.handle("dialogs.seriesDialog")
+    dialog.item().setProperty("controllerPick", "cryo:sample")
+    page.screen.shown.bridges.queue.confirmController()
+    until(lambda: dialog.property("good"), what="the controller confirmed")
     dwell = page.handle("dialogs.seriesDialog.dwellField.field")
     page.screen.click(dwell)
     type_series(page, "30")

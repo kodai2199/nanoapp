@@ -199,7 +199,7 @@ tipo di canale**. Una sorgente di tensione ne ha tre; un source meter ne ha altr
 |---|---|
 | **Tensione massima**{.ui} | La tensione più grande, positiva o negativa. |
 | **Salto massimo**{.ui} | La variazione più grande in un colpo solo, maggiore di zero. Una variazione maggiore viene fatta a passi non più grandi di questo valore. |
-| **Attesa tra i passi**{.ui} | La pausa tra due passi, in secondi, al massimo 60. |
+| **Attesa tra i passi**{.ui} | La pausa tra due passi, in secondi, al massimo 60. Un valore più lungo, scritto a mano nel file, non viene usato: le uscite scendono comunque, con l’ultima attesa valida o quella del driver (60 s se non ne ha), e un’attesa digitata allora vale dal passo successivo. |
 | **Limite di corrente (compliance)**{.ui} | La corrente più grande che il source meter lascia passare, in ampere, di qualunque segno. Solo per i source meter. |
 | **Salto diretto massimo** | La variazione più grande che una misura può fare con un solo comando, come un fronte d’impulso. Solo per i source meter. All’inizio è vuoto: il canale non ammette allora salti diretti, e il campo dice «Nessun salto diretto su questo canale». Un campo vuoto non ferma mai un esperimento che non usa salti diretti. |
 

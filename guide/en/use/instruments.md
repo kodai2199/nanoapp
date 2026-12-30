@@ -185,7 +185,7 @@ A voltage source has three; a source meter has two more, the current limit and t
 |---|---|
 | **Maximum voltage**{.ui} | Largest voltage, positive or negative. |
 | **Largest jump**{.ui} | Largest single change, above zero. A bigger change is made in steps of at most this size. |
-| **Wait between steps**{.ui} | Pause between two steps, in seconds, at most 60. |
+| **Wait between steps**{.ui} | Pause between two steps, in seconds, at most 60. A longer one, written in the file by hand, is not used: outputs still go down, at the last good delay or the driver's own (60 s if it has none), and a delay you type then counts from the next step. |
 | **Current limit (compliance)**{.ui} | Largest current the source meter lets through, in amperes, either sign. Source meters only. |
 | **Largest direct edge** | Largest change a run may make in one command, as a pulse edge does. Source meters only. Empty at first: the channel then allows no direct edge, and the field says "No direct edges on this channel". An empty field never stops an experiment that does not use direct edges. |
 

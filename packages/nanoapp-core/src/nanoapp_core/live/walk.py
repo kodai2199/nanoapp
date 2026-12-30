@@ -93,6 +93,7 @@ class _Agent:
         self.link = 0  # how many times it has connected (the instruments' lock)
         self.bindings: dict[str, dict] = {}
         self.last_set: dict[str, float] = {}  # what this run knows of each channel
+        self.stood_in: set[str] = set()  # roles this run was given a delay in place of
         self.due: dict[str, float] = {}  # earliest clock time of a role's next set
         self.slower: dict[str, float] = {}  # what a slower pace another app saved added
         self.walks: dict[str, _Walk] = {}
@@ -486,6 +487,8 @@ class Walks(Part):
                     del a.walks[role]
                 else:
                     a.walks[role].plan = None  # start again from where the run is
+                    if role in a.stood_in and not self._channels.stood_in(role):
+                        self._retime(a, role, wanted[role]["limits"])
         self.drop_run(a, polite=True)
         a.failed = None
         a.retry = False
@@ -529,6 +532,7 @@ class Walks(Part):
             if self.seam is not None:
                 self.seam("begun", a.name)
             a.run_id, a.signature, a.bindings = run_id, signature, wanted
+            a.stood_in = {role for role in wanted if self._channels.stood_in(role)}
             a.last_set.update(keep)
             a.tick = True
             self._notify.mark("roles", "ready")
@@ -536,6 +540,17 @@ class Walks(Part):
             with self._lock:
                 a.beginning = False
             self._loans.check_paused()
+
+    def _retime(self, a: _Agent, role: str, limits: Mapping[str, float]) -> None:
+        """A usable delay was typed for a walk that goes at one stood in: its next step
+        comes that long after the last. Caller holds `a.plock`."""
+        walk = a.walks[role]
+        delay = limits.get("step_delay")
+        if delay is None:
+            return
+        if role in a.due:
+            a.due[role] += delay - pace(walk.limits)[1]
+        walk.limits = {**walk.limits, "step_delay": delay}
 
     def drop_run(self, a: _Agent, *, polite: bool) -> None:
         if a.run_id is None:

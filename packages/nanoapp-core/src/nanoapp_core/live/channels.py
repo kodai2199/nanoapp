@@ -416,11 +416,15 @@ class Channels(Part):
                 limits = {}
                 if target.channel is not None:
                     limits = known_limits(kind, self.entry(role).limits)
-                # a delay no driver takes: the last good one, or the longest. A channel left out
-                # would be out of reach of Stop, Zero and the close
+                # a delay no driver takes: the last good one, else the driver's default, else the
+                # longest. A channel left out would be out of reach of Stop, Zero and the close
                 if _limit_error("step_delay", limits.get("step_delay")):
-                    limits["step_delay"] = self._delays.get(role, _MAX_STEP_DELAY)
-                self._delays[role] = limits.get("step_delay", 0.0)
+                    usual = kind.default_limits.get("step_delay", _MAX_STEP_DELAY)
+                    limits["step_delay"] = self._delays.get(role, usual)
+                elif "step_delay" in limits:
+                    self._delays[role] = limits["step_delay"]
+                else:
+                    self._delays.pop(role, None)
                 found[role] = {
                     "name": role,
                     "channel": target.channel,
@@ -428,6 +432,13 @@ class Channels(Part):
                     "limits": limits,
                 }
             return found
+
+    def stood_in(self, role: str) -> bool:
+        """The delay the file holds for the role's channel is one no driver takes: `bindings`
+        gives another in its place."""
+        entry = self.entry(role)
+        delay = None if entry is None else entry.limits.get("step_delay")
+        return _limit_error("step_delay", delay) is not None
 
     @staticmethod
     def signature(bindings: Mapping[str, dict]) -> tuple:
@@ -569,7 +580,7 @@ class Channels(Part):
                     value = _parse_limit(limit, text, units[limit])
                 except _Invalid as error:
                     raise Refused(error.problem) from None
-            self._walks.check_still(role)
+            self._check_still_for(role, limit, value)
             if value is None and self.away(role):
                 raise Refused(
                     Problem(
@@ -590,6 +601,12 @@ class Channels(Part):
         if agent is not None:
             agent.wake.set()
         self._notify.mark("roles", "ready")
+
+    def _check_still_for(self, role: str, limit: str, value: float | None) -> None:
+        """`check_still`, except for a delay typed while a walk goes at one stood in: the
+        walk takes it from its next step."""
+        if not (limit == "step_delay" and value is not None and self.stood_in(role)):
+            self._walks.check_still(role)
 
     def fitting(self, kind: str) -> list[Candidate]:
         """The channels on this PC that can play a role of `kind`, with the label each is
@@ -653,9 +670,11 @@ class Channels(Part):
                     own = item.channel_limits.get(target.channel, {})
                     if target.instrument == instrument and limit not in own:
                         self._loans.check_lent_role(role)
-                        self._walks.check_still(role)
+                        self._check_still_for(role, limit, value)
                         self._refuse_below(role, limit, value, channel=target.channel)
             self._connections.set_limit(instrument, channel, limit, value)
+            if agent := self._walks.agents.get(instrument):
+                agent.wake.set()  # a walk may go at this delay from its next step
             self._notify.mark("instruments", "roles", "ready")
 
     @property

@@ -853,3 +853,29 @@ def test_a_controller_replaced_while_the_summary_is_asked_again_is_not_driven(
     codes = [b["code"] for b in rig.held().facts["blockers"]]
     assert not armed and codes == ["instrument-replaced"]
     assert driven == [] and rig.started == []
+
+
+def test_a_series_repeated_on_another_controller_forgets_the_old_one(rig):
+    live = rig.instruments.live
+    live.connections.add_instrument("cryo2", "sim-cryostat", "CRYO::2")
+    live.connections.set_limit("cryo2", "sample", "max_temperature", 400.0)
+    live.connections.set_limit("cryo2", "sample", "max_rate", 6000.0)
+    live.connections.connect("cryo2")
+    rig.instruments.connected("cryo2")
+    (first,) = rig.queue.add_series(
+        Request(rig.read, {}, roles={}),
+        "temperature",
+        "100",
+        settle=FAST,
+        controller="cryo:sample",
+        made_on=record_of(rig, "cryo"),
+    )
+    (again,) = rig.queue.repeat_series(
+        [first.id],
+        "temperature",
+        "150",
+        settle=FAST,
+        controller="cryo2:sample",
+        made_on=record_of(rig, "cryo2"),
+    )
+    assert set(again.request.made_on) == {"cryo2"}

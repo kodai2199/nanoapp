@@ -520,7 +520,8 @@ class RunQueue:
                     else _series_request(request, parameter, values[step - 1])
                 )
                 if heat:
-                    each = replace(each, made_on=_both(parameter, each, made_on))
+                    own = self._own_record(each)
+                    each = replace(each, made_on=_both(parameter, own, made_on))
                 built.append(replace(each, series=block))
         for each in built:
             try:  # all checked before any is confirmed
@@ -1101,6 +1102,19 @@ class RunQueue:
             return request
         return replace(request, described=self._read(request))
 
+    def _own_record(self, request: Request) -> MadeOn | None:
+        """The record of `request` for the instruments its roles use: a series repeated on
+        another controller no longer depends on the old one."""
+        if request.made_on is None or request.roles is None:  # which it uses: not said
+            return request.made_on
+        current = getattr(self._control, "channel_key", str)
+        used = {current(c).partition(":")[0] for c in request.picked()}
+        return {
+            written: held
+            for written, held in request.made_on.items()
+            if current(written + ":").partition(":")[0] in used
+        }
+
     def _read(self, request: Request) -> Described | None:
         """The experiment of `request` as its plugin declares it now."""
         block = self._block(request)
@@ -1291,12 +1305,14 @@ def _pick_of(request: Request, role: str, index: str | None) -> Pick | None:
     return None
 
 
-def _both(parameter: str, request: Request, controller: MadeOn | None) -> MadeOn | None:
+def _both(
+    parameter: str, own: MadeOn | None, controller: MadeOn | None
+) -> MadeOn | None:
     """The run's record with the controller's. One name in both must say one instrument: the
     series is refused, neither record wins. None, the caller's own, when neither has one."""
-    if request.made_on is None and controller is None:
+    if own is None and controller is None:
         return None
-    on = dict(request.made_on or {})
+    on = dict(own or {})
     for name, held in (controller or {}).items():
         if name in on and not same_instrument(on[name], held):
             problem = Problem("instrument-replaced", {"instrument": name})

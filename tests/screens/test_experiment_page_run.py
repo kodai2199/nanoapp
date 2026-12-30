@@ -541,3 +541,20 @@ def test_space_resumes_a_paused_run_with_stop_in_focus(
     until(lambda: calls(page, "resume") == 1, what="resume")
     page.screen.shown.settle()
     assert calls(page, "stop") == 0
+
+
+def test_space_as_the_run_ends_starts_nothing(experiments_screen: Make) -> None:
+    """The person reaches for "Space: pause" as the run ends by itself: the focus moved to Start."""
+    page = open_run(experiments_screen, "running")
+    page.screen.focus_on(page.visible("header.stopButton"))
+    go(page, "done")
+    page.screen.wait(lambda: page.run.view["state"] == "done", "ended", timeout=30_000)
+    page.screen.shown.settle()
+    start = page.visible("header.startButton")
+    until(lambda: start.property("activeFocus"), what="the focus on Start")
+    before = calls(page, "start")
+    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.shown.settle()
+    assert calls(page, "start") == before
+    page.screen.shown.key(Qt.Key.Key_Return)
+    until(lambda: calls(page, "start") == before + 1, what="Enter starts")

@@ -130,7 +130,9 @@ def test_a_close_that_does_not_wait_names_what_it_left(make_rig, tmp_path, monke
     assert report == (NotSafe("m2:a", "m2:a", Problem("zero-late"), None, "V"),)
 
 
-@pytest.mark.parametrize("role", [{}, {"osc": "probe:ref"}], ids=["no role", "keep only"])
+@pytest.mark.parametrize(
+    "role", [{}, {"osc": "probe:ref"}], ids=["no role", "keep only"]
+)
 def test_zero_and_close_neither_wait_for_nor_name_what_no_zero_acts_on(
     make_rig, tmp_path, monkeypatch, role
 ):

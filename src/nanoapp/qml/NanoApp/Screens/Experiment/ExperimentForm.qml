@@ -151,6 +151,7 @@ ColumnLayout {
             AppButton {
                 id: startButton
                 objectName: "startButton"
+                spaceClicks: false
                 visible: !root.going && !root.ended && !root.elsewhere && !Queue.on
                 text: qsTr("Start")
                 variant: "accent"

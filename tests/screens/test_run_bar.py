@@ -116,19 +116,16 @@ def test_show_opens_the_runs_page_by_mouse_and_by_keys(
         screen.shown.wait_until(lambda: not bar_shown(screen), f"{how}: the page shows")
 
 
-def test_stop_stops_the_run_by_mouse_by_keys_and_by_ctrl_period(
+def test_stop_stops_the_run_by_mouse_by_enter_and_by_ctrl_period(
     experiments_screen: Make,
 ) -> None:
     screen = elsewhere(running(experiments_screen))
     screen.shown.click(screen.one("runBarStop"))
     screen.shown.wait_until(lambda: calls(screen).count("stop") == 1, "mouse")
-    for key, how in ((Qt.Key.Key_Return, "enter"), (Qt.Key.Key_Space, "space")):
-        screen.focus_on(screen.one("runBarStop").item())
-        screen.key(key)
-        before = calls(screen).count("stop")
-        screen.shown.wait_until(lambda: calls(screen).count("stop") >= before, how)
-    done = calls(screen).count("stop")
-    assert done >= 3
+    screen.focus_on(screen.one("runBarStop").item())
+    screen.key(Qt.Key.Key_Return)
+    screen.shown.wait_until(lambda: calls(screen).count("stop") == 2, "enter")
+    done = 2
     screen.focus_on(screen.find("sidebar").item())
     screen.ctrl(Qt.Key.Key_Period)
     screen.shown.wait_until(lambda: calls(screen).count("stop") == done + 1, "Ctrl+.")
@@ -193,3 +190,13 @@ def test_the_bar_is_on_the_experiments_page_too_while_the_queue_waits_for_a_temp
     laid_out(screen)
     screen.shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier)
     screen.shown.wait_until(lambda: "stop" in calls(screen), "Ctrl+.")
+
+
+def test_space_on_the_bars_stop_pauses_and_resumes_and_never_stops(
+    experiments_screen: Make,
+) -> None:
+    screen = elsewhere(running(experiments_screen))
+    screen.focus_on(screen.one("runBarStop").item())
+    screen.shown.key(Qt.Key.Key_Space)
+    screen.shown.settle()
+    assert calls(screen).count("pause") == 1 and "stop" not in calls(screen)

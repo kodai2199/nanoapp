@@ -286,6 +286,7 @@ AppCard {
             AppButton {
                 id: continueButton
                 objectName: "continueButton"
+                spaceClicks: false
                 text: qsTr("Continue")
                 variant: root.held ? ExperimentWords.heldContinueVariant(Queue.held.code) : "plain"
                 onClicked: Queue.proceed()
@@ -420,6 +421,7 @@ AppCard {
     AppButton {
         id: runQueueButton
         objectName: "runQueueButton"
+        spaceClicks: false
         visible: !Queue.on && !Run.view.busy && Queue.waiting > 0
         text: qsTr("Run the queue")
         variant: "accent"

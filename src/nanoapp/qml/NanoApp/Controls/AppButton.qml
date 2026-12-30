@@ -15,6 +15,8 @@ Button {
     property bool busy: false
     // False: a plain Enter does nothing on this button (a click, Space and the screen's Ctrl+Enter still act).
     property bool enterClicks: true
+    // False on a button that starts or stops a run: Space does nothing on it. A click and Enter do.
+    property bool spaceClicks: true
     // Keys the button names, shown as key caps in it.
     property var keys: []
     // The one main action of a screen: taller.
@@ -61,8 +63,9 @@ Button {
     // repeats): one press acts once, or a held Enter would start, stop and start runs as the focus moves.
     Keys.priority: Keys.BeforeItem
     Keys.onPressed: event => {
-        if ((busy || event.isAutoRepeat) && (event.key === Qt.Key_Space || event.key === Qt.Key_Return
-                                             || event.key === Qt.Key_Enter))
+        const space = event.key === Qt.Key_Space
+        if ((space && !spaceClicks) || ((busy || event.isAutoRepeat) && (space || event.key === Qt.Key_Return
+                                                                        || event.key === Qt.Key_Enter)))
             event.accepted = true
     }
     // Ctrl+Enter is a screen's shortcut (a run starts), never this button's own click: it goes on up.

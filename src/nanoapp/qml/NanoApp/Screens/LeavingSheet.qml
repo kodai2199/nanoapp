@@ -259,6 +259,7 @@ readonly property string changing: root.facts.changing ?? ""
             visible: root.asking
             text: ExperimentWords.leaveConfirm(root.running, root.changing !== "" || root.unsavedNotes.length > 0, root.refresh)
             variant: "accent"
+            spaceClicks: !root.running
             onClicked: Run.leaveConfirm()
         },
         AppButton {
@@ -267,6 +268,7 @@ readonly property string changing: root.facts.changing ?? ""
             visible: (root.stopping && Run.leaveCanForce) || root.stuck
             text: qsTr("Leave anyway")
             variant: "danger"
+            spaceClicks: false
             onClicked: Run.leaveAnyway()
         },
         AppButton {

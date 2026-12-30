@@ -90,7 +90,8 @@ AppCard {
         root.focusedId = id
         root.focusedIndex = index
         root.tabIndex = index
-        scroller.reveal(item, 0)
+        if (!Tree.byMouse(item))
+            scroller.reveal(item, 0)
     }
 
     // A row of entry `id` was made: it takes the focus if it is the one that waited for it.

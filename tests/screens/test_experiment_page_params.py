@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QMetaObject, QPointF, Qt, QUrl
+from PySide6.QtCore import QMetaObject, QPoint, QPointF, Qt, QUrl
+from PySide6.QtTest import QTest
 from nanoapp_sdk.problem import Problem
 
 from tools.fakes import run as run_fake
@@ -184,6 +185,27 @@ def test_a_click_reaches_a_heading_that_is_scrolled_out_of_view(
     scrolled_past(page, button, button.height() + 8)
     screen.click(toggle(page, 1))
     toggled(page, ["Show less", "Show less"])
+
+
+def test_a_click_on_a_heading_cut_by_the_top_of_the_page_still_opens_it(
+    experiments_screen: Make,
+) -> None:
+    """The press gives the button the focus: the page must not scroll it from under the pointer,
+    or the pointer's next move cancels the click."""
+    screen, page = opened(experiments_screen)
+    drawn(page)
+    button = toggle(page, 1).item()
+    area = scrolled_past(page, button, 10)
+    at = button.mapToScene(QPointF(button.width() / 2, 12)).toPoint()
+    window, held = screen.shown.window, area.property("contentY")
+    left, none = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    QTest.mousePress(window, left, none, at)
+    screen.settle()
+    QTest.mouseMove(window, at + QPoint(1, 0))  # a hand is never quite still
+    screen.settle()
+    QTest.mouseRelease(window, left, none, at + QPoint(1, 0))
+    toggled(page, ["Show less", "Show less"])
+    assert area.property("contentY") == held
 
 
 @pytest.mark.parametrize("key", [Qt.Key.Key_Space, Qt.Key.Key_Return])

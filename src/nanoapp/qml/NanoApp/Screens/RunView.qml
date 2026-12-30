@@ -123,7 +123,8 @@ ScreenPage {
         return parts.join(" · ")
     }
 
-    onFocusedChanged: body.reveal(root.focused, Theme.space3)  // the page follows the focus
+    // the page follows the focus
+    onFocusedChanged: if (!Tree.byMouse(root.focused)) body.reveal(root.focused, Theme.space3)
     Connections {
         target: Runs
         function onOpenedChanged() { root.saved = false }

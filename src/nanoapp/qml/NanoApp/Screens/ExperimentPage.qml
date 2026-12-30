@@ -331,7 +331,8 @@ ScreenPage {
         if (root.focused && root.focused !== root)
             root.wasInForm = [form.paramsCard, form.wires, form.detailsCard, form.setup.toggle, form.connections.toggle].some(item => Tree.holds(item, root.focused))
                 || (root.wasInForm && Queue.on && !root.going) // between two runs the focus moves by itself
-        root.reveal(root.focused)
+        if (!Tree.byMouse(root.focused))
+            root.reveal(root.focused)
     }
     // a row that grows under the focus (a queue row shows its keys line) is shown whole again
     Connections {

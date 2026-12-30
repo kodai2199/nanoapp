@@ -17,7 +17,9 @@ Rectangle {
         target: root.Window.window
         // a row of the body that takes the focus is brought into sight; the foot stays where it is
         function onActiveFocusItemChanged() {
-            flick.reveal(root.Window.window.activeFocusItem, Theme.selectionRingWidth)
+            const item = root.Window.window.activeFocusItem
+            if (!Tree.byMouse(item))
+                flick.reveal(item, Theme.selectionRingWidth)
         }
     }
 

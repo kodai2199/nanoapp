@@ -173,10 +173,11 @@ class Zeroing(Part):
                         )  # it is at zero: no problem
             except Exception as error:
                 text = _why(error)
-                for role in a.bindings:
-                    self._unmade(a, role, failed.setdefault(role, text))
+                for role, binding in a.bindings.items():
+                    if self._channels.kind_for(role, binding["kind"]).zeroable:
+                        self._unmade(a, role, failed.setdefault(role, text))
         else:
-            for role in self._channels.bindings(a.name):
+            for role in self._channels.zeroed_on(a.name):
                 failed.setdefault(role, Problem("no-run-begun"))
         report = [
             NotSafe(
@@ -260,7 +261,7 @@ class Zeroing(Part):
                     if role in failed:
                         reason = failed[role]
                     elif self._channels.off(role, value) or (
-                        gone and self._channels.floored(role)
+                        gone and value is not None and self._channels.floored(role)
                     ):
                         reason = Problem("lost")
                     elif (

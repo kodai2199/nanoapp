@@ -9,7 +9,9 @@ from types import SimpleNamespace
 import pytest
 from nanoapp_core import instrument_files, experiments
 from nanoapp_core.problems import sentence
+from nanoapp_core.instruments import Instruments
 from nanoapp_sdk.spec import RoleSpec
+from nanoapp_sdk.wire import Safe
 
 from tests.harness.entries import experiment_entry
 
@@ -485,3 +487,36 @@ def test_a_reclaimed_keep_only_channel_does_not_stay_not_safe(make_rig, tmp_path
     assert rig.role("osc").kept == (None, "Hz")
     rig.live.zeroing.zero()
     assert rig.wait_until(zero_ended, what="zero").zero.not_safe == ()
+
+
+def test_a_run_ended_not_safe_leaves_no_keep_only_channel_not_safe(make_rig, tmp_path):
+    rig = probe_rig(make_rig, tmp_path, {"osc": support.Role("probe:ref", {})})
+    loan = rig.live.loans.lend(["osc"])
+    loan.give_back(None, not_safe_unknown=["probe"])
+    assert rig.view().zero.not_safe == ()
+    assert rig.role("osc").kept == (None, "Hz")
+
+
+def test_a_safe_that_fails_names_no_channel_no_zero_acts_on(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = probe_rig(
+        make_rig,
+        tmp_path,
+        {
+            "osc": support.Role("probe:ref", {}),
+            "dc": support.Role("probe:aux", {"max_step": 1.0, "step_delay": 0.0}),
+        },
+    )
+    rig.wait_until(lambda v: rig.role("dc").readings[0].value is not None)
+    real = Instruments.ask
+
+    def ask(instruments, name, message, **more):
+        if isinstance(message, Safe):
+            raise RuntimeError("no answer")
+        return real(instruments, name, message, **more)
+
+    monkeypatch.setattr(Instruments, "ask", ask)
+    rig.live.zeroing.zero()
+    view = rig.wait_until(zero_ended, what="zero")
+    assert [n.role for n in view.zero.not_safe] == ["probe:aux"]

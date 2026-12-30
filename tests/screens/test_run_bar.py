@@ -12,7 +12,7 @@ from PySide6.QtCore import Qt
 
 from tests.harness.experiments import ExperimentsScreen, Make
 from tools.fakes import run as run_fake
-from tests.harness.page import open_page, open_run
+from tests.harness.page import go, open_page, open_run
 from tests.screens.test_leaving_screen import ends
 
 pytest_plugins = (
@@ -195,8 +195,14 @@ def test_the_bar_is_on_the_experiments_page_too_while_the_queue_waits_for_a_temp
 def test_space_on_the_bars_stop_pauses_and_resumes_and_never_stops(
     experiments_screen: Make,
 ) -> None:
-    screen = elsewhere(running(experiments_screen))
+    page = open_run(experiments_screen, "running")
+    screen = elsewhere(page.screen)
     screen.focus_on(screen.one("runBarStop").item())
     screen.shown.key(Qt.Key.Key_Space)
     screen.shown.settle()
     assert calls(screen).count("pause") == 1 and "stop" not in calls(screen)
+    go(page, "paused")
+    screen.shown.wait_until(lambda: screen.shown.bridges.run.view["state"] == "paused", "p")
+    screen.shown.key(Qt.Key.Key_Space)
+    screen.shown.settle()
+    assert calls(screen).count("resume") == 1 and "stop" not in calls(screen)

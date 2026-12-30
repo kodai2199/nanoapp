@@ -248,7 +248,7 @@ fa fallire. Si veda [Una misura è fallita](problems.md#stopped).
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
     | Sotto il valore a cui si trova il canale (x). | **Tensione massima**{.ui} sotto l’uscita attuale del canale. | Portare prima il canale a zero o abbassarlo, oppure scrivere un massimo più alto. |
-    | Portare prima le uscite a zero. | Si cancella un limite, oppure si disconnette, sostituisce o rimuove lo strumento, mentre un canale è lontano da zero, o un SINE OUT impostato a mano è sopra 4 mV. | Premere **Tutte le uscite a 0 V**{.ui} e ripetere l’azione. |
+    | Portare prima le uscite a zero. | Si cancella un limite, oppure si disconnette, sostituisce o rimuove lo strumento, mentre un canale è lontano da zero. Negli ultimi tre casi, anche mentre un SINE OUT impostato a mano è sopra 4 mV. | Premere **Tutte le uscite a 0 V**{.ui} e ripetere l’azione. |
     | Attendere che il canale arrivi. | Il canale si sta ancora muovendo (è in corso un azzeramento), oppure lo strumento si sta connettendo. | Attendere che sia arrivato e ripetere l’azione. |
 
 ### Lavorare senza limiti {#no-limits}

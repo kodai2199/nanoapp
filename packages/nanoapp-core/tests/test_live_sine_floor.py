@@ -110,6 +110,9 @@ def test_a_sine_at_a_level_not_known_can_be_brought_down_by_zero(make_rig, tmp_p
     assert [r.floored for r in view.roles if r.name == KEY] == [True]  # Zero offered
     with pytest.raises(Refused):
         rig.live.connections.disconnect("probe")
+    support.kill(rig.live.pids()[0])
+    rig.wait_until(lambda v: rig.instrument_view("probe").state != "connected")
+    assert [n.reason.code for n in rig.close()] == ["lost-unknown"]  # as any other
 
 
 def test_a_sine_the_app_never_set_is_let_go_with_its_page(make_rig, tmp_path):

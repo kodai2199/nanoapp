@@ -488,7 +488,6 @@ def test_space_pauses_whatever_button_has_the_focus_and_never_stops(
     experiments_screen: Make, button: str
 ) -> None:
     page = open_run(experiments_screen, "running")
-    page.screen.shown.key(Qt.Key.Key_Tab)  # the person moves: the app put it on Stop
     page.screen.focus_on(page.visible(button))
     page.screen.shown.key(Qt.Key.Key_Space)
     until(lambda: calls(page, "pause") == 1, what="pause")
@@ -537,7 +536,6 @@ def test_space_resumes_a_paused_run_with_stop_in_focus(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "paused")
-    page.screen.shown.key(Qt.Key.Key_Tab)  # the person moves: the app put it on Stop
     page.screen.focus_on(page.visible("header.stopButton"))
     page.screen.shown.key(Qt.Key.Key_Space)
     until(lambda: calls(page, "resume") == 1, what="resume")

@@ -35,6 +35,7 @@ class SeriesController:
         self._instruments = instruments
         self._connections = connections
         self._bound: tuple[str, str] = ("", "")  # scope, channel: what `bind` holds
+        instruments.activeChanged.connect(self._bind_again)
 
     def bind(self, refs: Sequence[str], channel: str) -> None:
         """Hold `channel` on the live instruments while the dialog shows it, as a page holds
@@ -45,10 +46,19 @@ class SeriesController:
         scope, self._bound = self._bound[0], wanted
         if scope:
             self._instruments.attempt("channels.unbind_scope", scope)
+        self._hold()
+
+    def _bind_again(self) -> None:
+        """Instruments newly opened hold nothing of the open dialog: bind it once."""
+        if self._instruments.active:
+            self._hold()
+
+    def _hold(self) -> None:
+        scope, channel = self._bound
         if channel:  # one it cannot hold is said by the gate
             roles = {CONTROLLER.name: channel}
             self._instruments.attempt(
-                "channels.bind_scope", wanted[0], roles, (CONTROLLER,)
+                "channels.bind_scope", scope, roles, (CONTROLLER,)
             )
 
     def confirmed(self, refs: Sequence[str]) -> tuple[str, wiring.MadeOn] | Problem:

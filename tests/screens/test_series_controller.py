@@ -90,6 +90,38 @@ def test_the_controller_is_chosen_and_confirmed_in_the_dialog(
     )
 
 
+def test_new_instruments_are_told_once_what_the_page_and_the_dialog_hold(
+    experiments_screen: Make,
+) -> None:
+    page = page_of(experiments_screen)
+    waiting(page, run_of(1), run_of(2))
+    live = page.screen.fake.live
+    live.fits["TemperatureController"] = [Candidate("cryo:sample", "cryostat")]
+    page.screen.seams.queues[-1].shared = ("temperature",)
+    series_says(page, ((80.0, 120.0), None))
+    open_repeat(page, 2)
+    page.screen.shown.key(Qt.Key.Key_Tab)
+    for key in (Qt.Key.Key_Space, Qt.Key.Key_Down, Qt.Key.Key_Return):
+        page.screen.shown.key(key)
+    page.screen.shown.settle()
+    instruments = page.screen.shown.bridges.instruments
+
+    def bound() -> list[str]:
+        return sorted(args[0] for args in live.called("bind_scope"))
+
+    before = bound()
+    instruments.assign(active=False)  # closed, then opened again
+    instruments.assign(active=True)
+    for _ in range(3):  # what follows says more of the same instruments
+        instruments.instrumentsChanged.emit()
+    page.screen.shown.settle()
+    new = bound()
+    for scope in before:
+        new.remove(scope)
+    page_scope = page.screen.shown.bridges.run.connections._scope
+    assert new == sorted([page_scope, f"{run_of(1).request.experiment}#temperature"])
+
+
 def test_a_refused_series_keeps_the_dialog_open_until_one_is_accepted(
     experiments_screen: Make,
 ) -> None:

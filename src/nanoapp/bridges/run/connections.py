@@ -131,6 +131,7 @@ class ExperimentConnections(Bridge):
         shell.projectChanged.connect(self.close)
         shell.userChanged.connect(self.close)
         instruments.instrumentsChanged.connect(self._show)
+        instruments.activeChanged.connect(self._bind_again)
         experiments.offersChanged.connect(self._follow)
 
     # Python side, for the Run bridge.
@@ -217,10 +218,7 @@ class ExperimentConnections(Bridge):
                 self._choices[decl.name] = wiring.Choice(next(iter(channels), None))
         if not changed:
             return
-        try:
-            self._bind()
-        except Refused as error:
-            self.refusedProblem.emit("hold", said(error.problem))
+        self._bind_said()
         self._show()
 
     def save(self, picks: Mapping[str, Sequence[str]]) -> None:
@@ -303,6 +301,19 @@ class ExperimentConnections(Bridge):
     def _last(self) -> Mapping[str, str]:
         user = self._shell.current_user()
         return user.settings.last_channels.get(self._scope, {}) if user else {}
+
+    def _bind_said(self) -> None:
+        """`_bind`; a refusal is said, and the page stays."""
+        try:
+            self._bind()
+        except Refused as error:
+            self.refusedProblem.emit("hold", said(error.problem))
+
+    def _bind_again(self) -> None:
+        """Instruments newly opened hold nothing of the open page: bind it once."""
+        if self._scope and self._instruments.active:
+            self._bind_said()
+            self._show()
 
     def _bind(self) -> None:
         """What the page chose is what the live instruments hold for it."""

@@ -150,10 +150,14 @@ def test_zero_can_act_only_with_a_bound_channel_on_a_connected_instrument() -> N
     assert can(blank_view(instruments=(instrument(),), roles=(role(),)))
     assert not can(blank_view(instruments=(instrument(),), roles=(role(channel=None),)))
     assert not can(blank_view(roles=(role(),)))  # the instrument is gone
-    for state in ("not reachable", "not responding", "connecting", "preparing"):
-        assert not can(
-            blank_view(instruments=(instrument(state=state),), roles=(role(),))
-        )
+    for state, offered in (
+        ("not reachable", False),
+        ("not responding", False),
+        ("connecting", True),  # the zero waits for it
+        ("preparing", True),
+    ):
+        view = blank_view(instruments=(instrument(state=state),), roles=(role(),))
+        assert can(view) is offered, state
     sine = role(channel="smu1:a", keep_only=True)
     assert not can(blank_view(instruments=(instrument(),), roles=(sine,)))
     raised = replace(sine, floored=True)  # the SINE OUT, set by hand

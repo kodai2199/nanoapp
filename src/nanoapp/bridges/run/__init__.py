@@ -423,6 +423,8 @@ class Run(Bridge):
         ):
             self._going = asked
             self._run_plan.moved()  # before the new run is told: never another's plan
+        if active := self._hub.starting or going:
+            shown = {**shown, "holds": self._edit.holds(active)}
         self._set(runForm=shown)
 
     def _declares_plan(self) -> bool:

@@ -480,3 +480,24 @@ def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
         what="the core's problems",
     )
     assert not run_set.run.canStart
+
+
+def test_the_run_form_says_which_role_holds_each_channel(run_set: RunSet) -> None:
+    control = open_lockin(run_set)
+    until(lambda: run_set.run.canStart, what="Start on")
+    wired(run_set)
+    run_set.run.start()
+    until(lambda: run_set.run.confirmation, what="the summary")
+    run_set.run.confirmStart()
+    until(lambda: control.called("start"), what="the start")
+    (request,) = requests(control, "start")
+    control.show(state="running", busy=True, experiment=LOCKIN, request=request)
+    until(lambda: run_set.run.runForm["holds"], what="the run's channels")
+    assert run_set.run.runForm["holds"] == {
+        "sr830:ref": {"label": "Lock-in", "index": -1},
+        "smu1:a": {"label": "Sources", "index": 0},
+        "sr830:aux1": {"label": "Sources", "index": 1},
+        "dmm:v": {"label": "Meter", "index": -1},
+    }
+    control.show(state="done", busy=False, experiment=LOCKIN, request=request)
+    until(lambda: not run_set.run.runForm["holds"], what="nothing held any more")

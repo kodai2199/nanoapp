@@ -81,3 +81,8 @@ def test_the_controller_is_chosen_and_confirmed_in_the_dialog(
     page.screen.shown.key(Qt.Key.Key_Return, CTRL)
     until(lambda: queue_calls(page, "repeat_series"), what="the series")
     assert "cryo:sample" in queue_calls(page, "repeat_series")[0]
+    # the dialog gone, the controller is let go
+    until(
+        lambda: (scope,) in page.screen.fake.live.called("unbind_scope"),
+        what="let go",
+    )

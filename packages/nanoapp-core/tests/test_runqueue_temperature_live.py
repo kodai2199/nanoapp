@@ -762,3 +762,22 @@ def test_a_run_stays_held_after_the_new_instrument_is_confirmed(rig):
     rig.queue.run()
     codes = [b["code"] for b in rig.held().facts["blockers"]]
     assert "instrument-replaced" in codes and rig.started == []
+
+
+def test_a_queued_series_does_not_drive_a_replaced_controller(rig, monkeypatch):
+    heard = []
+    monkeypatch.setattr(rig.control.rc, "set_temperature", lambda *a: heard.append(a))
+    now = rig.instruments.live.channels.defined()
+    made_on = {name: (item.driver, item.address) for name, item in now.items()}
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100",
+        settle=FAST,
+        controller="cryo:sample",
+        made_on=made_on,
+    )
+    rig.instruments.live.connections.set_address("cryo", "CRYO::1")
+    rig.queue.run()
+    codes = [b["code"] for b in rig.held().facts["blockers"]]
+    assert "instrument-replaced" in codes and heard == []

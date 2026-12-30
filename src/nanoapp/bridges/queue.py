@@ -805,10 +805,9 @@ class Queue(Bridge):
         refs = [r.experiment for r in requests]
         shown = self._controller.shown(refs, self._asked[1])
         channel = (shown["pick"] or {}).get("channel", "")
-        if shown["confirmed"] and (
-            problem := queue.controller_problem(requests, channel)
-        ):
-            shown.update(confirmed=False, why=said(problem))
+        # nothing chosen, or a channel a role of the runs holds: no Confirm cures that
+        if problem := queue.controller_problem(requests, channel):
+            shown.update(confirmed=False, confirmable=False, why=said(problem))
         self.assign(controller=shown)
 
     @action("removeSeries", str)

@@ -4,9 +4,10 @@ shares, the repeat and its preview, the series block an entry shows, removing a 
 from __future__ import annotations
 
 import threading
+from types import SimpleNamespace
 
 from nanoapp_core.errors import RunRefused
-from nanoapp_core.runcontrol import Request
+from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.wiring import Candidate
 from nanoapp_sdk.problem import Problem
 from tests.bridges.test_bridges_queue import dones, refusals
@@ -225,3 +226,53 @@ def test_the_confirmed_controller_goes_with_the_series(queue_set: QueueSet) -> N
     assert seen == []
     queue_set.queue.repeatPreview([1, 2], "temperature", "80", settle)
     assert queue_set.fake.called("series_values")[-1][-1] == settle
+
+
+def cryostat(address: str) -> SimpleNamespace:
+    return SimpleNamespace(driver="sim-cryostat", address=address, aliases=())
+
+
+def test_a_controller_replaced_since_it_was_confirmed_is_refused(
+    queue_set: QueueSet,
+) -> None:
+    controllers(queue_set, "cryo:sample")
+    channels = queue_set.rs.live.live.channels
+    channels.defined = lambda: {"cryo": cryostat("CRYO::0")}
+    queue_set.queue.lookController(True, [1, 2], "cryo:sample")
+    queue_set.queue.confirmController()
+    assert queue_set.queue.controller["confirmed"]
+    channels.defined = lambda: {"cryo": cryostat("CRYO::1")}
+    queue_set.queue.lookController(True, [1, 2], "")
+    shown = queue_set.queue.controller
+    assert (shown["confirmed"], shown["why"]["code"]) == (False, "instrument-replaced")
+    seen = refusals(queue_set.queue)
+    queue_set.queue.repeatSeries([1, 2], "temperature", "80", False, {})
+    assert [code for _, code, *_ in seen] == ["instrument-replaced"]
+    assert not queue_set.fake.called("repeat_series")
+
+
+def test_an_empty_box_says_to_choose_and_a_taken_channel_cannot_be_confirmed(
+    queue_set: QueueSet,
+) -> None:
+    controllers(queue_set, "cryo:sample", "smu1:a")
+    queue_set.queue.lookController(True, [1, 2], "")
+    shown = queue_set.queue.controller
+    assert (shown["why"]["code"], shown["confirmable"]) == ("missing-role", False)
+    busy = Request(FORM_REF, {}, roles={"gate": Pick("smu1:a")})
+    queue_set.fake.show(entries=(make_entry(1, request=busy),))
+    until(lambda: queue_set.queue.waiting == 1, what="the run with a gate")
+    queue_set.fake.say["series_values"] = ((80.0,), None)
+    queue_set.queue.lookController(True, [1], "smu1:a")
+    shown = queue_set.queue.controller
+    assert (shown["why"]["code"], shown["confirmable"]) == ("used-twice", False)
+
+
+def test_the_pages_confirm_keeps_the_controllers_confirmation(
+    queue_set: QueueSet,
+) -> None:
+    controllers(queue_set, "cryo:sample")
+    queue_set.queue.lookController(True, [], "cryo:sample")
+    queue_set.queue.confirmController()
+    queue_set.rs.run.confirmConnections()
+    queue_set.queue.lookController(True, [], "")
+    assert queue_set.queue.controller["confirmed"]

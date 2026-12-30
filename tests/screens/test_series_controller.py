@@ -59,7 +59,9 @@ def test_the_controller_is_chosen_and_confirmed_in_the_dialog(
     # one controller only: still not taken
     assert (confirm.property("enabled"), dialog.property("good")) == (False, False)
 
-    dialog.setProperty("controllerPick", "cryo:sample")  # as its box says
+    page.screen.shown.key(Qt.Key.Key_Tab)  # from the values to the controller's box
+    for key in (Qt.Key.Key_Space, Qt.Key.Key_Down, Qt.Key.Key_Return):
+        page.screen.shown.key(key)
     until(lambda: confirm.property("enabled") is True, what="a channel to confirm")
     assert dialog.property("good") is False
     confirm.forceActiveFocus(Qt.FocusReason.TabFocusReason)

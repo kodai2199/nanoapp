@@ -187,10 +187,12 @@ ScreenPage {
     // meant for a field or a switch must not land on Stop.
     function keepFocusInRun(atStart) {
         if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName)))))) {
-            root.focusStill(root.runItem)
+            // read first: the move itself says the focus is no longer in the form
+            const fromForm = root.wasInForm, target = root.runItem
+            root.focusStill(target)
             // taken off a field or a choice: a space typed for it does nothing here
-            if (root.wasInForm)
-                root.spaceWaitsOn = root.runItem
+            if (fromForm)
+                root.spaceWaitsOn = target
         }
     }
     // where the app put the focus, off the form: until the person moves it or clicks

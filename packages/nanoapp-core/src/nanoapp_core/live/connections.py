@@ -12,7 +12,7 @@ from nanoapp_sdk.kinds import pace
 from nanoapp_sdk.spec import DriverSpec
 
 from nanoapp_core import instrument_files, plugins, search, store
-from nanoapp_core.instrument_files import InstrumentsError, Instrument
+from nanoapp_core.instrument_files import InstrumentsError, Instrument, renamed
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments, State, Status
 from nanoapp_core.live.parts import Part
@@ -190,11 +190,7 @@ class Connections(Part):
                 raise Refused(Problem("still-removing", {"name": text}))
             if text == name:
                 raise Refused(Problem("exists", {"name": text, "what": "instrument"}))
-            same = text.casefold() == name.casefold()
-            aliases = tuple(a for a in old.aliases if a.casefold() != text.casefold())
-            if not same:
-                aliases += (name,)
-            item = dataclasses.replace(old, name=text, aliases=aliases)
+            item = renamed(old, text)
             known = {name.casefold(), *(a.casefold() for a in old.aliases)}
             # before the file: once it holds the new name, nothing seems to walk
             for role in self._channels.roles_on_names(known):

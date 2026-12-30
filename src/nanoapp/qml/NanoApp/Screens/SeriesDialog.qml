@@ -62,13 +62,31 @@ AppFormDialog {
     // Add was chosen on a good series over the waiting runs `ids`.
     signal repeated(var ids, string parameter, string text, bool waitBetween, var settle)
 
-    ready: root.good
+    // open until the queue accepts the series: a refusal is said here
+    ready: root.good && !Queue.busy
+    errorName: "seriesError"
     onSubmitted: {
+        root.error = ""
         if (root.repeating)
             root.repeated(root.ids, root.parameter, valuesField.text, root.waitBetween, root.settle)
         else
             root.added(root.parameter, valuesField.text, root.waitBetween, root.settle)
-        root.close()
+    }
+
+    Connections {
+        target: Queue
+        enabled: root.opened
+
+        function onDone(action: string, detail: var): void {
+            if (action === "addSeries" || action === "repeatSeries")
+                root.close()
+        }
+        function onRefusedProblem(action: string, problem: var): void {
+            if (action !== "addSeries" && action !== "repeatSeries")
+                return
+            root.error = Messages.said(problem)
+            root.controllerPick = "" // shown again: the one confirmed now
+        }
     }
 
     title: root.repeating ? qsTr("Repeat as a series") : qsTr("Add a series")
@@ -84,6 +102,7 @@ AppFormDialog {
         timeoutField.text = "1800"
         root.waitBetween = false
         root.controllerPick = ""
+        root.error = ""
         root.parameter = root.choices.length > 0 ? root.choices[0].value : ""
     }
 
@@ -100,6 +119,7 @@ AppFormDialog {
         field.objectName: "seriesValuesInput"
         label: qsTr("Values") + (root.unit ? " (" + root.unit + ")" : "")
         placeholderText: qsTr("0.1, 0.2, 0.5 or 0.1:0.5:0.1")
+        field.onTextEdited: root.error = ""
         Layout.fillWidth: true
     }
     // the controller of a series over the temperature, confirmed as any role

@@ -241,6 +241,7 @@ class Run(Bridge):
             unlisted=lambda: self._edit.unlisted,
             request=self._edit.request,
             off_instruments=self._edit.picks.off_instruments,
+            in_rows=self._edit.picks.in_rows,
             unoffered=self._gate.unoffered,
             refresh_roles=self._edit.refresh_roles,
             launch=self.launch,
@@ -641,8 +642,7 @@ class Run(Bridge):
             raise Refused(problem)
         if request is None or self._connections is None:
             return request
-        picks = [c for channels in self._gate.wanted().values() for c in channels]
-        return replace(request, made_on=self._connections.approved(picks))
+        return replace(request, made_on=self._connections.approved(request.picked()))
 
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:

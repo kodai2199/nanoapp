@@ -158,18 +158,30 @@ class RunPicks:
         channels from this alone."""
         roles: dict[str, Any] = {}
         for decl in self.specs():
-            offered = {o["channel"] for o in self.offered(decl)}
-            # a pick off the instruments stays in the form, unsent: the gate refuses
-            picks = [
-                _native(decl, p)
-                for p in (form.picks or {}).get(decl.name, ())
-                if p.channel in offered
-            ]
+            picks = [_native(decl, p) for _, p in self._sent(form, decl)]
             if decl.shape == "list":
                 roles[decl.name] = tuple(picks)
             else:
                 roles[decl.name] = picks[0] if picks else None
         return roles
+
+    def _sent(self, form: _Form, decl: RoleSpec) -> list[tuple[int, _Pick]]:
+        """The picks of `decl` a request names, each with its row: an empty one, or one off the
+        instruments, stays in the form, unsent (the gate refuses)."""
+        offered = {o["channel"] for o in self.offered(decl)}
+        picks = enumerate((form.picks or {}).get(decl.name, ()))
+        return [(row, p) for row, p in picks if p.channel in offered]
+
+    def in_rows(self, form: _Form, field: str) -> str:
+        """A field of the request ("sources[1].start", a list's places as it sends them) as the
+        form's rows number it."""
+        role, _, rest = field.partition("[")
+        at, closed, tail = rest.partition("]")
+        decl = next((d for d in self.specs() if d.name == role), None)
+        if decl is None or decl.shape != "list" or not closed or not at.isdigit():
+            return field
+        sent = self._sent(form, decl)
+        return f"{role}[{sent[int(at)][0]}]{tail}" if int(at) < len(sent) else field
 
     def _on_role(self, role: str) -> tuple[_Form, RoleSpec]:
         """The form and declaration of `role` for a pick slot; refuses when there are none."""

@@ -254,8 +254,9 @@ flowchart LR
 2. Type the **Values**{.ui}: a list, `0.1, 0.2, 0.5` (separated by `;` where a decimal comma is used), or a range
    `0.1:0.5:0.1` (from, to, step). The last value is included only if the steps reach it exactly: `0.1:0.5:0.15` gives 0.1, 0.25
    and 0.4. A line under the field says how many runs it makes (at most 200), or what is wrong.
-3. Press **Add**{.ui}, on only while the line shows no problem. The dialog closes. If the experiment or the instruments
-   still refuse a value, the page shows "Could not add the series: …" and nothing is added: a series goes in whole or not at all.
+3. Press **Add**{.ui}, on only while the line shows no problem. The dialog closes once the series is in the queue. If the
+   experiment or the instruments still refuse a value, it stays open and says why, and nothing is added: a series goes in
+   whole or not at all.
 
 **Wait for me between runs**{.ui} (off at first) puts a hold point between every two runs: run, hold, run, hold, run.
 

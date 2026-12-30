@@ -47,7 +47,7 @@ from nanoapp_core.record import now_iso
 from nanoapp_core.runsnapshot import RunSnapshot, snapshot
 from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
 from nanoapp_core.store import resolved
-from nanoapp_core.wiring import MadeOn, replaced
+from nanoapp_core.wiring import MadeOn, at_turn
 from nanoapp_core.tidy import NAME_LIMIT
 from nanoapp_core.runstate import (
     RELEASE_STEPS,
@@ -148,6 +148,15 @@ class Request:
     described: Described | None = field(default=None, compare=False, repr=False)
     # the instruments its channels were confirmed on (`wiring.replaced`); None: the caller's own
     made_on: MadeOn | None = field(default=None, compare=False, repr=False)
+
+    def picked(self) -> list[str]:
+        """The channels `roles` names, as written."""
+        return [
+            pick.channel
+            for given in (self.roles or {}).values()
+            for pick in (given if isinstance(given, (tuple, list)) else (given,))
+            if pick is not None
+        ]
 
 
 @dataclass(frozen=True)
@@ -1900,14 +1909,17 @@ class RunControl:
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
-        if request.made_on:
+        if request.made_on is not None:
             now = self._live.channels.defined()
-            for name, another in replaced(
-                request.made_on, request.made_on, now
-            ).items():
-                if another:
-                    gone = Problem("instrument-replaced", {"instrument": name})
-                    blockers = (gone, *blockers)
+            stale = at_turn(request.picked(), request.made_on, now)
+            found_stale = [
+                Problem("instrument-replaced", {"instrument": name})
+                for name, another in stale.items()
+                if another
+            ]
+            if not all(stale.values()):  # some channel the record says nothing of
+                found_stale.append(Problem("connections-unconfirmed"))
+            blockers = (*found_stale, *blockers)
         return converted, problems, blockers, found
 
 

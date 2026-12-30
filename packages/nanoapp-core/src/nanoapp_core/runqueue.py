@@ -56,7 +56,7 @@ from nanoapp_core.queuestate import (
     transition,
 )
 from nanoapp_core.runstate import Reply
-from nanoapp_core.wiring import MadeOn, holder_of
+from nanoapp_core.wiring import MadeOn, holder_of, same_instrument
 from nanoapp_sdk.problem import Problem
 
 __all__ = ["QueueEntry", "QueueView", "RunQueue"]
@@ -520,9 +520,7 @@ class RunQueue:
                     else _series_request(request, parameter, values[step - 1])
                 )
                 if heat:
-                    # a waiting run's own record wins: a later Confirm releases nothing
-                    on = {**(made_on or {}), **(each.made_on or {})}
-                    each = replace(each, made_on=on)
+                    each = replace(each, made_on=_both(parameter, each, made_on))
                 built.append(replace(each, series=block))
         for each in built:
             try:  # all checked before any is confirmed
@@ -1289,6 +1287,20 @@ def _pick_of(request: Request, role: str, index: str | None) -> Pick | None:
     if isinstance(given, (tuple, list)) and int(index) < len(given):
         return given[int(index)]
     return None
+
+
+def _both(parameter: str, request: Request, controller: MadeOn | None) -> MadeOn | None:
+    """The run's record with the controller's. One name in both must say one instrument: the
+    series is refused, neither record wins. None, the caller's own, when neither has one."""
+    if request.made_on is None and controller is None:
+        return None
+    on = dict(request.made_on or {})
+    for name, held in (controller or {}).items():
+        if name in on and not same_instrument(on[name], held):
+            problem = Problem("instrument-replaced", {"instrument": name})
+            raise _series_refused(parameter, problem)
+        on[name] = held
+    return on
 
 
 def _series_request(request: Request, target: str, value: float | int) -> Request:

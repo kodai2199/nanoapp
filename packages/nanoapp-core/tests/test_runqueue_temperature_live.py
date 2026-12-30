@@ -796,3 +796,11 @@ def test_a_queued_series_does_not_drive_a_replaced_controller(rig, monkeypatch):
     rig.queue.run()
     codes = [b["code"] for b in rig.held().facts["blockers"]]
     assert "instrument-replaced" in codes and heard == []
+
+
+def test_a_channel_the_record_says_nothing_of_holds_the_run(rig):
+    picks = {"controller": Pick("cryo:sample")}
+    rig.queue.add(Request(rig.read, {}, roles=picks, made_on={}))
+    rig.queue.run()
+    codes = [b["code"] for b in rig.held().facts["blockers"]]
+    assert "connections-unconfirmed" in codes and rig.started == []

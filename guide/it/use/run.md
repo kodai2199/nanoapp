@@ -255,8 +255,9 @@ flowchart LR
 2. Scrivere i **Valori**{.ui}: un elenco, `0.1, 0.2, 0.5` (separato da `;` dove si usa la virgola decimale), oppure un intervallo
    `0.1:0.5:0.1` (da, a, passo). L’ultimo valore è incluso solo se i passi lo raggiungono esattamente: `0.1:0.5:0.15` dà 0.1, 0.25
    e 0.4. Una riga sotto il campo dice quante misure ne escono (al massimo 200), oppure che cosa non va.
-3. Premere **Aggiungi**{.ui}, attivo solo finché la riga non mostra problemi. La finestra si chiude. Se l’esperimento o gli strumenti
-   rifiutano comunque un valore, la pagina mostra «Non è stato possibile aggiungere la serie: …» e non viene aggiunto nulla: una serie entra tutta o niente.
+3. Premere **Aggiungi**{.ui}, attivo solo finché la riga non mostra problemi. La finestra si chiude quando la serie è in
+   coda. Se l’esperimento o gli strumenti rifiutano comunque un valore, resta aperta e dice perché, e non viene aggiunto
+   nulla: una serie entra tutta o niente.
 
 **Attesa tra una misura e l’altra**{.ui} (spenta all’inizio) mette un punto di attesa tra ogni coppia di misure: misura, attesa, misura, attesa, misura.
 

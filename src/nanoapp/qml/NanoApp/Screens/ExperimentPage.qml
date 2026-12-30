@@ -187,15 +187,19 @@ ScreenPage {
     // meant for a field or a switch must not land on Stop.
     function keepFocusInRun(atStart) {
         if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName)))))) {
-            root.focusStill(root.runItem)
+            // read first: the move itself says the focus is no longer in the form
+            const fromForm = root.wasInForm, target = root.runItem
+            root.focusStill(target)
             // taken off a field or a choice: a space typed for it does nothing here
-            if (root.wasInForm)
-                root.spaceWaitsOn = root.runItem
+            if (fromForm && (Queue.on || root.startedFromField))
+                root.spaceWaitsOn = target
         }
     }
     // where the app put the focus, off the form: until the person moves it or clicks
     property Item spaceWaitsOn: null
     property bool wasInForm: false
+    // the run that goes was started by a key typed in the form
+    property bool startedFromField: false
     readonly property Item runItem: root.wasInForm && Queue.on ? form.setup.toggle : header.stopButton
 
     // this run's page in Runs: the record is read there
@@ -211,8 +215,10 @@ ScreenPage {
         // one instruments: while another experiment runs, Start waits and the form goes to the queue
         if (pageInfo.elsewhere)
             Queue.add()
-        else if (!root.going)
+        else if (!root.going) {
+            root.startedFromField = root.wasInForm
             Run.start()
+        }
     }
 
     // The form as it stands (notes kept first) goes to the end of the queue; a refusal comes
@@ -364,6 +370,7 @@ ScreenPage {
             root.parkedOn = null
             Qt.callLater(root.keepFocusInRun, true)
         } else {
+            root.startedFromField = false
             // the view stays where it is: a card the person sees keeps its place on the screen as the cards above unfold
             const at = side.liveCard.mapToItem(column, 0, 0).y + column.y - body.contentY
             root.liveAt = at
@@ -392,6 +399,8 @@ ScreenPage {
     Connections {
         target: Run
         function onRefusedProblem(action, problem) {
+            if (action === "start")
+                root.startedFromField = false
             if (ExperimentWords.pageRefusal(action, problem) !== "")
                 root.refused = { queue: false, action: action, problem: problem }
         }

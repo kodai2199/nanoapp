@@ -3,6 +3,7 @@ the instruments, Start and the line under it, focus and geometry. Italian is not
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -12,7 +13,7 @@ from tools.fakes import run as run_fake
 from tests.harness.screen import accessible
 from tests.bridges_support import until
 
-from tests.harness.page import FORM, form_offer, open_page, PageScreen, press
+from tests.harness.page import FORM, form_offer, open_page, open_run, PageScreen, press
 from tests.harness.experiments import ExperimentsScreen, Make, offer
 from tests.harness.items import Handle
 from nanoapp_sdk.problem import Problem
@@ -736,3 +737,28 @@ def test_long_labels_and_a_60_character_name_overlap_and_clip_nothing(
     body = PageScreen(screen).visible("body")
     assert notes.top() >= -1 and notes.bottom() <= body.height() + 1
     inside_window(screen)
+
+
+def test_a_space_after_ctrl_return_from_a_field_does_not_pause(
+    experiments_screen: Make,
+) -> None:
+    """The app moved the focus to Stop: a space meant for the field does nothing."""
+    page = open_run(experiments_screen, "form")
+    control = page.screen.seams.controls[-1]
+    shown = page.screen.shown
+    page.inputs()[0].item().forceActiveFocus()
+    page.settle()
+    started = control.start
+
+    def start(request: Any) -> str:  # the core is busy by the time it answers
+        control.scene = replace(control.scene, view=run_fake.STATES["running"]().view)
+        return started(request)
+
+    control.start = start
+    shown.key(Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+    until(lambda: page.run.view["state"] == "running", what="running")
+    page.settle()
+    assert shown.window.activeFocusItem().objectName() == "stopButton"
+    shown.key(Qt.Key.Key_Space)
+    page.settle()
+    assert "pause" not in [c[0] for c in control.calls]

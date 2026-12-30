@@ -3,7 +3,7 @@
 import contextlib
 import dataclasses
 import threading
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 from nanoapp_sdk.spec import KindSpec, RoleSpec
 
@@ -785,9 +785,13 @@ class Channels(Part):
         self._out.pop(role, None)
 
     def reconnected(self, name: str) -> None:
-        """Instrument `name` is back. No zero walks a kind that only keeps, so what was
+        """Instrument `name` is back: all that was lost on it is `back`."""
+        self.back(self.roles_on(name))
+
+    def back(self, roles: Iterable[str]) -> None:
+        """These channels answer again. No zero walks a kind that only keeps, so what was
         lost on one is from now on kept, at a level not known."""
-        for role in self.roles_on(name):
+        for role in roles:
             if (
                 role in self._lost
                 and self.keep_only(role)

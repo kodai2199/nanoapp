@@ -518,3 +518,16 @@ def test_the_run_form_says_which_role_holds_each_channel(run_set: RunSet) -> Non
     assert run_set.run.runForm["holds"]["smu1:a"] == {"label": "Sources", "index": 0}
     control.show(state="done", busy=False, experiment=LOCKIN, request=request)
     until(lambda: not run_set.run.runForm["holds"], what="nothing held any more")
+
+
+def test_a_problem_shows_on_its_row_below_an_empty_one(run_set: RunSet) -> None:
+    """The request names no empty row: its places are not the form's."""
+    control = open_lockin(run_set)
+    run = run_set.run
+    change(run_set, control, lambda: run.addPick("sources", ""))
+    last = len(run.picks["sources"]) - 1
+    change(run_set, control, lambda: run.movePick("sources", last, 0))
+    control.plugin_problems = [{"field": "sources[0].start", "message": "Too hot"}]
+    run.setName("x")
+    until(lambda: run.problems, what="the problem")
+    assert list(run.problems) == ["sources[1].start"]

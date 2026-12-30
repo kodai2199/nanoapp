@@ -68,7 +68,8 @@ class SeriesController:
                 return problem
             if stale:
                 return Problem("connections-unconfirmed")
-        return channel, found[0][1]
+        record = found[0][1]
+        return channel, wiring.vouched([channel], record, self._instruments.defined())
 
     def confirm(self, refs: Sequence[str], channel: str) -> None:
         """Save `channel` as the controller of each of `refs`; a Refused saves nothing more."""

@@ -420,6 +420,10 @@ class Loans(Part):
                         self._channels.lose(
                             role, f"{why}: {reclaimed}" if reclaimed else why
                         )
+                    # no zero acts on a kind that only keeps: as after a reconnect
+                    for name in loan.instruments:
+                        if self._connections.state_of(name) is State.CONNECTED:
+                            self._channels.reconnected(name)
                     return
                 if result is not None:
                     only = None  # the lent roles the result speaks for: all

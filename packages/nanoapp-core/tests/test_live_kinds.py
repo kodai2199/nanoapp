@@ -466,3 +466,22 @@ def test_a_sine_output_whose_set_failed_is_still_brought_to_its_lowest(
     channels.release_settled()
     assert rig.live.close(timeout=10.0) == ()
     assert [v for c, _, v in sent(tmp_path) if c == "floor"][-1] == 0.004
+
+
+def test_a_reclaimed_keep_only_channel_does_not_stay_not_safe(make_rig, tmp_path):
+    """No zero acts on it: kept at a level not known, as after a reconnect."""
+    rig = probe_rig(
+        make_rig,
+        tmp_path,
+        {
+            "osc": support.Role("probe:ref", {}),
+            "dc": support.Role("probe:aux", {"max_step": 1.0, "step_delay": 0.0}),
+        },
+    )
+    rig.wait_until(lambda v: rig.role("dc").readings[0].value is not None)
+    rig.live.loans.lend(["osc", "dc"]).expect("r1")
+    rig.live.loans.reclaim("abandoned")
+    assert [n.role for n in rig.view().zero.not_safe] == ["probe:aux"]
+    assert rig.role("osc").kept == (None, "Hz")
+    rig.live.zeroing.zero()
+    assert rig.wait_until(zero_ended, what="zero").zero.not_safe == ()

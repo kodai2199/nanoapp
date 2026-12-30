@@ -414,6 +414,7 @@ class Loans(Part):
         here is logged and marks every lent role not safe: the safe side."""
         try:
             with self._lock:
+                lost: set[str] = set()  # instruments the run says it lost
                 if reclaimed is not None:
                     why = "was in a run that did not end"
                     for role in loan.roles:
@@ -434,6 +435,7 @@ class Loans(Part):
                         }
                     if only is None or only:
                         if not result.safe:
+                            lost = self._unsafe_names(loan, result.not_safe)
                             self._note_not_safe(loan, result.not_safe, only)
                         self._note_kept(loan, result, only)
                 named = (
@@ -445,8 +447,9 @@ class Loans(Part):
                     target = self._channels.target(role)
                     if target is not None and target.instrument in named:
                         self._channels.lose(role, None)
-                # no zero acts on a kind that only keeps: as after a reconnect
-                for name in loan.instruments:
+                # no zero acts on a kind that only keeps: as after a reconnect. One the run
+                # lost may still read connected for a moment: its mark waits for a connect
+                for name in set(loan.instruments) - lost:
                     if self._connections.state_of(name) is State.CONNECTED:
                         self._channels.reconnected(name)
         except Exception:

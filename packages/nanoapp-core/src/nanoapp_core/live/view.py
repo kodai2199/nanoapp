@@ -142,7 +142,12 @@ class Viewing(Part):
                 tuple(self._connections.searched),
             ),
             drivers=self._connections.drivers,
-            zero=ZeroView(zero_state, tuple(not_safe), self._zeroing.zero_left()),
+            zero=ZeroView(
+                zero_state,
+                tuple(not_safe),
+                self._zeroing.zero_left(),
+                tuple(self._zeroing.waiting()),
+            ),
             problems=tuple(self._connections.problems) + tuple(self._live_problems()),
             suggestions=tuple(
                 instrument_files.label_suggestions(

@@ -51,6 +51,40 @@ class Zeroing(Part):
         """The instruments that have not finished the zero in progress."""
         return sorted(self._open)
 
+    def waiting(self) -> list[str]:
+        """The instruments the zero in progress waits for: they are still connecting."""
+        agents = self._walks.agents
+        return [
+            name
+            for name in self.pending()
+            if (a := agents.get(name)) and a.zero_requested and self._walks.coming(a)
+        ]
+
+    def leave_connecting(self) -> None:
+        """Wait no longer for the instruments still connecting: what is bound on them did not
+        reach zero. One that connects all the same is zeroed."""
+        for name in self.waiting():
+            with self._lock:
+                report = [self._late(role) for role in self._channels.roles_on(name)]
+            self._zero_done(name, report)
+
+    def late(self) -> list[NotSafe]:
+        """The channels of the instruments whose zero is not over (a close that ran out of time)."""
+        return [
+            self._late(role)
+            for name in self.pending()
+            for role in self._channels.roles_on(name)
+        ]
+
+    def _late(self, role: str) -> NotSafe:
+        return NotSafe(
+            role,
+            self._channels.target(role).text,
+            Problem("zero-late"),
+            self._channels.out_of(role),
+            self.unit_of(role),
+        )
+
     def not_safe_entries(self) -> list[NotSafe]:
         """What a finished zero could not make safe (kept until a zero reaches it)."""
         return list(self._unsafe)

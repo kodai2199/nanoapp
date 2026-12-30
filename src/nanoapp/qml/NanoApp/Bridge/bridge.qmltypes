@@ -318,9 +318,10 @@ Module {
         Property { name: "noLimits"; type: "QVariantMap"; notify: "noLimitsChanged"; index: 21; isReadonly: true }
         Property { name: "kept"; type: "QVariantList"; notify: "keptChanged"; index: 22; isReadonly: true }
         Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 23; isReadonly: true }
-        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 24; isReadonly: true }
-        Property { name: "canLeaveAnyway"; type: "bool"; notify: "canLeaveAnywayChanged"; index: 25; isReadonly: true }
-        Property { name: "pluginFolders"; type: "QVariantList"; index: 26; isReadonly: true; isConstant: true }
+        Property { name: "zeroWaiting"; type: "QVariantList"; notify: "zeroWaitingChanged"; index: 24; isReadonly: true }
+        Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 25; isReadonly: true }
+        Property { name: "canLeaveAnyway"; type: "bool"; notify: "canLeaveAnywayChanged"; index: 26; isReadonly: true }
+        Property { name: "pluginFolders"; type: "QVariantList"; index: 27; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -351,6 +352,7 @@ Module {
         Signal { name: "noLimitsChanged" }
         Signal { name: "keptChanged" }
         Signal { name: "zeroRemainingChanged" }
+        Signal { name: "zeroWaitingChanged" }
         Signal { name: "notSafeChanged" }
         Signal { name: "canLeaveAnywayChanged" }
         Method { name: "leave" }

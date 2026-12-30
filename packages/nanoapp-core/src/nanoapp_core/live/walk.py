@@ -313,6 +313,7 @@ class Walks(Part):
         finally:
             with self._lock:
                 agent.ops -= 1
+            agent.wake.set()  # a zero may wait for this operation to end
 
     def start_agent(self, name: str) -> _Agent:
         agent = _Agent(name)
@@ -377,8 +378,9 @@ class Walks(Part):
         with a.lock:
             if a.stop:
                 return None
+            coming = self.coming(a)
             if a.broken is not None or self.status_state(a) is not State.CONNECTED:
-                self._lose(a)
+                self._lose(a, coming)
                 return None
             if self._loans.paused:
                 self.drop_run(a, polite=True)
@@ -419,13 +421,23 @@ class Walks(Part):
         except KeyError:
             return State.NOT_CONNECTED
 
-    def _lose(self, a: _Agent) -> None:
-        """The instrument is not there: nothing runs on it; a zero asked of it ends."""
+    def coming(self, a: _Agent) -> bool:
+        """A connect of the instrument is queued or under way (never once it is connected).
+        The operations are read first: one that ends has set its state before."""
+        queued = a.ops > 0
+        state = self.status_state(a)
+        under_way = state in (State.CONNECTING, State.PREPARING)
+        return under_way or (queued and state is not State.CONNECTED)
+
+    def _lose(self, a: _Agent, coming: bool) -> None:
+        """The instrument is not there: nothing runs on it. A zero asked of it ends, unless
+        it is `coming`: then it waits, and is made as soon as the instrument connects."""
         self.drop_run(a, polite=False)
         with a.plock:
             a.walks.clear()
         self._clear_readings(a)
-        self._zeroing.finish_early(a)
+        if not (coming and a.broken is None and a.zero_requested):
+            self._zeroing.finish_early(a)
         self._loans.check_paused()
         if a.run_error is not None:  # the link went: the refusal is no longer news
             a.failed = a.run_error = None

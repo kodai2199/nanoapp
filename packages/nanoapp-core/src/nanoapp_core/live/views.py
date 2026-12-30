@@ -35,6 +35,7 @@ class ZeroView:
     remaining_seconds: float | None = (
         None  # while "running": at most, from now to its end
     )
+    waiting: tuple[str, ...] = ()  # while "running": instruments still connecting
 
 
 @dataclass(frozen=True)

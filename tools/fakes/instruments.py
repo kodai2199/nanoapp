@@ -80,7 +80,8 @@ class FakeLive:
     """A live instruments that records its calls, shows the view a test sets and can refuse.
 
     `open_gate`, `zero_gate` and `close_gate` (events) make `open`, a zero and `close` wait;
-    `zero_seconds` is the estimate its running zero shows; `refuse` maps an action name to the
+    `zero_seconds` is the estimate its running zero shows, `zero_waiting` the instruments it waits
+    to connect; `waited` is whether the close was to wait for those; `refuse` maps an action name to the
     exception it raises; `fire` calls `on_change` as the core does. Like the core: `zero()` starts a zero that ends as `zero_not_safe` was when it
     began (the view says "running" until `zero_gate` is set, then "idle" or "failed"), and
     `close()` gives the answer of its first call (`close_error` raised, else `not_safe`) every time.
@@ -101,6 +102,8 @@ class FakeLive:
         self.zero_seconds: float | None = (
             None  # what a running zero says it still takes
         )
+        self.zero_waiting: tuple[str, ...] = ()
+        self.waited: bool | None = None
         self._zero: tuple[tuple[Any, ...], threading.Event | None] | None = None
         self._answer: Any = None
         self.open_gate: threading.Event | None = None
@@ -135,7 +138,10 @@ class FakeLive:
         if self.open_error is not None:
             raise self.open_error
 
-    def close(self, timeout: float = 60.0) -> tuple[Any, ...]:
+    def close(
+        self, timeout: float = 60.0, *, wait_connects: bool = True
+    ) -> tuple[Any, ...]:
+        self.waited = wait_connects
         self.threads["close"] = threading.current_thread().name
         self.calls.append(("close",))
         self.closing.set()
@@ -183,7 +189,12 @@ class FakeLive:
         report, gate = self._zero
         if gate is not None and not gate.is_set():
             return replace(
-                view, zero=ZeroView("running", remaining_seconds=self.zero_seconds)
+                view,
+                zero=ZeroView(
+                    "running",
+                    remaining_seconds=self.zero_seconds,
+                    waiting=self.zero_waiting,
+                ),
             )
         return replace(view, zero=ZeroView("failed" if report else "idle", report))
 
@@ -236,7 +247,11 @@ class StillLive(FakeLive):
             # The core says, while a zero runs: not ready, and why.
             return replace(
                 self.current,
-                zero=ZeroView("running", remaining_seconds=self.zero_seconds),
+                zero=ZeroView(
+                    "running",
+                    remaining_seconds=self.zero_seconds,
+                    waiting=self.zero_waiting,
+                ),
                 ready=False,
                 next="",
                 waiting=(Problem("zeroing"),),

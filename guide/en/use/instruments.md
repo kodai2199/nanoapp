@@ -266,6 +266,10 @@ run is refused ("Sources 1 kept on at 0.500 V: zero it on the instruments"), and
 **Largest jump**{.ui}, with a time estimate. A channel that can only be kept on, like a lock-in reference, is skipped.
 The queue is put on hold: no waiting run drives the outputs again until you press **Continue**{.ui}.
 
+An instrument still connecting is included: the button reads "Waiting for smu1 to connect", and its outputs go to
+zero as soon as it connects. Leaving the project waits for it in the same way; **Leave anyway**{.ui} is offered at once, and
+leaves its outputs as they are.
+
 Do not touch an instrument while a run goes: the app may not notice. A higher current limit on an output held at its
 limit lets the voltage rise. To switch an output off by hand, bring it to zero in the app first, then use the panel.
 

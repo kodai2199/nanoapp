@@ -285,6 +285,10 @@ strumenti»), e lo stesso vale per la coda, finché il canale non viene azzerato
 del **Salto massimo**{.ui}, con una stima del tempo. Un canale che può solo restare acceso, come il riferimento di un lock-in,
 viene saltato. La coda va in attesa: nessuna misura riaccende le uscite finché non si preme **Continua**{.ui}.
 
+Vale anche per uno strumento che si sta ancora connettendo: il pulsante dice «In attesa che smu1 si connetta», e le
+sue uscite vanno a zero appena si connette. Anche uscire dal progetto lo aspetta allo stesso modo; **Esci comunque**{.ui}
+è disponibile subito, e lascia le sue uscite come sono.
+
 Non toccare uno strumento durante una misura: l’app potrebbe non accorgersene. Un limite di corrente più alto su un’uscita
 ferma al limite lascia salire la tensione. Per spegnere a mano un’uscita, prima portarla a zero dall’app, poi usare il
 pannello.

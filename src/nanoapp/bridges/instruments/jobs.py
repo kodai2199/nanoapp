@@ -192,11 +192,13 @@ def zero_work(live: Any) -> Callable[[_Task], Any]:
     return work
 
 
-def close_work(live: Any, ended: Callable[[], None]) -> Callable[[_Task], Any]:
+def close_work(
+    live: Any, ended: Callable[[], None], wait_connects: bool
+) -> Callable[[_Task], Any]:
     """The body of the second phase: a going run ends first, then the instruments are closed."""
 
     def close(task: _Task) -> Any:
         ended()
-        return live.close()
+        return live.close(wait_connects=wait_connects)
 
     return close

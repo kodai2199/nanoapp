@@ -94,7 +94,9 @@ AppContentHeader {
 
     AppButton {
         id: zeroButton
-        text: Instruments.zeroing && Instruments.zeroRemaining > 0
+        text: Instruments.zeroing && Instruments.zeroWaiting.length > 0
+            ? qsTr("Waiting for %1 to connect").arg(Instruments.zeroWaiting.join(", "))
+            : Instruments.zeroing && Instruments.zeroRemaining > 0
             ? (root.narrow ? qsTr("To 0 V · %1") : qsTr("All outputs to 0 V · %1")).arg(InstrumentsWords.estimate(Instruments.zeroRemaining))
             : qsTr("All outputs to 0 V")
         large: true

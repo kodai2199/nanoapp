@@ -62,8 +62,8 @@ from nanoapp_sdk.problem import Problem
 __all__ = ["QueueEntry", "QueueView", "RunQueue"]
 
 MAX_SERIES = 200
-# a series over the instruments' temperature: each step starts by setting the first instruments
-# channel of this kind and waiting until the temperature holds
+# a series over the instruments' temperature: each step starts by setting the controller the person
+# confirmed and waiting until the temperature holds
 TEMPERATURE = "temperature"
 _SETTLE_EVERY = 1.0  # seconds between two readings of the temperature
 _SEEN = 2.0  # what two readings vouch for between them, at least (s)

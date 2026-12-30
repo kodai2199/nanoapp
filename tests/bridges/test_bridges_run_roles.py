@@ -13,7 +13,7 @@ from nanoapp_core.errors import Refused
 
 from tools.fakes import run as run_fake
 from core_support import live as core_live
-from nanoapp_core.formcheck import FormResult, Pick
+from nanoapp_core.formcheck import FormResult, Pick, PlanResult
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import RunSettings
 
@@ -531,3 +531,23 @@ def test_a_problem_shows_on_its_row_below_an_empty_one(run_set: RunSet) -> None:
     run.setName("x")
     until(lambda: run.problems, what="the problem")
     assert list(run.problems) == ["sources[1].start"]
+
+
+def test_a_plan_names_its_rows_below_an_empty_one(
+    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The preview's lines read their unit from the row's channel: a list's places as the
+    request sends them are not the form's."""
+    spec = replace(run_fake.lockin_spec(), plan=True)
+    monkeypatch.setattr(run_fake, "lockin_spec", lambda: spec)
+    control = open_lockin(run_set)
+    run = run_set.run
+    control.plan_hook = lambda request: PlanResult(
+        {"sources[0]": (0.0, 1.0)}, {"sources[0]": 2}, request=request
+    )
+    change(run_set, control, lambda: run.addPick("sources", ""))
+    last = len(run.picks["sources"]) - 1
+    change(run_set, control, lambda: run.movePick("sources", last, 0))
+    until(lambda: run.plan, what="the plan")
+    assert list(run.plan["levels"]) == ["sources[1]"]
+    assert list(run.plan["counts"]) == ["sources[1]"]

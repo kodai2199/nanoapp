@@ -257,6 +257,7 @@ class Run(Bridge):
             face=face,
             declares=self._declares_plan,
             request=self._edit.request,
+            in_rows=lambda key: self._edit.picks.in_rows(self._edit.form, key),
             launch=self.launch,
             launching=self.launching,
             drop_launches=self.drop_launches,

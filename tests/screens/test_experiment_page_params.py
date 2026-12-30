@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QMetaObject, Qt, QUrl
+from PySide6.QtCore import QMetaObject, QPointF, Qt, QUrl
 from nanoapp_sdk.problem import Problem
 
 from tools.fakes import run as run_fake
@@ -162,6 +162,28 @@ def test_a_folded_heading_shows_its_heading_and_opens_by_mouse_and_closes_again(
     screen.click(toggle(page, 0))  # an open heading folds too
     toggled(page, ["Show more", "Show more"])
     assert labels(page) == ["Axis", "Start", "Shape"]
+
+
+def scrolled_past(page: PageScreen, item: Any, hidden: float) -> Any:
+    """The page scrolled until `hidden` pixels of `item` are above the view; the scrolling area."""
+    area = item.parentItem()
+    while area.property("contentY") is None:
+        area = area.parentItem()
+    top = item.mapToItem(area.property("contentItem"), QPointF(0, 0)).y()
+    area.setProperty("contentY", top + hidden)
+    drawn(page)
+    return area
+
+
+def test_a_click_reaches_a_heading_that_is_scrolled_out_of_view(
+    experiments_screen: Make,
+) -> None:
+    screen, page = opened(experiments_screen)
+    drawn(page)
+    button = toggle(page, 1).item()
+    scrolled_past(page, button, button.height() + 8)
+    screen.click(toggle(page, 1))
+    toggled(page, ["Show less", "Show less"])
 
 
 @pytest.mark.parametrize("key", [Qt.Key.Key_Space, Qt.Key.Key_Return])

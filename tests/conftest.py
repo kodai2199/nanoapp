@@ -292,6 +292,7 @@ class ShownWindow:
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
 
+        self.window.grabWindow()  # the layout placed, as in `click_at`
         QTest.mousePress(
             self.window,
             Qt.MouseButton.LeftButton,

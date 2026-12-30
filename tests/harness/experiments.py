@@ -191,9 +191,9 @@ class ExperimentsScreen(InstrumentsScreen):
         return int(self.visible("grid").property("columns"))
 
     def click(self, handle: Handle) -> None:
-        """A left click on the item, found afresh for the press and for the release."""
-        self.shown.press(handle.item())
-        self.shown.release(handle.item())
+        """A left click on the item, on a drawn frame and scrolled into view (`ShownWindow.click`).
+        The handle goes as it is: each use finds the item afresh."""
+        self.shown.click(handle)
 
     def inside(self) -> bool:
         """The focus is on this screen."""

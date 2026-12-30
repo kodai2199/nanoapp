@@ -139,6 +139,7 @@ class Run(Bridge):
     confirmed = state(bool, False)
     confirmable = state(bool, False)  # Confirm may be pressed
     unready = state("QVariantMap", {})  # why the picks cannot run, confirmed or not
+    replaced = state("QVariantMap", {})  # an instrument to be confirmed again
     confirming = state(bool, False)
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
@@ -494,6 +495,7 @@ class Run(Bridge):
             confirmed=self._gate.confirmed(),
             confirmable=self._form is not None and not self._gate.short(),
             unready=said(unready) if unready else {},
+            replaced=said(replaced) if (replaced := self._gate.replaced()) else {},
         )
 
     def drop_forms(self, path: str) -> None:
@@ -628,7 +630,10 @@ class Run(Bridge):
         if request is not None and (problem := self._gate.refusal()):
             self._sync_can_start()
             raise Refused(problem)
-        return request
+        if request is None or self._connections is None:
+            return request
+        picks = [c for channels in self._gate.wanted().values() for c in channels]
+        return replace(request, made_on=self._connections.approved(picks))
 
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:

@@ -21,7 +21,7 @@ from tests.harness.experiments import (
     Make,
     enter,
 )
-from tests.harness.page import PageScreen, open_page, open_run
+from tests.harness.page import PageScreen, open_page, open_picked, open_run
 from tests.harness.screen import Screen
 from tests.screens.test_experiment_page import FORM, LISTED, OTHER
 from tests.screens.test_experiment_page_next import open_copy
@@ -256,13 +256,16 @@ def test_a_confirm_leaves_the_other_experiments_table_and_an_unreadable_file_is_
     experiments_screen: Make,
 ) -> None:
     page = open_page(experiments_screen(LISTED, real_open=True), FORM.ref)
-    open_page(page.screen, OTHER.ref)
+    open_picked(page.screen, OTHER.ref, "probe", "smu1:a")
     assert table(page) == SAVED and table(page, OTHER.ref) == {"probe": "smu1:a"}
     page = open_page(page.screen, FORM.ref, confirm=False)
     broken = path_of(page).read_text() + "not toml\n"
     path_of(page).write_text(broken)
     edit(page)
-    confirm(page)
+    # by key: the card is still unfolding, and a click would miss the button on its way
+    page.screen.focus_on(page.visible("form.confirmButton"))
+    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.settle()
     assert path_of(page).read_text() == broken and not page.run.confirmed
     assert "connections.toml" in message(page) and "remove it" in message(page)
 

@@ -1423,6 +1423,10 @@ it = "Ci sono misure in coda, e aggiornando gli strumenti andrebbero perse. Prim
 en = "Nothing was saved: {detail}. Put that file right, or remove it, then confirm again."
 it = "Non è stato salvato nulla: {detail}. Correggere il file, o rimuoverlo, e confermare di nuovo."
 
+[instrument-replaced]
+en = "{instrument} is another instrument now: confirm again"
+it = "{instrument} ora è un altro strumento: conferma di nuovo"
+
 [connections-unconfirmed]
 en = "Confirm the connections first"
 it = "Conferma prima i collegamenti"

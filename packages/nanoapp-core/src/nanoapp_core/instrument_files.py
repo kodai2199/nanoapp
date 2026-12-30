@@ -45,6 +45,11 @@ class InstrumentsError(ValueError):
     """The instruments file is wrong. The message starts with the source and names the key."""
 
 
+def same_address(address: str) -> str:
+    """`address` as two are compared: case and the space around it aside."""
+    return address.strip().casefold()
+
+
 def known_limits(kind, limits: Mapping, driver=None) -> dict:
     """The `limits` a `kind` (a driver's `KindSpec`; None: not known, all) declares: a channel
     may carry another kind's too, and one of those would refuse a run or the instruments'.

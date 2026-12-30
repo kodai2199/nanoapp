@@ -15,7 +15,7 @@ to the core). This class is what QML sees, and wires them.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from nanoapp_core.problems import Problem
@@ -234,6 +234,11 @@ class Instruments(Bridge):
         no instruments open). Python side, for the connections bridge."""
         live = None if self._shut else self._life.live
         return [] if live is None else live.channels.fitting(kind)
+
+    def defined(self) -> Mapping[str, Any]:
+        """This PC's instruments by name ({} with none open). Python side, as `fitting`."""
+        live = None if self._shut else self._life.live
+        return {} if live is None else live.channels.defined()
 
     def channel_key(self, text: str) -> str:
         """`text` ("instrument:channel") with its instrument as the instruments name it now."""

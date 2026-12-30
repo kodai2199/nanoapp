@@ -613,3 +613,14 @@ def test_renaming_the_controller_in_the_dwell_is_not_setting_it(rig):
     rig.over()
     assert rig.queue.view().held is None, rig.queue.view().held
     assert [x.state for x in rig.control.spy.given] == [RunState.DONE]
+
+
+def test_a_waiting_run_is_held_when_its_instrument_is_replaced(rig):
+    approved = {"cryo": ("sim-cryostat", "CRYO::0")}  # what Confirm saw
+    rig.queue.add(Request(rig.read, {}, made_on=approved))
+    rig.instruments.live.connections.set_address("cryo", "CRYO::1")
+    rig.queue.run()
+    held = rig.held()
+    codes = [b["code"] for b in held.facts["blockers"]]
+    assert held.code == "held-refused" and "instrument-replaced" in codes, held
+    assert rig.started == []

@@ -302,7 +302,7 @@ def experiments_screen(
             for role in live.current.roles:
                 if role.channel and role.kind:
                     live.fits.setdefault(role.kind, []).append(
-                        Candidate(role.channel, "", role.at_ends)
+                        Candidate(role.channel, role.name, role.at_ends)
                     )
 
         fake.setup = prepare

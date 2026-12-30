@@ -25,10 +25,13 @@ def rig(env, tmp_path):
     save_instruments(file, found)
     path = tmp_path / "data" / "Giulio" / "FETs" / "connections.toml"
 
-    def run(table, *args):
+    def run(table, *args, record=found["lockin1"].address):
         text = "format = 1\n"
         if table is not None:
             text += f'[experiments."{SWEEP}"]\n{table}'
+            item = found["lockin1"]
+            text += f'[confirmed_on."{SWEEP}"]\n' if record else ""
+            text += f'lockin1 = ["{item.driver}", "{record}"]\n' if record else ""
         path.write_text(text, "utf-8")
         plugins = [arg for p in FOLDERS for arg in ("--plugins", p)]
         return cli_run(
@@ -145,3 +148,13 @@ def test_with_nothing_confirmed_pick_alone_chooses(rig):
         "sources: none",
         "meter: none",
     ]
+
+
+@pytest.mark.parametrize(
+    "record, said",
+    [("SIM::other", "another instrument now"), ("", "nothing says which instrument")],
+)
+def test_a_table_confirmed_on_another_instrument_is_refused(rig, record, said):
+    code, out, err = rig(GOOD, record=record)
+    assert code != 0, out
+    assert "'lockin'" in err and said in err and "lockin1" in err, err

@@ -8,7 +8,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from nanoapp_sdk.spec import KindSpec, RoleSpec
 
 from nanoapp_core import instrument_files
-from nanoapp_core.instrument_files import known_limits
+from nanoapp_core.instrument_files import Instrument, known_limits
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
@@ -579,6 +579,11 @@ class Channels(Part):
         if agent is not None:
             agent.wake.set()
         self._notify.mark("roles", "ready")
+
+    def defined(self) -> dict[str, Instrument]:
+        """This PC's instruments by name, as the file holds them now."""
+        with self._lock:
+            return dict(self._connections.file)
 
     def fitting(self, kind: str) -> list[Candidate]:
         """The channels on this PC that can play a role of `kind`, with the label each is

@@ -47,6 +47,7 @@ from nanoapp_core.record import now_iso
 from nanoapp_core.runsnapshot import RunSnapshot, snapshot
 from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
 from nanoapp_core.store import resolved
+from nanoapp_core.wiring import MadeOn, replaced
 from nanoapp_core.tidy import NAME_LIMIT
 from nanoapp_core.runstate import (
     RELEASE_STEPS,
@@ -129,6 +130,8 @@ class Request:
     # what its numbers were typed under (the form's, else `RunQueue`'s at add): a plugin
     # replaced since must still read them the same way
     described: Described | None = field(default=None, compare=False, repr=False)
+    # the instruments its channels were confirmed on (`wiring.replaced`); None: the caller's own
+    made_on: MadeOn | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -1860,6 +1863,14 @@ class RunControl:
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
+        if request.made_on:
+            now = self._live.channels.defined()
+            for name, another in replaced(
+                request.made_on, request.made_on, now
+            ).items():
+                if another:
+                    gone = Problem("instrument-replaced", {"instrument": name})
+                    blockers = (gone, *blockers)
         return converted, problems, blockers, found
 
 

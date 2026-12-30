@@ -707,22 +707,23 @@ Module {
         Property { name: "confirmed"; type: "bool"; notify: "confirmedChanged"; index: 29; isReadonly: true }
         Property { name: "confirmable"; type: "bool"; notify: "confirmableChanged"; index: 30; isReadonly: true }
         Property { name: "unready"; type: "QVariantMap"; notify: "unreadyChanged"; index: 31; isReadonly: true }
-        Property { name: "confirming"; type: "bool"; notify: "confirmingChanged"; index: 32; isReadonly: true }
-        Property { name: "confirmation"; type: "QVariantList"; notify: "confirmationChanged"; index: 33; isReadonly: true }
-        Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 34; isReadonly: true }
-        Property { name: "confirmAdds"; type: "bool"; notify: "confirmAddsChanged"; index: 35; isReadonly: true }
-        Property { name: "reading"; type: "QString"; notify: "readingChanged"; index: 36; isReadonly: true }
-        Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 37; isReadonly: true }
-        Property { name: "fieldNotes"; type: "QVariantMap"; notify: "fieldNotesChanged"; index: 38; isReadonly: true }
-        Property { name: "plan"; type: "QVariantMap"; notify: "planChanged"; index: 39; isReadonly: true }
-        Property { name: "drawings"; type: "QVariantMap"; notify: "drawingsChanged"; index: 40; isReadonly: true }
-        Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 41; isReadonly: true }
-        Property { name: "sheetOpen"; type: "bool"; notify: "sheetOpenChanged"; index: 42; isReadonly: true }
-        Property { name: "nextWas"; type: "QVariantMap"; notify: "nextWasChanged"; index: 43; isReadonly: true }
-        Property { name: "runForm"; type: "QVariantMap"; notify: "runFormChanged"; index: 44; isReadonly: true }
-        Property { name: "runPlan"; type: "QVariantMap"; notify: "runPlanChanged"; index: 45; isReadonly: true }
-        Property { name: "runDrawings"; type: "QVariantMap"; notify: "runDrawingsChanged"; index: 46; isReadonly: true }
-        Property { name: "log"; type: "QObject"; isPointer: true; index: 47; isReadonly: true; isConstant: true }
+        Property { name: "replaced"; type: "QVariantMap"; notify: "replacedChanged"; index: 32; isReadonly: true }
+        Property { name: "confirming"; type: "bool"; notify: "confirmingChanged"; index: 33; isReadonly: true }
+        Property { name: "confirmation"; type: "QVariantList"; notify: "confirmationChanged"; index: 34; isReadonly: true }
+        Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 35; isReadonly: true }
+        Property { name: "confirmAdds"; type: "bool"; notify: "confirmAddsChanged"; index: 36; isReadonly: true }
+        Property { name: "reading"; type: "QString"; notify: "readingChanged"; index: 37; isReadonly: true }
+        Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 38; isReadonly: true }
+        Property { name: "fieldNotes"; type: "QVariantMap"; notify: "fieldNotesChanged"; index: 39; isReadonly: true }
+        Property { name: "plan"; type: "QVariantMap"; notify: "planChanged"; index: 40; isReadonly: true }
+        Property { name: "drawings"; type: "QVariantMap"; notify: "drawingsChanged"; index: 41; isReadonly: true }
+        Property { name: "nextOpen"; type: "bool"; notify: "nextOpenChanged"; index: 42; isReadonly: true }
+        Property { name: "sheetOpen"; type: "bool"; notify: "sheetOpenChanged"; index: 43; isReadonly: true }
+        Property { name: "nextWas"; type: "QVariantMap"; notify: "nextWasChanged"; index: 44; isReadonly: true }
+        Property { name: "runForm"; type: "QVariantMap"; notify: "runFormChanged"; index: 45; isReadonly: true }
+        Property { name: "runPlan"; type: "QVariantMap"; notify: "runPlanChanged"; index: 46; isReadonly: true }
+        Property { name: "runDrawings"; type: "QVariantMap"; notify: "runDrawingsChanged"; index: 47; isReadonly: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 48; isReadonly: true; isConstant: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -765,6 +766,7 @@ Module {
         Signal { name: "confirmedChanged" }
         Signal { name: "confirmableChanged" }
         Signal { name: "unreadyChanged" }
+        Signal { name: "replacedChanged" }
         Signal { name: "confirmingChanged" }
         Signal { name: "confirmationChanged" }
         Signal { name: "confirmReadyChanged" }

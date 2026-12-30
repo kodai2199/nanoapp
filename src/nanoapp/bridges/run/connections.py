@@ -61,6 +61,7 @@ class ExperimentConnections(Bridge):
         self._labels: Mapping[str, Any] = {}
         self._scope = ""
         self._chosen: dict[str, list[str]] | None = None  # `chosen`, read once
+        self._made_on: wiring.MadeOn | None = None  # `made_on`, likewise
         shell.projectChanged.connect(self.close)
         shell.userChanged.connect(self.close)
         instruments.instrumentsChanged.connect(self._show)
@@ -109,6 +110,33 @@ class ExperimentConnections(Bridge):
             }
         return self._chosen
 
+    def made_on(self) -> wiring.MadeOn:
+        """The instruments the project confirmed the open experiment's channels on."""
+        if self._made_on is None:
+            data, user = self._context.data_folder, self._shell.current_user()
+            project, found = self._shell.project, {}
+            if user is not None and project:
+                try:
+                    found = wiring.load_made_on(data.connections_path(user, project))
+                except ValueError, OSError:
+                    pass  # an unreadable file confirms nothing
+            self._made_on = found.get(self._scope, {})
+        return self._made_on
+
+    def replaced(self, channels: Sequence[str]) -> dict[str, bool]:
+        """The instruments of `channels` that were not confirmed (`wiring.replaced`)."""
+        return wiring.replaced(channels, self.made_on(), self._instruments.defined())
+
+    def approved(self, channels: Sequence[str]) -> wiring.MadeOn:
+        """What `made_on` says of the instruments of `channels`: a request carries it."""
+        current = self._instruments.channel_key
+        names = {current(c).partition(":")[0] for c in channels}
+        return {
+            current(n): tuple(held)
+            for n, held in self.made_on().items()
+            if current(n) in names
+        }
+
     def project_gone(self) -> Problem | None:
         """The problem of a project whose folder is no longer there (renamed elsewhere):
         nothing saved in it can be read."""
@@ -120,7 +148,7 @@ class ExperimentConnections(Bridge):
 
     def forget_chosen(self) -> None:
         """Read the file again the next time."""
-        self._chosen = None
+        self._chosen = self._made_on = None
 
     def hold(self, picks: Mapping[str, Sequence[str]]) -> None:
         """The form's picks of these roles, in memory: bound and shown, not saved."""
@@ -163,7 +191,7 @@ class ExperimentConnections(Bridge):
             table[decl.name] = channels if decl.shape == "list" else one
         path = self._context.data_folder.connections_path(user, project)
         try:
-            wiring.save(path, self._scope, table)
+            wiring.save(path, self._scope, table, self._instruments.defined())
         except InstrumentsError as error:
             facts = {"detail": str(error)}
             raise Refused(Problem("unreadable-connections", facts)) from None
@@ -264,6 +292,7 @@ class ExperimentConnections(Bridge):
             return
         self.forget_chosen()
         language, current = self._context.language, self._instruments.channel_key
+        saved = {c for channels in self.chosen().values() for c in channels}
         shown = []
         for decl in self._decls:
             candidates = self.candidates(decl.kind)
@@ -275,6 +304,9 @@ class ExperimentConnections(Bridge):
                 picked = self._choices.get(decl.name, wiring.Choice())
                 choice = current(picked.channel) if picked.channel else ""
                 how = picked.how
+            stale = self.replaced([c for c in choice.split(", ") if c in saved])
+            if stale:
+                how = ""
             shown.append(
                 {
                     "name": decl.name,
@@ -284,6 +316,8 @@ class ExperimentConnections(Bridge):
                     "shape": decl.shape,
                     "choice": choice,
                     "how": how if choice else "",
+                    # its saved channel is on another instrument than the confirmed one
+                    "replaced": next((n for n, other in stale.items() if other), ""),
                     "candidates": candidates,
                 }
             )

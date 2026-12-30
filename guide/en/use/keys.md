@@ -96,7 +96,7 @@ In the list of channels of a role it is the same.
 |---|---|
 | <kbd>Ctrl ↵</kbd> | Start. |
 | <kbd>Ctrl Shift ↵</kbd> | Add the form to the queue. |
-| <kbd>Space</kbd> | While a run goes: pause, or resume, also with a button in focus (<kbd>↵</kbd> presses it). Not in a text field, a dialog or a menu, nor on a switch or a check box. |
+| <kbd>Space</kbd> | While a run goes: pause, or resume, also with a button in focus (<kbd>↵</kbd> presses it). Not in a text field, a dialog or a menu. A switch or a check box then takes <kbd>↵</kbd>. |
 | <kbd>Ctrl .</kbd> | Stop. |
 | <kbd>Ctrl E</kbd> | After a run, export it. |
 | <kbd>Esc</kbd> | Back to the list of experiments. |

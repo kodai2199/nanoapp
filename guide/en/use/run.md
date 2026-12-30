@@ -55,7 +55,7 @@ flowchart LR
   F --> H["Failed"]
 ```
 
-- **Pause**{.ui} (or <kbd>Space</kbd>, whatever has the focus, unless it is a text field, a switch or a check box, or a dialog or menu is open; to press a focused **Stop**{.ui}, use <kbd>↵</kbd>) works only while the
+- **Pause**{.ui} (or <kbd>Space</kbd>, whatever has the focus, unless it is a text field or a dialog or menu is open; to press a focused **Stop**{.ui}, use <kbd>↵</kbd>) works only while the
   run is running. It stops the run at the next checkpoint, a point the experiment chose as safe to wait. The instruments stay where they
   are. **Resume**{.ui} goes on.
 - **Stop**{.ui} (or <kbd>Ctrl .</kbd>) works while the run starts, runs or is paused. It ends the run at its next checkpoint,
@@ -101,7 +101,7 @@ An experiment can draw more curves on the same axes, for example drain and gate 
 
 ![Two curves on a logarithmic axis, legend on the right](../assets/pictures/run-curves.png)
 
-Click a name (or <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Space</kbd>) to hide its curve; again to show it. Every curve is
+Click a name (or <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>↵</kbd>; <kbd>Space</kbd> too, when no run goes) to hide its curve; again to show it. Every curve is
 still measured and saved. <kbd>↑</kbd> <kbd>↓</kbd> on the plot move the reading from curve to curve.
 
 ### A family of curves {#families}

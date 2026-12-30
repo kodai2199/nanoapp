@@ -56,7 +56,7 @@ flowchart LR
   F --> H["Fallita"]
 ```
 
-- **Pausa**{.ui} (o <kbd>Spazio</kbd>, qualunque cosa sia selezionata, tranne un campo di testo, un interruttore o una casella, o con una finestra o un menu aperti; per premere **Ferma** selezionato, usa <kbd>↵</kbd>) funziona solo mentre la
+- **Pausa**{.ui} (o <kbd>Spazio</kbd>, qualunque cosa sia selezionata, tranne un campo di testo o con una finestra o un menu aperti; per premere **Ferma** selezionato, usa <kbd>↵</kbd>) funziona solo mentre la
   misura è in corso. Ferma la misura al prossimo punto di controllo, cioè un punto in cui l’esperimento ha stabilito che si può
   aspettare in sicurezza. Gli strumenti restano dove sono. **Riprendi**{.ui} fa continuare.
 - **Ferma**{.ui} (o <kbd>Ctrl .</kbd>) funziona mentre la misura parte, è in corso o è in pausa. Termina la misura al
@@ -102,7 +102,7 @@ con il proprio nome nella **legenda** a destra.
 
 ![Due curve su un asse logaritmico, con la legenda a destra](../assets/pictures/run-curves.png)
 
-Un clic su un nome (oppure <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>Spazio</kbd>) nasconde la sua curva; un altro clic la mostra di nuovo. Ogni curva viene
+Un clic su un nome (oppure <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>↵</kbd>; anche <kbd>Spazio</kbd>, se nessuna misura è in corso) nasconde la sua curva; un altro clic la mostra di nuovo. Ogni curva viene
 comunque misurata e salvata. <kbd>↑</kbd> <kbd>↓</kbd> sul grafico spostano la lettura da una curva all’altra.
 
 ### Una famiglia di curve {#families}

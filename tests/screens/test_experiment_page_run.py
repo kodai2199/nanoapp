@@ -516,14 +516,28 @@ def test_space_under_an_open_dialog_or_menu_does_not_pause(
     assert calls(page, "pause") == 0
 
 
-def test_space_on_a_focused_switch_flips_it_and_does_not_pause(
+def test_space_on_a_focused_switch_pauses_and_enter_flips_it(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
-    switch = page.screen.one("logSwitch")
+    switch = page.visible("plotCard.logSwitch")
     page.screen.focus_on(switch)
     before = switch.property("checked")
     page.screen.shown.key(Qt.Key.Key_Space)
+    until(lambda: calls(page, "pause") == 1, what="pause")
+    page.screen.shown.settle()
+    assert switch.property("checked") is before
+    page.screen.shown.key(Qt.Key.Key_Return)
     page.screen.shown.settle()
     assert switch.property("checked") is not before
-    assert calls(page, "pause") == 0
+
+
+def test_space_resumes_a_paused_run_with_stop_in_focus(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "paused")
+    page.screen.focus_on(page.visible("header.stopButton"))
+    page.screen.shown.key(Qt.Key.Key_Space)
+    until(lambda: calls(page, "resume") == 1, what="resume")
+    page.screen.shown.settle()
+    assert calls(page, "stop") == 0

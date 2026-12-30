@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from PySide6.QtCore import QObject, QPointF, Qt
+from PySide6.QtCore import QPoint, QObject, QPointF, Qt
 from PySide6.QtTest import QTest
 
 from nanoapp_core.runcontrol import Request
@@ -359,3 +359,52 @@ def test_values_typed_for_a_series_stay_only_under_their_unit_and_type(
     screen.shown.settle()
     assert str(field.property("text")) == kept
     assert field.property("label") == f"Values ({change.get('unit', unit)})"
+
+
+def clicks_at(page: PageScreen, item: Any, down: float) -> list[bool]:
+    """A press `down` pixels into `item`, the pointer's 1 px of unsteadiness, the release."""
+    clicked: list[bool] = []
+    item.clicked.connect(lambda: clicked.append(True))
+    at = item.mapToScene(QPointF(item.width() * 0.3, down)).toPoint()
+    window, none = page.screen.shown.window, Qt.KeyboardModifier.NoModifier
+    QTest.mousePress(window, Qt.MouseButton.LeftButton, none, at)
+    draw(page)
+    QTest.mouseMove(window, at + QPoint(1, 0))
+    page.screen.shown.settle()
+    QTest.mouseRelease(window, Qt.MouseButton.LeftButton, none, at + QPoint(1, 0))
+    page.screen.shown.settle()
+    return clicked
+
+
+def test_a_click_on_a_run_cut_by_the_top_of_the_list_reaches_it(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "form", size=(1120, 768))
+    waiting(page, *(entry(n) for n in range(1, 13)))
+    click_row(page, 2)  # the focus by the mouse: no run shows its keys line
+    draw(page)
+    item = row(page, 4).item()
+    area = item.parentItem()
+    while area.property("contentY") is None:
+        area = area.parentItem()
+    hidden = item.height() / 2
+    area.setProperty(
+        "contentY",
+        item.mapToItem(area.property("contentItem"), QPointF(0, 0)).y() + hidden,
+    )
+    draw(page)
+    held = area.property("contentY")
+    assert clicks_at(page, item, hidden + 2)
+    assert area.property("contentY") == held
+
+
+def test_a_click_under_the_run_that_has_the_keys_line_reaches_its_row(
+    experiments_screen: Make,
+) -> None:
+    """The keys line folds as its run loses the focus: not before the button is let go."""
+    page = page_of(experiments_screen)
+    waiting(page, *(entry(n) for n in range(1, 6)))
+    focus_row(page, 1)
+    draw(page)
+    assert row(page, 1).part("keysLine").shown()
+    assert clicks_at(page, row(page, 3).item(), 8)

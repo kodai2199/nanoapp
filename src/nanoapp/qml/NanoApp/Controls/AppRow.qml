@@ -61,8 +61,10 @@ Control {
 
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onPressed: root.forceActiveFocus(Qt.MouseFocusReason)
+        // the focus on the click, not the press: the row that loses it may fold a line away (the queue's
+        // keys), and the rows under it would move from under the pointer before the release
         onClicked: mouse => {
+            root.forceActiveFocus(Qt.MouseFocusReason)
             if (mouse.button === Qt.RightButton) {
                 if (root.hasMenu)
                     root.menuRequested(Qt.point(mouse.x, mouse.y))

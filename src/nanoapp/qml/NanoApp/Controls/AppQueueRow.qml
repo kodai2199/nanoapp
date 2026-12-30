@@ -37,7 +37,14 @@ AppRow {
         if (root.focusShown)
             root.keysShown = true
         else
-            Qt.callLater(() => Tree.byMouse(root) ? keysFold.start() : root.keysShown = false)
+            Qt.callLater(() => {
+                if (root.focusShown)
+                    return  // back already
+                if (Tree.byMouse(root))
+                    keysFold.start()
+                else
+                    root.keysShown = false
+            })
     }
     Timer {
         id: keysFold

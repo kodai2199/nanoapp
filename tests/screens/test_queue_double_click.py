@@ -77,3 +77,14 @@ def test_the_keys_line_folds_late_for_a_click_and_at_once_for_the_keys(
     shown.click(row(page, 2).item())
     assert first.shown()
     until(lambda: not first.shown(), what="folded after the double-click interval")
+
+
+def test_a_row_that_gets_the_focus_back_at_once_keeps_its_keys_line(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-idle")
+    draw(page)
+    for position in (1, 2, 1):  # no turn of the event loop between them
+        row(page, position).item().forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    page.screen.shown.settle()
+    assert row(page, 1).part("keysLine").shown()

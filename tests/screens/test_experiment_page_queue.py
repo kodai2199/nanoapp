@@ -1097,3 +1097,22 @@ def test_a_queue_held_after_a_run_that_was_not_safe_says_so(
     assert held.startswith("NOT safe: ")
     assert "smu1 did not answer" in held
     assert "may still be live" in held
+
+
+@pytest.mark.parametrize(
+    "state, button, asked",
+    [
+        ("queue-idle", "queueCard.runQueueButton", "run"),
+        ("queue-held-stopped", "queueCard.continueButton", "proceed"),
+    ],
+)
+def test_space_never_starts_the_queue(
+    experiments_screen: Make, state: str, button: str, asked: str
+) -> None:
+    page = form_page(experiments_screen, state)
+    page.screen.focus_on(visible_one(page, button))
+    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.shown.settle()
+    assert queue_calls(page, asked) == []
+    page.screen.shown.key(Qt.Key.Key_Return)
+    until(lambda: queue_calls(page, asked), what="Enter asks")

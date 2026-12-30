@@ -11,7 +11,7 @@ import pytest
 
 from nanoapp_core import instrument_files, environments, plugins, runcontrol, runqueue
 from nanoapp_core import runner as runner_module
-from nanoapp_core.errors import Refused
+from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
@@ -125,6 +125,21 @@ def test_each_step_sets_the_controller_and_runs_only_its_run(rig):
     assert [r.experiment for r in rig.started] == [rig.read] * 2  # no run for the wait
     assert [x.state for x in rig.control.spy.given] == [RunState.DONE] * 2
     assert rig.kept() == (200, "K")  # kept through the step and after the series
+
+
+def test_no_series_on_a_controller_without_its_limits(rig):
+    rig.instruments.live.channels.set_channel_limit("cryo", "sample", "max_rate", "")
+    with pytest.raises(RunRefused) as error:
+        rig.queue.add_series(
+            Request(rig.read, {}),
+            "temperature",
+            "100",
+            settle=FAST,
+            controller="cryo:sample",
+        )
+    found = [*error.value.blockers, *error.value.problems.values()]
+    assert [p.code for p in found] == ["limits-incomplete"]
+    assert not rig.queue.view().entries
 
 
 def test_a_step_reads_a_controller_that_no_experiment_has_bound(rig):

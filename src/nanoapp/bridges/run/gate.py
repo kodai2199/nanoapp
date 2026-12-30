@@ -66,12 +66,8 @@ class RunGate:
         if connections is None or self.saved() is None:
             return None
         chosen = _all({n: c or [] for n, c in self.saved().items()})
-        stale = connections.replaced([c for c in _all(self.wanted()) if c in chosen])
-        name = next((n for n, another in stale.items() if another), None)
-        return (
-            None
-            if name is None
-            else Problem("instrument-replaced", {"instrument": name})
+        return another_instrument(
+            connections.replaced([c for c in _all(self.wanted()) if c in chosen])
         )
 
     def unready(self) -> Problem | None:
@@ -134,6 +130,14 @@ class RunGate:
 
     def _specs(self) -> tuple[RoleSpec, ...]:
         return self._picks.specs()
+
+
+def another_instrument(stale: dict[str, bool]) -> Problem | None:
+    """Of `wiring.replaced`'s answer, a name that another instrument is under now."""
+    name = next((n for n, another in stale.items() if another), None)
+    return (
+        None if name is None else Problem("instrument-replaced", {"instrument": name})
+    )
 
 
 def _all(picks: dict[str, list[str]]) -> list[str]:

@@ -36,6 +36,72 @@ from nanoapp.bridges.shell import Shell
 log = logging.getLogger(__name__)
 
 
+def read_scope(
+    context: AppContext, shell: Shell, scope: str
+) -> tuple[Mapping[str, Any], wiring.MadeOn]:
+    """What the project saved for `scope` (an experiment, or a series' controller) and the
+    instruments it was confirmed on. An unreadable file confirms nothing."""
+    data, user, project = context.data_folder, shell.current_user(), shell.project
+    if user is None or not project:
+        return {}, {}
+    try:
+        path = data.connections_path(user, project)
+        made_on = wiring.load_made_on(path).get(scope, {})
+    except ValueError, OSError:
+        made_on = {}
+    return _saved_in(data, user, project).get(scope, {}), made_on
+
+
+def project_gone(shell: Shell) -> Problem | None:
+    """The problem of a project whose folder is no longer there (renamed elsewhere):
+    nothing saved in it can be read."""
+    user, project = shell.current_user(), shell.project
+    if user is None or not project or (user.folder / project).is_dir():
+        return None
+    why = os.strerror(errno.ENOENT)
+    return Problem("save-folder", {"project": project, "why": why})
+
+
+def write_scope(
+    context: AppContext,
+    shell: Shell,
+    scope: str,
+    table: Mapping[str, wiring.Chosen],
+    instruments: Any,
+) -> None:
+    """Confirm's one write: the whole table of `scope`. Nothing is written for a project
+    that is gone, nor over a file that cannot be read."""
+    user, project = shell.current_user(), shell.project
+    if user is None or not project:
+        raise Refused(Problem("closed"))
+    if gone := project_gone(shell):
+        raise Refused(gone)
+    path = context.data_folder.connections_path(user, project)
+    try:
+        wiring.save(path, scope, table, instruments.defined())
+    except InstrumentsError as error:
+        facts = {"detail": str(error)}
+        raise Refused(Problem("unreadable-connections", facts)) from None
+
+
+def remember_last(
+    context: AppContext, shell: Shell, chosen: Mapping[str, Mapping[str, str]]
+) -> None:
+    """Keep the channels confirmed, by scope, as the user's last choice."""
+    user = shell.current_user()
+    if user is None or not any(chosen.values()):
+        return
+    after = user.settings
+    for scope, channels in chosen.items():
+        after = wiring.remember(after, scope, channels)
+    try:
+        saved = context.data_folder.save_settings(user, after)
+    except OSError as error:  # the connections are confirmed all the same
+        log.warning("Last used channels not kept: %s", error)
+        return
+    shell.adopt_user(saved)
+
+
 class ExperimentConnections(Bridge):
     """Which channel plays each role of the open experiment, for the page that shows them."""
 
@@ -113,14 +179,7 @@ class ExperimentConnections(Bridge):
     def made_on(self) -> wiring.MadeOn:
         """The instruments the project confirmed the open experiment's channels on."""
         if self._made_on is None:
-            data, user = self._context.data_folder, self._shell.current_user()
-            project, found = self._shell.project, {}
-            if user is not None and project:
-                try:
-                    found = wiring.load_made_on(data.connections_path(user, project))
-                except ValueError, OSError:
-                    pass  # an unreadable file confirms nothing
-            self._made_on = found.get(self._scope, {})
+            self._made_on = read_scope(self._context, self._shell, self._scope)[1]
         return self._made_on
 
     def replaced(self, channels: Sequence[str]) -> dict[str, bool]:
@@ -137,13 +196,7 @@ class ExperimentConnections(Bridge):
         }
 
     def project_gone(self) -> Problem | None:
-        """The problem of a project whose folder is no longer there (renamed elsewhere):
-        nothing saved in it can be read."""
-        user, project = self._shell.current_user(), self._shell.project
-        if user is None or not project or (user.folder / project).is_dir():
-            return None
-        why = os.strerror(errno.ENOENT)
-        return Problem("save-folder", {"project": project, "why": why})
+        return project_gone(self._shell)
 
     def forget_chosen(self) -> None:
         """Read the file again the next time."""
@@ -176,24 +229,13 @@ class ExperimentConnections(Bridge):
         self._show()
 
     def save(self, picks: Mapping[str, Sequence[str]]) -> None:
-        """Confirm's one write: the open experiment's whole table, a role left empty too. Nothing
-        is written for a project that is gone, nor over a file that cannot be read."""
-        user, project = self._shell.current_user(), self._shell.project
-        if user is None or not project:
-            raise Refused(Problem("closed"))
-        if gone := self.project_gone():
-            raise Refused(gone)
+        """`write_scope` of the open experiment, a role left empty too."""
         table: dict[str, wiring.Chosen] = {}
         for decl in self._decls:
             channels = list(picks.get(decl.name, ()))
             one = next(iter(channels), "")
             table[decl.name] = channels if decl.shape == "list" else one
-        path = self._context.data_folder.connections_path(user, project)
-        try:
-            wiring.save(path, self._scope, table, self._instruments.defined())
-        except InstrumentsError as error:
-            facts = {"detail": str(error)}
-            raise Refused(Problem("unreadable-connections", facts)) from None
+        write_scope(self._context, self._shell, self._scope, table, self._instruments)
         self.forget_chosen()
 
     def keep(self, picks: Mapping[str, Sequence[str]]) -> None:
@@ -208,16 +250,8 @@ class ExperimentConnections(Bridge):
             )
         self._bind()
         self._show()
-        user = self._shell.current_user()
         chosen = {n: picks[n][0] for n in singles if picks.get(n)}
-        if user is not None and chosen:
-            after = wiring.remember(user.settings, self._scope, chosen)
-            try:
-                saved = self._context.data_folder.save_settings(user, after)
-            except OSError as error:  # the connections are confirmed all the same
-                log.warning("Last used channels not kept: %s", error)
-                return
-            self._shell.adopt_user(saved)
+        remember_last(self._context, self._shell, {self._scope: chosen})
 
     # QML.
 

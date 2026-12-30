@@ -1,25 +1,27 @@
 """The controller of a series over temperature: a role like any other (`runcontrol.CONTROLLER`),
-suggested, confirmed, saved and compared as the roles of an experiment are, in the table
-`controller_scope` of each experiment the series repeats."""
+read, suggested, compared, confirmed and remembered as the roles of an experiment are, in the
+table `controller_scope` of each experiment the series repeats."""
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Sequence
 from typing import Any
 
 from nanoapp_core import wiring
 from nanoapp_core.errors import Refused
-from nanoapp_core.instrument_files import InstrumentsError
 from nanoapp_core.problems import Problem
 from nanoapp_core.runcontrol import CONTROLLER, controller_scope
 
 from nanoapp.bridges.base import said
 from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.run.connections import (
+    read_scope,
+    remember_last,
+    write_scope,
+)
 from nanoapp.bridges.run.fields import _role_map
+from nanoapp.bridges.run.gate import another_instrument
 from nanoapp.bridges.shell import Shell
-
-log = logging.getLogger(__name__)
 
 
 class SeriesController:
@@ -32,6 +34,22 @@ class SeriesController:
         self._shell = shell
         self._instruments = instruments
         self._connections = connections
+        self._bound: tuple[str, str] = ("", "")  # scope, channel: what `bind` holds
+
+    def bind(self, refs: Sequence[str], channel: str) -> None:
+        """Hold `channel` on the live instruments while the dialog shows it, as a page holds
+        its roles' (connected, and its limits asked for); "" lets go."""
+        wanted = (controller_scope(refs[0]), channel) if channel else ("", "")
+        if wanted == self._bound:
+            return
+        scope, self._bound = self._bound[0], wanted
+        if scope:
+            self._instruments.attempt("channels.unbind_scope", scope)
+        if channel:  # one it cannot hold is said by the gate
+            roles = {CONTROLLER.name: channel}
+            self._instruments.attempt(
+                "channels.bind_scope", wanted[0], roles, (CONTROLLER,)
+            )
 
     def confirmed(self, refs: Sequence[str]) -> tuple[str, wiring.MadeOn] | Problem:
         """The channel confirmed for all of `refs` and the instrument it was confirmed on, or
@@ -46,39 +64,23 @@ class SeriesController:
             return Problem("not-on-instruments", {"channels": [channel]})
         for _, record in found:
             stale = wiring.replaced([channel], record, self._instruments.defined())
-            if name := next((n for n, other in stale.items() if other), None):
-                return Problem("instrument-replaced", {"instrument": name})
+            if problem := another_instrument(stale):
+                return problem
             if stale:
                 return Problem("connections-unconfirmed")
         return channel, found[0][1]
 
     def confirm(self, refs: Sequence[str], channel: str) -> None:
         """Save `channel` as the controller of each of `refs`; a Refused saves nothing more."""
-        if gone := self._connections.project_gone():
-            raise Refused(gone)
-        user, project = self._shell.current_user(), self._shell.project
-        if user is None or not project:
-            raise Refused(Problem("closed"))
         if channel not in self._offered():
             raise Refused(Problem("not-on-instruments", {"channels": [channel]}))
-        path = self._context.data_folder.connections_path(user, project)
+        table = {CONTROLLER.name: channel}
         for ref in refs:
-            table = {CONTROLLER.name: channel}
-            try:
-                scope = controller_scope(ref)
-                wiring.save(path, scope, table, self._instruments.defined())
-            except InstrumentsError as error:
-                facts = {"detail": str(error)}
-                raise Refused(Problem("unreadable-connections", facts)) from None
-        after = user.settings
-        for ref in refs:
-            after = wiring.remember(after, controller_scope(ref), table)
-        try:
-            saved = self._context.data_folder.save_settings(user, after)
-        except OSError as error:  # the controller is confirmed all the same
-            log.warning("Last used channel not kept: %s", error)
-            return
-        self._shell.adopt_user(saved)
+            scope = controller_scope(ref)
+            write_scope(self._context, self._shell, scope, table, self._instruments)
+        remember_last(
+            self._context, self._shell, {controller_scope(r): table for r in refs}
+        )
 
     def shown(self, refs: Sequence[str], picked: str) -> dict[str, Any]:
         """The controller's row as the series dialog draws it: `role`, `pick`, `choices`,
@@ -133,15 +135,6 @@ class SeriesController:
 
     def _read(self, ref: str) -> tuple[str, wiring.MadeOn]:
         """What the project saved as the controller of `ref`, and on which instrument."""
-        user, project = self._shell.current_user(), self._shell.project
-        if user is None or not project:
-            return "", {}
-        scope = controller_scope(ref)
-        try:
-            path = self._context.data_folder.connections_path(user, project)
-            saved = wiring.load_connections(path).get(scope, {})
-            record = wiring.load_made_on(path).get(scope, {})
-        except ValueError, OSError:
-            return "", {}  # an unreadable file confirms nothing
+        saved, record = read_scope(self._context, self._shell, controller_scope(ref))
         channels = wiring.channels_of(saved.get(CONTROLLER.name))
         return next(iter(channels), ""), record

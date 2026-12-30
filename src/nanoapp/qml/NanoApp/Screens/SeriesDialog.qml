@@ -45,6 +45,8 @@ AppFormDialog {
     property string controllerPick: ""
     readonly property var controllerAsked: [root.visible && root.settles, root.ids, root.controllerPick]
     onControllerAskedChanged: Queue.lookController(root.controllerAsked[0], root.ids, root.controllerPick)
+    // the controller's channel without the limits it needs, as of any role's channel
+    readonly property var controllerNoLimits: root.controller.pick ? (Instruments.noLimits[root.controller.pick.channel] ?? null) : null
     readonly property alias toleranceField: toleranceField
     readonly property alias dwellField: dwellField
     readonly property alias timeoutField: timeoutField
@@ -52,7 +54,7 @@ AppFormDialog {
     readonly property var preview: root.repeating ? Queue.repeatPreview(root.ids, root.parameter, valuesField.text, root.settle) : Queue.seriesPreview(root.parameter, valuesField.text, root.settle)
     readonly property bool good: root.parameter !== "" && root.preview.problem !== undefined
         && root.preview.problem.code === undefined && root.preview.count > 0
-        && (!root.settles || root.controller.confirmed === true)
+        && (!root.settles || (root.controller.confirmed === true && (root.controllerNoLimits?.accepted ?? true)))
     // ask the queue to hold between the runs of the series (off each time the sheet opens)
     property bool waitBetween: false
     // Add was chosen on a good series.
@@ -117,6 +119,8 @@ AppFormDialog {
                 pick: root.controller.pick ?? null
                 choices: root.controller.choices ?? []
                 candidates: root.controller.candidates ?? []
+                noLimits: root.controllerNoLimits
+                onNoLimitsRequested: noLimitsDialog.ask(channel)
                 onChannelChosen: channel => root.controllerPick = channel
             }
         }
@@ -134,6 +138,9 @@ AppFormDialog {
             text: qsTr("Confirm connections")
             onClicked: Queue.confirmController()
         }
+    }
+    ExperimentNoLimits {
+        id: noLimitsDialog
     }
     // what each step of a series over the temperature waits for
     RowLayout {

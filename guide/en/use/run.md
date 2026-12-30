@@ -294,7 +294,9 @@ first), the **Dwell (s)**{.ui} (in s, 60) and the **Time limit (s)**{.ui} (in s,
 The dialog also has a row **Controller**: the temperature controller the series drives. It is chosen and confirmed like
 any [connection](experiments.md) of a run: pick its channel and press **Confirm connections**{.ui}; **Add**{.ui} stays off until then, also when
 there is only one controller. The choice is saved with the project, for each experiment. A controller that is replaced by another
-instrument must be confirmed again, and a step already waiting in the queue does not drive the new one.
+instrument must be confirmed again, and a step already waiting in the queue does not drive the new one. A channel without its
+limits is said on the row, as in a run: **Add**{.ui} stays off until they are set on the Instruments page, or you accept working
+without them.
 Each step first sets the controller to the step's value, at the **Maximum rate**{.ui} of its channel and never above its
 **Maximum temperature**{.ui}, and reads the temperature about once a second. The step's runs start once the set point has arrived and the temperature has
 stayed within the tolerance of the value for the dwell; if it leaves, the count starts again. While it waits, the queue says so

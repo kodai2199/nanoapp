@@ -69,6 +69,15 @@ def test_the_controller_is_chosen_and_confirmed_in_the_dialog(
     page.screen.shown.key(Qt.Key.Key_Space)
     until(lambda: dialog.property("good") is True, what="confirmed")
     assert confirm.property("visible") is False
+    # held on the instruments as a page holds a role, so its limits are asked for
+    bound = [args[:2] for args in page.screen.fake.live.called("bind_scope")]
+    scope = "fet-sweeps:fet_sweeps:transfer_curve#temperature"
+    assert (scope, {"temperature": "cryo:sample"}) in bound
+    instruments = page.screen.shown.bridges.instruments
+    unlimited = {"cryo:sample": {"accepted": False, "remaining": -1}}
+    instruments.assign(noLimits=unlimited)
+    until(lambda: dialog.property("good") is False, what="no limits, no series")
+    instruments.assign(noLimits={})
     page.screen.shown.key(Qt.Key.Key_Return, CTRL)
     until(lambda: queue_calls(page, "repeat_series"), what="the series")
     assert "cryo:sample" in queue_calls(page, "repeat_series")[0]

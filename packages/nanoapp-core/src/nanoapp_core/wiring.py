@@ -208,8 +208,7 @@ def replaced(
         if (held := was.get(name)) is None:
             found[name] = False
         elif any(
-            driver != item.driver
-            or same_address(address) != same_address(item.address)
+            driver != item.driver or same_address(address) != same_address(item.address)
             for driver, address in held
         ):
             found[name] = True

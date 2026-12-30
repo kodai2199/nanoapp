@@ -807,13 +807,15 @@ class Queue(Bridge):
         requests = [] if self._asked is None else self._requests(self._asked[0])
         queue = self._hub.queue
         if not requests or queue is None:
+            self._controller.bind((), "")
             self.assign(controller={})
             return
         refs = [r.experiment for r in requests]
         shown = self._controller.shown(refs, self._asked[1])
         channel = (shown["pick"] or {}).get("channel", "")
+        self._controller.bind(refs, channel)
         # nothing chosen, or a channel a role of the runs holds: no Confirm cures that
-        if problem := queue.controller_problem(requests, channel):
+        if problem := queue.controller_problem(requests, channel, limits=False):
             shown.update(confirmed=False, confirmable=False, why=said(problem))
         self.assign(controller=shown)
 

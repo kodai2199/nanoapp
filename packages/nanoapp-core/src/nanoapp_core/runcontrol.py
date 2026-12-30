@@ -568,6 +568,17 @@ class RunControl:
         """`channel` with its instrument as the instruments name it now."""
         return self._live.channels.channel_key(channel)
 
+    def unlimited(self, channel: str) -> Problem | None:
+        """What a role on `channel` is refused for lack of limits, asked of the series'
+        controller before its run waits in line."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
+        view = self._live.peek(_STEP, {CONTROLLER.name: channel}, (CONTROLLER,))
+        for role in (r for r in view.roles if r.channel == channel):
+            for item in experiments.pick_blockers(CONTROLLER, role, view):
+                if item.code in ("no-limits", "limits-incomplete"):
+                    return Problem(item.code, {"role": dict(CONTROLLER.label)})
+        return None
+
     def set_temperature(self, channel: str, value: float) -> object:
         """Walk the temperature controller on `channel` to `value`, as the Instruments page
         does a set point (at its `max_rate`, refused above its `max_temperature`). The

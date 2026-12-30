@@ -388,12 +388,13 @@ class RunQueue:
         return tuple(look(CONTROLLER.kind)) if look is not None else ()
 
     def controller_problem(
-        self, requests: Sequence[Request], channel: str
+        self, requests: Sequence[Request], channel: str, limits: bool = True
     ) -> Problem | None:
         """Why a series over temperature of `requests` cannot be driven by `channel`: none
-        chosen (never picked here), no controller, or taken by a role of one of them."""
+        chosen (never picked here), no controller, taken by a role of one of them, or without
+        its limits (`limits` false: the dialog says that on the controller's row)."""
         if not channel:
-            facts = {"role": CONTROLLER.name, "kind": CONTROLLER.kind}
+            facts = {"role": dict(CONTROLLER.label), "kind": CONTROLLER.kind}
             return Problem("missing-role", facts)
         if not self._is_controller(channel):
             return Problem("not-on-instruments", {"channels": [channel]})
@@ -411,7 +412,8 @@ class RunQueue:
                         continue
                     if holder_of({taken: role}, current(channel)) is not None:
                         return Problem("used-twice", {"channel": channel})
-        return None
+        look = getattr(self._control, "unlimited", None)
+        return look(channel) if limits and look is not None else None
 
     def _is_controller(self, channel: str) -> bool:
         current = getattr(self._control, "channel_key", str)

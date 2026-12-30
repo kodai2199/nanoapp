@@ -295,7 +295,9 @@ la **Permanenza (s)**{.ui} (in s, 60) e il **Tempo massimo (s)**{.ui} (in s, 180
 La finestra ha anche una riga **Controllore**: il controllore di temperatura che la serie comanda. Si sceglie e si conferma come
 ogni [collegamento](experiments.md) di una misura: scegliere il canale e premere **Conferma i collegamenti**{.ui}; fino ad allora
 **Aggiungi**{.ui} resta spento, anche quando c’è un solo controllore. La scelta è salvata nel progetto, per ogni esperimento. Un controllore
-sostituito da un altro strumento va confermato di nuovo, e un passo già in coda non comanda quello nuovo.
+sostituito da un altro strumento va confermato di nuovo, e un passo già in coda non comanda quello nuovo. Un canale senza i suoi
+limiti è segnalato sulla riga, come in una misura: **Aggiungi**{.ui} resta spento finché non si impostano nella pagina Strumenti,
+o si accetta di lavorare senza.
 Ogni passo porta prima il controllore al valore del passo, alla **Velocità massima**{.ui} del suo canale e mai oltre la sua
 **Temperatura massima**{.ui}, e legge la temperatura circa una volta al secondo. Le misure del passo partono quando la temperatura impostata è arrivata al valore e quella letta
 è rimasta entro la tolleranza dal valore per tutta la permanenza; se ne esce, il conteggio ricomincia. Mentre aspetta, la coda lo dice

@@ -28,7 +28,7 @@ AppDialog {
     // The outputs are on their way to zero and the instruments wait for them: "Stay" is there from the
     // start, "Leave anyway" once `lateAfter` milliseconds have passed.
     readonly property bool waiting: Instruments.closing && Instruments.zeroing
-    // The second phase: the instruments is being closed, and no button is left to press.
+    // The second phase: the instruments are being closed, and no button is left to press.
     readonly property bool lettingGo: Instruments.closing && Instruments.lettingGo
     property int lateAfter: 10000
     property bool late: false

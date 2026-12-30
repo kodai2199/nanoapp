@@ -595,7 +595,8 @@ class RunControl:
         does a set point (at its `max_rate`, refused above its `max_temperature`). The
         channel is read from here to `leave_temperature`, whatever the experiments bind.
         Refused (`RunRefused`) when `made_on` does not vouch for the instrument, asked
-        under the instruments' lock as the walk begins. What it returns is `asked` until anybody sets the controller again."""
+        under the instruments' lock as the walk begins. What it returns is `asked` until
+        anybody sets the controller again."""
         channel = self._live.channels.channel_key(channel)  # renamed in case only
 
         def vouch() -> None:

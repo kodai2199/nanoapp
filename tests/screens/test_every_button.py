@@ -138,8 +138,8 @@ def _topmost(item: QQuickItem, point: QPointF) -> QQuickItem | None:
     for child in reversed(sorted(item.childItems(), key=lambda c: c.z())):
         if not child.isVisible() or not child.isEnabled():
             continue
-        if child.objectName() == "AppToolTip":
-            continue  # a tooltip never takes the click
+        if child.objectName() in ("AppToolTip", "pressWatcher"):
+            continue  # a tooltip never takes the click, nor does what only watches presses
         if _kind(child) == "QQuickOverlay" and not _popups_of(child):
             continue  # nothing open in the overlay: the click goes through
         local = child.mapFromItem(item, point)

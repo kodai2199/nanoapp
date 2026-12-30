@@ -380,6 +380,7 @@ ScreenPage {
     }
     onVisibleChanged: if (visible) root.refused = null
     Item { // sees every press and takes none
+        objectName: "pressWatcher"
         anchors.fill: parent
         z: 1
         PointHandler { onActiveChanged: if (active) root.spaceWaitsOn = null }

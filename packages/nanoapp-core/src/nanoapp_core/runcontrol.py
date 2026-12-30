@@ -1140,10 +1140,7 @@ class RunControl:
                 self._guarded("on_log", self._on_log, None, line)
 
     def _kinds(self) -> list[str]:
-        try:
-            return list(self._exports())
-        except Exception:
-            return []
+        return list(self._guarded("the exports to write", self._exports) or ())
 
     def _export(self, go: _Go, folder: Path, kinds: list[str]) -> None:
         written: list[Path] = []

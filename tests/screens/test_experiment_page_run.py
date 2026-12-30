@@ -11,7 +11,7 @@ from dataclasses import replace
 import pytest
 from nanoapp_core.live.views import ReadingView
 from nanoapp_core.runcontrol import Request
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QMetaObject, Qt
 
 from tools.fakes import instruments as instruments_fake
 from tools.fakes import run as run_fake
@@ -479,3 +479,51 @@ def test_a_run_folds_the_set_up_sections_and_their_open_form_is_read_only(
     # opened, they only show: nothing in them takes an edit
     assert not any(h.property("enabled") for h in page.inputs())
     assert page.run.locked
+
+
+@pytest.mark.parametrize(
+    "button", ["header.stopButton", "header.pauseButton", "plotCard.runPlot"]
+)
+def test_space_pauses_whatever_button_has_the_focus_and_never_stops(
+    experiments_screen: Make, button: str
+) -> None:
+    page = open_run(experiments_screen, "running")
+    page.screen.focus_on(page.visible(button))
+    page.screen.shown.key(Qt.Key.Key_Space)
+    until(lambda: calls(page, "pause") == 1, what="pause")
+    page.screen.shown.settle()
+    assert calls(page, "stop") == 0 and calls(page, "resume") == 0
+
+
+def test_enter_on_the_focused_stop_stops(experiments_screen: Make) -> None:
+    page = open_run(experiments_screen, "running")
+    page.screen.focus_on(page.visible("header.stopButton"))
+    page.screen.shown.key(Qt.Key.Key_Return)
+    until(lambda: calls(page, "stop") == 1, what="stop")
+
+
+@pytest.mark.parametrize("popup", ["seriesDialog", "exportMenu"])
+def test_space_under_an_open_dialog_or_menu_does_not_pause(
+    experiments_screen: Make, popup: str
+) -> None:
+    page = open_run(experiments_screen, "running")
+    dialog = page.handle(f"dialogs.{popup}")
+    QMetaObject.invokeMethod(dialog.item(), "open")
+    until(lambda: dialog.property("opened"), what="the dialog")
+    page.screen.shown.settle()
+    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.shown.settle()
+    assert calls(page, "pause") == 0
+
+
+def test_space_on_a_focused_switch_flips_it_and_does_not_pause(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running")
+    switch = page.screen.one("logSwitch")
+    page.screen.focus_on(switch)
+    before = switch.property("checked")
+    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.shown.settle()
+    assert switch.property("checked") is not before
+    assert calls(page, "pause") == 0

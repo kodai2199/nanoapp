@@ -56,7 +56,7 @@ flowchart LR
   F --> H["Fallita"]
 ```
 
-- **Pausa**{.ui} (o <kbd>Spazio</kbd>, quando il cursore non è nel campo **Note**{.ui}) funziona solo mentre la
+- **Pausa**{.ui} (o <kbd>Spazio</kbd>, qualunque cosa sia selezionata, tranne un campo di testo, un interruttore o una casella, o con una finestra o un menu aperti; per premere **Ferma** selezionato, usa <kbd>↵</kbd>) funziona solo mentre la
   misura è in corso. Ferma la misura al prossimo punto di controllo, cioè un punto in cui l’esperimento ha stabilito che si può
   aspettare in sicurezza. Gli strumenti restano dove sono. **Riprendi**{.ui} fa continuare.
 - **Ferma**{.ui} (o <kbd>Ctrl .</kbd>) funziona mentre la misura parte, è in corso o è in pausa. Termina la misura al

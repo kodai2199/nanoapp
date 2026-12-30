@@ -36,7 +36,7 @@ def open_copy(page: PageScreen) -> Any:
         what="the button on",
     )
     page.screen.focus_on(page.visible("form.queueAnotherButton"))
-    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.shown.key(Qt.Key.Key_Return)  # Space is the run's: it pauses
     until(lambda: page.run.nextOpen, what="the copy open")
     page.screen.shown.settle()
     return page.handle("form.nextRun")

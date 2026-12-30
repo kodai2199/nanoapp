@@ -184,7 +184,7 @@ ScreenPage {
     // Start was pressed and went with the run, or the focus sat in the form that is locked now:
     // it is on the page itself or on something dead (where Tab does not move), so it goes to Stop, the
     // button a run always has. From the form, when the queue started it, to the folded row's button instead: a space
-    // meant for a field or a switch must not stop the run.
+    // meant for a field or a switch must not land on Stop.
     function keepFocusInRun(atStart) {
         if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
             root.focusStill(root.runItem)
@@ -406,8 +406,9 @@ ScreenPage {
     }
 
     // The keys of the page (the footer tells them). A key a text field uses never gets here (the field
-    // takes it): Space pauses only off a field, the test for it the focused item's own, so a space typed
-    // in the Notes is text. A key held down repeats: its repeats are taken and do nothing (a held
+    // takes it). Space is a shortcut, so it pauses also with a button in focus (Stop would take it for
+    // its own click): off a text field (and Qt gives no key to a shortcut under an open dialog or
+    // menu), so a space typed in the Notes is text; a switch or a check box keeps its Space, which only flips it. A key held down repeats: its repeats are taken and do nothing (a held
     // Ctrl+Enter must not start runs). Ctrl+H and Alt+1 .. Alt+9 (a plot) work also in a text field (Notes,
     // which would type the digit): shortcuts, not keys.
     readonly property AppActions keys: AppActions {
@@ -418,7 +419,7 @@ ScreenPage {
             { id: "start", key: "Ctrl+Return", label: qsTr("start"), run: () => root.start() }, // lint-ok: keys and ids, not shown: Ctrl+Return, start
             { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: pageInfo.afterRun && pageInfo.kept, run: () => dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height)) }, // lint-ok: keys and ids, not shown: Ctrl+E, export
             { id: "stop", key: "Ctrl+.", label: qsTr("stop"), enabled: root.going, run: () => Run.stop() }, // lint-ok: keys and ids, not shown: Ctrl+., stop
-            { id: "pause", key: "Space", label: Run.view.state === "paused" ? qsTr("resume") : qsTr("pause"), enabled: root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
+            { id: "pause", key: "Space", label: Run.view.state === "paused" ? qsTr("resume") : qsTr("pause"), global: true, enabled: root.visible && root.going && !root.inField && root.focused?.checkable !== true, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
             { id: "hold", key: "Ctrl+H", label: pageInfo.holdAfterShown ? qsTr("hold after") : qsTr("undo hold"), global: true, enabled: root.visible && (pageInfo.holdAfterShown || pageInfo.holdsAfterShown), run: () => Queue.setHoldAfter(pageInfo.holdAfterShown) } // lint-ok: keys and ids, not shown: Ctrl+H, hold
         ].concat(Array.from({ length: 9 }, (_, index) => ({
             id: "plot-" + (index + 1), key: "Alt+" + (index + 1), silent: true, global: true, // lint-ok: an action id and a key, not shown

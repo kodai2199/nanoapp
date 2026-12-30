@@ -202,7 +202,9 @@ def test_space_on_the_bars_stop_pauses_and_resumes_and_never_stops(
     screen.shown.settle()
     assert calls(screen).count("pause") == 1 and "stop" not in calls(screen)
     go(page, "paused")
-    screen.shown.wait_until(lambda: screen.shown.bridges.run.view["state"] == "paused", "p")
+    screen.shown.wait_until(
+        lambda: screen.shown.bridges.run.view["state"] == "paused", "p"
+    )
     screen.shown.key(Qt.Key.Key_Space)
     screen.shown.settle()
     assert calls(screen).count("resume") == 1 and "stop" not in calls(screen)

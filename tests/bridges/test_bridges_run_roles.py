@@ -499,5 +499,8 @@ def test_the_run_form_says_which_role_holds_each_channel(run_set: RunSet) -> Non
         "sr830:aux1": {"label": "Sources", "index": 1},
         "dmm:v": {"label": "Meter", "index": -1},
     }
+    # the form is the next run's: what it picks says nothing of the going one
+    run_set.run.movePick("sources", 1, 0)
+    assert run_set.run.runForm["holds"]["smu1:a"] == {"label": "Sources", "index": 0}
     control.show(state="done", busy=False, experiment=LOCKIN, request=request)
     until(lambda: not run_set.run.runForm["holds"], what="nothing held any more")

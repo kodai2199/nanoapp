@@ -186,9 +186,15 @@ ScreenPage {
     // button a run always has. From the form, when the queue started it, to the folded row's button instead: a space
     // meant for a field or a switch must not land on Stop.
     function keepFocusInRun(atStart) {
-        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
+        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName)))))) {
             root.focusStill(root.runItem)
+            // taken off a field or a choice: a space typed for it does nothing here
+            if (root.wasInForm)
+                root.spaceWaitsOn = root.runItem
+        }
     }
+    // where the app put the focus, off the form: until the person moves it or clicks
+    property Item spaceWaitsOn: null
     property bool wasInForm: false
     readonly property Item runItem: root.wasInForm && Queue.on ? form.setup.toggle : header.stopButton
 
@@ -320,6 +326,8 @@ ScreenPage {
         }
     }
     onFocusedChanged: {
+        if (root.focused !== root.spaceWaitsOn)
+            root.spaceWaitsOn = null
         if (root.focused && root.focused !== root)
             root.wasInForm = [form.paramsCard, form.wires, form.detailsCard, form.setup.toggle, form.connections.toggle].some(item => Tree.holds(item, root.focused))
                 || (root.wasInForm && Queue.on && !root.going) // between two runs the focus moves by itself
@@ -370,6 +378,11 @@ ScreenPage {
         }
     }
     onVisibleChanged: if (visible) root.refused = null
+    Item { // sees every press and takes none
+        anchors.fill: parent
+        z: 1
+        PointHandler { onActiveChanged: if (active) root.spaceWaitsOn = null }
+    }
     Component.onCompleted: {
         root.showGoing = root.going
     }
@@ -419,7 +432,7 @@ ScreenPage {
             { id: "start", key: "Ctrl+Return", label: qsTr("start"), run: () => root.start() }, // lint-ok: keys and ids, not shown: Ctrl+Return, start
             { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: pageInfo.afterRun && pageInfo.kept, run: () => dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height)) }, // lint-ok: keys and ids, not shown: Ctrl+E, export
             { id: "stop", key: "Ctrl+.", label: qsTr("stop"), enabled: root.going, run: () => Run.stop() }, // lint-ok: keys and ids, not shown: Ctrl+., stop
-            { id: "pause", key: "Space", label: Run.view.state === "paused" ? qsTr("resume") : qsTr("pause"), global: true, enabled: root.visible && root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
+            { id: "pause", key: "Space", label: Run.view.state === "paused" ? qsTr("resume") : qsTr("pause"), global: true, enabled: root.visible && root.going && !root.inField, shown: root.going, run: () => root.spaceWaitsOn === null && root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
             { id: "hold", key: "Ctrl+H", label: pageInfo.holdAfterShown ? qsTr("hold after") : qsTr("undo hold"), global: true, enabled: root.visible && (pageInfo.holdAfterShown || pageInfo.holdsAfterShown), run: () => Queue.setHoldAfter(pageInfo.holdAfterShown) } // lint-ok: keys and ids, not shown: Ctrl+H, hold
         ].concat(Array.from({ length: 9 }, (_, index) => ({
             id: "plot-" + (index + 1), key: "Alt+" + (index + 1), silent: true, global: true, // lint-ok: an action id and a key, not shown

@@ -7,7 +7,8 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Q_ARG, QMetaObject, Qt
+from PySide6.QtCore import Q_ARG, QMetaObject, QPointF, Qt
+from PySide6.QtTest import QTest
 
 from tests.bridges_support import until
 from tests.harness.experiments import Make
@@ -190,6 +191,36 @@ def test_a_space_typed_as_the_queue_starts_a_run_stops_nothing(
     assert "pause" not in [call[0] for call in control.calls]
     if name == "runNotesInput":
         assert says(page, name, in_sheet=False) == "lifted at  so far"
+
+
+@pytest.mark.parametrize("move", ["Tab", "click"])
+def test_space_pauses_again_once_the_person_moves_on(
+    experiments_screen: Make, move: str
+) -> None:
+    """The focus the app took off a field takes no space until the person moves or clicks."""
+    page = open_run(experiments_screen, "queue")
+    unfold(page)
+    control = page.screen.seams.controls[-1]
+    first = control.scene.view
+    go(page, "done")
+    type_in(page, "runSampleInput", "my", in_sheet=False)
+    control.scene = replace(control.scene, view=replace(first, run="second"))
+    control.on_change()
+    until(lambda: page.run.view["run"] == "second", what="the next run")
+    page.settle()
+    shown = page.screen.shown
+    shown.key(Qt.Key.Key_Space)
+    assert "pause" not in [call[0] for call in control.calls]
+    if move == "Tab":
+        shown.key(Qt.Key.Key_Tab)
+    else:  # the page's own margin: the focus stays
+        root = page.handle("form.wires").item()
+        while root.objectName() != "experimentPage":
+            root = root.parentItem()
+        at = root.mapToScene(QPointF(2, root.height() / 2)).toPoint()
+        QTest.mouseClick(shown.window, Qt.MouseButton.LeftButton, pos=at)
+    shown.key(Qt.Key.Key_Space)
+    until(lambda: "pause" in [call[0] for call in control.calls], what="the pause")
 
 
 @pytest.mark.parametrize("next_run", [False, True])

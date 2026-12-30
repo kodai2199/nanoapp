@@ -3,6 +3,7 @@ a set that fails leaves the level unknown, a walk starts from the kind's own `le
 kind that only keeps is never walked to zero, a kind's own zero decides the blocker.
 Real workers: file meters (`plugins/file-source-meter`) and `plugins/kindprobe`."""
 
+from core_support.lend import until
 from core_support.rolespec import Role, Roles
 from types import SimpleNamespace
 
@@ -52,6 +53,8 @@ def probe_rig(make_rig, tmp_path, roles, **kwargs):
         **kwargs,
     ).open()
     built.connected("probe")
+    # the state says connected before the connect has ended: nothing is lent until then
+    until(lambda: not built.live.walks.agents["probe"].ops, "the connect to end")
     return built
 
 

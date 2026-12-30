@@ -1092,10 +1092,6 @@ some = "Reaching {target:short} K: {temperature} K now"
 none = "Verso {target:short} K"
 some = "Verso {target:short} K: ora {temperature} K"
 
-[temperature-first-controller]
-en = "The instruments have several temperature controllers: the series uses {channel}"
-it = "Gli strumenti hanno più controllori di temperatura: la serie usa {channel}"
-
 [series-too-many]
 en = "That makes {count} runs: too many for one series"
 it = "Sono {count} misure: troppe per una sola serie"

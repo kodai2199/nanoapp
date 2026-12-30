@@ -7,6 +7,7 @@ import threading
 
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.runcontrol import Request
+from nanoapp_core.wiring import Candidate
 from nanoapp_sdk.problem import Problem
 from tests.bridges.test_bridges_queue import dones, refusals
 from tests.bridges_support import until
@@ -165,7 +166,7 @@ def test_the_instruments_temperature_is_offered_with_its_label_in_the_apps_langu
     assert queue_set.queue.sharedTargets([1, 2])[1]["label"] == "Temperatura"
 
 
-def test_a_series_over_temperature_names_the_controller_and_says_each_step_waits(
+def test_a_series_over_temperature_says_each_step_waits(
     queue_set: QueueSet,
 ) -> None:
     two_waiting(queue_set)
@@ -174,16 +175,7 @@ def test_a_series_over_temperature_names_the_controller_and_says_each_step_waits
     shown = queue_set.queue.repeatPreview([1, 2], "temperature", "80, 120")
     assert (shown["count"], shown["runs"], shown["problem"]) == (2, 4, {})
     assert shown["settles"] is True  # the dialog asks what each step waits for
-    assert "note" not in shown
     assert "settles" not in queue_set.queue.repeatPreview([1, 2], "vds", "80, 120")
-    queue_set.fake.say["series_note"] = Problem(
-        "temperature-first-controller", {"channel": "c:1"}
-    )
-    shown = queue_set.queue.repeatPreview([1, 2], "temperature", "80, 120")
-    assert shown["note"]["code"] == "temperature-first-controller"
-    assert shown["note"]["facts"] == {"channel": "c:1"}
-    assert "c:1" in shown["note"]["words"]["en"]  # worded in both languages
-    assert "c:1" in shown["note"]["words"]["it"]
     queue_set.fake.say["series_values"] = (tuple(float(i) for i in range(1, 151)), None)
     assert queue_set.queue.repeatPreview([1], "temperature", "1:150:1")["runs"] == 150
     shown = queue_set.queue.repeatPreview([1, 2], "temperature", "1:150:1")
@@ -191,17 +183,45 @@ def test_a_series_over_temperature_names_the_controller_and_says_each_step_waits
     assert shown["problem"]["facts"] == {"count": 300}
 
 
-def test_the_settle_settings_reach_the_core_with_the_series(
+def controllers(qs: QueueSet, *channels: str) -> None:
+    """Two waiting runs, the instruments with `channels` as temperature controllers."""
+    two_waiting(qs)
+    qs.rs.live.live.fits["TemperatureController"] = [Candidate(c) for c in channels]
+    qs.rs.controls.control.channels_of = lambda kind: channels
+
+
+def test_no_series_over_temperature_before_its_controller_is_confirmed(
     queue_set: QueueSet,
 ) -> None:
-    two_waiting(queue_set)
+    controllers(queue_set, "cryo:sample")
+    seen = refusals(queue_set.queue)
+    queue_set.queue.lookController(True, [1, 2], "")
+    shown = queue_set.queue.controller  # one controller only: still not taken
+    assert (shown["pick"], shown["confirmed"], shown["confirmable"]) == (
+        None,
+        False,
+        False,
+    )
+    queue_set.queue.repeatSeries([1, 2], "temperature", "80", False, {})
+    assert [code for _, code, *_ in seen] == ["connections-unconfirmed"]
+    assert not queue_set.fake.called("repeat_series")
+
+
+def test_the_confirmed_controller_goes_with_the_series(queue_set: QueueSet) -> None:
+    controllers(queue_set, "cryo:sample", "other:sample")
     settle = {"tolerance": "0.2", "dwell": "30", "timeout": "600"}
+    queue_set.queue.lookController(True, [1, 2], "other:sample")
+    assert not queue_set.queue.controller["confirmed"]
+    queue_set.queue.confirmController()
+    assert queue_set.queue.controller["confirmed"]
+    assert queue_set.queue.controller["why"] == {}
+    queue_set.queue.lookController(True, [1, 2], "")  # saved: suggested again
+    assert queue_set.queue.controller["pick"]["channel"] == "other:sample"
     seen = refusals(queue_set.queue)
     queue_set.queue.repeatSeries([1, 2], "temperature", "80", False, settle)
     until(lambda: queue_set.fake.called("repeat_series"), what="the series")
-    assert queue_set.fake.called("repeat_series") == [
-        ((1, 2), "temperature", "80", False, settle)
-    ]
+    [call] = queue_set.fake.called("repeat_series")
+    assert call[:6] == ((1, 2), "temperature", "80", False, settle, "other:sample")
     assert seen == []
     queue_set.queue.repeatPreview([1, 2], "temperature", "80", settle)
     assert queue_set.fake.called("series_values")[-1][-1] == settle

@@ -116,7 +116,7 @@ used it last for this experiment; otherwise the box stays empty and you pick. A 
 
 A confirmation holds for the instrument it was made on. If that instrument is removed and another is added under the same name, or its
 address or driver changes, the card says "… is another instrument now: confirm again": the earlier channel is still in the box, to
-confirm in one press. A rename keeps the confirmation. A run already waiting in the queue on the old instrument is held at its turn.
+confirm in one press. A rename keeps the confirmation. A run already waiting in the queue on the old instrument does not start: the queue waits at its turn.
 
 When every connection has a channel, press **Confirm connections**{.ui}. The card then folds to a **summary**
 ("gate → smu1 · a (back gate) · drain → smu1 · b") with an **Edit**{.ui} button. Until you confirm,

@@ -3929,6 +3929,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Confirm connections</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Tolerance (K)</source>
         <translation type="unfinished"></translation>
     </message>

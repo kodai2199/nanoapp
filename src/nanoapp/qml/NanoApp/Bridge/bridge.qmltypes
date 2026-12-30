@@ -902,22 +902,24 @@ Module {
         isCreatable: false
         isSingleton: true
         exportMetaObjectRevisions: [256]
-        Property { name: "entries"; type: "QVariantList"; notify: "entriesChanged"; index: 0; isReadonly: true }
-        Property { name: "waiting"; type: "int"; notify: "waitingChanged"; index: 1; isReadonly: true }
-        Property { name: "on"; type: "bool"; notify: "onChanged"; index: 2; isReadonly: true }
-        Property { name: "position"; type: "int"; notify: "positionChanged"; index: 3; isReadonly: true }
-        Property { name: "total"; type: "int"; notify: "totalChanged"; index: 4; isReadonly: true }
-        Property { name: "held"; type: "QVariantMap"; notify: "heldChanged"; index: 5; isReadonly: true }
-        Property { name: "holdAfter"; type: "bool"; notify: "holdAfterChanged"; index: 6; isReadonly: true }
-        Property { name: "settling"; type: "QVariantMap"; notify: "settlingChanged"; index: 7; isReadonly: true }
-        Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 8; isReadonly: true }
-        Property { name: "seriesTargets"; type: "QVariantList"; notify: "seriesTargetsChanged"; index: 9; isReadonly: true }
+        Property { name: "controller"; type: "QVariantMap"; notify: "controllerChanged"; index: 0; isReadonly: true }
+        Property { name: "entries"; type: "QVariantList"; notify: "entriesChanged"; index: 1; isReadonly: true }
+        Property { name: "waiting"; type: "int"; notify: "waitingChanged"; index: 2; isReadonly: true }
+        Property { name: "on"; type: "bool"; notify: "onChanged"; index: 3; isReadonly: true }
+        Property { name: "position"; type: "int"; notify: "positionChanged"; index: 4; isReadonly: true }
+        Property { name: "total"; type: "int"; notify: "totalChanged"; index: 5; isReadonly: true }
+        Property { name: "held"; type: "QVariantMap"; notify: "heldChanged"; index: 6; isReadonly: true }
+        Property { name: "holdAfter"; type: "bool"; notify: "holdAfterChanged"; index: 7; isReadonly: true }
+        Property { name: "settling"; type: "QVariantMap"; notify: "settlingChanged"; index: 8; isReadonly: true }
+        Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 9; isReadonly: true }
+        Property { name: "seriesTargets"; type: "QVariantList"; notify: "seriesTargetsChanged"; index: 10; isReadonly: true }
         Signal { name: "seriesTargetsChanged" }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QVariant" }
         }
+        Signal { name: "controllerChanged" }
         Signal { name: "entriesChanged" }
         Signal { name: "waitingChanged" }
         Signal { name: "onChanged" }
@@ -963,6 +965,13 @@ Module {
             Parameter { name: "waitBetween"; type: "bool" }
             Parameter { name: "settle"; type: "QVariantMap" }
         }
+        Method {
+            name: "lookController"
+            Parameter { name: "asked"; type: "bool" }
+            Parameter { name: "ids"; type: "QVariantList" }
+            Parameter { name: "picked"; type: "QString" }
+        }
+        Method { name: "confirmController" }
         Method {
             name: "removeSeries"
             Parameter { name: "series"; type: "QString" }

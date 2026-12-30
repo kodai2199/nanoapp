@@ -1,0 +1,72 @@
+"""The series dialog over temperature: the controller is a row like any role, chosen and
+confirmed there, and nothing is added before."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from PySide6.QtCore import QObject, Qt
+from nanoapp_core.runcontrol import Request
+from nanoapp_core.wiring import Candidate
+from tests.bridges_support import until
+from tests.harness.experiments import Make
+from tools.fakes import run as run_fake
+from tests.screens.test_experiment_page_queue import (
+    queue_calls,
+    series_says,
+    type_series,
+)
+from tests.screens.test_experiment_page_queue_series import (
+    CTRL,
+    open_repeat,
+    page_of,
+    repeat_dialog,
+    waiting,
+)
+
+pytest_plugins = (
+    "tests.bridges_support",
+    "tests.harness.instruments",
+    "tests.harness.experiments",
+)
+
+
+def run_of(entry_id: int) -> Any:
+    """A waiting run of an experiment the scene offers: the queue reads its parameters."""
+    request = Request("fet-sweeps:fet_sweeps:transfer_curve", {})
+    return run_fake.make_entry(entry_id, request=request)
+
+
+def part(page: Any, name: str) -> QObject:
+    return repeat_dialog(page, name)
+
+
+def test_the_controller_is_chosen_and_confirmed_in_the_dialog(
+    experiments_screen: Make,
+) -> None:
+    page = page_of(experiments_screen)
+    waiting(page, run_of(1), run_of(2))
+    page.screen.fake.live.fits["TemperatureController"] = [
+        Candidate("cryo:sample", "cryostat")
+    ]
+    page.screen.seams.queues[-1].shared = ("temperature",)
+    series_says(page, ((80.0, 120.0), None))
+    open_repeat(page, 2)
+    type_series(page, "80, 120")
+    confirm = part(page, "controllerConfirm")
+    until(lambda: confirm.property("visible") is True, what="the controller asked for")
+    dialog = repeat_dialog(page)
+    # one controller only: still not taken
+    assert (confirm.property("enabled"), dialog.property("good")) == (False, False)
+
+    dialog.setProperty("controllerPick", "cryo:sample")  # as its box says
+    until(lambda: confirm.property("enabled") is True, what="a channel to confirm")
+    assert dialog.property("good") is False
+    confirm.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    page.screen.shown.settle()
+    page.screen.shown.key(Qt.Key.Key_Space)
+    until(lambda: dialog.property("good") is True, what="confirmed")
+    assert confirm.property("visible") is False
+    page.screen.shown.key(Qt.Key.Key_Return, CTRL)
+    until(lambda: queue_calls(page, "repeat_series"), what="the series")
+    assert "cryo:sample" in queue_calls(page, "repeat_series")[0]

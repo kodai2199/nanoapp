@@ -1705,6 +1705,13 @@ class StillControl(FakeControl):
             None  # what the check says under fields
         )
 
+    def channels_of(self, kind: str) -> tuple[str, ...]:
+        fitting = self.live.channels.fitting if self.live else lambda kind: ()
+        return tuple(c.channel for c in fitting(kind))
+
+    def channel_key(self, channel: str) -> str:
+        return self.live.channels.channel_key(channel) if self.live else channel
+
     def _find(self, ref: str) -> Offer | None:
         return next((o for o in self.scene.offers if o.ref == ref), None)
 
@@ -1844,7 +1851,7 @@ def _described(
 
 
 _WATCHED = (
-    *("add", "series_values", "add_series", "shared_targets", "series_note"),
+    *("add", "series_values", "add_series", "shared_targets"),
     *("repeat_series", "remove_series", "add_hold", "move", "remove", "take"),
     *("clear", "run", "stop", "hold_after", "proceed", "close"),
 )
@@ -1965,7 +1972,6 @@ class StillQueue:
         self.begun = False
         self.epoch = 0
         self.shared: tuple[str, ...] = ("vds",)  # `shared_targets` answers
-        self.note: Problem | None = None  # `series_note` answers
 
     # the pure series functions are the core's own (they read the experiment's parameters
     # through `_spec_of`, the instruments' controllers through `_control`)
@@ -1975,6 +1981,8 @@ class StillQueue:
     _over_temperature = RunQueue._over_temperature
     sets_temperature = RunQueue.sets_temperature
     controllers = RunQueue.controllers
+    controller_problem = RunQueue.controller_problem
+    _is_controller = RunQueue._is_controller
     series_runs = RunQueue.series_runs
 
     def _spec_of(self, request: Request) -> Described | None:
@@ -2008,9 +2016,6 @@ class StillQueue:
     ) -> tuple:
         self.calls.append(("series_values", request, parameter, text, settle))
         return RunQueue.series_values(self, request, parameter, text, settle)  # type: ignore[arg-type]
-
-    def series_note(self, parameter: str) -> Problem | None:
-        return self.note
 
     def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
         self.calls.append(("shared_targets", tuple(ids)))

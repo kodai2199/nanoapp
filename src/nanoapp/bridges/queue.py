@@ -29,6 +29,7 @@ from nanoapp.bridges.instruments import Instruments
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, _saved_in, blocker_said
 from nanoapp.bridges.run import Run
+from nanoapp.bridges.run.controller import SeriesController
 from nanoapp.bridges.run.fields import (
     _parameter,
     _role_map,
@@ -171,6 +172,16 @@ def _row(
     return row
 
 
+def _settling(
+    queue: Any, request: Any, target: str, preview: dict[str, Any]
+) -> dict[str, Any]:
+    """`preview` with `settles` when each step sets the temperature and waits: the dialog then
+    asks what for, and which controller."""
+    if queue.sets_temperature(request, target):
+        return {**preview, "settles": True}
+    return preview
+
+
 class Queue(Bridge):
     """Several runs in a row. Properties: `entries` (`{id, kind, title, experiment, values (the form's parameters, text and numbers), differs:
     [{name, label, value, unit, text, kind, ...}], confirmation, next}`: `kind` "run" or "hold",
@@ -199,6 +210,8 @@ class Queue(Bridge):
     """
 
     seriesTargetsChanged = Signal()
+    # the series dialog's temperature controller (`SeriesController.shown`), {} when not asked
+    controller = state("QVariantMap", {})
     done = Signal(str, "QVariant")  # action, detail
 
     entries = state("QVariantList", [])
@@ -226,6 +239,12 @@ class Queue(Bridge):
         self._hub = instruments.hub
         self._experiments = experiments
         self._run = run
+        self._controller = SeriesController(
+            context, shell, instruments, run.connections
+        )
+        # what the open series dialog asks of the controller: (run ids, the channel picked)
+        self._asked: tuple[list[int], str] | None = None
+        instruments.instrumentsChanged.connect(self._show_controller)
         self.leaving: Callable[[], bool] = (
             run.is_leaving  # the leaving flow says nothing may be added
         )
@@ -259,6 +278,7 @@ class Queue(Bridge):
     def relabel(self) -> None:
         """The app's language changed: the entries again, their texts in it."""
         self._on_changed()
+        self._show_controller()
 
     def _on_changed(self) -> None:
         if self._shut:
@@ -560,6 +580,9 @@ class Queue(Bridge):
         request = self._request("addSeries") if queue is not None else None
         if request is None:
             return
+        heating = self._heating("addSeries", queue, [request], target)
+        if heating is None:
+            return
         follow = self._follows(queue)
         self._submit(
             "addSeries",
@@ -571,6 +594,7 @@ class Queue(Bridge):
                 wait_between=bool(waitBetween),
                 settle=settle,
                 follow=follow,
+                **heating,
             ),
         )
 
@@ -597,7 +621,7 @@ class Queue(Bridge):
             code = "no-experiment" if request is None else "closed"
             return {"count": 0, "values": [], "problem": said(Problem(code))}
         values, problem = queue.series_values(request, target, text, settle)
-        return self._noted(
+        return _settling(
             queue,
             request,
             target,
@@ -607,18 +631,6 @@ class Queue(Bridge):
                 "problem": {} if problem is None else self._series_said(problem),
             },
         )
-
-    @staticmethod
-    def _noted(
-        queue: Any, request: Any, target: str, preview: dict[str, Any]
-    ) -> dict[str, Any]:
-        """`preview` with `settles` (each step sets the temperature and waits: the dialog asks
-        for what) and a `note` (a coded problem, said) when the series has one to tell: which
-        controller a series over the temperature uses among several."""
-        note = queue.series_note(target)
-        if queue.sets_temperature(request, target):
-            preview = {**preview, "settles": True}
-        return preview if note is None else {**preview, "note": said(note)}
 
     def _selected(self, ids: list[Any]) -> list[Any]:
         """The waiting runs `ids` as the last view shows them; KeyError for one that does not."""
@@ -698,7 +710,7 @@ class Queue(Bridge):
         runs = queue.series_runs([e.request for e in chosen], target, len(values))
         if problem is None and runs > MAX_SERIES:
             problem = Problem("series-too-many", {"count": runs})
-        return self._noted(
+        return _settling(
             queue,
             chosen[0].request,
             target,
@@ -727,13 +739,77 @@ class Queue(Bridge):
         if queue is None:
             return
         chosen = [int(i) for i in ids]
+        heating = self._heating("repeatSeries", queue, self._requests(chosen), target)
+        if heating is None:
+            return
         self._submit(
             "repeatSeries",
             target,
             lambda: queue.repeat_series(
-                chosen, target, text, wait_between=bool(waitBetween), settle=settle
+                chosen,
+                target,
+                text,
+                wait_between=bool(waitBetween),
+                settle=settle,
+                **heating,
             ),
         )
+
+    @action("lookController", bool, "QVariantList", str)
+    def lookController(self, asked: bool, ids: list[Any], picked: str) -> None:
+        """Keep `controller` for the series dialog, of the runs `ids` ([]: the open form's),
+        with `picked` when the person chose one; `asked` false: the dialog needs none."""
+        self._asked = ([int(i) for i in ids], picked) if asked else None
+        self._show_controller()
+
+    @action("confirmController")
+    def confirmController(self) -> None:
+        """Save the controller the dialog shows for the experiments of its runs."""
+        if self._asked is None or not self.controller.get("pick"):
+            return
+        refs = [r.experiment for r in self._requests(self._asked[0])]
+        try:
+            self._controller.confirm(refs, self.controller["pick"]["channel"])
+        finally:
+            self._show_controller()
+
+    def _requests(self, ids: list[int]) -> list[Any]:
+        """The requests of the waiting runs `ids`, or of the open form with none."""
+        if not ids:
+            request = self._run.present_request()
+            return [] if request is None else [request]
+        try:
+            return [entry.request for entry in self._selected(ids)]
+        except KeyError:
+            return []
+
+    def _heating(
+        self, action: str, queue: Any, requests: list[Any], target: str
+    ) -> dict[str, Any] | None:
+        """What a series of `requests` over `target` takes besides its values: over the
+        temperature the confirmed controller, read now. None: refused, and said."""
+        if not (requests and queue.sets_temperature(requests[0], target)):
+            return {}
+        found = self._controller.confirmed([r.experiment for r in requests])
+        if isinstance(found, Problem):
+            self.refusedProblem.emit(action, said(found))
+            return None
+        return {"controller": found[0], "made_on": found[1]}
+
+    def _show_controller(self) -> None:
+        requests = [] if self._asked is None else self._requests(self._asked[0])
+        queue = self._hub.queue
+        if not requests or queue is None:
+            self.assign(controller={})
+            return
+        refs = [r.experiment for r in requests]
+        shown = self._controller.shown(refs, self._asked[1])
+        channel = (shown["pick"] or {}).get("channel", "")
+        if shown["confirmed"] and (
+            problem := queue.controller_problem(requests, channel)
+        ):
+            shown.update(confirmed=False, why=said(problem))
+        self.assign(controller=shown)
 
     @action("removeSeries", str)
     def removeSeries(self, series: str) -> None:

@@ -519,6 +519,11 @@ class Run(Bridge):
 
     # The roles and their picks.
 
+    @property
+    def connections(self) -> Any:
+        """The connections bridge (`use_connections`)."""
+        return self._connections
+
     def use_connections(self, connections: Any) -> None:
         """Take the channels each role is offered from `connections` (the bridge of the open
         experiment's roles) and look again at the form when they change."""

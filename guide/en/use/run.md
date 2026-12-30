@@ -280,8 +280,6 @@ opens.
 
 **Wait for me between steps**{.ui} puts a hold point between blocks (it reads **Wait for me between runs**{.ui} when each
 block is one run).
-When the instruments have several temperature controllers, an amber line says the series uses the first; it does not stop
-**Add**{.ui}.
 
 In the list the rows stay ordinary rows (move, edit, remove, hold points). Each series has a band beside its rows and a
 heading above them, "Series 1 · step 3 of 30, 80 K". **Remove**{.ui} in the **⋯** menu of the heading removes the rows of that
@@ -291,6 +289,11 @@ series that are still waiting; a run that is going is not touched.
 
 With the **Temperature** parameter, the dialog also asks what each step waits for: the **Tolerance (K)**{.ui} (in K, 0.1 at
 first), the **Dwell (s)**{.ui} (in s, 60) and the **Time limit (s)**{.ui} (in s, 1800, that is 30 minutes), which must be longer than the dwell. They belong to the series.
+
+The dialog also has a row **Controller**: the temperature controller the series drives. It is chosen and confirmed like
+any [connection](experiments.md) of a run: pick its channel and press **Confirm connections**{.ui}; **Add**{.ui} stays off until then, also when
+there is only one controller. The choice is saved with the project, for each experiment. A controller that is replaced by another
+instrument must be confirmed again, and a step already waiting in the queue does not drive the new one.
 Each step first sets the controller to the step's value, at the **Maximum rate**{.ui} of its channel and never above its
 **Maximum temperature**{.ui}, and reads the temperature about once a second. The step's runs start once the set point has arrived and the temperature has
 stayed within the tolerance of the value for the dwell; if it leaves, the count starts again. While it waits, the queue says so

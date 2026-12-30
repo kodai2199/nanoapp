@@ -128,13 +128,12 @@ class ExperimentConnections(Bridge):
         return wiring.replaced(channels, self.made_on(), self._instruments.defined())
 
     def approved(self, channels: Sequence[str]) -> wiring.MadeOn:
-        """What `made_on` says of the instruments of `channels`: a request carries it."""
+        """What `made_on` says of the instruments of `channels`: a request carries it, under the
+        names it was confirmed with."""
         current = self._instruments.channel_key
         names = {current(c).partition(":")[0] for c in channels}
         return {
-            current(n): tuple(held)
-            for n, held in self.made_on().items()
-            if current(n) in names
+            n: tuple(held) for n, held in self.made_on().items() if current(n) in names
         }
 
     def project_gone(self) -> Problem | None:

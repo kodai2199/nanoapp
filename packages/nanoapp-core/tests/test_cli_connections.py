@@ -5,9 +5,13 @@ from dataclasses import replace
 
 import pytest
 
-from nanoapp_core.instrument_files import load_instruments, save_instruments
+from nanoapp_core.instrument_files import (
+    Instrument,
+    load_instruments,
+    save_instruments,
+)
 from nanoapp_core.datafolder import DataFolder
-from nanoapp_core.wiring import remember
+from nanoapp_core.wiring import remember, replaced
 
 from core_support.cli_rig import SWEEP, cli_run, lock_in_instruments, save_args
 from core_support.live import FOLDERS
@@ -21,16 +25,18 @@ def rig(env, tmp_path):
     file = cfg / "instruments.toml"
     found = dict(load_instruments(file))
     labels = {"ref": "lockin", "in1": "meter"}
-    found["lockin1"] = replace(found["lockin1"], wired_to=labels)
+    found["lockin1"] = replace(found["lockin1"], wired_to=labels, aliases=("was",))
     save_instruments(file, found)
     path = tmp_path / "data" / "Giulio" / "FETs" / "connections.toml"
 
-    def run(table, *args, record=found["lockin1"].address):
+    def run(table, *args, record=found["lockin1"].address, other=None):
         text = "format = 1\n"
         if table is not None:
             text += f'[experiments."{SWEEP}"]\n{table}'
             item = found["lockin1"]
             text += f'[confirmed_on."{SWEEP}"]\n' if record else ""
+            if other:  # confirmed under a name that is the instrument's alias now
+                text += f'was = ["{item.driver}", "{other}"]\n'
             text += f'lockin1 = ["{item.driver}", "{record}"]\n' if record else ""
         path.write_text(text, "utf-8")
         plugins = [arg for p in FOLDERS for arg in ("--plugins", p)]
@@ -158,3 +164,19 @@ def test_a_table_confirmed_on_another_instrument_is_refused(rig, record, said):
     code, out, err = rig(GOOD, record=record)
     assert code != 0, out
     assert "'lockin'" in err and said in err and "lockin1" in err, err
+
+
+def test_a_name_taken_over_by_a_rename_is_judged_by_the_record_it_was_saved_under():
+    """smu1 removed, smu2 renamed to smu1: what was saved as smu1 is not what smu2's record
+    vouches for, whichever comes first; a channel saved as smu2 alone still holds."""
+    old, other = ("drv", "GPIB::1"), ("drv", "GPIB::2")
+    now = {"smu1": Instrument("smu1", *other, {}, {}, aliases=("smu2",))}
+    for record in ({"smu1": old, "smu2": other}, {"smu2": other, "smu1": old}):
+        assert replaced(record, record, now) == {"smu1": True}
+        assert replaced(["smu1:a", "smu2:b"], record, now) == {"smu1": True}
+    assert replaced(["smu2:b"], {"smu2": other}, now) == {}
+
+
+def test_every_name_the_instrument_was_confirmed_under_has_to_match(rig):
+    code, out, err = rig(GOOD, other="SIM::other")
+    assert code != 0 and "another instrument now" in err, out + err

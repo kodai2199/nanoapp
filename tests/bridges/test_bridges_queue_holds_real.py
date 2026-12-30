@@ -18,7 +18,7 @@ from tests.bridges_support import (
     until,
 )
 from tests.queue_support import QueueSet
-from tests.bridges.test_bridges_run_real import REF, fill, rig
+from tests.bridges.test_bridges_run_real import LIMITS, REF, fill, rig
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -104,4 +104,41 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     states = [(r["state"], r["source"]["bench"]["safe"]) for r in records(run)]
     assert states == [("stopped", True), ("done", True)]
     at_zero(instruments)
+    finish(qs, pids)
+
+
+def test_a_waiting_run_does_not_drive_the_instrument_renamed_onto_a_removed_name(
+    real_queue_set: QueueSet, worker_token: str, tmp_path
+) -> None:
+    qs = real_queue_set
+    rs, queue = qs.rs, qs.queue
+    instruments = rig(rs, limits=False)
+    for name, label in (("smu1", ("a", "gate")), ("smu2", ("b", "drain"))):
+        instruments.addInstrument(name, "file-source-meter", str(tmp_path / name))
+        instruments.setChannelLabel(name, *label)
+    rs.experiments.open(REF)
+    until(
+        lambda: all(i["state"] == "connected" for i in instruments.instruments),
+        what="connected",
+    )
+    for name in ("smu1", "smu2"):
+        for channel in ("a", "b"):
+            for limit, text in LIMITS.items():
+                instruments.setChannelLimit(name, channel, limit, text)
+    line_up(qs, REF, **SHORT)
+    pids = list(rs.base.context.live_factory.live.pids())
+    live = rs.base.context.live_factory.live
+    instruments.removeInstrument("smu1")
+    until(lambda: not live.connections.removing, what="the removal over")
+    instruments.renameInstrument("smu2", "smu1")
+    until(
+        lambda: [i["state"] for i in instruments.instruments] == ["connected"],
+        what="renamed",
+    )
+    queue.run()
+    until(lambda: queue.held or not queue.waiting, what="the answer")
+    until(lambda: not queue.on and not rs.run.view["busy"], what="the queue still")
+    assert not (tmp_path / "smu2" / "voltages.jsonl").exists()
+    assert queue.waiting == 1
+    assert "instrument-replaced" in [b["code"] for b in queue.held["blockers"]]
     finish(qs, pids)

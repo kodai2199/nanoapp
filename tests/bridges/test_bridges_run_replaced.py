@@ -18,12 +18,16 @@ from tests.run_support import RunSet
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
 FIRST = Instrument("smu1", "sim:smu", "SIM::1", {}, {})
-FITS = {"DCSource": [Candidate("smu1:a"), Candidate("smu1:b")]}
 
 
-def confirmed_form(rs: RunSet) -> Any:
-    """A gate confirmed on `FIRST`; the instruments are the fake's `defined`."""
+def confirmed_form(
+    rs: RunSet, roles: tuple[str, ...] = ("gate",), channels=("smu1:a",)
+) -> Any:
+    """`roles` confirmed on `channels`; the instruments are the fake's `defined`."""
+    second = replace(FIRST, name="smu2", address="SIM::2")
     now: dict[str, Instrument] = {"smu1": FIRST}
+    if len(roles) > 1:
+        now["smu2"] = second
     marked = rs.live.setup
 
     def defined(live: Any) -> None:
@@ -31,8 +35,10 @@ def confirmed_form(rs: RunSet) -> Any:
         live.channels.defined = lambda: dict(now)
 
     rs.live.setup = defined
-    open_wired(rs, FITS, spec=two_roles(("gate", "one")))
-    rs.run.addPick("gate", "smu1:a")
+    fits = {"DCSource": [Candidate(c) for c in ("smu1:a", "smu1:b", "smu2:b")]}
+    open_wired(rs, fits, spec=two_roles(*((role, "one") for role in roles)))
+    for role, channel in zip(roles, channels):
+        rs.run.addPick(role, channel)
     rs.run.confirmConnections()
     assert rs.run.confirmed
     return now
@@ -93,3 +99,18 @@ def test_a_request_carries_what_it_was_confirmed_on(run_set: RunSet) -> None:
     confirmed_form(run_set)
     request = run_set.run.run_request()
     assert request.made_on == {"smu1": (FIRST.driver, FIRST.address)}
+
+
+def test_a_request_keeps_the_record_of_each_name_it_was_saved_under(
+    run_set: RunSet,
+) -> None:
+    now = confirmed_form(run_set, ("gate", "drain"), ("smu1:a", "smu2:b"))
+    old, other = (now[n] for n in ("smu1", "smu2"))
+    made_on = run_set.run.run_request().made_on
+    assert made_on == {n.name: (n.driver, n.address) for n in (old, other)}
+    now.clear()  # smu1 removed, smu2 renamed to its name
+    now["smu1"] = replace(other, name="smu1", aliases=("smu2",))
+    run_set.instruments.instrumentsChanged.emit()
+    assert not run_set.run.confirmed
+    assert run_set.run.replaced["code"] == "instrument-replaced"
+    assert wiring.replaced(made_on, made_on, now) == {"smu1": True}

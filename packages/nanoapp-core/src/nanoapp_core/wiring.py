@@ -195,8 +195,13 @@ def replaced(
 ) -> dict[str, bool]:
     """The instruments of ``channels`` that ``made_on`` does not vouch for, by name: True when
     another is under the name now (driver or address), False when ``made_on`` says nothing of
-    it. One that ``instruments`` lacks is left out: that is said as gone."""
-    was = {_current(name, instruments): held for name, held in made_on.items()}
+    it. One that ``instruments`` lacks is left out: that is said as gone.
+
+    ``made_on`` is keyed by the names as they were confirmed: where a rename made two of them
+    one, each record must vouch for what is under it now."""
+    was: dict[str, list[Sequence[str]]] = {}
+    for written, held in made_on.items():
+        was.setdefault(_current(written, instruments), []).append(held)
     found: dict[str, bool] = {}
     for channel in channels:
         name = _current(channel, instruments).partition(":")[0]
@@ -204,8 +209,10 @@ def replaced(
             continue
         if (held := was.get(name)) is None:
             found[name] = False
-        elif held[0] != item.driver or same_address(held[1]) != same_address(
-            item.address
+        elif any(
+            driver != item.driver
+            or same_address(address) != same_address(item.address)
+            for driver, address in held
         ):
             found[name] = True
     return found

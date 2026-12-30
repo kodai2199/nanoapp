@@ -91,6 +91,14 @@ class Instrument:
         return merged
 
 
+def renamed(item: Instrument, text: str) -> Instrument:
+    """``item`` under the name ``text``: its old name stays an alias."""
+    aliases = tuple(a for a in item.aliases if a.casefold() != text.casefold())
+    if text.casefold() != item.name.casefold():
+        aliases += (item.name,)
+    return replace(item, name=text, aliases=aliases)
+
+
 def channel_label(item: Instrument, channel: str | None) -> str:
     """The channel as the Connections card names it: ``smu1 · a — back gate`` (no address)."""
     if not channel:

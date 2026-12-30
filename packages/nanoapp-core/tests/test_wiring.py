@@ -269,3 +269,16 @@ def test_a_damaged_record_confirms_nothing_and_is_written_anew(tmp_path, damaged
         path, "p:x", {"gate": "smu1:a"}, {"smu1": Instrument("smu1", "d", "a", {}, {})}
     )
     assert wiring.load_made_on(path) == {"p:x": {"smu1": ["d", "a"]}}
+
+
+def test_the_record_speaks_of_the_names_it_vouches_for(tmp_path):
+    """Saved under an old name, its record is kept under that text, and what a request carries
+    under the text of its own channels."""
+    smu = Instrument("smu1", "sim:smu", "SIM::1", {}, {}, aliases=("rack",))
+    now, path = {"smu1": smu}, tmp_path / "connections.toml"
+    save(path, "a:b", {"gate": "rack:a"}, now)
+    made_on = wiring.load_made_on(path)["a:b"]
+    assert made_on == {"rack": ["sim:smu", "SIM::1"]}
+    assert wiring.vouched(["smu1:a", "smu9:a"], made_on, now) == {
+        "smu1": ("sim:smu", "SIM::1")
+    }

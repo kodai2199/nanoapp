@@ -187,13 +187,8 @@ class ExperimentConnections(Bridge):
         return wiring.replaced(channels, self.made_on(), self._instruments.defined())
 
     def approved(self, channels: Sequence[str]) -> wiring.MadeOn:
-        """What `made_on` says of the instruments of `channels`: a request carries it, under the
-        names it was confirmed with."""
-        current = self._instruments.channel_key
-        names = {current(c).partition(":")[0] for c in channels}
-        return {
-            n: tuple(held) for n, held in self.made_on().items() if current(n) in names
-        }
+        """The record a request for `channels` carries (`wiring.vouched`)."""
+        return wiring.vouched(channels, self.made_on(), self._instruments.defined())
 
     def project_gone(self) -> Problem | None:
         return project_gone(self._shell)

@@ -184,14 +184,17 @@ def test_only_the_runs_own_controller_shares_the_controllers_channel(
 def test_a_new_confirmation_releases_no_waiting_run(heat, queue):
     old = {"cryo": ("sim-cryostat", "CRYO::0")}
     waiting = queue.add(replace(sweep(), made_on=old))
-    queue.repeat_series(
-        [waiting.id],
-        "temperature",
-        "100",
-        controller="cryo:sample",
-        made_on={"cryo": ("sim-cryostat", "CRYO::9")},
-    )
-    assert queue.view().entries[0].request.made_on == old
+    with pytest.raises(RunRefused) as refused:  # two instruments under one name
+        queue.repeat_series(
+            [waiting.id],
+            "temperature",
+            "100",
+            controller="cryo:sample",
+            made_on={"cryo": ("sim-cryostat", "CRYO::9")},
+        )
+    assert refused.value.problems["temperature"].code == "instrument-replaced"
+    [entry] = queue.view().entries
+    assert entry.request.made_on == old and not entry.request.series
 
 
 def test_a_controller_gone_while_the_step_waited_in_line_is_not_set(heat, queue):

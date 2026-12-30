@@ -641,8 +641,7 @@ class Run(Bridge):
             raise Refused(problem)
         if request is None or self._connections is None:
             return request
-        picks = [c for channels in self._gate.wanted().values() for c in channels]
-        return replace(request, made_on=self._connections.approved(picks))
+        return replace(request, made_on=self._connections.approved(request.picked()))
 
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:

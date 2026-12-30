@@ -44,6 +44,9 @@ __all__ = [
     "resolve_picks",
     "save",
     "saved_lists",
+    "at_turn",
+    "same_instrument",
+    "vouched",
 ]
 
 CONNECTIONS_FORMAT = 1
@@ -174,18 +177,44 @@ def save(
         found, made_on = _load(path)
         found[experiment] = dict(roles)
         made_on.pop(experiment, None)
-        names = {
-            _current(text, instruments or {}).partition(":")[0]
-            for value in roles.values()
-            for text in channels_of(value)
-        }
-        if on := {
-            name: (item.driver, item.address)
-            for name, item in (instruments or {}).items()
-            if name in names
-        }:
+        texts = [text for value in roles.values() for text in channels_of(value)]
+        if on := _recorded(texts, instruments or {}):
             made_on[experiment] = on
         _write(path, {key: value for key, value in found.items() if value}, made_on)
+
+
+def _recorded(
+    channels: Collection[str], instruments: Mapping[str, Instrument]
+) -> dict[str, tuple[str, str]]:
+    """What is under the instrument of each of ``channels`` now, keyed by the name as the
+    channel writes it: a record speaks of the names of what it vouches for."""
+    return {
+        text.partition(":")[0]: (item.driver, item.address)
+        for text in channels
+        if (item := instruments.get(_current(text, instruments).partition(":")[0]))
+    }
+
+
+def vouched(
+    channels: Collection[str], made_on: MadeOn, instruments: Mapping[str, Instrument]
+) -> dict[str, tuple[str, str]]:
+    """The record a request for ``channels`` carries: a channel ``made_on`` does not vouch for
+    (`replaced`), or whose instrument is missing, is left out."""
+    held = [c for c in channels if not replaced([c], made_on, instruments)]
+    return _recorded(held, instruments)
+
+
+def at_turn(
+    channels: Collection[str], made_on: MadeOn, instruments: Mapping[str, Instrument]
+) -> dict[str, bool]:
+    """`replaced` as a run about to start on ``channels`` asks it: the record's own names too,
+    a series' controller being no role of the run."""
+    return replaced([*channels, *made_on], made_on, instruments)
+
+
+def same_instrument(one: Sequence[str], other: Sequence[str]) -> bool:
+    """Whether two records (driver, address) speak of one instrument."""
+    return one[0] == other[0] and same_address(one[1]) == same_address(other[1])
 
 
 def replaced(
@@ -207,10 +236,7 @@ def replaced(
             continue
         if (held := was.get(name)) is None:
             found[name] = False
-        elif any(
-            driver != item.driver or same_address(address) != same_address(item.address)
-            for driver, address in held
-        ):
+        elif not all(same_instrument(h, (item.driver, item.address)) for h in held):
             found[name] = True
     return found
 

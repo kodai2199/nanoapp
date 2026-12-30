@@ -523,14 +523,20 @@ class Channels(Part):
         return bool(ends) and "zero" not in ends
 
     def floored(self, role: str) -> bool:
-        """A kind that only keeps but has a floor (the SINE OUT), left above it by hand: Zero
-        and a close bring it there, and nothing else is held back by it. Caller holds the
-        lock."""
-        if not self.keep_only(role) or self.kept_for(role) is not None:
+        """A kind that only keeps but has a floor (the SINE OUT), left above it by hand, or at a
+        level not known: Zero and a close bring it there, and its instrument does not leave
+        before (disconnect, remove, address, plugin update). A run is not held back by it.
+        Caller holds the lock."""
+        if not (self.keep_only(role) and self.kind_for(role).zeroable):
             return False
+        if role in self._lost:
+            return True
         value = self._out.get(role)
-        kind = self.kind_for(role)
-        return kind.zeroable and value is not None and value != kind.zero
+        return (
+            self.kept_for(role) is None
+            and value is not None
+            and value != self.zero_of(role)
+        )
 
     def holds(self, name: str) -> bool:
         """Some channel of the instrument is lost, away from zero or left on. Caller holds
@@ -543,19 +549,20 @@ class Channels(Part):
             if (target := self.target(role)) is not None and target.instrument == name
         }
         return any(
-            self.away(role) or self.is_lost(role)
+            self.away(role) or self.is_lost(role) or self.floored(role)
             for role in lost.union(self.roles_on(name))
         )
 
     def check_detach(self, names: Sequence[str]) -> None:
         """Nothing is taken from the channels of these instruments while one is not
-        at zero: "busy" while it walks, "output-not-zero" while it is away from zero."""
+        at zero: "busy" while it walks, "output-not-zero" while it is away from zero or above
+        its floor."""
         roles = [role for name in names for role in self.roles_on(name)]
         for role in roles:
             if self._walks.walking(role):
                 raise Refused(Problem("busy", {"name": role}))
         for role in roles:
-            if self.away(role):
+            if self.away(role) or self.floored(role):
                 raise Refused(
                     Problem(
                         "output-not-zero",
@@ -849,9 +856,10 @@ class Channels(Part):
         return role in self._lost or self.off(role, self._out.get(role))
 
     def away_value(self, role: str) -> float | None:
-        """The value to name for a role `_away` says is not at zero; None when unknown."""
+        """The value to name for a role `away` or `floored` says is not at zero; None when
+        unknown."""
         for value in (self._out.get(role), self._lost.get(role)):
-            if self.off(role, value):
+            if value is not None and value != self.zero_of(role):
                 return value
         return None
 

@@ -232,7 +232,7 @@ sweeps the gate from -20 V to 20 V by default, so a gate **Maximum voltage**{.ui
     | Message | What happened | What to do |
     |---|---|---|
     | Below what the channel is at now (x). | **Maximum voltage**{.ui} under the present output of the channel. | Bring the channel to zero or lower it first, or type a higher maximum. |
-    | Bring outputs to zero first. | A limit is being cleared, or the instrument is being disconnected, replaced or removed, while a channel is away from zero. | Press **All outputs to 0 V**{.ui}, then repeat the action. |
+    | Bring outputs to zero first. | A limit is being cleared, or the instrument is being disconnected, replaced or removed, while a channel is away from zero, or a SINE OUT set by hand is above 4 mV. | Press **All outputs to 0 V**{.ui}, then repeat the action. |
     | Wait for the channel to arrive. | The channel is still moving (a zero is running), or the instrument is connecting. | Wait until it has arrived, then repeat the action. |
 
 ### Work without limits {#no-limits}

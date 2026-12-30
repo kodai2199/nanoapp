@@ -604,7 +604,19 @@ def opened_addresses(qapp: Any) -> Any:
         QDesktopServices.unsetUrlHandler(scheme)
 
 
+@pytest.fixture
+def single_clicks(qapp: Any) -> Any:
+    """What the app puts off until no double click can come is done at once: a queue row folds its
+    keys line then, and the rows would move between the aim and the click."""
+    hints = QGuiApplication.styleHints()
+    usual = hints.mouseDoubleClickInterval()
+    hints.setMouseDoubleClickInterval(1)
+    yield
+    hints.setMouseDoubleClickInterval(usual)
+
+
 @pytest.mark.parametrize("name", VIEWS)
+@pytest.mark.usefixtures("single_clicks")
 def test_every_button_of_the_view_does_something(
     name: str,
     qapp: Any,

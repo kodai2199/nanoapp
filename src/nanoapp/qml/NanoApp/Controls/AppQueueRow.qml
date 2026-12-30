@@ -48,7 +48,7 @@ AppRow {
     }
     Timer {
         id: keysFold
-        interval: Application.styleHints.mouseDoubleClickInterval
+        interval: Math.min(Application.styleHints.mouseDoubleClickInterval, 500)
         onTriggered: root.keysShown = false
     }
 

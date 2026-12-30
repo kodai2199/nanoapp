@@ -128,7 +128,7 @@ parola coincide con il nome del collegamento o se è l’ultimo usato per questo
 mano. Un canale libero non viene mai scelto da solo.
 
 Una conferma vale per lo strumento su cui è stata data. Se lo strumento viene rimosso e se ne aggiunge un altro con lo stesso nome, o ne
-cambiano indirizzo o driver, la scheda dice **… ora è un altro strumento: conferma di nuovo**{.ui}: il canale di prima è ancora nella
+cambiano indirizzo o driver, la scheda dice «… ora è un altro strumento: conferma di nuovo»: il canale di prima è ancora nella
 casella, da confermare con un tasto. Rinominare lo strumento conserva la conferma. Una misura già in coda sul vecchio strumento viene
 trattenuta al suo turno.
 

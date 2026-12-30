@@ -70,7 +70,13 @@ def test_every_role_and_heading_shown(
     assert [h.property("roleName") for h in roles.all()] == ROLES
     found = [g.part("heading") for g in keys.handle("paramsCard.headingViews").all()]
     assert [str(h.property("text")) for h in found if h.shown()] == HEADINGS
-    # the lists that may stay empty do: a lock-in alone is enough
+    # nothing is guessed: the two roles that need a channel are picked, and a lock-in alone
+    # is enough, the lists that may stay empty do
+    assert [len(keys.run.picks[role]) for role in ROLES] == [0] * 7
+    for block in roles.all()[:2]:
+        role = block.property("role")
+        role = role if isinstance(role, dict) else role.toVariant()
+        keys.run.setPickChannel(role["name"], 0, role["offered"][0]["channel"])
     assert [len(keys.run.picks[role]) for role in ROLES] == [1, 1, 0, 0, 0, 0, 0]
     keys.wait(
         lambda: keys.reading("form.confirmButton", "enabled"), "Confirm connections"

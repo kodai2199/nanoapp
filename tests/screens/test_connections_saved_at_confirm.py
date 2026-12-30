@@ -218,6 +218,7 @@ def test_a_refused_write_leaves_the_file_and_the_connections_unconfirmed(
 ) -> None:
     page = fresh(experiments_screen)
     real = wiring._write_text
+    before = dict(page.screen.shown.bridges.shell.current_user().settings.last_channels)
 
     def full(path: Path, text: str) -> None:
         if "drain" in text:
@@ -229,7 +230,7 @@ def test_a_refused_write_leaves_the_file_and_the_connections_unconfirmed(
     assert "No space left" in message(page)
     assert not path_of(page).exists() and not page.run.confirmed
     user = page.screen.shown.bridges.shell.current_user()
-    assert FORM.ref not in user.settings.last_channels  # remembered only once written
+    assert dict(user.settings.last_channels) == before  # remembered only once written
     page = again(page)
     assert not page.run.confirmed and page.present("form.confirmButton")
 

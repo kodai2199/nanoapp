@@ -27,6 +27,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from nanoapp_core import wiring
 from nanoapp_core import names
 from nanoapp_core.errors import RunRefused
 from nanoapp_core import plugins
@@ -2039,6 +2040,23 @@ class StillQueue:
             return _ACTIONS[name]
 
         return heard
+
+
+def used_before(context: Any, shell: Any, offers: Sequence[Offer], fits: Any) -> None:
+    """The user has run these experiments before: their last channels are what a form suggests
+    (the app never takes a free channel by itself). `fits` is the fake instruments' kind -> [Candidate]."""
+    settings = shell.current_user().settings
+    for offer in offers:
+        table: dict[str, str] = {}
+        for name, kind in offer.roles:
+            free = (
+                c.channel for c in fits.get(kind, ()) if c.channel not in table.values()
+            )
+            if channel := next(free, None):
+                table[name] = channel
+        settings = wiring.remember(settings, offer.ref, table)
+    saved = context.data_folder.save_settings(shell.current_user(), settings)
+    shell.adopt_user(saved)
 
 
 @dataclass

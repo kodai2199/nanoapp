@@ -493,7 +493,7 @@ def test_a_save_refused_in_the_sheet_is_said_there(
     page.run.setPickChannel("gate", 0, drain)
     page.run.setPickChannel("drain", 0, gate)
 
-    def read_only(path: Path, experiment: str, roles: dict) -> None:
+    def read_only(path: Path, *_: object) -> None:
         raise PermissionError(13, "Permission denied", str(path))
 
     monkeypatch.setattr(wiring, "save", read_only)

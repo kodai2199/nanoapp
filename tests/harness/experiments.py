@@ -302,7 +302,7 @@ def experiments_screen(
             for role in live.current.roles:
                 if role.channel and role.kind:
                     live.fits.setdefault(role.kind, []).append(
-                        Candidate(role.channel, role.name, role.at_ends)
+                        Candidate(role.channel, "", role.at_ends)
                     )
 
         fake.setup = prepare
@@ -320,6 +320,7 @@ def experiments_screen(
         )
         enter(shown, PROJECT, PERSON)
         screen.wait_shown("instrumentsScreen", "the instruments screen")
+        run_fake.used_before(context, shown.bridges.shell, scene.offers, fake.live.fits)
         experiments = shown.bridges.experiments
         previous = (
             experiments.on_open

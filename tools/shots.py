@@ -1185,6 +1185,13 @@ def _draw_steps(
                     )
                 else:
                     _wait(lambda: instruments.active, "the instruments did not open")
+                    if seams is not None:
+                        run_fake.used_before(
+                            context,
+                            running.bridges.shell,
+                            seams.scene.offers,
+                            live_sets[-1].fits,
+                        )
                     _wait(
                         lambda: _in_instruments(
                             window,

@@ -267,12 +267,19 @@ def picked(rs: RunSet) -> dict[str, list[str]]:
     return {n: [p["channel"] for p in v] for n, v in rs.run.picks.items()}
 
 
-def test_the_form_starts_two_roles_of_one_kind_on_two_channels(
-    run_set: RunSet,
-) -> None:
+def test_the_form_never_guesses_a_free_channel(run_set: RunSet) -> None:
     spec = two_roles(("gate", "one"), ("drain", "one"))
     open_wired(run_set, {"DCSource": TWO}, spec=spec)
-    assert picked(run_set) == {"gate": ["smu1:a"], "drain": ["smu1:b"]}
+    assert picked(run_set) == {"gate": [], "drain": []}
+    assert not run_set.run.confirmed and not run_set.run.confirmable
+
+
+def test_a_saved_channel_that_is_gone_is_not_replaced_by_another(
+    run_set: RunSet,
+) -> None:
+    spec = two_roles(("gate", "one"))
+    open_wired(run_set, {"DCSource": TWO}, save(run_set, "gate", "gone:a"), spec)
+    assert picked(run_set) == {"gate": []}
 
 
 def save(rs: RunSet, role: str, channel: str | list[str]) -> Callable[[], None]:
@@ -294,7 +301,7 @@ def test_the_form_does_not_suggest_a_channel_saved_for_a_later_role(
 ) -> None:
     spec = two_roles(("gate", "one"), second)
     open_wired(run_set, {"DCSource": TWO}, save(run_set, second[0], saved), spec)
-    assert picked(run_set) == {"gate": ["smu1:b"], second[0]: ["smu1:a"]}
+    assert picked(run_set) == {"gate": [], second[0]: ["smu1:a"]}
 
 
 def test_a_saved_list_goes_by_its_instruments_current_name(run_set: RunSet) -> None:

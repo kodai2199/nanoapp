@@ -61,30 +61,21 @@ class RunPicks:
         return _Pick(channel["channel"], _defaults_of(decl.settings), None)
 
     def _initial(self, decl: RoleSpec, taken: Collection[str] = ()) -> list[_Pick]:
-        """The picks a form starts with: the instruments' channel of a role of one (or an optional
-        one); a list starts empty, or with the list the project saved: a channel is driven only
-        once someone added it (Giulio, 17 December). A role with no choice of its own is not
-        given the channel chosen for another, declared later too."""
+        """The picks a form starts with: what the connections chose for the role, never a free
+        channel: a channel is driven only once someone picked it (Giulio, 30 December). A list
+        takes the one the project saved. A channel another pick holds (`taken`) is left out."""
+        rows = [r for r in self._instruments_roles() if r.get("role") == decl.name]
         if decl.shape == "list":
             # as saved: a channel the instruments lack stays, for the person to see
-            rows = [r for r in self._instruments_roles() if r.get("role") == decl.name]
             offered = [r for r in rows if r.get("saved")]
             offered = offered[: decl.max] if decl.max is not None else offered
         else:
-            offered = self.offered(decl)
-            chosen = [r for r in self._instruments_roles() if r.get("chosen")]
-            mine = {r["channel"] for r in chosen if r.get("role") == decl.name}
-            free = [o for o in offered if o["channel"] not in taken]
-            spare = {o["channel"] for o in free} - {r["channel"] for r in chosen}
-            offered = [o for o in free if o["channel"] in mine] or [
-                o for o in free if o["channel"] in spare
-            ]
-            none = any(
-                r.get("none")
-                for r in self._instruments_roles()
-                if r["role"] == decl.name
-            )
-            offered = [] if none else offered[:1]
+            chosen = {r["channel"] for r in rows if r.get("chosen")}
+            offered = [
+                o
+                for o in self.offered(decl)
+                if o["channel"] in chosen and o["channel"] not in taken
+            ][:1]
         return [self._new_pick(decl, channel) for channel in offered]
 
     def _initials(self, decls: Sequence[RoleSpec]) -> dict[str, list[_Pick]]:

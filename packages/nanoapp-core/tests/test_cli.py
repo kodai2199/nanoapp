@@ -991,7 +991,8 @@ def test_run_with_data_leaves_a_stale_saved_list_out(env, tmp_path):
     folder.mkdir(parents=True, exist_ok=True)
     text = f'format = 1\n[experiments."{SWEEP}"]\ngate = "m:a"\ndrain = "m:b"\n'
     text += 'old = ["m:a"]\n'
-    on = f'[confirmed_on."{SWEEP}"]\nm = ["file-source-meter", "{tmp_path / "m"}"]\n'
+    address = json.dumps(str(tmp_path / "m"))  # its backslashes on Windows
+    on = f'[confirmed_on."{SWEEP}"]\nm = ["file-source-meter", {address}]\n'
     (folder / "connections.toml").write_text(text + on, "utf-8")
     code, _, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
     assert code == 0, err

@@ -448,6 +448,8 @@ def test_the_notes_typed_as_the_queue_starts_a_run_stay_in_sight(
     screen.shown.bridges.queue.assign(on=True)
     plan = run.runPlan
     run._set(runPlan={})  # the run before's went, this one's is asked
+    screen.wait(lambda: not page.present("form.previewBox"), "the plan gone")
+    screen.shown.window.grabWindow()  # a frame lays the page out without the plan
     screen.settle()
     short = body.property("contentHeight")
     screen.focus_on(page.visible(NOTES))

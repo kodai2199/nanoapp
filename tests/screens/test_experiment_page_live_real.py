@@ -148,6 +148,11 @@ def contentY(keys: Keys) -> float:
 def check_the_plot(keys: Keys, size: tuple[int, int]) -> None:
     """The plot's card takes the window's share (less what keeps the Live card in the view), the
     readings sit right under it; the page is at the least scroll that shows the Live card."""
+    # the cards above fold as the run starts: a slow machine draws some frames on the way
+    keys.wait(
+        lambda: rect(keys, "side.liveCard").top() >= rect(keys, "body").top() - 1,
+        "the Live card in the view",
+    )
     plot, readings = rect(keys, "side.plotCard"), rect(keys, "side.readingsLine")
     card, shown, log = (
         rect(keys, "side.liveCard"),

@@ -616,8 +616,9 @@ class Channels(Part):
 
     def _check_still_for(self, role: str, limit: str, value: float | None) -> None:
         """`check_still`, except for a delay typed while a walk goes at one stood in: the
-        walk takes it from its next step."""
-        if not (limit == "step_delay" and value is not None and self.stood_in(role)):
+        walk takes it from its next step, and it may be corrected until the walk ends."""
+        typed = limit == "step_delay" and value is not None
+        if not (typed and (self.stood_in(role) or self._walks.on_stand_in(role))):
             self._walks.check_still(role)
 
     def fitting(self, kind: str) -> list[Candidate]:

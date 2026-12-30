@@ -57,6 +57,7 @@ class _Walk:
         takes_over: bool = False,
     ):
         self.target = target
+        self.stood_in = False  # it began at a delay stood in: that may be corrected
         self.state = state  # "walking" | "stopping"
         self.limits = dict(limits)
         self.zero = zero  # a part of "outputs to zero"
@@ -488,8 +489,10 @@ class Walks(Part):
                 if role not in wanted:
                     del a.walks[role]
                 else:
-                    a.walks[role].plan = None  # start again from where the run is
-                    if role in a.stood_in and not self._channels.stood_in(role):
+                    walk = a.walks[role]
+                    walk.plan = None  # start again from where the run is
+                    walk.stood_in |= role in a.stood_in
+                    if walk.stood_in and not self._channels.stood_in(role):
                         self._retime(a, role, wanted[role]["limits"])
         self.drop_run(a, polite=True)
         a.failed = None
@@ -616,6 +619,16 @@ class Walks(Part):
             return None
         with agent.plock:
             return agent.asked.get(role), agent.link
+
+    def on_stand_in(self, role: str) -> bool:
+        """A walk of the role goes, begun at a delay stood in."""
+        target = self._channels.target(role)
+        agent = self.agents.get(target.instrument) if target else None
+        if agent is None:
+            return False
+        with agent.plock:
+            walk = agent.walks.get(role)
+            return walk is not None and (walk.stood_in or role in agent.stood_in)
 
     def walking(self, role: str) -> bool:
         """The role has a walk (by hand, stopping or zeroing) in progress."""

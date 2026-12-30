@@ -241,6 +241,7 @@ class Run(Bridge):
             unlisted=lambda: self._edit.unlisted,
             request=self._edit.request,
             off_instruments=self._edit.picks.off_instruments,
+            in_rows=self._edit.picks.in_rows,
             unoffered=self._gate.unoffered,
             refresh_roles=self._edit.refresh_roles,
             launch=self.launch,

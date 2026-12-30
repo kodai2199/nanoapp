@@ -555,7 +555,9 @@ class Run(Bridge):
             return
         if connections.experiment == offer.ref:
             picks = (form.picks or {}).items()
-            connections.hold({n: [p.channel for p in found] for n, found in picks})
+            connections.hold(
+                {n: [p.channel for p in found if p.channel] for n, found in picks}
+            )
 
     def _instruments_roles(self) -> list[Mapping[str, Any]]:
         """The channels that fit each role of the open experiment (one per role and channel,

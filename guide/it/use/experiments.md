@@ -147,7 +147,7 @@ la misura, a meno che non si indichi ogni canale, per esempio con `--pick gate=s
     - **Un canale, oppure nessuno**: la stessa casella, ma con **Nessuno**{.ui} come prima voce. Scegliendolo la misura parte
       senza quello strumento e l’esperimento non scrive le colonne che lo riguardano.
     - **Un elenco**: un titolo con il numero di canali ammessi, ad esempio **Sorgenti (da 0 a 6)**, e una riga per ogni canale.
-      «Aggiungi: Sorgente DC» aggiunge il primo canale libero, **Togli**{.ui} ne toglie uno, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> lo
+      «Aggiungi: Sorgente DC» aggiunge una riga con la casella vuota, in cui scegliere il canale, **Togli**{.ui} ne toglie uno, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> lo
       spostano e <kbd>Canc</kbd> lo elimina. Quando tutti i canali di quel tipo sono occupati compare **Nessun canale libero.**{.ui}.
 
     ![I collegamenti della misura lock-in: un canale scelto per ogni voce, con i suoi campi](../assets/pictures/run-lockin-wires.png)

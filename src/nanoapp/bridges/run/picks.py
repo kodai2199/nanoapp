@@ -121,7 +121,7 @@ class RunPicks:
             gone = [
                 p.channel
                 for p in (form.picks or {}).get(decl.name, ())
-                if p.channel not in offered
+                if p.channel and p.channel not in offered
             ]
             if gone:
                 found[decl.name] = gone
@@ -186,15 +186,17 @@ class RunPicks:
 
     def add(self, role: str, channel: str) -> None:
         """Pick one more instruments channel for `role`: at the end of a list, or the only place of an
-        optional role left empty. The check says when it is too many, or one channel twice."""
+        optional role left empty. "" adds a row of a list for the person to choose in. The check
+        says when it is too many, or one channel twice."""
         form, decl = self._on_role(role)
         offered = {o["channel"]: o for o in self.offered(decl)}
-        if channel not in offered:
+        empty = decl.shape == "list" and not channel
+        if not empty and channel not in offered:
             raise Refused(Problem("not-on-instruments", {"channels": [channel]}))
         picks = form.picks[role]  # type: ignore[index]
         if decl.shape != "list" and picks:
             raise Refused(Problem("full", {"role": role}))
-        picks.append(self._new_pick(decl, offered[channel]))
+        picks.append(self._new_pick(decl, offered.get(channel, {"channel": ""})))
         self._changed(form, role)
 
     def remove(self, role: str, index: int) -> None:

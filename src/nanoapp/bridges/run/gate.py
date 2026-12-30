@@ -104,7 +104,7 @@ class RunGate:
             return missing[0]
         taken: dict[str, str] = {}
         for decl, channels in zip(specs, self.wanted().values()):
-            if len(channels) < _needed(decl):
+            if len(channels) < _needed(decl) or "" in channels:
                 label = {n: say(decl.label, n) or decl.name for n in LANGUAGES}
                 return Problem("not-bound", {"role": label})
             if (

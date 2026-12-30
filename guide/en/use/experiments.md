@@ -133,7 +133,7 @@ refuses the run, unless you name each channel yourself, as in `--pick gate=smu1:
     - **One channel, or none**: the same box with **None**{.ui} first. Choosing it runs without that instrument, and the experiment
       leaves its columns out.
     - **A list**: a heading with the count it takes, for example **Sources (0 to 6)**, and a line per channel. **Add a DC source**
-      adds the next free channel, **Take off**{.ui} removes one, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move it and <kbd>Del</kbd>
+      adds a line with an empty box for you to choose in, **Take off**{.ui} removes one, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move it and <kbd>Del</kbd>
       removes it. **No free channel.**{.ui} appears when all channels of that kind are in use.
 
     ![The connections of the lock-in measurement: a pick for each channel, with its own fields](../assets/pictures/run-lockin-wires.png)

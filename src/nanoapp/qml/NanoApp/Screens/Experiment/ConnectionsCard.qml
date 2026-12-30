@@ -63,7 +63,7 @@ ExperimentSection {
         noLimits: Instruments.noLimits
         instrumentsRoles: Instruments.kept.map(item => ({ channel: item.instrument + ":" + item.channel, kept: { value: item.value, unit: item.unit } }))
         locked: root.locked
-        onAddRequested: (role, channel) => Run.addPick(role, channel)
+        onAddRequested: role => Run.addPick(role, "")
         onRemoveRequested: (role, index) => Run.removePick(role, index)
         onMoveRequested: (role, from, to) => Run.movePick(role, from, to)
         onChannelChosen: (role, index, channel) => Run.setPickChannel(role, index, channel)

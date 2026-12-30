@@ -9,6 +9,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from nanoapp_core.errors import Refused
 
 from tools.fakes import run as run_fake
 from core_support import live as core_live
@@ -222,6 +223,19 @@ def test_what_a_check_would_refuse_of_the_channels_is_not_confirmable(
     assert not run.confirmable
     assert not run.confirmed
     assert run.unready["code"] == code
+
+
+def test_an_added_row_is_empty_and_says_it_needs_a_channel(run_set: RunSet) -> None:
+    control = open_lockin(run_set)
+    run = run_set.run
+    request = change(run_set, control, lambda: run.addPick("sources", ""))
+    assert [p["channel"] for p in run.picks["sources"]][-1] == ""
+    assert not run.confirmable and not run.confirmed
+    assert run.unready["code"] == "not-bound" and "sources" not in run.problems
+    assert "" not in [p.channel for p in request.roles["sources"]]
+    with pytest.raises(Refused) as error:
+        run.run_request()
+    assert error.value.problem.code == "not-bound"
 
 
 def test_a_pick_made_by_hand_follows_a_renamed_instrument(run_set: RunSet) -> None:

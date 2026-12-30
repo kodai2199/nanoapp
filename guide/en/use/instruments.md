@@ -263,7 +263,9 @@ run is refused ("Sources 1 kept on at 0.500 V: zero it on the instruments"), and
 ## All outputs to 0 V {#zero}
 
 **All outputs to 0 V**{.ui} (in the title line) brings every channel that can be zeroed back to zero, in steps of at most
-**Largest jump**{.ui}, with a time estimate. A channel that can only be kept on, like a lock-in reference, is skipped.
+**Largest jump**{.ui}, with a time estimate. A channel that can only be kept on, like a lock-in reference, is skipped. SINE OUT cannot be 0: set by hand, it goes down to 4 mV, here and on leaving the
+project, also after you have left the page you set it from. One a run kept on stays [kept on](#kept) once you leave that
+experiment's page.
 The queue is put on hold: no waiting run drives the outputs again until you press **Continue**{.ui}.
 
 An instrument still connecting is included: the button reads "Waiting for smu1 to connect", and its outputs go to

@@ -409,6 +409,7 @@ class Viewing(Part):
             uses=info.uses,
             kept=None if kept is None else (kept.value, kept.unit),
             keep_only=self._channels.keep_only(info.name),
+            floored=self._channels.floored(info.name),
             zero=kind.zero,
             kind_label=kind.label,
             at_ends=tuple(kind.at_end or ()),

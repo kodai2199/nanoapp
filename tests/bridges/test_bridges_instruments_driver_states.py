@@ -154,6 +154,10 @@ def test_zero_can_act_only_with_a_bound_channel_on_a_connected_instrument() -> N
         assert not can(
             blank_view(instruments=(instrument(state=state),), roles=(role(),))
         )
+    sine = role(channel="smu1:a", keep_only=True)
+    assert not can(blank_view(instruments=(instrument(),), roles=(sine,)))
+    raised = replace(sine, floored=True)  # the SINE OUT, set by hand
+    assert can(blank_view(instruments=(instrument(),), roles=(raised,)))
     # one connected owner is enough
     view = blank_view(
         instruments=(instrument(), instrument(name="smu2", state="not reachable")),

@@ -283,7 +283,9 @@ strumenti»), e lo stesso vale per la coda, finché il canale non viene azzerato
 
 **Tutte le uscite a 0 V**{.ui} (nella riga del titolo) riporta a zero ogni canale che si può azzerare, a passi non più grandi
 del **Salto massimo**{.ui}, con una stima del tempo. Un canale che può solo restare acceso, come il riferimento di un lock-in,
-viene saltato. La coda va in attesa: nessuna misura riaccende le uscite finché non si preme **Continua**{.ui}.
+viene saltato. SINE OUT non può andare a 0: impostato a mano, scende a 4 mV, qui e uscendo dal progetto, anche dopo aver
+lasciato la pagina da cui è stato impostato. Uno lasciato acceso da una misura resta [acceso](#kept) una volta lasciata la
+pagina di quell’esperimento. La coda va in attesa: nessuna misura riaccende le uscite finché non si preme **Continua**{.ui}.
 
 Vale anche per uno strumento che si sta ancora connettendo: il pulsante dice «In attesa che smu1 si connetta», e le
 sue uscite vanno a zero appena si connette. Anche uscire dal progetto lo aspetta allo stesso modo; **Esci comunque**{.ui}

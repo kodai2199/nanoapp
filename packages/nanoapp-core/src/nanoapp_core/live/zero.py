@@ -256,7 +256,9 @@ class Zeroing(Part):
                     value = self._channels.out_of(role)
                     if role in failed:
                         reason = failed[role]
-                    elif self._channels.off(role, value):
+                    elif self._channels.off(role, value) or (
+                        gone and self._channels.floored(role)
+                    ):
                         reason = Problem("lost")
                     elif (
                         value is None

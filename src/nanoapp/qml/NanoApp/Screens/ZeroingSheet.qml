@@ -12,6 +12,7 @@ import NanoApp.Bridge
 AppDialog {
     id: root
     objectName: "zeroingSheet"
+    readonly property alias introLabel: introLabel
     readonly property alias stayButton: stayButton
     readonly property Item zeroingRows: rowRepeater
     readonly property alias zeroEstimate: zeroEstimate
@@ -27,6 +28,8 @@ AppDialog {
     // The outputs are on their way to zero and the instruments wait for them: "Stay" is there from the
     // start, "Leave anyway" once `lateAfter` milliseconds have passed.
     readonly property bool waiting: Instruments.closing && Instruments.zeroing
+    // The second phase: the instruments is being closed, and no button is left to press.
+    readonly property bool lettingGo: Instruments.closing && Instruments.lettingGo
     property int lateAfter: 10000
     property bool late: false
     // The instruments the zero waits for, which are still connecting: "Leave anyway" is there at once.
@@ -37,7 +40,7 @@ AppDialog {
             .map(channel => ({ label: channel.wiredTo !== "" ? channel.wiredTo : qsTr("%1 · %2").arg(item.name).arg(channel.name) })))
         .reduce((all, rows) => all.concat(rows), [])
 
-    title: stuck ? qsTr("Some outputs are not at zero") : qsTr("Bringing outputs to zero…")
+    title: stuck ? qsTr("Some outputs are not at zero") : lettingGo ? qsTr("Closing the instruments…") : qsTr("Bringing outputs to zero…")
     closePolicy: Popup.NoAutoClose
     initialFocus: stuck ? retry : waiting ? stayButton : null
     width: parent ? Math.min(Theme.finderWidth, parent.width - Theme.space6 * 2) : Theme.finderWidth
@@ -85,8 +88,9 @@ AppDialog {
     }
 
     AppLabel {
+        id: introLabel
         visible: !root.stuck
-        text: qsTr("NanoApp is bringing every channel to zero before it lets go of the instruments.")
+        text: root.lettingGo ? qsTr("NanoApp is letting go of the instruments.") : qsTr("NanoApp is bringing every channel to zero before it lets go of the instruments.")
         wrap: true
         color: Theme.textSecondary
         Layout.fillWidth: true

@@ -324,6 +324,9 @@ def test_once_the_instruments_are_let_go_no_button_is_left_to_press(
     assert screen.instruments.closing and screen.instruments.zeroing  # still on its way
     until(lambda: not leave.shown(), what="no dead Leave anyway")
     assert not screen.handle("popups.zeroing.stayButton").shown()
+    # with nothing to press, the sheet still says what is going on
+    says = screen.handle("popups.zeroing.introLabel").property("text")
+    assert says == "NanoApp is letting go of the instruments."
     hold.set()
     gate.set()
     until(lambda: at_the_projects(screen), what="the projects")

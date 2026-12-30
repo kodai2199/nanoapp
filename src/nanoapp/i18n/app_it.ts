@@ -5075,8 +5075,16 @@
         <translation>Uscite a zero in corso…</translation>
     </message>
     <message>
+        <source>Closing the instruments…</source>
+        <translation>Chiusura degli strumenti…</translation>
+    </message>
+    <message>
         <source>NanoApp is bringing every channel to zero before it lets go of the instruments.</source>
         <translation>NanoApp porta ogni canale a zero prima di scollegarsi dagli strumenti.</translation>
+    </message>
+    <message>
+        <source>NanoApp is letting go of the instruments.</source>
+        <translation>NanoApp sta rilasciando gli strumenti.</translation>
     </message>
     <message>
         <source>NanoApp could not make these channels safe. Check the instruments.</source>

@@ -5075,7 +5075,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Closing the instruments…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>NanoApp is bringing every channel to zero before it lets go of the instruments.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>NanoApp is letting go of the instruments.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

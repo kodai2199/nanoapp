@@ -50,6 +50,7 @@ from nanoapp_core import (
     plugins,
     table,
 )
+from nanoapp_core.service import Service
 from nanoapp_core.actor import Actor, Lane, LaneEffectors
 from nanoapp_core.instrument_files import InstrumentSet
 from nanoapp_core.environments import EnvironmentProblem
@@ -2593,18 +2594,28 @@ class Runner:
 
     def end_driver_runs(self) -> None:
         """End the run in each driver it began in, so the instruments can begin their own
-        there and read the outputs back. Nothing is sent to an output; a driver that does
-        not answer is left as it is."""
+        there and read the outputs back. Nothing is sent to an output; all are asked at
+        once, so a driver that does not answer holds up no other."""
         run = self._run
         if run is None:
             return
-        for name in run.touched():
-            if name in run.lost_names:
-                continue
+
+        def end(name: str) -> None:
             try:
                 self._instruments.ask(name, RunEnd(run=run.id))
-            except Exception:
-                log.warning("run.end of %s failed", name, exc_info=True)
+            except Exception as error:
+                if getattr(error, "type", None) != "StaleRun":  # not ended already
+                    log.warning("run.end of %s failed", name, exc_info=True)
+
+        asks = [
+            Service(end, name, name=f"runner-end-{name}")
+            for name in run.touched()
+            if name not in run.lost_names
+        ]
+        for ask in asks:
+            ask.start()
+        for ask in asks:
+            ask.join()
 
     def wait(self, timeout: float | None = None) -> RunResult | None:
         """The result of the current or last run; None if it is not over in time."""

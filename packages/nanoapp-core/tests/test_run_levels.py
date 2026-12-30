@@ -317,6 +317,22 @@ def test_a_keep_only_channel_lost_in_a_run_is_cleared_by_connecting_again(contro
     until(lambda: not rig.view().zero.not_safe, "the mark to end")
 
 
+def test_a_later_run_clears_no_mark_on_a_channel_it_was_not_lent(control):
+    bundle = control()
+    rig = bundle.rig
+    page = [RoleSpec("temp", "TemperatureController", ())]
+    rig.live.channels.bind_scope("page", {"temp": "m:a"}, page)
+    lost_in_a_run(bundle, "TemperatureController")
+    link = rig.live.walks.agents["m"].link
+
+    gate = [RoleSpec("gate", "TemperatureController", ())]  # another channel of m
+    rig.live.channels.bind_scope("y#run", {"gate": "m:b"}, gate)
+    rig.live.loans.lend(["m:b"], scope="y#run").give_back(result({}))
+    until(lambda: not rig.view().lent, "the loan to end")
+    assert rig.live.walks.agents["m"].link == link  # it never connected again
+    assert [e.role for e in rig.view().zero.not_safe] == ["m:a"]
+
+
 def test_a_keep_on_an_instrument_the_run_lost_is_not_a_keep(control):
     bundle = control()
     rig, channels = bundle.rig, bundle.rig.live.channels

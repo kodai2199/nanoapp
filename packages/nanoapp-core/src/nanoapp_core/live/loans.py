@@ -447,11 +447,20 @@ class Loans(Part):
                     target = self._channels.target(role)
                     if target is not None and target.instrument in named:
                         self._channels.lose(role, None)
-                # no zero acts on a kind that only keeps: as after a reconnect. One the run
-                # lost may still read connected for a moment: its mark waits for a connect
-                for name in set(loan.instruments) - lost:
-                    if self._connections.state_of(name) is State.CONNECTED:
-                        self._channels.reconnected(name)
+                # no zero acts on a kind that only keeps: a channel this run had is back.
+                # An instrument the run lost may still read connected for a moment: its
+                # marks wait for a connect
+                up = {
+                    name
+                    for name in set(loan.instruments) - lost
+                    if self._connections.state_of(name) is State.CONNECTED
+                }
+                self._channels.back(
+                    role
+                    for role in loan.roles
+                    if (target := self._channels.target(role)) is not None
+                    and target.instrument in up
+                )
         except Exception:
             traceback.print_exc(file=sys.stderr)
             with self._lock:

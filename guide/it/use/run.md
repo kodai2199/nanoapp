@@ -33,7 +33,7 @@ misura fatta si vede il nome vero, ad esempio `2026-05-21_140213_transfer-curve_
 ![Una misura in corso](../assets/pictures/run-running.png)
 
 Mentre la misura va, **Collegamenti** e **Imposta la misura** si ripiegano in righe sottili sotto il titolo (**Bloccato durante la misura**{.ui}; solo le note restano modificabili), e lo stesso vale per gli
-strumenti (**In una misura**{.ui}); la barra di stato mostra stato e tempo in ogni sezione ("In corso 00:38"). Aperte con **Mostra**{.ui}, **Collegamenti** e **Imposta la misura** mostrano ciò con cui è stata avviata la misura in corso, canali compresi, non quello che hai scelto per la prossima.
+strumenti (**In una misura**{.ui}); la barra di stato mostra stato e tempo in ogni sezione ("In corso 00:38"). Un canale che la misura tiene è chiamato con il suo ruolo lì ("Drain a 0.100 V"), non con ciò a cui è collegato. Aperte con **Mostra**{.ui}, **Collegamenti** e **Imposta la misura** mostrano ciò con cui è stata avviata la misura in corso, canali compresi, non quello che hai scelto per la prossima.
 
 In qualunque modo finisca la misura (l’esperimento arriva in fondo, **Ferma**{.ui} o un errore), NanoApp porta poi a zero ogni uscita.
 Fa eccezione un canale che l’esperimento è scritto per lasciare acceso (**Lascia acceso**{.ui}): resta acceso, dov’è, dopo **Completata**{.ui}
@@ -56,7 +56,7 @@ flowchart LR
   F --> H["Fallita"]
 ```
 
-- **Pausa**{.ui} (o <kbd>Spazio</kbd>, quando il cursore non è nel campo **Note**{.ui}) funziona solo mentre la
+- **Pausa**{.ui} (o <kbd>Spazio</kbd>, qualunque cosa sia selezionata, tranne un campo di testo o con una finestra o un menu aperti; per premere **Ferma** selezionato, usa <kbd>↵</kbd>) funziona solo mentre la
   misura è in corso. Ferma la misura al prossimo punto di controllo, cioè un punto in cui l’esperimento ha stabilito che si può
   aspettare in sicurezza. Gli strumenti restano dove sono. **Riprendi**{.ui} fa continuare.
 - **Ferma**{.ui} (o <kbd>Ctrl .</kbd>) funziona mentre la misura parte, è in corso o è in pausa. Termina la misura al
@@ -71,7 +71,8 @@ punti · 00:38"; mentre la coda va, "Misura 2 di 5 · In corso: S12 · Curva di 
 (<kbd>Ctrl F</kbd>) elenca i comandi di pausa, arresto, coda ed esportazione.
 
 Uscire dal progetto durante una misura chiede **Ferma ed esci**{.ui} o **Resta**{.ui}; se la misura non si ferma,
-**Esci comunque**{.ui} chiude il progetto e può lasciare gli strumenti come sono.
+**Esci comunque**{.ui} termina la misura, porta a zero le sue uscite e chiude il progetto. Un’uscita che non si riesce a
+rileggere può restare com’è: viene segnalata come non sicura.
 
 ## Leggere il grafico {#plot}
 
@@ -101,7 +102,7 @@ con il proprio nome nella **legenda** a destra.
 
 ![Due curve su un asse logaritmico, con la legenda a destra](../assets/pictures/run-curves.png)
 
-Un clic su un nome (oppure <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>Spazio</kbd>) nasconde la sua curva; un altro clic la mostra di nuovo. Ogni curva viene
+Un clic su un nome (oppure <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>↵</kbd>; anche <kbd>Spazio</kbd>, se nessuna misura è in corso) nasconde la sua curva; un altro clic la mostra di nuovo. Ogni curva viene
 comunque misurata e salvata. <kbd>↑</kbd> <kbd>↓</kbd> sul grafico spostano la lettura da una curva all’altra.
 
 ### Una famiglia di curve {#families}

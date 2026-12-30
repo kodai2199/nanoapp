@@ -496,3 +496,24 @@ def test_a_refused_show_simulated_button_says_why_on_the_page(
     banner = screen.handle("banners.messageBanner")
     assert banner.shown() and banner.property("actionLabel") == action
     assert screen.shown.window.property("message") == ""
+
+
+def test_a_channel_a_run_holds_is_named_by_its_role_there(
+    instruments_screen: Make,
+) -> None:
+    screen = ready(instruments_screen, instruments_fake.walking_view())
+    run = screen.shown.bridges.run
+
+    def holds(channels: dict[str, Any]) -> None:
+        run._set(runForm={**run.runForm, "holds": channels})
+        screen.shown.settle()
+
+    holds({"smu1:a": {"label": "Drain", "index": -1}})
+    assert screen.handle("header.status").property("text") == (
+        "Ready · Drain at 0.800 V"
+    )
+    assert screen.entries() == [SMU1, ("warn", "Drain at 0.800 V")]
+    holds({"smu1:a": {"label": "Sources", "index": 1}})
+    assert screen.entries() == [SMU1, ("warn", "Sources 2 at 0.800 V")]
+    holds({"smu1:b": {"label": "Drain", "index": -1}})  # not this channel
+    assert screen.entries() == [SMU1, ("warn", "back gate at 0.800 V")]

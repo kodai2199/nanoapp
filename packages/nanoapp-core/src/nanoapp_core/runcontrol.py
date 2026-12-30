@@ -1385,13 +1385,15 @@ class RunControl:
         if not self._stop_start(go, _FORCE_WAIT if force else _ABANDON_START_WAIT):
             if not force:
                 return False
-        runner = go.runner
+        runner, killed = go.runner, False
         if runner is not None:
             killed = self._kill(runner, _FORCE_WAIT if force else None)
             if not killed and not force:
                 return False
         self._tell(AbandonRequested(force=force))  # decided: the model's latch and kill
         workers = self._experiment_pids(go, runner)
+        if runner is not None and killed:  # else its experiment may still drive them
+            self._within(_FORCE_WAIT, runner.end_driver_runs)
         sentence = (
             f"The run of {go.title or 'an experiment'} did not end and was abandoned."
         )
@@ -1485,15 +1487,19 @@ class RunControl:
         returned in time."""
         if wait is None:
             return self._quietly(runner.kill_experiment) is True
+        return self._within(wait, runner.kill_experiment) is True
+
+    def _within(self, wait: float, call: Callable[[], object]) -> object:
+        """`call` on a thread of its own: what it returned, or None when it has not in time."""
         answer: list[object] = []
         thread = threading.Thread(
-            target=lambda: answer.append(self._quietly(runner.kill_experiment)),
-            name="runcontrol-kill",
+            target=lambda: answer.append(self._quietly(call)),
+            name="runcontrol-bounded",
             daemon=True,
         )
         thread.start()
         thread.join(wait)
-        return answer == [True]
+        return answer[0] if answer else None
 
     def _stop_start(self, go: _Go, wait: float = _ABANDON_START_WAIT) -> bool:
         """Ask the runner to stop until the start under way has returned; False when it

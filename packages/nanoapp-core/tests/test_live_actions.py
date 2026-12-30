@@ -555,10 +555,9 @@ def test_nothing_blocks_while_a_driver_never_answers_its_connect(make_rig, tmp_p
         lambda v: rig.instrument_view("m1").state == "connecting", what="the connect"
     )
     rig.connected("m2")
-    timed(everything(rig, "m2"))
-    rig.wait_until(lambda v: v.zero.state == "idle", what="the zero to end")
+    timed(everything(rig, "m2", with_zero=False))  # a zero would wait for m1
     start = time.monotonic()
-    rig.live.connections.disconnect("m1")  # not refused: nothing is zeroing now
+    rig.live.connections.disconnect("m1")  # not refused: nothing is zeroing
     assert time.monotonic() - start < QUICK
     rig.wait_until(
         lambda v: rig.instrument_view("m1").state == "not connected",

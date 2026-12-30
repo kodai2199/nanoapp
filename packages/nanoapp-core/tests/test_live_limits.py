@@ -754,3 +754,44 @@ def test_no_file_and_no_lock_holds_up_what_takes_an_output_down(
         assert volts(rig)[-1] == 0.0
     finally:
         other.communicate()
+
+
+def test_a_delay_never_good_is_stood_in_by_the_drivers_default(make_rig, tmp_path):
+    lockin = instrument_files.Instrument(
+        "l", "sim-lock-in", "SIM::1", {}, {"sine": {"step_delay": 61.0}}
+    )
+    rig = make_rig(
+        instruments=[lockin], roles=project(sine=("l:sine", {})), simulated=True
+    ).open()
+    ((_, binding),) = rig.live.channels.bindings("l").items()
+    assert binding["limits"]["step_delay"] == 0.1  # not one step a minute
+
+
+@pytest.mark.parametrize("typed_as", ["role", "channel", "instrument"])
+def test_a_delay_typed_while_zero_walks_on_a_stand_in_is_taken_next_step(
+    make_rig, tmp_path, typed_as
+):
+    (tmp_path / "m1").mkdir()
+    left = {"channel": "a", "volts": 3.0}
+    (tmp_path / "m1" / "voltages.jsonl").write_text(json.dumps(left) + "\n")
+    limits = step_limits(1.0, 61.0)
+    meter = instrument(tmp_path, "m1")
+    if typed_as == "instrument":  # a delay for the whole instrument
+        meter = replace(meter, limits=limits)
+        limits = {}
+    rig = make_rig(
+        instruments=[meter],
+        roles=project(gate=("m1:a", limits)),
+        wait=threading.Event.wait,
+        clock=time.monotonic,
+    ).open()
+    rig.connected("m1")
+    rig.live.zeroing.zero()
+    rig.wait_until(lambda v: volts(rig)[-1] == 2.0, what="the first step")
+    if typed_as == "role":
+        rig.live.channels.set_limit("gate", "step_delay", "0")
+    else:
+        channel = "a" if typed_as == "channel" else None
+        rig.live.channels.set_channel_limit("m1", channel, "step_delay", "0")
+    rig.wait_until(lambda v: v.zero.state != "running", what="zero")  # not a minute
+    assert volts(rig)[-1] == 0.0 and rig.view().zero.not_safe == ()

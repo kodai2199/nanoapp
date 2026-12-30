@@ -100,6 +100,7 @@ class Instruments(Bridge):
     kept = state("QVariantList", [])
     # About how many seconds a zero in progress still takes, at most; -1 when none runs.
     zeroRemaining = state(int, -1)
+    zeroWaiting = state("QVariantList", [])  # the zero waits for these to connect
     notSafe = state("QVariantList", [])
     # False while the same project is to open again (a reload, the simulated switch): no
     # "Leave anyway" then.

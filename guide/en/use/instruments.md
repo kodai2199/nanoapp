@@ -185,7 +185,7 @@ A voltage source has three; a source meter has two more, the current limit and t
 |---|---|
 | **Maximum voltage**{.ui} | Largest voltage, positive or negative. |
 | **Largest jump**{.ui} | Largest single change, above zero. A bigger change is made in steps of at most this size. |
-| **Wait between steps**{.ui} | Pause between two steps, in seconds, at most 60. |
+| **Wait between steps**{.ui} | Pause between two steps, in seconds, at most 60. A longer one, written in the file by hand, is not used: outputs still go down, at the last good delay or the driver's own (60 s if it has none), and a delay you type then counts from the next step. |
 | **Current limit (compliance)**{.ui} | Largest current the source meter lets through, in amperes, either sign. Source meters only. |
 | **Largest direct edge** | Largest change a run may make in one command, as a pulse edge does. Source meters only. Empty at first: the channel then allows no direct edge, and the field says "No direct edges on this channel". An empty field never stops an experiment that does not use direct edges. |
 
@@ -263,8 +263,14 @@ run is refused ("Sources 1 kept on at 0.500 V: zero it on the instruments"), and
 ## All outputs to 0 V {#zero}
 
 **All outputs to 0 V**{.ui} (in the title line) brings every channel that can be zeroed back to zero, in steps of at most
-**Largest jump**{.ui}, with a time estimate. A channel that can only be kept on, like a lock-in reference, is skipped.
+**Largest jump**{.ui}, with a time estimate. A channel that can only be kept on, like a lock-in reference, is skipped. SINE OUT cannot be 0: set by hand, it goes down to 4 mV, here and on leaving the
+project, also after you have left the page you set it from. One a run kept on stays [kept on](#kept) once you leave that
+experiment's page.
 The queue is put on hold: no waiting run drives the outputs again until you press **Continue**{.ui}.
+
+An instrument still connecting is included: the button reads "Waiting for smu1 to connect", and its outputs go to
+zero as soon as it connects. Leaving the project waits for it in the same way; **Leave anyway**{.ui} is offered at once, and
+leaves its outputs as they are.
 
 Do not touch an instrument while a run goes: the app may not notice. A higher current limit on an output held at its
 limit lets the voltage rise. To switch an output off by hand, bring it to zero in the app first, then use the panel.

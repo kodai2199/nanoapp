@@ -153,6 +153,7 @@ class Channels(Part):
             (target is not None and self._zeroing.holds(target.instrument))
             or key in self._lost
             or self.off(key, self._out.get(key))
+            or self.floored(key)
             or any(h.role == key and h.blocking for h in self._kept.values())
             or self._walks.walking(key)
         )
@@ -415,11 +416,15 @@ class Channels(Part):
                 limits = {}
                 if target.channel is not None:
                     limits = known_limits(kind, self.entry(role).limits)
-                # a delay no driver takes: the last good one, or the longest. A channel left out
-                # would be out of reach of Stop, Zero and the close
+                # a delay no driver takes: the last good one, else the driver's default, else the
+                # longest. A channel left out would be out of reach of Stop, Zero and the close
                 if _limit_error("step_delay", limits.get("step_delay")):
-                    limits["step_delay"] = self._delays.get(role, _MAX_STEP_DELAY)
-                self._delays[role] = limits.get("step_delay", 0.0)
+                    usual = kind.default_limits.get("step_delay", _MAX_STEP_DELAY)
+                    limits["step_delay"] = self._delays.get(role, usual)
+                elif "step_delay" in limits:
+                    self._delays[role] = limits["step_delay"]
+                else:
+                    self._delays.pop(role, None)
                 found[role] = {
                     "name": role,
                     "channel": target.channel,
@@ -427,6 +432,13 @@ class Channels(Part):
                     "limits": limits,
                 }
             return found
+
+    def stood_in(self, role: str) -> bool:
+        """The delay the file holds for the role's channel is one no driver takes: `bindings`
+        gives another in its place."""
+        entry = self.entry(role)
+        delay = None if entry is None else entry.limits.get("step_delay")
+        return _limit_error("step_delay", delay) is not None
 
     @staticmethod
     def signature(bindings: Mapping[str, dict]) -> tuple:
@@ -505,6 +517,16 @@ class Channels(Part):
             return False
         return bool(ends) and "zero" not in ends
 
+    def floored(self, role: str) -> bool:
+        """A kind that only keeps but has a floor (the SINE OUT), left above it by hand: Zero
+        and a close bring it there, and nothing else is held back by it. Caller holds the
+        lock."""
+        if not self.keep_only(role) or self.kept_for(role) is not None:
+            return False
+        value = self._out.get(role)
+        kind = self.kind_for(role)
+        return kind.zeroable and value is not None and value != kind.zero
+
     def holds(self, name: str) -> bool:
         """Some channel of the instrument is lost, away from zero or left on. Caller holds
         the lock."""
@@ -558,7 +580,7 @@ class Channels(Part):
                     value = _parse_limit(limit, text, units[limit])
                 except _Invalid as error:
                     raise Refused(error.problem) from None
-            self._walks.check_still(role)
+            self._check_still_for(role, limit, value)
             if value is None and self.away(role):
                 raise Refused(
                     Problem(
@@ -579,6 +601,12 @@ class Channels(Part):
         if agent is not None:
             agent.wake.set()
         self._notify.mark("roles", "ready")
+
+    def _check_still_for(self, role: str, limit: str, value: float | None) -> None:
+        """`check_still`, except for a delay typed while a walk goes at one stood in: the
+        walk takes it from its next step."""
+        if not (limit == "step_delay" and value is not None and self.stood_in(role)):
+            self._walks.check_still(role)
 
     def fitting(self, kind: str) -> list[Candidate]:
         """The channels on this PC that can play a role of `kind`, with the label each is
@@ -642,9 +670,11 @@ class Channels(Part):
                     own = item.channel_limits.get(target.channel, {})
                     if target.instrument == instrument and limit not in own:
                         self._loans.check_lent_role(role)
-                        self._walks.check_still(role)
+                        self._check_still_for(role, limit, value)
                         self._refuse_below(role, limit, value, channel=target.channel)
             self._connections.set_limit(instrument, channel, limit, value)
+            if agent := self._walks.agents.get(instrument):
+                agent.wake.set()  # a walk may go at this delay from its next step
             self._notify.mark("instruments", "roles", "ready")
 
     @property
@@ -713,7 +743,7 @@ class Channels(Part):
         if not self._drives(role):
             return
         if self.keep_only(role) and not self.kind_for(role).zeroable:
-            # no zero would ever clear it
+            # no zero would ever clear it (one with a floor is walked there)
             self.keep_unknown(role, self.kind_for(role).setting[1], "")
             return
         self._note_kind(role)
@@ -740,7 +770,11 @@ class Channels(Part):
         """Instrument `name` is back. No zero walks a kind that only keeps, so what was
         lost on one is from now on kept, at a level not known."""
         for role in self.roles_on(name):
-            if role in self._lost and self.keep_only(role):
+            if (
+                role in self._lost
+                and self.keep_only(role)
+                and not self.kind_for(role).zeroable
+            ):
                 del self._lost[role]
                 self._lost_why.pop(role, None)
                 self._zeroing.drop_not_safe(role)

@@ -284,3 +284,23 @@ def test_a_reconnect_that_could_not_close_cleanly_says_so_in_the_project_until_r
     screen.shown.click(screen.handle("shell.leftBanner.actionButton"))
     screen.shown.settle()
     assert not banner.shown()
+
+
+def test_a_zero_waiting_to_connect_says_so_and_can_be_left_at_once(
+    instruments_screen: Make,
+) -> None:
+    screen, gate = gated(instruments_screen)
+    screen.live.zero_waiting = ("smu2",)
+    screen.to_overview()
+    screen.key(Qt.Key.Key_Escape)
+    until(lambda: screen.instruments.closing, what="closing")
+    screen.open_at("popups.zeroing")
+    until(lambda: screen.live.called("zero"), what="the zero")
+    screen.live.fire("zero")
+    label = screen.handle("popups.zeroing.awaitedLabel")
+    until(lambda: label.shown(), what="what is waited for")
+    assert "Waiting for smu2 to connect" in label.property("text")
+    screen.shown.click(screen.handle("popups.zeroing.leaveButton"))  # at once
+    until(lambda: at_the_projects(screen), what="the projects")
+    assert screen.live.waited is False
+    gate.set()

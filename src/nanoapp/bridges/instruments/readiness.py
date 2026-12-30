@@ -39,12 +39,12 @@ def _owner(role: RoleView) -> str:
 
 def _can_zero(view: InstrumentsView) -> bool:
     """Whether some bound channel is on an instrument connected (so zero can act); a keep-only
-    kind is never zeroed, so it does not count."""
+    kind counts only while it is above the floor it was set from."""
     connected = {i.name for i in view.instruments if i.state == "connected"}
     return any(
         _owner(role) in connected
         for role in view.roles
-        if role.channel and not role.keep_only
+        if role.channel and (not role.keep_only or role.floored)
     )
 
 

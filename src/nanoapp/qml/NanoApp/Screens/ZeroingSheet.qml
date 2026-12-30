@@ -15,6 +15,7 @@ AppDialog {
     readonly property alias stayButton: stayButton
     readonly property Item zeroingRows: rowRepeater
     readonly property alias zeroEstimate: zeroEstimate
+    readonly property alias awaitedLabel: awaitedLabel
     readonly property alias waitingExplanation: waitingExplanation
     readonly property alias stuckExplanation: stuckExplanation
     readonly property alias retryButton: retry
@@ -28,6 +29,8 @@ AppDialog {
     readonly property bool waiting: Instruments.closing && Instruments.zeroing
     property int lateAfter: 10000
     property bool late: false
+    // The instruments the zero waits for, which are still connecting: "Leave anyway" is there at once.
+    readonly property string awaited: Instruments.zeroWaiting.join(", ")
     // The channels of the connected instruments that are made safe: by what each is wired to, else by its place.
     readonly property var bound: Instruments.instruments.filter(item => item.state === "connected")
         .map(item => item.channelKinds.filter(channel => channel.kinds.length > 0)
@@ -121,6 +124,14 @@ AppDialog {
         Layout.fillWidth: true
     }
     AppLabel {
+        id: awaitedLabel
+        visible: root.waiting && root.awaited !== ""
+        text: Instruments.canLeaveAnyway ? qsTr("Waiting for %1 to connect, to bring its outputs to zero. “Leave anyway” does not wait: they stay as they are.").arg(root.awaited)
+            : qsTr("Waiting for %1 to connect, to bring its outputs to zero.").arg(root.awaited)
+        wrap: true
+        Layout.fillWidth: true
+    }
+    AppLabel {
         id: waitingExplanation
         visible: root.waiting && !root.stuck
         text: root.late && Instruments.canLeaveAnyway ? qsTr("It is taking long. “Stay” goes back to the instruments, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.")
@@ -158,7 +169,7 @@ AppDialog {
         },
         AppButton {
             id: leave
-            visible: Instruments.canLeaveAnyway && (root.stuck || (root.waiting && root.late))
+            visible: Instruments.canLeaveAnyway && (root.stuck || (root.waiting && (root.late || root.awaited !== "")))
             text: qsTr("Leave anyway")
             variant: "danger"
             onClicked: Instruments.leaveAnyway()

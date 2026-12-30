@@ -1822,6 +1822,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Waiting for %1 to connect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All outputs to 0 V · %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5072,6 +5076,14 @@
     </message>
     <message>
         <source>NanoApp could not make these channels safe. Check the instruments.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for %1 to connect, to bring its outputs to zero. “Leave anyway” does not wait: they stay as they are.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for %1 to connect, to bring its outputs to zero.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -246,13 +246,13 @@ class Life:
         self._start(task, work)
         self._close_timer.start(int(CLOSE_WAIT * 1000))
 
-    def _start_close(self, live: Any) -> None:
+    def _start_close(self, live: Any, wait_connects: bool = True) -> None:
         """Second phase: close the instruments (the core zeroes by itself and lets everything go)."""
         ended = self._hub.closing()  # a going run ends first, on the closing thread
 
         task = _Task("close")
         task.live = live
-        close = close_work(live, ended)
+        close = close_work(live, ended, wait_connects)
 
         self._phase = "close"
         self._ports.show(closing=True)
@@ -452,13 +452,13 @@ class Life:
             return
         if self._stuck and self._live is not None and self._task is None:
             self._set_stuck([])
-            self._start_close(self._live)
+            self._start_close(self._live, wait_connects=False)
         elif (
             zero := self._zero_task()
         ) is not None:  # the zero is slow: stop waiting and close
             self._forget(zero)
             self._close_timer.stop()
-            self._start_close(self._live)
+            self._start_close(self._live, wait_connects=False)
 
     def _zero_task(self) -> _Task | None:
         """The zero the way out waits for, given up (the caller forgets it: its end is not

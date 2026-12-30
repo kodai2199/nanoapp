@@ -11,6 +11,7 @@ import contextlib
 import functools
 import hashlib
 import importlib.metadata
+import logging
 import platform
 import shutil
 import threading
@@ -117,6 +118,8 @@ from nanoapp_core.worker import (
     worker_command,
 )
 from nanoapp_sdk.problem import Problem
+
+log = logging.getLogger("nanoapp.core.runner")
 
 __all__ = [
     "Event",
@@ -2587,6 +2590,21 @@ class Runner:
         except Exception:
             pass
         return not worker.alive
+
+    def end_driver_runs(self) -> None:
+        """End the run in each driver it began in, so the instruments can begin their own
+        there and read the outputs back. Nothing is sent to an output; a driver that does
+        not answer is left as it is."""
+        run = self._run
+        if run is None:
+            return
+        for name in run.touched():
+            if name in run.lost_names:
+                continue
+            try:
+                self._instruments.ask(name, RunEnd(run=run.id))
+            except Exception:
+                log.warning("run.end of %s failed", name, exc_info=True)
 
     def wait(self, timeout: float | None = None) -> RunResult | None:
         """The result of the current or last run; None if it is not over in time."""

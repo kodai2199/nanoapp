@@ -16,7 +16,7 @@ import logging
 import queue
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -588,13 +588,21 @@ class RunControl:
                     return Problem(item.code, {"role": dict(CONTROLLER.label)})
         return None
 
-    def set_temperature(self, channel: str, value: float) -> object:
+    def set_temperature(
+        self, channel: str, value: float, made_on: MadeOn | None = None
+    ) -> object:
         """Walk the temperature controller on `channel` to `value`, as the Instruments page
         does a set point (at its `max_rate`, refused above its `max_temperature`). The
         channel is read from here to `leave_temperature`, whatever the experiments bind.
-        What it returns is `asked` until anybody sets the controller again."""
+        Refused (`RunRefused`) when `made_on` does not vouch for the instrument, asked
+        under the instruments' lock as the walk begins. What it returns is `asked` until anybody sets the controller again."""
         channel = self._live.channels.channel_key(channel)  # renamed in case only
-        asked = self._live.walks.set(channel, repr(float(value)))
+
+        def vouch() -> None:
+            if stale := self._stale([channel], made_on):
+                raise RunRefused(_sentence(stale, {}), tuple(stale), {})
+
+        asked = self._live.walks.set(channel, repr(float(value)), vouch)
         try:
             bound = {CONTROLLER.name: channel}
             self._live.channels.bind_scope(_STEP, bound, (CONTROLLER,))
@@ -1909,18 +1917,24 @@ class RunControl:
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
-        if request.made_on is not None:
-            now = self._live.channels.defined()
-            stale = at_turn(request.picked(), request.made_on, now)
-            found_stale = [
-                Problem("instrument-replaced", {"instrument": name})
-                for name, another in stale.items()
-                if another
-            ]
-            if not all(stale.values()):  # some channel the record says nothing of
-                found_stale.append(Problem("connections-unconfirmed"))
-            blockers = (*found_stale, *blockers)
+        blockers = (*self._stale(request.picked(), request.made_on), *blockers)
         return converted, problems, blockers, found
+
+    def _stale(
+        self, channels: Collection[str], made_on: MadeOn | None
+    ) -> list[Problem]:
+        """What keeps `channels` from being driven by the record `made_on` (None: no record)."""
+        if made_on is None:
+            return []
+        stale = at_turn(channels, made_on, self._live.channels.defined())
+        found = [
+            Problem("instrument-replaced", {"instrument": name})
+            for name, another in stale.items()
+            if another
+        ]
+        if not all(stale.values()):  # some channel the record says nothing of
+            found.append(Problem("connections-unconfirmed"))
+        return found
 
 
 def _run_scope(plugin, entry) -> str:

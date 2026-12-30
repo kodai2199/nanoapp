@@ -836,9 +836,12 @@ class Walks(Part):
         a.last_set.pop(role, None)
         self._notify.mark("roles", "zero", "ready")
 
-    def set(self, role: str, text: str) -> object:
+    def set(
+        self, role: str, text: str, vouch: Callable[[], None] | None = None
+    ) -> object:
         """Walk the role's channel to a voltage, under its limits; returns at once, with what
-        `asked` says until the next set."""
+        `asked` says until the next set. `vouch` is the caller's last word, under the
+        instruments' lock, on the instrument about to be driven: it raises to refuse."""
         with self._lock:
             self._life.check_open()
             self._loans.check_lent(self._channels.channel_key(role).partition(":")[0])
@@ -850,6 +853,8 @@ class Walks(Part):
             # the limits in the file now
             self._connections.reread(target.instrument)
             self._loans.check_lent_role(role)
+            if vouch is not None:
+                vouch()
             why = self.why_not_set(info)
             if why is not None:
                 raise Refused(why)

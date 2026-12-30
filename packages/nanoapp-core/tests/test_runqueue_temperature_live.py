@@ -804,3 +804,52 @@ def test_a_channel_the_record_says_nothing_of_holds_the_run(rig):
     rig.queue.run()
     codes = [b["code"] for b in rig.held().facts["blockers"]]
     assert "connections-unconfirmed" in codes and rig.started == []
+
+
+def record_of(rig, *names):
+    now = rig.instruments.live.channels.defined()
+    return {n: (now[n].driver, now[n].address) for n in names}
+
+
+def test_a_controller_replaced_while_the_summary_is_asked_again_is_not_driven(
+    rig, monkeypatch
+):
+    """The check of the entry's turn has passed: the plugin's `confirm` is slow, and the
+    address changes meanwhile. The record is checked again where the set point is sent."""
+    live = rig.instruments.live
+    armed = []
+
+    def confirm(request):
+        if armed:
+            armed.clear()
+            live.connections.set_address("cryo", "CRYO::1")
+            rig.instruments.wait_until(
+                lambda v: rig.instruments.instrument_view("cryo").state != "connected",
+                what="the old device left",
+            )
+            rig.instruments.connected("cryo")
+        return ("sweep 100 K",)
+
+    monkeypatch.setattr(rig.queue, "_confirm", confirm)
+    driven = []
+    real = rig.instruments.live.walks.set
+
+    def heard(channel, *args, **kwargs):
+        asked = real(channel, *args, **kwargs)
+        driven.append(channel)
+        return asked
+
+    monkeypatch.setattr(live.walks, "set", heard)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100",
+        settle=FAST,
+        controller="cryo:sample",
+        made_on=record_of(rig, "cryo"),
+    )
+    armed.append(True)
+    rig.queue.run()
+    codes = [b["code"] for b in rig.held().facts["blockers"]]
+    assert not armed and codes == ["instrument-replaced"]
+    assert driven == [] and rig.started == []

@@ -1009,7 +1009,9 @@ class RunQueue:
             if heats:  # sent even if it is there: its panel may have changed it
                 series, there = request.series, ours and self._dwelt
                 asked = self._control.set_temperature(
-                    series["settle"]["channel"], series["value"]["set"]
+                    series["settle"]["channel"],
+                    series["value"]["set"],
+                    request.made_on,
                 )
                 self._heating, self._dwelt = (series, asked), False
                 threading.Thread(

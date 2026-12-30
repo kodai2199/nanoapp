@@ -40,7 +40,7 @@ class HeatControl(FakeControl):
     def channels_of(self, kind):
         return self.channels if kind == "TemperatureController" else ()
 
-    def set_temperature(self, channel, value):
+    def set_temperature(self, channel, value, made_on):
         if self.refuses is not None:
             raise self.refuses
         self.heard.append((channel, value))

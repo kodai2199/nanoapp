@@ -119,7 +119,7 @@ address or driver changes, the card says "… is another instrument now: confirm
 confirm in one press. A rename keeps the confirmation. A run already waiting in the queue on the old instrument does not start: the queue waits at its turn.
 
 When every connection has a channel, press **Confirm connections**{.ui}. The card then folds to a **summary**
-("gate → smu1 · a (back gate) · drain → smu1 · b") with an **Edit**{.ui} button. Until you confirm,
+("gate → smu1 · a (back gate) · drain → smu1 · b") with an **Edit**{.ui} button. While a connection has no limits and you have not accepted to work without them, the card stays open (**Hide**{.ui} folds it). Until you confirm,
 **Start**{.ui}, **Add to runs queue**{.ui} and **Repeat as a series…**{.ui} stay off and say **Confirm the connections first**{.ui}.
 Only **Confirm connections**{.ui} saves the channels: a change you leave unconfirmed is forgotten when you leave the project.
 A connection you confirmed as empty stays empty. A page whose connections are all as saved opens already confirmed.

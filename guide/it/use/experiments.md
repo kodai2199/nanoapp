@@ -133,7 +133,7 @@ casella: basta premere una volta il pulsante per confermarlo. Rinominare lo stru
 trattenuta al suo turno.
 
 Quando ogni collegamento ha un canale si preme **Conferma i collegamenti**{.ui}. La scheda si ripiega allora in un
-**riepilogo** («gate → smu1 · a (gate posteriore) · drain → smu1 · b») con un pulsante **Modifica**{.ui}. Finché non si conferma,
+**riepilogo** («gate → smu1 · a (gate posteriore) · drain → smu1 · b») con un pulsante **Modifica**{.ui}. Finché una connessione non ha limiti e non si è accettato di lavorare senza, la scheda resta aperta (**Nascondi**{.ui} la richiude). Finché non si conferma,
 **Avvia**{.ui}, **Aggiungi alla coda delle misure**{.ui} e **Ripeti come serie…**{.ui} restano disattivati e dicono **Conferma prima i collegamenti**{.ui}.
 I canali si salvano solo con **Conferma i collegamenti**{.ui}: una modifica non confermata si perde quando si lascia il progetto.
 Un collegamento confermato vuoto resta vuoto. Una pagina i cui collegamenti sono tutti come salvati si apre già confermata.

@@ -120,19 +120,17 @@ def _load(path: Path) -> tuple[dict[str, dict[str, Chosen]], dict[str, MadeOn]]:
                     f"{source}: experiments.{experiment}.{role} must be "
                     f'"instrument:channel" or a list of them'
                 )
+    # a damaged record confirms nothing, and the next Confirm writes it anew
     made = data.get("confirmed_on", {})
-    if not isinstance(made, Mapping) or not all(
-        isinstance(names, Mapping)
+    return found, {
+        experiment: names
+        for experiment, names in (made.items() if isinstance(made, Mapping) else ())
+        if isinstance(names, Mapping)
         and all(
             isinstance(v, list) and len(v) == 2 and all(isinstance(t, str) for t in v)
             for v in names.values()
         )
-        for names in made.values()
-    ):
-        raise InstrumentsError(
-            f"{source}: confirmed_on must say [driver, address] by experiment and name"
-        )
-    return found, made
+    }
 
 
 def _write(

@@ -256,3 +256,16 @@ def test_a_table_naming_an_instrument_and_one_of_its_channels_is_refused(order):
 @pytest.mark.parametrize("module", ["wiring", "formcheck"])
 def test_the_module_can_be_the_first_one_imported(module):
     subprocess.run([sys.executable, "-c", f"import nanoapp_core.{module}"], check=True)
+
+
+@pytest.mark.parametrize(
+    "damaged", ['confirmed_on = "no"\n', '[confirmed_on."p:x"]\nsmu1 = "no"\n']
+)
+def test_a_damaged_record_confirms_nothing_and_is_written_anew(tmp_path, damaged):
+    path = tmp_path / "connections.toml"
+    path.write_text("format = 1\n" + damaged, "utf-8")
+    assert wiring.load_made_on(path) == {}
+    wiring.save(
+        path, "p:x", {"gate": "smu1:a"}, {"smu1": Instrument("smu1", "d", "a", {}, {})}
+    )
+    assert wiring.load_made_on(path) == {"p:x": {"smu1": ["d", "a"]}}

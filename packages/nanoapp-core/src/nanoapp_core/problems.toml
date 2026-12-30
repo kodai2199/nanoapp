@@ -1044,6 +1044,10 @@ it = "Il passo non può essere zero"
 en = "“{run}” is still being recorded; it can be used once it has ended."
 it = "“{run}” è ancora in registrazione: si può usare quando è finita."
 
+[still-removing]
+en = "“{name}” is still being removed. Try again in a moment."
+it = "“{name}” è ancora in fase di rimozione. Riprovare tra un momento."
+
 [still-unsafe]
 en = "The run is still being brought to its safe state and the instruments may NOT be safe: {reason}"
 it = "La misura viene ancora portata allo stato sicuro e gli strumenti potrebbero NON essere sicuri: {reason}"

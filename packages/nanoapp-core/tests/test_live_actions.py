@@ -111,6 +111,19 @@ def test_rename_keeps_the_connection_writes_an_alias_and_the_project_follows(
     assert support.filemeter.connects(tmp_path / "m1") == 1
 
 
+def test_a_name_still_being_removed_cannot_be_renamed_onto(make_rig, tmp_path):
+    rig = two_meters(make_rig, tmp_path)
+    with rig.live.walks.agents["m1"].lock:  # the removal cannot finish
+        rig.live.connections.remove_instrument("m1")
+        before = files(rig)
+        rename = rig.live.connections.rename_instrument
+        assert refused(rename, "m2", "M1").code == "still-removing"
+        assert files(rig) == before
+    rig.wait_until(lambda v: not rig.live.connections.removing, what="the removal")
+    rename("m2", "m1")
+    rig.wait_until(lambda v: rig.live.instruments.names() == ["m1"], what="renamed")
+
+
 @pytest.mark.parametrize(
     "name, new, code",
     [

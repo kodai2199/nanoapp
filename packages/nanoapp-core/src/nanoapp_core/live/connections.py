@@ -185,6 +185,9 @@ class Connections(Part):
             self._loans.check_lent(name)
             self._zeroing.check_idle()
             text = self.check_name(new, besides=name)
+            # the live instrument of that name is still there: it cannot be taken yet
+            if any(gone.casefold() == text.casefold() for gone in self.removing):
+                raise Refused(Problem("still-removing", {"name": text}))
             if text == name:
                 raise Refused(Problem("exists", {"name": text, "what": "instrument"}))
             same = text.casefold() == name.casefold()

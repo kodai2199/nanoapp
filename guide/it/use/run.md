@@ -71,7 +71,8 @@ punti · 00:38"; mentre la coda va, "Misura 2 di 5 · In corso: S12 · Curva di 
 (<kbd>Ctrl F</kbd>) elenca i comandi di pausa, arresto, coda ed esportazione.
 
 Uscire dal progetto durante una misura chiede **Ferma ed esci**{.ui} o **Resta**{.ui}; se la misura non si ferma,
-**Esci comunque**{.ui} chiude il progetto e può lasciare gli strumenti come sono.
+**Esci comunque**{.ui} termina la misura, porta a zero le sue uscite e chiude il progetto. Un’uscita che non si riesce a
+rileggere può restare com’è: viene segnalata come non sicura.
 
 ## Leggere il grafico {#plot}
 

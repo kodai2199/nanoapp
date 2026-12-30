@@ -510,3 +510,19 @@ def test_a_name_or_sample_too_long_blocks_the_start(control, field):
         for n in (80, 81)
     ]
     assert said == [[], ["bad-details"]]
+
+
+@pytest.mark.parametrize("readable", [True, False])
+def test_after_an_abandon_a_zero_reads_the_outputs_back(control, monkeypatch, readable):
+    b, hang = _hanging_run(control, monkeypatch)
+    assert b.rc.abandon("The run would not end.") is True
+    assert b.rig.view().zero.not_safe  # not known, until something reads them
+    meters = [b.rig.tmp_path / name for name in ("m", "n")]
+    for meter in meters:
+        support.filemeter.set_flags(meter, fail=[] if readable else ["measure_voltage"])
+    b.rig.live.zeroing.zero()
+    view = b.rig.wait_until(lambda v: v.zero.state != "running", what="zero")
+    assert bool(view.zero.not_safe) is not readable, view.zero.not_safe
+    for meter in meters:
+        support.filemeter.set_flags(meter)
+    hang.set()

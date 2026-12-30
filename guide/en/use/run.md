@@ -69,7 +69,8 @@ points · 00:38"; while the queue runs, "Run 2 of 5 · Running S12 · Transfer c
 (<kbd>Ctrl F</kbd>) also lists the pause, stop, queue and export commands.
 
 Leaving the project during a run asks **Stop and leave**{.ui} or **Stay**{.ui}; if the run would not end,
-**Leave anyway**{.ui} closes the project and may leave the instruments as they are.
+**Leave anyway**{.ui} ends the run, brings its outputs to zero and closes the project. An output that cannot be read
+back may be left as it is: you are told it is not safe.
 
 ## Read the plot {#plot}
 

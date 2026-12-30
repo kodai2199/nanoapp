@@ -400,6 +400,11 @@ class Channels(Part):
         """The roles bound to the instrument `name`."""
         return [r for r, t in self.bound().items() if t.instrument == name]
 
+    def zeroed_on(self, name: str) -> list[str]:
+        """The roles of instrument `name` that Zero and a close act on."""
+        with self._lock:
+            return [r for r in self.roles_on(name) if self.kind_for(r).zeroable]
+
     def used_instruments(self) -> list[str]:
         with self._lock:
             used = {target.instrument for target in self.bound().values()}

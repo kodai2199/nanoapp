@@ -57,15 +57,18 @@ class Zeroing(Part):
         return [
             name
             for name in self.pending()
-            if (a := agents.get(name)) and a.zero_requested and self._walks.coming(a)
+            if (a := agents.get(name))
+            and a.zero_requested
+            and self._walks.coming(a)
+            and self._channels.zeroed_on(name)
         ]
 
     def leave_connecting(self) -> None:
-        """Wait no longer for the instruments still connecting: what is bound on them did not
-        reach zero. One that connects all the same is zeroed."""
+        """Wait no longer for the instruments still connecting: what a zero acts on there did
+        not reach it. One that connects all the same is zeroed."""
         for name in self.waiting():
             with self._lock:
-                report = [self._late(role) for role in self._channels.roles_on(name)]
+                report = [self._late(role) for role in self._channels.zeroed_on(name)]
             self._zero_done(name, report)
 
     def late(self) -> list[NotSafe]:
@@ -73,7 +76,7 @@ class Zeroing(Part):
         return [
             self._late(role)
             for name in self.pending()
-            for role in self._channels.roles_on(name)
+            for role in self._channels.zeroed_on(name)
         ]
 
     def _late(self, role: str) -> NotSafe:

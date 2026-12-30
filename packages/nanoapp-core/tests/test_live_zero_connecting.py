@@ -15,6 +15,7 @@ from core_support.live import (
     project,
     volts,
 )
+from nanoapp_core import instrument_files
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.live.views import NotSafe
 from nanoapp_sdk.problem import Problem
@@ -127,3 +128,46 @@ def test_a_close_that_does_not_wait_names_what_it_left(make_rig, tmp_path, monke
     report = rig.live.close(wait_connects=False)
     rig.closed = report
     assert report == (NotSafe("m2:a", "m2:a", Problem("zero-late"), None, "V"),)
+
+
+@pytest.mark.parametrize("role", [{}, {"osc": "probe:ref"}], ids=["no role", "keep only"])
+def test_zero_and_close_neither_wait_for_nor_name_what_no_zero_acts_on(
+    make_rig, tmp_path, monkeypatch, role
+):
+    """The reference oscillator has no zero: connected, a zero and a close never touch it."""
+    (tmp_path / "m1").mkdir()
+    asked, go, gone = threading.Event(), threading.Event(), threading.Event()
+    real = Instruments.connect
+
+    def connect(instruments, name, **more):
+        if name == "probe":
+            asked.set()
+            released = go.wait(WAIT)
+            gone.set()
+            assert released
+            more.pop("wanted", None)
+        return real(instruments, name, **more)
+
+    monkeypatch.setattr(Instruments, "connect", connect)
+    probe = instrument_files.Instrument(
+        "probe", "kindprobe", str(tmp_path / "probe"), {}, {}, check_every=0.0
+    )
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1"), probe],
+        roles=project(gate=("m1:a", FULL), **role),
+        simulated=True,
+    ).open()
+    rig.connected("m1")
+    assert asked.wait(WAIT)
+    rig.live.zeroing.zero()
+    assert zero_over(rig).zero.not_safe == ()
+    assert not gone.is_set()  # it did not wait for the connect to end
+    end_agents = rig.live.walks.end_agents
+
+    def let_go(*args):
+        go.set()
+        end_agents(*args)
+
+    monkeypatch.setattr(rig.live.walks, "end_agents", let_go)
+    rig.closed = rig.live.close(wait_connects=False)
+    assert rig.closed == ()

@@ -432,12 +432,14 @@ class Walks(Part):
 
     def _lose(self, a: _Agent, coming: bool) -> None:
         """The instrument is not there: nothing runs on it. A zero asked of it ends, unless
-        it is `coming`: then it waits, and is made as soon as the instrument connects."""
+        it is `coming` with something a zero acts on: then it waits, and is made as soon as
+        the instrument connects."""
         self.drop_run(a, polite=False)
         with a.plock:
             a.walks.clear()
         self._clear_readings(a)
-        if not (coming and a.broken is None and a.zero_requested):
+        waits = coming and a.broken is None and a.zero_requested
+        if not (waits and self._channels.zeroed_on(a.name)):
             self._zeroing.finish_early(a)
         self._loans.check_paused()
         if a.run_error is not None:  # the link went: the refusal is no longer news

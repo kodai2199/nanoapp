@@ -33,6 +33,8 @@ FocusScope {
     // the instruments' word on this channel's missing limits (`{accepted, remaining}`), or null
     property var noLimits: null
     property bool locked: false
+    // the box takes what the row has, where the row is narrow (the series dialog)
+    property bool stretch: false
     // the first pick of a list is not the last: where Alt+Up and Alt+Down may go
     property int count: 1
 
@@ -44,7 +46,9 @@ FocusScope {
     // the ways this pick's channel may end ("zero", "keep"); asked when there are two
     readonly property var atEndChoices: root.role.offered.find(item => item.channel === root.channel)?.atEnds ?? []
     readonly property var candidate: root.candidateOf(root.channel)
-    readonly property bool onInstruments: root.pick === null || root.role.offered.some(item => item.channel === root.channel)
+    // a row of a list just added has no channel yet: nothing is said of one
+    readonly property bool picked: root.channel !== ""
+    readonly property bool onInstruments: !root.picked || root.role.offered.some(item => item.channel === root.channel)
     readonly property var problem: {
         const found = root.problems[root.field]
         if (found !== undefined && !(root.listed && found.code === "not-on-instruments"))
@@ -144,8 +148,8 @@ FocusScope {
                 currentValue: root.channel
                 accessibleName: root.role.label
                 field.objectName: "pickChannel"
-                Layout.fillWidth: root.listed
-                Layout.preferredWidth: root.listed ? -1 : Theme.space7 * 6
+                Layout.fillWidth: root.listed || root.stretch
+                Layout.preferredWidth: root.listed || root.stretch ? -1 : Theme.space7 * 6
                 Layout.minimumWidth: 0
                 onActivated: value => root.channelChosen(String(value))
             }
@@ -163,7 +167,7 @@ FocusScope {
                 id: limitsInline
                 objectName: "pickLimits"
                 visible: !root.listed && text !== ""
-                text: root.pick !== null ? ExperimentWords.limitsShort(root.candidate.limits) : ""
+                text: root.picked ? ExperimentWords.limitsShort(root.candidate.limits) : ""
                 role: "muted"
                 wrap: true // the next run's sheet is narrow: nothing of the limits is cut
                         Layout.preferredWidth: 0
@@ -172,13 +176,13 @@ FocusScope {
         }
         PlanLines {
             id: settings
-            visible: root.pick !== null && settings.fields.count > 0
+            visible: root.picked && settings.fields.count > 0
             plan: root.plan
             members: root.pick ? root.role.settings : []
             delegate: settingDelegate
         }
         RowLayout {
-            visible: root.pick !== null && root.atEndChoices.length > 1
+            visible: root.picked && root.atEndChoices.length > 1
             spacing: Theme.space3
             Layout.fillWidth: true
             Layout.minimumWidth: 0
@@ -200,7 +204,7 @@ FocusScope {
             id: limitsBelow
             objectName: "pickLimits"
             visible: root.listed && text !== ""
-            text: root.pick !== null ? ExperimentWords.limitsShort(root.candidate.limits) : ""
+            text: root.picked ? ExperimentWords.limitsShort(root.candidate.limits) : ""
             role: "muted"
             wrap: true
             Layout.fillWidth: true
@@ -209,7 +213,7 @@ FocusScope {
             RowLayout {
                 id: noLimitsLine
                 objectName: "pickNoLimits"
-                visible: root.pick !== null && root.noLimits !== null
+                visible: root.picked && root.noLimits !== null
                 spacing: Theme.space3
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0

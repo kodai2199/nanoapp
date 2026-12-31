@@ -44,6 +44,7 @@ class RunPlan:
         unavailable: Callable[[], str],
         key: str = "plan",
         drawings: str = "drawings",
+        in_rows: Callable[[str], str] = str,
     ) -> None:
         self._hub = hub
         self._set = face.publish
@@ -55,6 +56,9 @@ class RunPlan:
         self._drop_launches = drop_launches
         self._unavailable = unavailable
         self._key, self._drawings = key, drawings  # the two it publishes
+        self._in_rows = (
+            in_rows  # a list's places in the request as the page numbers them
+        )
         self._again = False  # the form changed while an ask was out
         self._shown = False  # a plan or a drawing is on the page
         self.timer = QTimer(parent)
@@ -121,13 +125,15 @@ class RunPlan:
         if again or self._request() != sent:  # the form went on: this answer is stale
             self.ask()
             return
-        plan, drawings = _shown(result, error)
+        plan, drawings = _shown(result, error, self._in_rows)
         self._shown = bool(plan or drawings)
         self._set(**{self._key: plan, self._drawings: drawings})
 
 
 def _shown(
-    result: PlanResult | None, error: BaseException | None
+    result: PlanResult | None,
+    error: BaseException | None,
+    in_rows: Callable[[str], str],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """What the page gets of an answer: the plan (`levels`, `counts`, `points`, `seconds`) and the
     drawings; `{}` each when there is nothing to draw."""
@@ -143,8 +149,8 @@ def _shown(
     if not result.levels:
         return {}, drawings
     return {
-        "levels": {key: list(found) for key, found in result.levels.items()},
-        "counts": dict(result.counts),
+        "levels": {in_rows(key): list(found) for key, found in result.levels.items()},
+        "counts": {in_rows(key): count for key, count in result.counts.items()},
         "points": result.points
         if result.points is not None
         else max(result.counts.values(), default=0),

@@ -89,6 +89,7 @@ AppContentHeader {
             AppButton {
                 id: startButton
                 objectName: "startButton"
+                spaceClicks: false
                 visible: root.info.afterRun && !root.showGoing && !root.info.elsewhere && !Queue.on
                 text: qsTr("Start again")
                 variant: "accent"
@@ -193,6 +194,7 @@ AppContentHeader {
                 AppButton {
                     id: stopButton
                     objectName: "stopButton"
+                    spaceClicks: false
                     text: qsTr("Stop")
                     variant: "danger"
                     large: true

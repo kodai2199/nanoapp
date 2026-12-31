@@ -16,7 +16,7 @@ import logging
 import queue
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -47,6 +47,7 @@ from nanoapp_core.record import now_iso
 from nanoapp_core.runsnapshot import RunSnapshot, snapshot
 from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
 from nanoapp_core.store import resolved
+from nanoapp_core.wiring import MadeOn, at_turn
 from nanoapp_core.tidy import NAME_LIMIT
 from nanoapp_core.runstate import (
     RELEASE_STEPS,
@@ -79,12 +80,28 @@ from nanoapp_sdk.problem import Problem
 _logger = logging.getLogger("nanoapp.core.runcontrol")
 
 __all__ = [
+    "CONTROLLER",
+    "controller_scope",
     "Guard",
     "LeftBehind",
     "Pick",
     "Request",
     "RunControl",
 ]
+
+# the role a series over temperature drives: connected, confirmed and saved as any role
+CONTROLLER = RoleSpec(
+    "temperature",
+    "TemperatureController",
+    label={"en": "Controller", "it": "Controllore"},
+)
+
+
+def controller_scope(experiment: str) -> str:
+    """The table of `connections.toml` that holds the controller of `experiment`'s series:
+    apart from the experiment's own, which may declare a role of that name."""
+    return f"{experiment}#{CONTROLLER.name}"
+
 
 _SLEEP_CHECK = 1.0  # seconds between two looks at the sleep watch
 _NOTIFY_EVERY = 0.1  # progress and points tell the window at most this often
@@ -129,6 +146,17 @@ class Request:
     # what its numbers were typed under (the form's, else `RunQueue`'s at add): a plugin
     # replaced since must still read them the same way
     described: Described | None = field(default=None, compare=False, repr=False)
+    # the instruments its channels were confirmed on (`wiring.replaced`); None: the caller's own
+    made_on: MadeOn | None = field(default=None, compare=False, repr=False)
+
+    def picked(self) -> list[str]:
+        """The channels `roles` names, as written."""
+        return [
+            pick.channel
+            for given in (self.roles or {}).values()
+            for pick in (given if isinstance(given, (tuple, list)) else (given,))
+            if pick is not None
+        ]
 
 
 @dataclass(frozen=True)
@@ -542,19 +570,43 @@ class RunControl:
 
     def channels_of(self, kind: str) -> tuple[str, ...]:
         """The usable instruments channels ("instrument:channel", in instruments order) for roles of
-        `kind`: a series over temperature takes the first."""
+        `kind`."""
         return tuple(item.channel for item in self._live.channels.fitting(kind))
 
-    def set_temperature(self, channel: str, value: float) -> object:
+    def channel_key(self, channel: str) -> str:
+        """`channel` with its instrument as the instruments name it now."""
+        return self._live.channels.channel_key(channel)
+
+    def unlimited(self, channel: str) -> Problem | None:
+        """What a role on `channel` is refused for lack of limits, asked of the series'
+        controller before its run waits in line."""
+        channel = self._live.channels.channel_key(channel)  # renamed in case only
+        view = self._live.peek(_STEP, {CONTROLLER.name: channel}, (CONTROLLER,))
+        for role in (r for r in view.roles if r.channel == channel):
+            for item in experiments.pick_blockers(CONTROLLER, role, view):
+                if item.code in ("no-limits", "limits-incomplete"):
+                    return Problem(item.code, {"role": dict(CONTROLLER.label)})
+        return None
+
+    def set_temperature(
+        self, channel: str, value: float, made_on: MadeOn | None = None
+    ) -> object:
         """Walk the temperature controller on `channel` to `value`, as the Instruments page
         does a set point (at its `max_rate`, refused above its `max_temperature`). The
         channel is read from here to `leave_temperature`, whatever the experiments bind.
-        What it returns is `asked` until anybody sets the controller again."""
+        Refused (`RunRefused`) when `made_on` does not vouch for the instrument, asked
+        under the instruments' lock as the walk begins. What it returns is `asked` until
+        anybody sets the controller again."""
         channel = self._live.channels.channel_key(channel)  # renamed in case only
-        asked = self._live.walks.set(channel, repr(float(value)))
-        role = RoleSpec("temperature", "TemperatureController")
+
+        def vouch() -> None:
+            if stale := self._stale([channel], made_on):
+                raise RunRefused(_sentence(stale, {}), tuple(stale), {})
+
+        asked = self._live.walks.set(channel, repr(float(value)), vouch)
         try:
-            self._live.channels.bind_scope(_STEP, {role.name: channel}, (role,))
+            bound = {CONTROLLER.name: channel}
+            self._live.channels.bind_scope(_STEP, bound, (CONTROLLER,))
         except BaseException:  # nobody would wait for it
             self.stop_temperature(channel, asked)
             raise
@@ -1140,10 +1192,7 @@ class RunControl:
                 self._guarded("on_log", self._on_log, None, line)
 
     def _kinds(self) -> list[str]:
-        try:
-            return list(self._exports())
-        except Exception:
-            return []
+        return list(self._guarded("the exports to write", self._exports) or ())
 
     def _export(self, go: _Go, folder: Path, kinds: list[str]) -> None:
         written: list[Path] = []
@@ -1388,13 +1437,15 @@ class RunControl:
         if not self._stop_start(go, _FORCE_WAIT if force else _ABANDON_START_WAIT):
             if not force:
                 return False
-        runner = go.runner
+        runner, killed = go.runner, False
         if runner is not None:
             killed = self._kill(runner, _FORCE_WAIT if force else None)
             if not killed and not force:
                 return False
         self._tell(AbandonRequested(force=force))  # decided: the model's latch and kill
         workers = self._experiment_pids(go, runner)
+        if runner is not None and killed:  # else its experiment may still drive them
+            self._within(_FORCE_WAIT, runner.end_driver_runs)
         sentence = (
             f"The run of {go.title or 'an experiment'} did not end and was abandoned."
         )
@@ -1488,15 +1539,19 @@ class RunControl:
         returned in time."""
         if wait is None:
             return self._quietly(runner.kill_experiment) is True
+        return self._within(wait, runner.kill_experiment) is True
+
+    def _within(self, wait: float, call: Callable[[], object]) -> object:
+        """`call` on a thread of its own: what it returned, or None when it has not in time."""
         answer: list[object] = []
         thread = threading.Thread(
-            target=lambda: answer.append(self._quietly(runner.kill_experiment)),
-            name="runcontrol-kill",
+            target=lambda: answer.append(self._quietly(call)),
+            name="runcontrol-bounded",
             daemon=True,
         )
         thread.start()
         thread.join(wait)
-        return answer == [True]
+        return answer[0] if answer else None
 
     def _stop_start(self, go: _Go, wait: float = _ABANDON_START_WAIT) -> bool:
         """Ask the runner to stop until the start under way has returned; False when it
@@ -1863,7 +1918,24 @@ class RunControl:
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
+        blockers = (*self._stale(request.picked(), request.made_on), *blockers)
         return converted, problems, blockers, found
+
+    def _stale(
+        self, channels: Collection[str], made_on: MadeOn | None
+    ) -> list[Problem]:
+        """What keeps `channels` from being driven by the record `made_on` (None: no record)."""
+        if made_on is None:
+            return []
+        stale = at_turn(channels, made_on, self._live.channels.defined())
+        found = [
+            Problem("instrument-replaced", {"instrument": name})
+            for name, another in stale.items()
+            if another
+        ]
+        if not all(stale.values()):  # some channel the record says nothing of
+            found.append(Problem("connections-unconfirmed"))
+        return found
 
 
 def _run_scope(plugin, entry) -> str:

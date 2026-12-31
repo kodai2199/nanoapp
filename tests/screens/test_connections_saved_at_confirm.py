@@ -21,7 +21,7 @@ from tests.harness.experiments import (
     Make,
     enter,
 )
-from tests.harness.page import PageScreen, open_page, open_run
+from tests.harness.page import PageScreen, open_page, open_picked, open_run
 from tests.harness.screen import Screen
 from tests.screens.test_experiment_page import FORM, LISTED, OTHER
 from tests.screens.test_experiment_page_next import open_copy
@@ -218,6 +218,7 @@ def test_a_refused_write_leaves_the_file_and_the_connections_unconfirmed(
 ) -> None:
     page = fresh(experiments_screen)
     real = wiring._write_text
+    before = dict(page.screen.shown.bridges.shell.current_user().settings.last_channels)
 
     def full(path: Path, text: str) -> None:
         if "drain" in text:
@@ -229,7 +230,7 @@ def test_a_refused_write_leaves_the_file_and_the_connections_unconfirmed(
     assert "No space left" in message(page)
     assert not path_of(page).exists() and not page.run.confirmed
     user = page.screen.shown.bridges.shell.current_user()
-    assert FORM.ref not in user.settings.last_channels  # remembered only once written
+    assert dict(user.settings.last_channels) == before  # remembered only once written
     page = again(page)
     assert not page.run.confirmed and page.present("form.confirmButton")
 
@@ -256,13 +257,16 @@ def test_a_confirm_leaves_the_other_experiments_table_and_an_unreadable_file_is_
     experiments_screen: Make,
 ) -> None:
     page = open_page(experiments_screen(LISTED, real_open=True), FORM.ref)
-    open_page(page.screen, OTHER.ref)
+    open_picked(page.screen, OTHER.ref, "probe", "smu1:a")
     assert table(page) == SAVED and table(page, OTHER.ref) == {"probe": "smu1:a"}
     page = open_page(page.screen, FORM.ref, confirm=False)
     broken = path_of(page).read_text() + "not toml\n"
     path_of(page).write_text(broken)
     edit(page)
-    confirm(page)
+    # by key: the card is still unfolding, and a click would miss the button on its way
+    page.screen.focus_on(page.visible("form.confirmButton"))
+    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.settle()
     assert path_of(page).read_text() == broken and not page.run.confirmed
     assert "connections.toml" in message(page) and "remove it" in message(page)
 
@@ -302,7 +306,7 @@ def test_the_unconfirmed_copy_for_the_next_run_leads_to_the_sheet(
     page.screen.settle()
     button = page.visible("form.nextRun.confirmInSheetButton")
     page.screen.focus_on(button)  # as a person does: it scrolls into view
-    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.shown.key(Qt.Key.Key_Return)  # Space pauses the run
     until(lambda: is_open(page), what="the sheet")
     page.screen.settle()
     page.run.setPickChannel("gate", 0, "smu2:a")

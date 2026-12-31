@@ -15,7 +15,7 @@ to the core). This class is what QML sees, and wires them.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from nanoapp_core.problems import Problem
@@ -69,6 +69,7 @@ class Instruments(Bridge):
     # While opening waits for a plugin's environment: how that goes (`progress_map`), else {}.
     openingProgress = state("QVariantMap", {})
     closing = state(bool, False)
+    lettingGo = state(bool, False)  # the second phase: too late to stay or to hurry it
     stuck = state(bool, False)
     ready = state(bool, False)
     todo = state("QVariantMap", {"code": "", "name": ""})
@@ -100,6 +101,7 @@ class Instruments(Bridge):
     kept = state("QVariantList", [])
     # About how many seconds a zero in progress still takes, at most; -1 when none runs.
     zeroRemaining = state(int, -1)
+    zeroWaiting = state("QVariantList", [])  # the zero waits for these to connect
     notSafe = state("QVariantList", [])
     # False while the same project is to open again (a reload, the simulated switch): no
     # "Leave anyway" then.
@@ -234,6 +236,11 @@ class Instruments(Bridge):
         no instruments open). Python side, for the connections bridge."""
         live = None if self._shut else self._life.live
         return [] if live is None else live.channels.fitting(kind)
+
+    def defined(self) -> Mapping[str, Any]:
+        """This PC's instruments by name ({} with none open). Python side, as `fitting`."""
+        live = None if self._shut else self._life.live
+        return {} if live is None else live.channels.defined()
 
     def channel_key(self, text: str) -> str:
         """`text` ("instrument:channel") with its instrument as the instruments name it now."""

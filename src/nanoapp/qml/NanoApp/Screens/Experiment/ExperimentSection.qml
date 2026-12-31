@@ -34,6 +34,10 @@ Rectangle {
     property bool opened: false
     // somebody types in it: a run the queue starts does not fold it under their hands
     property bool typing: false
+    // what in the body keeps Start off and is cured there: the card stands open for it, as a heading of
+    // parameters does for a wrong field (`RunParametersCard.openWrong`); the person can still fold it
+    property var wanting: []
+    property var knownWanting: []
     readonly property bool open: !root.folded || root.opened
     readonly property alias head: head
     readonly property alias numberLabel: numberLabel
@@ -58,7 +62,14 @@ Rectangle {
     signal editRequested
     signal reasonActionRequested(string action)
 
-    onFoldedChanged: root.opened = root.folded && root.typing
+    onFoldedChanged: root.opened = root.folded && (root.typing || root.wanting.length > 0)
+    onWantingChanged: {
+        if (root.wanting.some(name => !root.knownWanting.includes(name)))
+            root.opened = true
+        else if (root.wanting.length === 0 && root.knownWanting.length > 0)
+            root.opened = root.folded && root.typing
+        root.knownWanting = root.wanting
+    }
     implicitHeight: column.implicitHeight + root.padY * 2
     radius: Theme.radiusLarge
     color: Theme.surfaceCard
@@ -160,7 +171,7 @@ Rectangle {
             AppButton {
                 id: toggle
                 objectName: "sectionToggle"
-                visible: root.folded && !root.editable
+                visible: root.folded && (!root.editable || root.opened)
                 Layout.fillWidth: false
                 text: root.opened ? qsTr("Hide") : qsTr("Show")
                 Accessible.description: root.title

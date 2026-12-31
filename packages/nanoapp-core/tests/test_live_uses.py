@@ -25,7 +25,13 @@ def live_with(tmp_path: Path, monkeypatch, state: State, condition: str) -> obje
     monkeypatch.setattr(channels, "roles_on", lambda name: [ROLE])
     monkeypatch.setattr(channels, "keep_only", lambda role: condition == "kept-only")
     monkeypatch.setattr(channels, "zero_of", lambda role, name=None: 0.0)
-    if condition in ("lost", "kept-only"):
+    if condition == "floored":  # a hand-set sine, up
+        monkeypatch.setattr(channels, "keep_only", lambda role: True)
+        kind = SimpleNamespace(zeroable=True)
+        monkeypatch.setattr(channels, "kind_for", lambda role, name=None: kind)
+        monkeypatch.setattr(channels, "kept_for", lambda role: None)
+        channels._out[ROLE] = 0.5
+    elif condition in ("lost", "kept-only"):
         channels._lost[ROLE] = None
     elif condition == "away":
         channels._out[ROLE] = 1.0
@@ -54,6 +60,7 @@ def live_with(tmp_path: Path, monkeypatch, state: State, condition: str) -> obje
         (State.NOT_CONNECTED, "lost", True),
         (State.NOT_REACHABLE, "lost", True),
         (State.NOT_CONNECTED, "away", True),
+        (State.NOT_CONNECTED, "floored", True),
         (State.NOT_CONNECTED, "left-on", True),
         (State.NOT_CONNECTED, "hidden-lost", True),
         (State.NOT_CONNECTED, "kept-only", True),  # a kind that only keeps, lost

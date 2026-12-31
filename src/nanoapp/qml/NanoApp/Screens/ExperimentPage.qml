@@ -184,12 +184,22 @@ ScreenPage {
     // Start was pressed and went with the run, or the focus sat in the form that is locked now:
     // it is on the page itself or on something dead (where Tab does not move), so it goes to Stop, the
     // button a run always has. From the form, when the queue started it, to the folded row's button instead: a space
-    // meant for a field or a switch must not stop the run.
+    // meant for a field or a switch must not land on Stop.
     function keepFocusInRun(atStart) {
-        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
-            root.focusStill(root.runItem)
+        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || Tree.holds(form.paramsCard, root.focused) || Tree.holds(form.wires, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName)))))) {
+            // read first: the move itself says the focus is no longer in the form
+            const fromForm = root.wasInForm, target = root.runItem
+            root.focusStill(target)
+            // taken off a field or a choice: a space typed for it does nothing here
+            if (fromForm && (Queue.on || root.startedFromField))
+                root.spaceWaitsOn = target
+        }
     }
+    // where the app put the focus, off the form: until the person moves it or clicks
+    property Item spaceWaitsOn: null
     property bool wasInForm: false
+    // the run that goes was started by a key typed in the form
+    property bool startedFromField: false
     readonly property Item runItem: root.wasInForm && Queue.on ? form.setup.toggle : header.stopButton
 
     // this run's page in Runs: the record is read there
@@ -205,8 +215,10 @@ ScreenPage {
         // one instruments: while another experiment runs, Start waits and the form goes to the queue
         if (pageInfo.elsewhere)
             Queue.add()
-        else if (!root.going)
+        else if (!root.going) {
+            root.startedFromField = root.wasInForm
             Run.start()
+        }
     }
 
     // The form as it stands (notes kept first) goes to the end of the queue; a refusal comes
@@ -320,10 +332,13 @@ ScreenPage {
         }
     }
     onFocusedChanged: {
+        if (root.focused !== root.spaceWaitsOn)
+            root.spaceWaitsOn = null
         if (root.focused && root.focused !== root)
             root.wasInForm = [form.paramsCard, form.wires, form.detailsCard, form.setup.toggle, form.connections.toggle].some(item => Tree.holds(item, root.focused))
                 || (root.wasInForm && Queue.on && !root.going) // between two runs the focus moves by itself
-        root.reveal(root.focused)
+        if (!Tree.byMouse(root.focused))
+            root.reveal(root.focused)
     }
     // a row that grows under the focus (a queue row shows its keys line) is shown whole again
     Connections {
@@ -355,6 +370,7 @@ ScreenPage {
             root.parkedOn = null
             Qt.callLater(root.keepFocusInRun, true)
         } else {
+            root.startedFromField = false
             // the view stays where it is: a card the person sees keeps its place on the screen as the cards above unfold
             const at = side.liveCard.mapToItem(column, 0, 0).y + column.y - body.contentY
             root.liveAt = at
@@ -370,6 +386,12 @@ ScreenPage {
         }
     }
     onVisibleChanged: if (visible) root.refused = null
+    Item { // sees every press and takes none
+        objectName: "pressWatcher"
+        anchors.fill: parent
+        z: 1
+        PointHandler { onActiveChanged: if (active) root.spaceWaitsOn = null }
+    }
     Component.onCompleted: {
         root.showGoing = root.going
     }
@@ -377,6 +399,8 @@ ScreenPage {
     Connections {
         target: Run
         function onRefusedProblem(action, problem) {
+            if (action === "start")
+                root.startedFromField = false
             if (ExperimentWords.pageRefusal(action, problem) !== "")
                 root.refused = { queue: false, action: action, problem: problem }
         }
@@ -406,8 +430,9 @@ ScreenPage {
     }
 
     // The keys of the page (the footer tells them). A key a text field uses never gets here (the field
-    // takes it): Space pauses only off a field, the test for it the focused item's own, so a space typed
-    // in the Notes is text. A key held down repeats: its repeats are taken and do nothing (a held
+    // takes it). Space is a shortcut, so it pauses also with a button in focus (Stop would take it for
+    // its own click): off a text field (and Qt gives no key to a shortcut under an open dialog or
+    // menu), so a space typed in the Notes is text. A key held down repeats: its repeats are taken and do nothing (a held
     // Ctrl+Enter must not start runs). Ctrl+H and Alt+1 .. Alt+9 (a plot) work also in a text field (Notes,
     // which would type the digit): shortcuts, not keys.
     readonly property AppActions keys: AppActions {
@@ -418,7 +443,7 @@ ScreenPage {
             { id: "start", key: "Ctrl+Return", label: qsTr("start"), run: () => root.start() }, // lint-ok: keys and ids, not shown: Ctrl+Return, start
             { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: pageInfo.afterRun && pageInfo.kept, run: () => dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height)) }, // lint-ok: keys and ids, not shown: Ctrl+E, export
             { id: "stop", key: "Ctrl+.", label: qsTr("stop"), enabled: root.going, run: () => Run.stop() }, // lint-ok: keys and ids, not shown: Ctrl+., stop
-            { id: "pause", key: "Space", label: Run.view.state === "paused" ? qsTr("resume") : qsTr("pause"), enabled: root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
+            { id: "pause", key: "Space", label: Run.view.state === "paused" ? qsTr("resume") : qsTr("pause"), global: true, enabled: root.visible && root.going && !root.inField, shown: root.going, run: () => root.spaceWaitsOn === null && root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
             { id: "hold", key: "Ctrl+H", label: pageInfo.holdAfterShown ? qsTr("hold after") : qsTr("undo hold"), global: true, enabled: root.visible && (pageInfo.holdAfterShown || pageInfo.holdsAfterShown), run: () => Queue.setHoldAfter(pageInfo.holdAfterShown) } // lint-ok: keys and ids, not shown: Ctrl+H, hold
         ].concat(Array.from({ length: 9 }, (_, index) => ({
             id: "plot-" + (index + 1), key: "Alt+" + (index + 1), silent: true, global: true, // lint-ok: an action id and a key, not shown

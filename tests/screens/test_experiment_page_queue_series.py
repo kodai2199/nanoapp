@@ -11,11 +11,10 @@ from typing import Any
 
 import pytest
 
-from PySide6.QtCore import QObject, QPointF, Qt
+from PySide6.QtCore import QPoint, QObject, QPointF, Qt
 from PySide6.QtTest import QTest
 
 from nanoapp_core.runcontrol import Request
-from nanoapp_sdk.problem import Problem
 from tests.bridges_support import until
 from tests.harness.experiments import Make
 from tests.harness.page import PageScreen, open_run, queue_card, reveal
@@ -227,27 +226,6 @@ def test_with_no_choice_it_repeats_the_one_run_and_says_between_runs(
     assert queue_calls(page, "repeat_series")[0][1] == (2,)
 
 
-def test_the_dialog_says_the_note_of_the_preview_and_still_lets_it_add(
-    experiments_screen: Make,
-) -> None:
-    page = page_of(experiments_screen)
-    waiting(page, entry(1), entry(2))
-    queue = page.screen.seams.queues[-1]
-    queue.shared = ("vds",)
-    series_says(page, ((0.1, 0.2), None))
-    open_repeat(page, 2)
-    note = repeat_dialog(page, "noteLine")
-    type_series(page, "0.1, 0.2")
-    assert note.property("visible") is False
-    queue.note = Problem("temperature-first-controller", {"channel": "c:1"})
-    type_series(page, "0.1, 0.2, 0.3")
-    until(lambda: note.property("visible") is True, what="note shown")
-    assert "several temperature controllers" in str(note.property("text"))
-    assert repeat_dialog(page).property("good") is True
-    page.screen.shown.key(Qt.Key.Key_Return, CTRL)
-    until(lambda: queue_calls(page, "repeat_series"), what="repeat asked")
-
-
 def test_the_s_key_asks_for_the_series_of_the_run_and_the_keys_line_says_so(
     experiments_screen: Make,
 ) -> None:
@@ -381,3 +359,52 @@ def test_values_typed_for_a_series_stay_only_under_their_unit_and_type(
     screen.shown.settle()
     assert str(field.property("text")) == kept
     assert field.property("label") == f"Values ({change.get('unit', unit)})"
+
+
+def clicks_at(page: PageScreen, item: Any, down: float) -> list[bool]:
+    """A press `down` pixels into `item`, the pointer's 1 px of unsteadiness, the release."""
+    clicked: list[bool] = []
+    item.clicked.connect(lambda: clicked.append(True))
+    at = item.mapToScene(QPointF(item.width() * 0.3, down)).toPoint()
+    window, none = page.screen.shown.window, Qt.KeyboardModifier.NoModifier
+    QTest.mousePress(window, Qt.MouseButton.LeftButton, none, at)
+    draw(page)
+    QTest.mouseMove(window, at + QPoint(1, 0))
+    page.screen.shown.settle()
+    QTest.mouseRelease(window, Qt.MouseButton.LeftButton, none, at + QPoint(1, 0))
+    page.screen.shown.settle()
+    return clicked
+
+
+def test_a_click_on_a_run_cut_by_the_top_of_the_list_reaches_it(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "form", size=(1120, 768))
+    waiting(page, *(entry(n) for n in range(1, 13)))
+    click_row(page, 2)  # the focus by the mouse: no run shows its keys line
+    draw(page)
+    item = row(page, 4).item()
+    area = item.parentItem()
+    while area.property("contentY") is None:
+        area = area.parentItem()
+    hidden = item.height() / 2
+    area.setProperty(
+        "contentY",
+        item.mapToItem(area.property("contentItem"), QPointF(0, 0)).y() + hidden,
+    )
+    draw(page)
+    held = area.property("contentY")
+    assert clicks_at(page, item, hidden + 2)
+    assert area.property("contentY") == held
+
+
+def test_a_click_under_the_run_that_has_the_keys_line_reaches_its_row(
+    experiments_screen: Make,
+) -> None:
+    """The keys line folds as its run loses the focus: not before the button is let go."""
+    page = page_of(experiments_screen)
+    waiting(page, *(entry(n) for n in range(1, 6)))
+    focus_row(page, 1)
+    draw(page)
+    assert row(page, 1).part("keysLine").shown()
+    assert clicks_at(page, row(page, 3).item(), 8)

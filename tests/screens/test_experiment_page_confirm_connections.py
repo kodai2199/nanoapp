@@ -16,7 +16,7 @@ from PySide6.QtCore import QRectF, Qt
 
 from tests.bridges_support import until
 from tests.harness.experiments import Make
-from tests.harness.page import FORM, PageScreen, open_page, open_run
+from tests.harness.page import FORM, PageScreen, open_page, open_picked, open_run
 from tests.screens.test_experiment_page import LISTED, OTHER
 from tests.screens.test_experiment_page_next import open_copy
 
@@ -172,7 +172,7 @@ def test_a_refused_save_is_said_and_can_be_tried_again(
     page = fresh(experiments_screen)
     real = wiring.save
 
-    def read_only(path: Path, experiment: str, roles: dict) -> None:
+    def read_only(path: Path, *_: object) -> None:
         raise PermissionError(13, "Permission denied", str(path))
 
     monkeypatch.setattr(wiring, "save", read_only)
@@ -193,7 +193,10 @@ def test_edit_on_another_experiment_does_not_end_an_edit_left_open(
 ) -> None:
     screen = experiments_screen(LISTED, real_open=True)
     for offer in (FORM, OTHER):
-        page = open_page(screen, offer.ref)
+        if offer is FORM:
+            page = open_page(screen, offer.ref)
+        else:
+            page = open_picked(screen, offer.ref, "probe", "smu1:a")
         screen.shown.click(page.visible("form.connections.editButton"))
         screen.shown.settle()
     page = open_page(screen, FORM.ref, confirm=False)

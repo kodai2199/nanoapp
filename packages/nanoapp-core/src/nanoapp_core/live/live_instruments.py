@@ -191,8 +191,14 @@ class LiveInstruments:
             else []
         )
 
-    def close(self, timeout: float = 60.0) -> tuple[NotSafe, ...]:
+    def close(
+        self, timeout: float = 60.0, *, wait_connects: bool = True
+    ) -> tuple[NotSafe, ...]:
         """Bring every output to zero, end the instruments runs, disconnect, end the workers.
+
+        An instrument still connecting is waited for and zeroed as soon as it connects (its
+        own connect time limit ends the wait); with `wait_connects` False it is not, and
+        what is bound on it is returned as not at zero.
 
         Returns what could not be made safe, within about `timeout` seconds. May be
         called twice, from any thread (also from `on_change`), also during `open()`.
@@ -219,7 +225,7 @@ class LiveInstruments:
         report: list[NotSafe] = []
         error: Exception | None = None
         try:
-            report = self._shutdown(deadline)
+            report = self._shutdown(deadline, wait_connects)
         except Exception as caught:
             error = caught
             raise
@@ -235,7 +241,7 @@ class LiveInstruments:
     def _left(self, deadline: float, least: float = 0.0) -> float:
         return max(least, deadline - time.monotonic())
 
-    def _shutdown(self, deadline: float) -> list[NotSafe]:
+    def _shutdown(self, deadline: float, wait_connects: bool) -> list[NotSafe]:
         if not self._life.opened:
             return []
         self._life.open_done.wait(self._left(deadline))
@@ -252,23 +258,13 @@ class LiveInstruments:
             running = self.zeroing.running
         if not running:
             self.zeroing.start()
+        if not wait_connects:
+            self.zeroing.leave_connecting()
         self.zeroing.idle.wait(self._left(deadline))
         with self._lock:
             report = self.zeroing.not_safe()
             seen = {entry.role for entry in report}
-            for name in self.zeroing.pending():
-                for role in self.channels.roles_on(name):
-                    if role not in seen:
-                        text = self.channels.target(role).text
-                        report.append(
-                            NotSafe(
-                                role,
-                                text,
-                                Problem("zero-late"),
-                                self.channels.out_of(role),
-                                self.zeroing.unit_of(role),
-                            )
-                        )
+            report += [e for e in self.zeroing.late() if e.role not in seen]
         self.walks.end_agents(agents, min(_AGENT_JOIN, self._left(deadline, 0.5)))
         self.connections.instruments.close()  # also cuts a call that never answers
         until = time.monotonic() + self._left(deadline, 1.0)

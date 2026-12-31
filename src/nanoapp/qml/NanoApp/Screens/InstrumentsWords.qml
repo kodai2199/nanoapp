@@ -12,6 +12,9 @@ QtObject {
 
     // What a channel the instruments hold is called: the label it is wired to, else "smu1 · a".
     function heldName(entry) {
+        const role = Run.runForm.holds?.[entry.channel] // what the going run has it as
+        if (role)
+            return roleName(role)
         return entry.label !== "" ? entry.label : channelName(entry.channel)
     }
 

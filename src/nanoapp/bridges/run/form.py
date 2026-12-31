@@ -13,6 +13,7 @@ from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, keep_typed
 from nanoapp_core import copies
+from nanoapp_core.plotmodel import say
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec, RoleSpec
 from nanoapp_core.store import resolved
 from nanoapp_core.problems import Problem
@@ -51,6 +52,7 @@ NO_RUN: dict[str, Any] = {
     "sample": "",
     "roles": None,  # the run's roles, when the page's are not them
     "wiring": [],  # the channels of each of its roles, with label and limits
+    "holds": {},  # channel -> the `{label, index}` of the role it has in this run
 }
 
 
@@ -772,6 +774,24 @@ class RunForm:
             "picks": self.picks.shown(form, decls),
             "name": request.name,
             "sample": request.sample,
+        }
+
+    def holds(self, request: Request) -> dict[str, dict[str, Any]]:
+        """Which role of the going run each channel it holds is, from the run alone: whatever
+        page or form is shown."""
+        if request.described is None:
+            return {}
+        decls = request.described.roles
+        then = {d.name: d.settings for d in decls}
+        picks = self.picks.started_with(request.roles, then, decls)
+        language = self._context.language
+        return {
+            pick.channel: {
+                "label": say(decl.label, language) or decl.name,
+                "index": index if decl.shape == "list" else -1,
+            }
+            for decl in decls
+            for index, pick in enumerate(picks[decl.name])
         }
 
     def _as_left(self, request: Request, decls: Sequence[RoleSpec]) -> dict[str, Any]:

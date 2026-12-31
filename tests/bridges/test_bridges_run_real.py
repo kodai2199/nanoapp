@@ -1,9 +1,11 @@
 """The Experiments and Run bridges on the real core: the simulated source meter, off-screen (M6 step 8a)."""
 
+import threading
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import pytest
 from core_support import live as core_live
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import RunSettings
@@ -148,3 +150,33 @@ def test_a_start_after_the_project_was_renamed_elsewhere_makes_no_folder(
     assert not project.exists()
     shell.leaveProject()
     until(lambda: not run_set.base.instruments.active, what="left")
+
+
+def test_a_run_is_told_ended_only_with_its_exports_in_the_view(
+    run_set: RunSet, worker_token: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The exports may be over just after the window read "exporting": the ending waits for them."""
+    rig(run_set)
+    run_set.base.settings.exportPng = False
+    run = run_set.run
+    fill(run_set, start="0", stop="1", step="0.5")
+    told: list[list[str]] = []
+    run.ended.connect(lambda _: told.append([e["kind"] for e in run.view["exported"]]))
+    over = threading.Event()
+    control = run_set.base.instruments.hub.control
+    control.on_ended(lambda _: over.set())
+    read = control.view
+
+    def late() -> Any:
+        view = read()
+        if view.exporting:
+            assert over.wait(30)  # the exports end between this reading and its showing
+        return view
+
+    monkeypatch.setattr(control, "view", late)
+    run.start()
+    until(lambda: told, timeout=60, what="the ending")
+    pids = list(run_set.base.context.live_factory.live.pids())
+    run_set.base.shell.leaveProject()
+    until(lambda: gone(pids), what="the workers gone")
+    assert told == [["csv"]]

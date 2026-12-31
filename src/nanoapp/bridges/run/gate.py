@@ -57,7 +57,18 @@ class RunGate:
         offer = self._offer()
         if offer.ref in self.editing or self._form() is None or self.unready():
             return False
-        return self.saved() == self.wanted()
+        wanted = self.wanted()
+        return self.saved() == wanted and not self._connections().replaced(_all(wanted))
+
+    def replaced(self) -> Problem | None:
+        """The picked channel confirmed on another instrument than is under its name now."""
+        connections = self._connections()
+        if connections is None or self.saved() is None:
+            return None
+        chosen = _all({n: c or [] for n, c in self.saved().items()})
+        return another_instrument(
+            connections.replaced([c for c in _all(self.wanted()) if c in chosen])
+        )
 
     def unready(self) -> Problem | None:
         """Why the picks cannot go to a run as they are, confirmed or not: a channel the
@@ -89,7 +100,7 @@ class RunGate:
             return missing[0]
         taken: dict[str, str] = {}
         for decl, channels in zip(specs, self.wanted().values()):
-            if len(channels) < _needed(decl):
+            if len(channels) < _needed(decl) or "" in channels:
                 label = {n: say(decl.label, n) or decl.name for n in LANGUAGES}
                 return Problem("not-bound", {"role": label})
             if (
@@ -115,10 +126,22 @@ class RunGate:
             return None
         # a project renamed elsewhere has no saved choice: that, not Confirm, is what to say
         gone = connections.project_gone() if connections is not None else None
-        return gone or Problem("connections-unconfirmed")
+        return gone or self.replaced() or Problem("connections-unconfirmed")
 
     def _specs(self) -> tuple[RoleSpec, ...]:
         return self._picks.specs()
+
+
+def another_instrument(stale: dict[str, bool]) -> Problem | None:
+    """Of `wiring.replaced`'s answer, a name that another instrument is under now."""
+    name = next((n for n, another in stale.items() if another), None)
+    return (
+        None if name is None else Problem("instrument-replaced", {"instrument": name})
+    )
+
+
+def _all(picks: dict[str, list[str]]) -> list[str]:
+    return [c for channels in picks.values() for c in channels]
 
 
 def _needed(decl: RoleSpec) -> int:

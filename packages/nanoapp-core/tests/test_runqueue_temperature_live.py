@@ -11,7 +11,7 @@ import pytest
 
 from nanoapp_core import instrument_files, environments, plugins, runcontrol, runqueue
 from nanoapp_core import runner as runner_module
-from nanoapp_core.errors import Refused
+from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
@@ -113,12 +113,33 @@ FAST = {"tolerance": "1", "dwell": "0.2", "timeout": "60"}
 
 
 def test_each_step_sets_the_controller_and_runs_only_its_run(rig):
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "100; 200", settle=FAST)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100; 200",
+        settle=FAST,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     rig.over()
     assert [r.experiment for r in rig.started] == [rig.read] * 2  # no run for the wait
     assert [x.state for x in rig.control.spy.given] == [RunState.DONE] * 2
     assert rig.kept() == (200, "K")  # kept through the step and after the series
+
+
+def test_no_series_on_a_controller_without_its_limits(rig):
+    rig.instruments.live.channels.set_channel_limit("cryo", "sample", "max_rate", "")
+    with pytest.raises(RunRefused) as error:
+        rig.queue.add_series(
+            Request(rig.read, {}),
+            "temperature",
+            "100",
+            settle=FAST,
+            controller="cryo:sample",
+        )
+    found = [*error.value.blockers, *error.value.problems.values()]
+    assert [p.code for p in found] == ["limits-incomplete"]
+    assert not rig.queue.view().entries
 
 
 def test_a_step_reads_a_controller_that_no_experiment_has_bound(rig):
@@ -128,7 +149,9 @@ def test_a_step_reads_a_controller_that_no_experiment_has_bound(rig):
     assert rig.control.rc.temperature("cryo:sample") == (None, None)
     picks = {"controller": Pick("cryo:sample")}
     request = Request(rig.read, {}, roles=picks)
-    rig.queue.add_series(request, "temperature", "100; 200", settle=FAST)
+    rig.queue.add_series(
+        request, "temperature", "100; 200", settle=FAST, controller="cryo:sample"
+    )
     rig.queue.run()
     rig.over()
     assert rig.queue.view().held is None
@@ -141,7 +164,13 @@ def test_a_step_that_never_settles_holds_the_queue_and_the_run_waits(rig):
     rig.instruments.live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
     waits = rig.instruments.waits
     waits.hold(waits.steps + 3)  # on its way for as long as the queue waits
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100",
+        settle=settle,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     until(lambda: rig.queue.view().held is not None, "a hold", RUNS_WAIT)
     held = rig.queue.view().held
@@ -159,7 +188,13 @@ def test_a_step_that_never_settles_holds_the_queue_and_the_run_waits(rig):
 
 
 def test_a_stop_during_the_wait_holds_the_queue_and_starts_nothing(rig):
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "400",
+        settle=FAST,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     until(lambda: rig.queue.view().settling is not None, "the wait", RUNS_WAIT)
     assert rig.queue.stop()
@@ -174,7 +209,13 @@ def test_the_set_point_stays_where_a_stop_or_a_clear_found_it(rig, press):
     channels = rig.instruments.live.channels
     channels.set_channel_limit("cryo", "sample", "max_rate", "600")  # 10 K a step
     waits.hold(waits.steps + 3)
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "400",
+        settle=FAST,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     waits.wait_for_steps(waits.hold_at)
     at = channels.outs()["cryo:sample"]
@@ -191,7 +232,13 @@ def test_a_walk_that_ends_short_holds_the_queue_at_once(rig, monkeypatch, why):
     waits, live = rig.instruments.waits, rig.instruments.live
     live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
     waits.hold(waits.steps + 3)
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "400",
+        settle=FAST,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     waits.wait_for_steps(waits.hold_at)
     if why == "zero":
@@ -215,7 +262,13 @@ def test_a_value_set_by_hand_during_the_wait_is_reached_after_all(rig, press):
     waits, live = rig.instruments.waits, rig.instruments.live
     live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
     waits.hold(waits.steps + 3)
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "400",
+        settle=FAST,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     waits.wait_for_steps(waits.hold_at)
     live.walks.set("cryo:sample", "310")
@@ -235,7 +288,9 @@ def test_the_walk_ends_with_the_step_it_was_for(rig, way):
     waits.hold(waits.steps + 3)
     settle = {**FAST, "timeout": "1"}
     request = Request(rig.read, {})
-    rig.queue.add_series(request, "temperature", "400; 390", settle=settle)
+    rig.queue.add_series(
+        request, "temperature", "400; 390", settle=settle, controller="cryo:sample"
+    )
     rig.queue.run()
     assert rig.held().code == "held-failed"
     assert live.walks.walking("cryo:sample")
@@ -245,7 +300,9 @@ def test_the_walk_ends_with_the_step_it_was_for(rig, way):
     elif way == "take":  # Edit
         rig.queue.take(first.id)
     elif way == "repeat":  # as a series over the step itself
-        rig.queue.repeat_series([first.id], "temperature", "390", settle=settle)
+        rig.queue.repeat_series(
+            [first.id], "temperature", "390", settle=settle, controller="cryo:sample"
+        )
     elif way == "remove series":
         rig.queue.remove_series(first.request.series["id"])
     else:
@@ -260,7 +317,13 @@ def test_the_walk_ends_with_the_step_it_was_for(rig, way):
 def test_a_series_that_never_started_ends_no_walk(rig):
     waits, live = rig.instruments.waits, rig.instruments.live
     live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "310", settle=FAST)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "310",
+        settle=FAST,
+        controller="cryo:sample",
+    )
     waits.hold(waits.steps + 3)
     live.walks.set("cryo:sample", "310")  # by hand, to the same value
     rig.queue.clear()
@@ -273,7 +336,13 @@ def test_a_clear_leaves_a_walk_set_by_hand_after_the_step_was_stopped(rig):
     waits, live = rig.instruments.waits, rig.instruments.live
     live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
     waits.hold(waits.steps + 3)
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=FAST)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "400",
+        settle=FAST,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     waits.wait_for_steps(waits.hold_at)
     rig.queue.stop()
@@ -295,7 +364,13 @@ def test_the_dwell_counts_once_the_set_point_has_arrived(rig):
     live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
     waits.hold(waits.steps + 3)
     settle = {**FAST, "tolerance": "200"}
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "400",
+        settle=settle,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     waits.wait_for_steps(waits.hold_at)
     told = []  # ten looks at the temperature, the dwell long over
@@ -313,7 +388,13 @@ def test_a_clear_after_the_time_limit_ends_the_walk_too(rig):
     live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
     waits.hold(waits.steps + 3)
     settle = {**FAST, "timeout": "1"}
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "400",
+        settle=settle,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     assert rig.held().code == "held-failed"
     assert live.walks.walking("cryo:sample")  # Continue may still find it settled
@@ -333,7 +414,9 @@ def test_every_run_of_a_step_is_measured_at_the_steps_temperature(rig):
         given(r),
     )[1]
     ids = [rig.queue.add(Request(rig.read, {})).id for _ in range(2)]
-    rig.queue.repeat_series(ids, "temperature", "100; 200", settle=FAST)
+    rig.queue.repeat_series(
+        ids, "temperature", "100; 200", settle=FAST, controller="cryo:sample"
+    )
     rig.queue.remove(rig.queue.view().entries[2].id)
     rig.queue.run()
     rig.over()
@@ -347,7 +430,13 @@ def test_continue_waits_again_while_the_set_point_is_still_on_its_way(rig):
     live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
     waits.hold(waits.steps + 3)
     settle = {**FAST, "timeout": "1"}
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "400",
+        settle=settle,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     assert rig.held().code == "held-failed"
     assert live.walks.walking("cryo:sample")
@@ -366,7 +455,9 @@ def timed_out(rig, runs=1):
     waits.hold(waits.steps + 3)
     ids = [rig.queue.add(Request(rig.read, {})).id for _ in range(runs)]
     settle = {**FAST, "timeout": "1"}
-    rig.queue.repeat_series(ids, "temperature", "400", settle=settle)
+    rig.queue.repeat_series(
+        ids, "temperature", "400", settle=settle, controller="cryo:sample"
+    )
     rig.queue.run()
     assert rig.held().code == "held-failed"
     assert live.walks.walking("cryo:sample")
@@ -414,7 +505,9 @@ def test_a_later_run_of_a_step_dwells_again_only_if_something_came_between(
     request = Request(rig.read, {}, roles={"controller": Pick("cryo:sample")})
     ids = [rig.queue.add(request).id for _ in range(2)]
     settle = {**FAST, "dwell": "2"}
-    rig.queue.repeat_series(ids, "temperature", "100", settle=settle)
+    rig.queue.repeat_series(
+        ids, "temperature", "100", settle=settle, controller="cryo:sample"
+    )
     rig.queue.add_hold(rig.queue.view().entries[1].id)
     rig.queue.run()
     assert rig.held().code == "held-point"
@@ -456,7 +549,13 @@ def test_no_set_point_is_sent_under_a_disconnect_on_its_way(rig, monkeypatch):
         real(name)
 
     monkeypatch.setattr(instruments, "disconnect", held)
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=FAST)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100",
+        settle=FAST,
+        controller="cryo:sample",
+    )
     before = rig.level()
     assert rig.instruments.role("controller").can_set
     rig.instruments.live.connections.disconnect("cryo")
@@ -479,7 +578,13 @@ def test_a_controller_lost_during_the_dwell_holds_at_once_and_continue_goes_on(
     # the dwell ends well before the timeout: only the loss can hold it
     settle = {**FAST, "dwell": "3", "timeout": "600"}
     connections = rig.instruments.live.connections
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100",
+        settle=settle,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     rig.instruments.wait_until(
         lambda v: (
@@ -511,7 +616,13 @@ def test_the_controller_cannot_be_disconnected_while_it_walks_to_the_step(
     monkeypatch.setitem(COLD, "max_rate", 60.0)  # 1 K a second: still walking below
     rig = Rig(make_rig, tmp_path, monkeypatch)
     try:
-        rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=FAST)
+        rig.queue.add_series(
+            Request(rig.read, {}),
+            "temperature",
+            "100",
+            settle=FAST,
+            controller="cryo:sample",
+        )
         rig.queue.run()
         rig.instruments.wait_until(
             lambda v: rig.instruments.live.walks.walking("controller"),
@@ -530,7 +641,13 @@ def test_the_controller_cannot_be_disconnected_while_it_walks_to_the_step(
 def test_a_set_point_typed_during_the_dwell_holds_the_queue(rig):
     """Within the tolerance still, but on its way elsewhere: the run would carry a wrong label."""
     settle = {"tolerance": "400", "dwell": "30", "timeout": "60"}
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100",
+        settle=settle,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     walks = rig.instruments.live.walks
     until(lambda: rig.queue.view().settling is not None, "the wait")
@@ -556,7 +673,13 @@ def test_a_reading_that_is_no_number_never_starts_the_run(rig, monkeypatch, valu
         ),
     )
     settle = {**FAST, "timeout": "2"}
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100",
+        settle=settle,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     assert rig.held().code == "held-failed"
     assert rig.started == [] and rig.level() is None
@@ -567,7 +690,13 @@ def test_the_channels_own_stop_during_the_wait_holds_the_queue(rig):
     live.channels.set_channel_limit("cryo", "sample", "max_rate", "600")
     waits.hold(waits.steps + 3)
     settle = {**FAST, "timeout": "600"}
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "400", settle=settle)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "400",
+        settle=settle,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     waits.wait_for_steps(waits.hold_at)
     live.walks.stop("cryo:sample")
@@ -583,7 +712,13 @@ def test_a_step_follows_its_controller_renamed(rig, name, when):
     """As the roles do: the old name stays an alias."""
     live = rig.instruments.live
     settle = {**FAST, "tolerance": "0" if when == "held" else "1", "timeout": "1"}
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100",
+        settle=settle,
+        controller="cryo:sample",
+    )
     if when == "held":
         rig.queue.run()
         assert rig.held().code == "held-failed"
@@ -604,7 +739,13 @@ def test_a_step_follows_its_controller_renamed(rig, name, when):
 
 def test_renaming_the_controller_in_the_dwell_is_not_setting_it(rig):
     settle = {**FAST, "tolerance": "1", "dwell": "2", "timeout": "60"}
-    rig.queue.add_series(Request(rig.read, {}), "temperature", "100", settle=settle)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100",
+        settle=settle,
+        controller="cryo:sample",
+    )
     rig.queue.run()
     live = rig.instruments.live
     until(lambda: live.walks.asked("cryo:sample")[0], "the set point sent", RUNS_WAIT)
@@ -613,3 +754,128 @@ def test_renaming_the_controller_in_the_dwell_is_not_setting_it(rig):
     rig.over()
     assert rig.queue.view().held is None, rig.queue.view().held
     assert [x.state for x in rig.control.spy.given] == [RunState.DONE]
+
+
+def test_a_waiting_run_is_held_when_its_instrument_is_replaced(rig):
+    approved = {"cryo": ("sim-cryostat", "CRYO::0")}  # what Confirm saw
+    rig.queue.add(Request(rig.read, {}, made_on=approved))
+    rig.instruments.live.connections.set_address("cryo", "CRYO::1")
+    rig.queue.run()
+    held = rig.held()
+    codes = [b["code"] for b in held.facts["blockers"]]
+    assert held.code == "held-refused" and "instrument-replaced" in codes, held
+    assert rig.started == []
+
+
+def test_a_run_stays_held_after_the_new_instrument_is_confirmed(rig):
+    old = {"cryo": ("sim-cryostat", "CRYO::0")}
+    rig.queue.add(Request(rig.read, {}, made_on=old))
+    rig.instruments.live.connections.set_address("cryo", "CRYO::1")
+    # a run confirmed on the new one is a new entry; the old one keeps its record
+    new = {"cryo": ("sim-cryostat", "CRYO::1")}
+    rig.queue.add(Request(rig.read, {}, made_on=new))
+    rig.queue.run()
+    codes = [b["code"] for b in rig.held().facts["blockers"]]
+    assert "instrument-replaced" in codes and rig.started == []
+
+
+def test_a_queued_series_does_not_drive_a_replaced_controller(rig, monkeypatch):
+    heard = []
+    monkeypatch.setattr(rig.control.rc, "set_temperature", lambda *a: heard.append(a))
+    now = rig.instruments.live.channels.defined()
+    made_on = {name: (item.driver, item.address) for name, item in now.items()}
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100",
+        settle=FAST,
+        controller="cryo:sample",
+        made_on=made_on,
+    )
+    rig.instruments.live.connections.set_address("cryo", "CRYO::1")
+    rig.queue.run()
+    codes = [b["code"] for b in rig.held().facts["blockers"]]
+    assert "instrument-replaced" in codes and heard == []
+
+
+def test_a_channel_the_record_says_nothing_of_holds_the_run(rig):
+    picks = {"controller": Pick("cryo:sample")}
+    rig.queue.add(Request(rig.read, {}, roles=picks, made_on={}))
+    rig.queue.run()
+    codes = [b["code"] for b in rig.held().facts["blockers"]]
+    assert "connections-unconfirmed" in codes and rig.started == []
+
+
+def record_of(rig, *names):
+    now = rig.instruments.live.channels.defined()
+    return {n: (now[n].driver, now[n].address) for n in names}
+
+
+def test_a_controller_replaced_while_the_summary_is_asked_again_is_not_driven(
+    rig, monkeypatch
+):
+    """The check of the entry's turn has passed: the plugin's `confirm` is slow, and the
+    address changes meanwhile. The record is checked again where the set point is sent."""
+    live = rig.instruments.live
+    armed = []
+
+    def confirm(request):
+        if armed:
+            armed.clear()
+            live.connections.set_address("cryo", "CRYO::1")
+            rig.instruments.wait_until(
+                lambda v: rig.instruments.instrument_view("cryo").state != "connected",
+                what="the old device left",
+            )
+            rig.instruments.connected("cryo")
+        return ("sweep 100 K",)
+
+    monkeypatch.setattr(rig.queue, "_confirm", confirm)
+    driven = []
+    real = rig.instruments.live.walks.set
+
+    def heard(channel, *args, **kwargs):
+        asked = real(channel, *args, **kwargs)
+        driven.append(channel)
+        return asked
+
+    monkeypatch.setattr(live.walks, "set", heard)
+    rig.queue.add_series(
+        Request(rig.read, {}),
+        "temperature",
+        "100",
+        settle=FAST,
+        controller="cryo:sample",
+        made_on=record_of(rig, "cryo"),
+    )
+    armed.append(True)
+    rig.queue.run()
+    codes = [b["code"] for b in rig.held().facts["blockers"]]
+    assert not armed and codes == ["instrument-replaced"]
+    assert driven == [] and rig.started == []
+
+
+def test_a_series_repeated_on_another_controller_forgets_the_old_one(rig):
+    live = rig.instruments.live
+    live.connections.add_instrument("cryo2", "sim-cryostat", "CRYO::2")
+    live.connections.set_limit("cryo2", "sample", "max_temperature", 400.0)
+    live.connections.set_limit("cryo2", "sample", "max_rate", 6000.0)
+    live.connections.connect("cryo2")
+    rig.instruments.connected("cryo2")
+    (first,) = rig.queue.add_series(
+        Request(rig.read, {}, roles={}),
+        "temperature",
+        "100",
+        settle=FAST,
+        controller="cryo:sample",
+        made_on=record_of(rig, "cryo"),
+    )
+    (again,) = rig.queue.repeat_series(
+        [first.id],
+        "temperature",
+        "150",
+        settle=FAST,
+        controller="cryo2:sample",
+        made_on=record_of(rig, "cryo2"),
+    )
+    assert set(again.request.made_on) == {"cryo2"}

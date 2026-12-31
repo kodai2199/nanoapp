@@ -207,15 +207,18 @@ class RunView:
         control = self._hub.control
         if control is None or self._is_shut():
             return
+        # before the view: an ending told now has its exports in the view read after it
+        ends = self._ends.take()
         try:
             view = control.view()
         except Exception:  # defensive, no caller to tell (the feed): logged, the next change reads again
             log.exception("The run view was not read")
+            self._tell_ends(ends)
             return
         self.apply(view)
         if self._release_awaited():
             self._check.schedule()  # the core says so once it lets the control go: check again
-        self._tell_ends()
+        self._tell_ends(ends)
         self._leave.check()
         self._leave.refresh()
         if not self._get("view")["busy"] and self._experiments.says_run_active():
@@ -359,8 +362,8 @@ class RunView:
         except Exception:  # defensive, the view still tells the ends: logged
             log.exception("The run control's endings were not listened to")
 
-    def _tell_ends(self) -> None:
-        for run, ended_state in self._ends.take():
+    def _tell_ends(self, ends: list[tuple[str, str]]) -> None:
+        for run, ended_state in ends:
             if run not in self._told:
                 self._told.add(run)
                 self._ended(ended_state)
@@ -389,13 +392,15 @@ class RunView:
         are still being written no longer awaited (it can say "exporting" for good)."""
         if before is None or self._is_shut():
             return
+        ends = self._ends.take()
         try:
             view = before.view()
         except Exception:  # defensive, no caller to tell (the hub): logged
             log.exception("The last run view was not read")
+            self._tell_ends(ends)
             return
         self.apply(view, exporting=False)
-        self._tell_ends()
+        self._tell_ends(ends)
 
     def _gone(self, before: Any = None) -> None:
         """The control went (the instruments are closing): nothing here is going or can start, whatever

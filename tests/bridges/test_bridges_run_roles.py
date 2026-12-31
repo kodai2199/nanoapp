@@ -9,10 +9,11 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from nanoapp_core.errors import Refused
 
 from tools.fakes import run as run_fake
 from core_support import live as core_live
-from nanoapp_core.formcheck import FormResult, Pick
+from nanoapp_core.formcheck import FormResult, Pick, PlanResult
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import RunSettings
 
@@ -222,6 +223,19 @@ def test_what_a_check_would_refuse_of_the_channels_is_not_confirmable(
     assert not run.confirmable
     assert not run.confirmed
     assert run.unready["code"] == code
+
+
+def test_an_added_row_is_empty_and_says_it_needs_a_channel(run_set: RunSet) -> None:
+    control = open_lockin(run_set)
+    run = run_set.run
+    request = change(run_set, control, lambda: run.addPick("sources", ""))
+    assert [p["channel"] for p in run.picks["sources"]][-1] == ""
+    assert not run.confirmable and not run.confirmed
+    assert run.unready["code"] == "not-bound" and "sources" not in run.problems
+    assert "" not in [p.channel for p in request.roles["sources"]]
+    with pytest.raises(Refused) as error:
+        run.run_request()
+    assert error.value.problem.code == "not-bound"
 
 
 def test_a_pick_made_by_hand_follows_a_renamed_instrument(run_set: RunSet) -> None:
@@ -480,3 +494,60 @@ def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
         what="the core's problems",
     )
     assert not run_set.run.canStart
+
+
+def test_the_run_form_says_which_role_holds_each_channel(run_set: RunSet) -> None:
+    control = open_lockin(run_set)
+    until(lambda: run_set.run.canStart, what="Start on")
+    wired(run_set)
+    run_set.run.start()
+    until(lambda: run_set.run.confirmation, what="the summary")
+    run_set.run.confirmStart()
+    until(lambda: control.called("start"), what="the start")
+    (request,) = requests(control, "start")
+    control.show(state="running", busy=True, experiment=LOCKIN, request=request)
+    until(lambda: run_set.run.runForm["holds"], what="the run's channels")
+    assert run_set.run.runForm["holds"] == {
+        "sr830:ref": {"label": "Lock-in", "index": -1},
+        "smu1:a": {"label": "Sources", "index": 0},
+        "sr830:aux1": {"label": "Sources", "index": 1},
+        "dmm:v": {"label": "Meter", "index": -1},
+    }
+    # the form is the next run's: what it picks says nothing of the going one
+    run_set.run.movePick("sources", 1, 0)
+    assert run_set.run.runForm["holds"]["smu1:a"] == {"label": "Sources", "index": 0}
+    control.show(state="done", busy=False, experiment=LOCKIN, request=request)
+    until(lambda: not run_set.run.runForm["holds"], what="nothing held any more")
+
+
+def test_a_problem_shows_on_its_row_below_an_empty_one(run_set: RunSet) -> None:
+    """The request names no empty row: its places are not the form's."""
+    control = open_lockin(run_set)
+    run = run_set.run
+    change(run_set, control, lambda: run.addPick("sources", ""))
+    last = len(run.picks["sources"]) - 1
+    change(run_set, control, lambda: run.movePick("sources", last, 0))
+    control.plugin_problems = [{"field": "sources[0].start", "message": "Too hot"}]
+    run.setName("x")
+    until(lambda: run.problems, what="the problem")
+    assert list(run.problems) == ["sources[1].start"]
+
+
+def test_a_plan_names_its_rows_below_an_empty_one(
+    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The preview's lines read their unit from the row's channel: a list's places as the
+    request sends them are not the form's."""
+    spec = replace(run_fake.lockin_spec(), plan=True)
+    monkeypatch.setattr(run_fake, "lockin_spec", lambda: spec)
+    control = open_lockin(run_set)
+    run = run_set.run
+    control.plan_hook = lambda request: PlanResult(
+        {"sources[0]": (0.0, 1.0)}, {"sources[0]": 2}, request=request
+    )
+    change(run_set, control, lambda: run.addPick("sources", ""))
+    last = len(run.picks["sources"]) - 1
+    change(run_set, control, lambda: run.movePick("sources", last, 0))
+    until(lambda: run.plan, what="the plan")
+    assert list(run.plan["levels"]) == ["sources[1]"]
+    assert list(run.plan["counts"]) == ["sources[1]"]

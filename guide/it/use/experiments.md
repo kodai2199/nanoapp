@@ -123,11 +123,17 @@ conferma. Una riga si legge così:
 
 La casella propone i canali del tipo giusto, ciascuno con la sua parola **Collegato a** degli [strumenti](instruments.md#wired-to)
 («gate posteriore»), e la riga finisce con i limiti di quel canale, scritti con i prefissi SI. Un canale serve un solo collegamento, quindi
-uno già preso da un altro collegamento non viene proposto. La prima volta, un canale la cui parola coincide con il nome del collegamento viene
-scelto da solo; poi vale l’ultima scelta confermata, per progetto ed esperimento, e un nuovo progetto parte dall’ultima scelta confermata.
+uno già preso da un altro collegamento non viene proposto. Un canale è scelto da solo soltanto se il progetto lo ha salvato, se la sua
+parola coincide con il nome del collegamento o se è l’ultimo usato per questo esperimento; altrimenti la casella resta vuota e si sceglie a
+mano. Un canale libero non viene mai scelto da solo.
+
+Una conferma vale per lo strumento su cui è stata data. Se lo strumento viene rimosso e se ne aggiunge un altro con lo stesso nome, o ne
+cambiano indirizzo o driver, la scheda dice «… ora è un altro strumento: conferma di nuovo»: il canale di prima è ancora nella
+casella: basta premere una volta il pulsante per confermarlo. Rinominare lo strumento conserva la conferma. Una misura già in coda sul vecchio strumento viene
+trattenuta al suo turno.
 
 Quando ogni collegamento ha un canale si preme **Conferma i collegamenti**{.ui}. La scheda si ripiega allora in un
-**riepilogo** («gate → smu1 · a (gate posteriore) · drain → smu1 · b») con un pulsante **Modifica**{.ui}. Finché non si conferma,
+**riepilogo** («gate → smu1 · a (gate posteriore) · drain → smu1 · b») con un pulsante **Modifica**{.ui}. Finché una connessione non ha limiti e non si è accettato di lavorare senza, la scheda resta aperta (**Nascondi**{.ui} la richiude). Finché non si conferma,
 **Avvia**{.ui}, **Aggiungi alla coda delle misure**{.ui} e **Ripeti come serie…**{.ui} restano disattivati e dicono **Conferma prima i collegamenti**{.ui}.
 I canali si salvano solo con **Conferma i collegamenti**{.ui}: una modifica non confermata si perde quando si lascia il progetto.
 Un collegamento confermato vuoto resta vuoto. Una pagina i cui collegamenti sono tutti come salvati si apre già confermata.
@@ -141,7 +147,7 @@ la misura, a meno che non si indichi ogni canale, per esempio con `--pick gate=s
     - **Un canale, oppure nessuno**: la stessa casella, ma con **Nessuno**{.ui} come prima voce. Scegliendolo la misura parte
       senza quello strumento e l’esperimento non scrive le colonne che lo riguardano.
     - **Un elenco**: un titolo con il numero di canali ammessi, ad esempio **Sorgenti (da 0 a 6)**, e una riga per ogni canale.
-      «Aggiungi: Sorgente DC» aggiunge il primo canale libero, **Togli**{.ui} ne toglie uno, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> lo
+      «Aggiungi: Sorgente DC» aggiunge una riga con la casella vuota, in cui scegliere il canale, **Togli**{.ui} ne toglie uno, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> lo
       spostano e <kbd>Canc</kbd> lo elimina. Quando tutti i canali di quel tipo sono occupati compare **Nessun canale libero.**{.ui}.
 
     ![I collegamenti della misura lock-in: un canale scelto per ogni voce, con i suoi campi](../assets/pictures/run-lockin-wires.png)

@@ -35,6 +35,7 @@ class ZeroView:
     remaining_seconds: float | None = (
         None  # while "running": at most, from now to its end
     )
+    waiting: tuple[str, ...] = ()  # while "running": instruments still connecting
 
 
 @dataclass(frozen=True)
@@ -178,6 +179,9 @@ class RoleView:
     # known); `keep_only`: its kind only ever ends by "keep", so it never blocks anything
     kept: tuple[float | None, str] | None = None
     keep_only: bool = False
+    floored: bool = (
+        False  # `keep_only`, set by hand above its floor: Zero brings it there
+    )
     zero: float = 0.0  # the value the kind's declaration calls zero
     kind_label: str | dict | None = None  # the label the bound driver gives the kind
     # the at_end values its kind declares, in order (empty: not known)

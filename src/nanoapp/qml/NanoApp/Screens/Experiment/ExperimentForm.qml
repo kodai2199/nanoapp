@@ -50,6 +50,8 @@ ColumnLayout {
     }
     // Start and Add to runs queue wait for it (`Run.confirmed` is true with no roles)
     readonly property bool needsConfirm: !Run.confirmed
+    // why Confirm is needed: an instrument that is another now is said by name
+    readonly property string confirmWords: Run.replaced.code !== undefined ? Messages.said(Run.replaced) : ExperimentWords.confirmFirst()
     readonly property alias wires: connections.wires
     readonly property alias paramsCard: setupBody.paramsCard
     readonly property alias detailsCard: setupBody.detailsCard
@@ -99,7 +101,7 @@ ColumnLayout {
         title: qsTr("Set up the run")
         summary: root.setupSummary
         ready: root.going || Object.keys(Run.problems).length === 0 && Run.confirmed
-        held: root.going || Run.confirmed ? "" : ExperimentWords.confirmFirst()
+        held: root.going || Run.confirmed ? "" : root.confirmWords
         reason: root.setupReason
         folded: root.going
         typing: Queue.on && setupBody.detailsCard.notesField.field.activeFocus // a Start pressed there leaves it
@@ -151,6 +153,7 @@ ColumnLayout {
             AppButton {
                 id: startButton
                 objectName: "startButton"
+                spaceClicks: false
                 visible: !root.going && !root.ended && !root.elsewhere && !Queue.on
                 text: qsTr("Start")
                 variant: "accent"
@@ -183,7 +186,7 @@ ColumnLayout {
                 id: confirmReason
                 objectName: "confirmReason"
                 visible: root.needsConfirm && !root.going
-                text: ExperimentWords.confirmFirst()
+                text: root.confirmWords
                 color: Theme.warning
                 height: startButton.height
                 verticalAlignment: Text.AlignVCenter
@@ -194,7 +197,7 @@ ColumnLayout {
     ExperimentNext {
         id: nextRun
         was: Run.nextWas
-        held: Run.confirmed ? "" : ExperimentWords.confirmFirst()
+        held: Run.confirmed ? "" : root.confirmWords
         visible: root.going && Run.nextOpen
         parameters: root.parameters
         headings: root.experiment.headings ?? []

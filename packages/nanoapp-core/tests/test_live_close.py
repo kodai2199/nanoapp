@@ -220,7 +220,7 @@ def test_a_close_that_raised_raises_the_same_error_on_every_later_call(
     finished(rig)
     boom = RuntimeError("the close broke")
 
-    def broken(deadline):
+    def broken(deadline, *_):
         raise boom
 
     monkeypatch.setattr(rig.live, "_shutdown", broken)
@@ -229,7 +229,7 @@ def test_a_close_that_raised_raises_the_same_error_on_every_later_call(
             rig.live.close(timeout=5)
         assert caught.value is boom
     monkeypatch.undo()
-    rig.live._shutdown(time.monotonic() + 20)
+    rig.live._shutdown(time.monotonic() + 20, True)
 
 
 def test_a_second_close_that_times_out_does_not_say_all_is_safe(
@@ -241,10 +241,10 @@ def test_a_second_close_that_times_out_does_not_say_all_is_safe(
     inside, release = threading.Event(), threading.Event()
     real = rig.live._shutdown
 
-    def slow(deadline):
+    def slow(deadline, *_):
         inside.set()
         assert release.wait(support.WAIT)
-        return real(time.monotonic() + 20)
+        return real(time.monotonic() + 20, True)
 
     monkeypatch.setattr(rig.live, "_shutdown", slow)
     first = []
@@ -268,7 +268,7 @@ def test_a_ctrl_c_in_the_close_propagates_once_and_is_not_replayed(
     rig.live.walks.set("gate", "1")
     finished(rig)
 
-    def interrupted(deadline):
+    def interrupted(deadline, *_):
         raise signal()
 
     monkeypatch.setattr(rig.live, "_shutdown", interrupted)
@@ -278,7 +278,7 @@ def test_a_ctrl_c_in_the_close_propagates_once_and_is_not_replayed(
         answer = rig.live.close(timeout=5)
         assert [e.reason for e in answer] == [Problem("close-failed")]
     monkeypatch.undo()
-    rig.live._shutdown(time.monotonic() + 20)
+    rig.live._shutdown(time.monotonic() + 20, True)
 
 
 def test_close_during_open_waits_for_it_and_open_after_close_is_refused(

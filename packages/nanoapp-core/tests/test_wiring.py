@@ -247,7 +247,8 @@ def test_a_table_naming_an_instrument_and_one_of_its_channels_is_refused(order):
     roles = [RoleSpec("gate", "SourceMeter"), RoleSpec("probe", "Raw")][::order]
     table = {"gate": "smu1:a", "probe": "smu1"}
     with pytest.raises(ValueError, match="already") as caught:
-        wiring.from_table(roles, {"smu1": smu}, all_plugins(), table)
+        made_on = {"smu1": [smu.driver, smu.address]}
+        wiring.from_table(roles, {"smu1": smu}, all_plugins(), table, made_on=made_on)
     assert f"'{roles[1].name}'" in str(caught.value)
     assert f"--pick {roles[1].name}=" in str(caught.value)
 
@@ -255,3 +256,29 @@ def test_a_table_naming_an_instrument_and_one_of_its_channels_is_refused(order):
 @pytest.mark.parametrize("module", ["wiring", "formcheck"])
 def test_the_module_can_be_the_first_one_imported(module):
     subprocess.run([sys.executable, "-c", f"import nanoapp_core.{module}"], check=True)
+
+
+@pytest.mark.parametrize(
+    "damaged", ['confirmed_on = "no"\n', '[confirmed_on."p:x"]\nsmu1 = "no"\n']
+)
+def test_a_damaged_record_confirms_nothing_and_is_written_anew(tmp_path, damaged):
+    path = tmp_path / "connections.toml"
+    path.write_text("format = 1\n" + damaged, "utf-8")
+    assert wiring.load_made_on(path) == {}
+    wiring.save(
+        path, "p:x", {"gate": "smu1:a"}, {"smu1": Instrument("smu1", "d", "a", {}, {})}
+    )
+    assert wiring.load_made_on(path) == {"p:x": {"smu1": ["d", "a"]}}
+
+
+def test_the_record_speaks_of_the_names_it_vouches_for(tmp_path):
+    """Saved under an old name, its record is kept under that text, and what a request carries
+    under the text of its own channels."""
+    smu = Instrument("smu1", "sim:smu", "SIM::1", {}, {}, aliases=("rack",))
+    now, path = {"smu1": smu}, tmp_path / "connections.toml"
+    save(path, "a:b", {"gate": "rack:a"}, now)
+    made_on = wiring.load_made_on(path)["a:b"]
+    assert made_on == {"rack": ["sim:smu", "SIM::1"]}
+    assert wiring.vouched(["smu1:a", "smu9:a"], made_on, now) == {
+        "smu1": ("sim:smu", "SIM::1")
+    }

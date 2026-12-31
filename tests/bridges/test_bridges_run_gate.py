@@ -210,6 +210,7 @@ CALLS = {
     "queue.py:_add:_request",
     "queue.py:addSeries:_request",
     "queue.py:seriesPreview:present_request",
+    "queue.py:_requests:present_request",  # the controller row of the series dialog
     "queue.py:_series_said:present_request",
 }
 

@@ -57,6 +57,7 @@ class _Walk:
         takes_over: bool = False,
     ):
         self.target = target
+        self.stood_in = False  # it began at a delay stood in: that may be corrected
         self.state = state  # "walking" | "stopping"
         self.limits = dict(limits)
         self.zero = zero  # a part of "outputs to zero"
@@ -93,6 +94,7 @@ class _Agent:
         self.link = 0  # how many times it has connected (the instruments' lock)
         self.bindings: dict[str, dict] = {}
         self.last_set: dict[str, float] = {}  # what this run knows of each channel
+        self.stood_in: set[str] = set()  # roles this run was given a delay in place of
         self.due: dict[str, float] = {}  # earliest clock time of a role's next set
         self.slower: dict[str, float] = {}  # what a slower pace another app saved added
         self.walks: dict[str, _Walk] = {}
@@ -313,6 +315,7 @@ class Walks(Part):
         finally:
             with self._lock:
                 agent.ops -= 1
+            agent.wake.set()  # a zero may wait for this operation to end
 
     def start_agent(self, name: str) -> _Agent:
         agent = _Agent(name)
@@ -377,8 +380,9 @@ class Walks(Part):
         with a.lock:
             if a.stop:
                 return None
+            coming = self.coming(a)
             if a.broken is not None or self.status_state(a) is not State.CONNECTED:
-                self._lose(a)
+                self._lose(a, coming)
                 return None
             if self._loans.paused:
                 self.drop_run(a, polite=True)
@@ -419,13 +423,25 @@ class Walks(Part):
         except KeyError:
             return State.NOT_CONNECTED
 
-    def _lose(self, a: _Agent) -> None:
-        """The instrument is not there: nothing runs on it; a zero asked of it ends."""
+    def coming(self, a: _Agent) -> bool:
+        """A connect of the instrument is queued or under way (never once it is connected).
+        The operations are read first: one that ends has set its state before."""
+        queued = a.ops > 0
+        state = self.status_state(a)
+        under_way = state in (State.CONNECTING, State.PREPARING)
+        return under_way or (queued and state is not State.CONNECTED)
+
+    def _lose(self, a: _Agent, coming: bool) -> None:
+        """The instrument is not there: nothing runs on it. A zero asked of it ends, unless
+        it is `coming` with something a zero acts on: then it waits, and is made as soon as
+        the instrument connects."""
         self.drop_run(a, polite=False)
         with a.plock:
             a.walks.clear()
         self._clear_readings(a)
-        self._zeroing.finish_early(a)
+        waits = coming and a.broken is None and a.zero_requested
+        if not (waits and self._channels.zeroed_on(a.name)):
+            self._zeroing.finish_early(a)
         self._loans.check_paused()
         if a.run_error is not None:  # the link went: the refusal is no longer news
             a.failed = a.run_error = None
@@ -473,7 +489,11 @@ class Walks(Part):
                 if role not in wanted:
                     del a.walks[role]
                 else:
-                    a.walks[role].plan = None  # start again from where the run is
+                    walk = a.walks[role]
+                    walk.plan = None  # start again from where the run is
+                    walk.stood_in |= role in a.stood_in
+                    if walk.stood_in and not self._channels.stood_in(role):
+                        self._retime(a, role, wanted[role]["limits"])
         self.drop_run(a, polite=True)
         a.failed = None
         a.retry = False
@@ -517,6 +537,7 @@ class Walks(Part):
             if self.seam is not None:
                 self.seam("begun", a.name)
             a.run_id, a.signature, a.bindings = run_id, signature, wanted
+            a.stood_in = {role for role in wanted if self._channels.stood_in(role)}
             a.last_set.update(keep)
             a.tick = True
             self._notify.mark("roles", "ready")
@@ -524,6 +545,17 @@ class Walks(Part):
             with self._lock:
                 a.beginning = False
             self._loans.check_paused()
+
+    def _retime(self, a: _Agent, role: str, limits: Mapping[str, float]) -> None:
+        """A usable delay was typed for a walk that goes at one stood in: its next step
+        comes that long after the last. Caller holds `a.plock`."""
+        walk = a.walks[role]
+        delay = limits.get("step_delay")
+        if delay is None:
+            return
+        if role in a.due:
+            a.due[role] += delay - pace(walk.limits)[1]
+        walk.limits = {**walk.limits, "step_delay": delay}
 
     def drop_run(self, a: _Agent, *, polite: bool) -> None:
         if a.run_id is None:
@@ -587,6 +619,16 @@ class Walks(Part):
             return None
         with agent.plock:
             return agent.asked.get(role), agent.link
+
+    def on_stand_in(self, role: str) -> bool:
+        """A walk of the role goes, begun at a delay stood in."""
+        target = self._channels.target(role)
+        agent = self.agents.get(target.instrument) if target else None
+        if agent is None:
+            return False
+        with agent.plock:
+            walk = agent.walks.get(role)
+            return walk is not None and (walk.stood_in or role in agent.stood_in)
 
     def walking(self, role: str) -> bool:
         """The role has a walk (by hand, stopping or zeroing) in progress."""
@@ -794,9 +836,12 @@ class Walks(Part):
         a.last_set.pop(role, None)
         self._notify.mark("roles", "zero", "ready")
 
-    def set(self, role: str, text: str) -> object:
+    def set(
+        self, role: str, text: str, vouch: Callable[[], None] | None = None
+    ) -> object:
         """Walk the role's channel to a voltage, under its limits; returns at once, with what
-        `asked` says until the next set."""
+        `asked` says until the next set. `vouch` is the caller's last word, under the
+        instruments' lock, on the instrument about to be driven: it raises to refuse."""
         with self._lock:
             self._life.check_open()
             self._loans.check_lent(self._channels.channel_key(role).partition(":")[0])
@@ -808,6 +853,8 @@ class Walks(Part):
             # the limits in the file now
             self._connections.reread(target.instrument)
             self._loans.check_lent_role(role)
+            if vouch is not None:
+                vouch()
             why = self.why_not_set(info)
             if why is not None:
                 raise Refused(why)

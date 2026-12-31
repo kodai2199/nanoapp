@@ -16,6 +16,7 @@ from nanoapp_core import record
 from nanoapp_core import runner as runner_module
 from nanoapp_core.store import read_json
 from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
+from nanoapp_core.instruments import Instruments
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Runner, RunSettings
@@ -30,6 +31,7 @@ from core_support.runner import exp, linux_only
 
 from core_support.runcontrol_rig import long_run, tagged
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.wire import RunEnd
 
 pytestmark = pytest.mark.usefixtures("short_waits")
 
@@ -510,3 +512,47 @@ def test_a_name_or_sample_too_long_blocks_the_start(control, field):
         for n in (80, 81)
     ]
     assert said == [[], ["bad-details"]]
+
+
+@pytest.mark.parametrize("readable", [True, False])
+def test_after_an_abandon_a_zero_reads_the_outputs_back(control, monkeypatch, readable):
+    b, hang = _hanging_run(control, monkeypatch)
+    assert b.rc.abandon("The run would not end.") is True
+    assert b.rig.view().zero.not_safe  # not known, until something reads them
+    meters = [b.rig.tmp_path / name for name in ("m", "n")]
+    for meter in meters:
+        support.filemeter.set_flags(meter, fail=[] if readable else ["measure_voltage"])
+    b.rig.live.zeroing.zero()
+    view = b.rig.wait_until(lambda v: v.zero.state != "running", what="zero")
+    assert bool(view.zero.not_safe) is not readable, view.zero.not_safe
+    for meter in meters:
+        support.filemeter.set_flags(meter)
+    hang.set()
+
+
+def test_an_abandoned_run_is_ended_in_each_driver_whatever_the_others_do(
+    control, monkeypatch, caplog
+):
+    b, hang = _hanging_run(control, monkeypatch)
+    never, runners = threading.Event(), []
+    real, end = Instruments.ask, Runner.end_driver_runs
+
+    def ask(self, name, message, **more):
+        run = isinstance(message, RunEnd) and not message.run.startswith("instruments-")
+        if run and name == "m":
+            never.wait(WAIT)
+        return real(self, name, message, **more)
+
+    monkeypatch.setattr(Instruments, "ask", ask)
+    monkeypatch.setattr(
+        Runner, "end_driver_runs", lambda self: (runners.append(self), end(self))
+    )
+    assert b.rc.abandon("x") is True
+    b.rig.live.zeroing.zero()
+    view = b.rig.wait_until(lambda v: v.zero.state != "running", what="zero")
+    assert "n:a" not in [n.role for n in view.zero.not_safe]  # only m's driver hangs
+    never.set()
+    caplog.clear()
+    end(runners[0])  # every run has ended by now: nothing to report
+    assert "run.end" not in caplog.text
+    hang.set()

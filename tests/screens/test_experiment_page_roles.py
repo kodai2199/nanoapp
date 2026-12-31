@@ -208,14 +208,14 @@ def test_remove_by_mouse_then_add_by_enter(experiments_screen: Make) -> None:
     assert add.property("text") == "Add a DC source"
     screen.focus_on(add)
     screen.shown.key(Qt.Key.Key_Return)
-    wait_picks(page, "sources", ["lockin1:aux1", "lockin1:aux2"])
+    wait_picks(page, "sources", ["lockin1:aux1", ""])  # never picked by itself
     screen.shown.wait_until(lambda: not add.property("enabled"), "Add off")
     assert add_reason(screen).property("text") == "No free channel."
     # the new row takes focus
     screen.shown.wait_until(
         lambda: screen.focus_name() == "pickChannel", "the new row's box"
     )
-    assert screen.shown.focus_item().property("currentText") == "lockin1 · aux2"
+    assert screen.shown.focus_item().property("currentText") == ""
 
 
 def test_add_by_mouse(experiments_screen: Make) -> None:
@@ -223,7 +223,7 @@ def test_add_by_mouse(experiments_screen: Make) -> None:
     screen.click(rows(screen, "sources")[0].part("removeButton"))
     wait_picks(page, "sources", ["lockin1:aux2"])
     screen.click(add_buttons(screen)[0])
-    wait_picks(page, "sources", ["lockin1:aux2", "lockin1:aux1"])
+    wait_picks(page, "sources", ["lockin1:aux2", ""])
 
 
 def test_delete_on_a_focused_row_removes_it_and_focus_stays_in_the_list(

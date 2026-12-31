@@ -173,7 +173,8 @@ def test_switch_and_name_share_a_line(
     instruments = keys.bridges.instruments
     keys.wait(
         lambda: all(
-            i["state"] in ("connected", "not reachable")
+            # "not connected": no role of the form holds a channel of it
+            i["state"] in ("connected", "not reachable", "not connected")
             for i in instruments.instruments
         ),
         "the instruments settled",

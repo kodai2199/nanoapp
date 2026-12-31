@@ -348,11 +348,11 @@ def _role_blockers(wanted, views: list, view: InstrumentsView | None) -> list[Pr
                 else [Problem("missing-role", {"role": name, "kind": kind})]
             )
     for role in picks:
-        found.extend(_pick_blockers(wanted, role, view))
+        found.extend(pick_blockers(wanted, role, view))
     return found
 
 
-def _pick_blockers(wanted, role, view: InstrumentsView | None) -> list[Problem]:
+def pick_blockers(wanted, role, view: InstrumentsView | None) -> list[Problem]:
     """What stops one channel playing a role: kind, methods, connection, limits, output."""
     name, kind = wanted.name, wanted.kind
     if role.channel is None:

@@ -199,7 +199,7 @@ tipo di canale**. Una sorgente di tensione ne ha tre; un source meter ne ha altr
 |---|---|
 | **Tensione massima**{.ui} | La tensione più grande, positiva o negativa. |
 | **Salto massimo**{.ui} | La variazione più grande in un colpo solo, maggiore di zero. Una variazione maggiore viene fatta a passi non più grandi di questo valore. |
-| **Attesa tra i passi**{.ui} | La pausa tra due passi, in secondi, al massimo 60. |
+| **Attesa tra i passi**{.ui} | La pausa tra due passi, in secondi, al massimo 60. Un valore più lungo, scritto a mano nel file, non viene usato: le uscite scendono comunque, con l’ultima attesa valida o quella del driver (60 s se non ne ha), e un’attesa digitata allora vale dal passo successivo. |
 | **Limite di corrente (compliance)**{.ui} | La corrente più grande che il source meter lascia passare, in ampere, di qualunque segno. Solo per i source meter. |
 | **Salto diretto massimo** | La variazione più grande che una misura può fare con un solo comando, come un fronte d’impulso. Solo per i source meter. All’inizio è vuoto: il canale non ammette allora salti diretti, e il campo dice «Nessun salto diretto su questo canale». Un campo vuoto non ferma mai un esperimento che non usa salti diretti. |
 
@@ -248,7 +248,7 @@ fa fallire. Si veda [Una misura è fallita](problems.md#stopped).
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
     | Sotto il valore a cui si trova il canale (x). | **Tensione massima**{.ui} sotto l’uscita attuale del canale. | Portare prima il canale a zero o abbassarlo, oppure scrivere un massimo più alto. |
-    | Portare prima le uscite a zero. | Si cancella un limite, oppure si disconnette, sostituisce o rimuove lo strumento, mentre un canale è lontano da zero. | Premere **Tutte le uscite a 0 V**{.ui} e ripetere l’azione. |
+    | Portare prima le uscite a zero. | Si cancella un limite, oppure si disconnette, sostituisce o rimuove lo strumento, mentre un canale è lontano da zero. Negli ultimi tre casi, anche mentre un SINE OUT impostato a mano è sopra 4 mV. | Premere **Tutte le uscite a 0 V**{.ui} e ripetere l’azione. |
     | Attendere che il canale arrivi. | Il canale si sta ancora muovendo (è in corso un azzeramento), oppure lo strumento si sta connettendo. | Attendere che sia arrivato e ripetere l’azione. |
 
 ### Lavorare senza limiti {#no-limits}
@@ -283,7 +283,13 @@ strumenti»), e lo stesso vale per la coda, finché il canale non viene azzerato
 
 **Tutte le uscite a 0 V**{.ui} (nella riga del titolo) riporta a zero ogni canale che si può azzerare, a passi non più grandi
 del **Salto massimo**{.ui}, con una stima del tempo. Un canale che può solo restare acceso, come il riferimento di un lock-in,
-viene saltato. La coda va in attesa: nessuna misura riaccende le uscite finché non si preme **Continua**{.ui}.
+viene saltato. SINE OUT non può andare a 0: impostato a mano, scende a 4 mV, qui e uscendo dal progetto, anche dopo aver
+lasciato la pagina da cui è stato impostato. Uno lasciato acceso da una misura resta [acceso](#kept) una volta lasciata la
+pagina di quell’esperimento. La coda va in attesa: nessuna misura riaccende le uscite finché non si preme **Continua**{.ui}.
+
+Vale anche per uno strumento che si sta ancora connettendo: il pulsante dice «In attesa che smu1 si connetta», e le
+sue uscite vanno a zero appena si connette. Anche uscire dal progetto lo aspetta allo stesso modo; **Esci comunque**{.ui}
+è disponibile subito, e lascia le sue uscite come sono.
 
 Non toccare uno strumento durante una misura: l’app potrebbe non accorgersene. Un limite di corrente più alto su un’uscita
 ferma al limite lascia salire la tensione. Per spegnere a mano un’uscita, prima portarla a zero dall’app, poi usare il

@@ -1822,6 +1822,10 @@
         <translation>Uscite a zero in corso…</translation>
     </message>
     <message>
+        <source>Waiting for %1 to connect</source>
+        <translation>In attesa che %1 si connetta</translation>
+    </message>
+    <message>
         <source>All outputs to 0 V · %1</source>
         <translation>Tutte le uscite a 0 V · %1</translation>
     </message>
@@ -3929,6 +3933,10 @@
         <translation>0.1, 0.2, 0.5 oppure 0.1:0.5:0.1</translation>
     </message>
     <message>
+        <source>Confirm connections</source>
+        <translation>Conferma i collegamenti</translation>
+    </message>
+    <message>
         <source>Tolerance (K)</source>
         <translation>Tolleranza (K)</translation>
     </message>
@@ -5067,12 +5075,28 @@
         <translation>Uscite a zero in corso…</translation>
     </message>
     <message>
+        <source>Closing the instruments…</source>
+        <translation>Chiusura degli strumenti…</translation>
+    </message>
+    <message>
         <source>NanoApp is bringing every channel to zero before it lets go of the instruments.</source>
         <translation>NanoApp porta ogni canale a zero prima di scollegarsi dagli strumenti.</translation>
     </message>
     <message>
+        <source>NanoApp is letting go of the instruments.</source>
+        <translation>NanoApp sta rilasciando gli strumenti.</translation>
+    </message>
+    <message>
         <source>NanoApp could not make these channels safe. Check the instruments.</source>
         <translation>NanoApp non è riuscito a mettere in sicurezza questi canali. Controllare gli strumenti.</translation>
+    </message>
+    <message>
+        <source>Waiting for %1 to connect, to bring its outputs to zero. “Leave anyway” does not wait: they stay as they are.</source>
+        <translation>In attesa che %1 si connetta, per portarne a zero le uscite. «Esci comunque» non aspetta: restano come sono.</translation>
+    </message>
+    <message>
+        <source>Waiting for %1 to connect, to bring its outputs to zero.</source>
+        <translation>In attesa che %1 si connetta, per portarne a zero le uscite.</translation>
     </message>
     <message>
         <source>It is taking long. “Stay” goes back to the instruments, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.</source>

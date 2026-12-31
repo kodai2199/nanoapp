@@ -7,12 +7,16 @@ import itertools
 import time
 from types import SimpleNamespace
 
+from dataclasses import replace
+
 import pytest
 
 from nanoapp_core import runqueue
+from nanoapp_core.runcontrol import Described, Pick
 from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.runstate import RunState
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.spec import RoleSpec
 
 from core_support.lend import until
 from core_support.queue_rig import FakeControl, sweep
@@ -36,7 +40,7 @@ class HeatControl(FakeControl):
     def channels_of(self, kind):
         return self.channels if kind == "TemperatureController" else ()
 
-    def set_temperature(self, channel, value):
+    def set_temperature(self, channel, value, made_on):
         if self.refuses is not None:
             raise self.refuses
         self.heard.append((channel, value))
@@ -102,7 +106,9 @@ def test_the_instruments_temperature_is_offered_after_the_shared_parameters(
 
 
 def test_a_step_is_its_runs_and_the_first_carries_what_its_wait_needs(queue):
-    entries = queue.add_series(sweep(), "temperature", "100; 200")
+    entries = queue.add_series(
+        sweep(), "temperature", "100; 200", controller="cryo:sample"
+    )
     assert [e.request.experiment for e in entries] == [sweep().experiment] * 2
     assert entries[0].request.values == {}  # the run is left as it was
     block = entries[0].request.series
@@ -119,7 +125,12 @@ def test_a_step_is_its_runs_and_the_first_carries_what_its_wait_needs(queue):
 def test_every_run_of_a_step_carries_its_wait(queue):
     a, b = queue.add(sweep(stop="1")), queue.add(sweep(stop="2"))
     entries = queue.repeat_series(
-        [a.id, b.id], "temperature", "100, 200", wait_between=True, settle=FAST
+        [a.id, b.id],
+        "temperature",
+        "100, 200",
+        wait_between=True,
+        settle=FAST,
+        controller="cryo:sample",
     )
     assert [e.request.series["value"]["set"] for e in entries] == [100, 100, 200, 200]
     assert all("settle" in e.request.series for e in entries)
@@ -128,19 +139,70 @@ def test_every_run_of_a_step_carries_its_wait(queue):
     assert [e.kind for e in view] == ["run", "run", "hold", "run", "run"]
 
 
-def test_with_several_controllers_the_first_is_used(heat, queue):
+def test_only_the_controller_chosen_is_driven(heat, queue):
     heat.channels = ("cryo:sample", "other:sample")
-    assert queue.controllers() == ("cryo:sample", "other:sample")
-    assert queue.series_note("temperature") == Problem(
-        "temperature-first-controller", {"channel": "cryo:sample"}
+    queue.add_series(
+        sweep(),
+        "temperature",
+        "100",
+        settle=FAST,
+        controller="other:sample",
+        made_on={"other": ("sim-cryostat", "CRYO::2")},
     )
-    assert queue.series_note("vds") is None
-    entries = queue.add_series(sweep(), "temperature", "100")
-    assert entries[0].request.series["settle"]["channel"] == "cryo:sample"
+    entry = queue.view().entries[0].request
+    assert entry.series["settle"]["channel"] == "other:sample"
+    assert entry.made_on == {"other": ("sim-cryostat", "CRYO::2")}
+    queue.run()
+    until(lambda: heat.heard, "the set point")
+    assert heat.heard == [("other:sample", 100.0)]
 
 
-def test_with_one_controller_there_is_nothing_to_say(queue):
-    assert queue.series_note("temperature") is None
+@pytest.mark.parametrize(
+    "channel, code",
+    [("", "missing-role"), ("gone:sample", "not-on-instruments")],
+)
+def test_a_controller_is_never_picked_here(heat, queue, channel, code):
+    with pytest.raises(RunRefused) as refused:
+        queue.add_series(sweep(), "temperature", "100", controller=channel)
+    assert refused.value.problems["temperature"].code == code
+    assert not queue.view().entries and not heat.heard
+
+
+@pytest.mark.parametrize(
+    "role, kind, refused",
+    [("controller", "TemperatureController", False), ("probe", "Raw", True)],
+)
+def test_only_the_runs_own_controller_shares_the_controllers_channel(
+    heat, queue, role, kind, refused
+):
+    described = Described("Read", (), (), (RoleSpec(role, kind),))
+    request = replace(sweep(), roles={role: Pick("cryo:sample")}, described=described)
+    found = queue.controller_problem([request], "cryo:sample")
+    assert (found is not None and found.code == "used-twice") is refused
+
+
+def test_a_new_confirmation_releases_no_waiting_run(heat, queue):
+    old = {"cryo": ("sim-cryostat", "CRYO::0")}
+    waiting = queue.add(replace(sweep(), made_on=old))
+    with pytest.raises(RunRefused) as refused:  # two instruments under one name
+        queue.repeat_series(
+            [waiting.id],
+            "temperature",
+            "100",
+            controller="cryo:sample",
+            made_on={"cryo": ("sim-cryostat", "CRYO::9")},
+        )
+    assert refused.value.problems["temperature"].code == "instrument-replaced"
+    [entry] = queue.view().entries
+    assert entry.request.made_on == old and not entry.request.series
+
+
+def test_a_controller_gone_while_the_step_waited_in_line_is_not_set(heat, queue):
+    queue.add_series(sweep(), "temperature", "100", controller="cryo:sample")
+    heat.channels = ("other:sample",)
+    queue.run()
+    until(lambda: queue.view().held is not None, "a hold")
+    assert "not-on-instruments" in str(queue.view().held.facts) and not heat.heard
 
 
 def test_without_a_controller_temperature_is_no_parameter(heat, queue):
@@ -182,7 +244,9 @@ def test_the_settle_settings_are_checked(queue, given, problem):
     assert found.code == "settle-below-min"
     assert (found.facts["min"], found.facts["unit"]) == (low, unit)
     with pytest.raises(RunRefused) as refused:
-        queue.add_series(sweep(), "temperature", "100", settle=given)
+        queue.add_series(
+            sweep(), "temperature", "100", settle=given, controller="cryo:sample"
+        )
     assert refused.value.problems["temperature"] == found
     assert queue.view().entries == ()
 
@@ -196,17 +260,26 @@ def test_a_setting_that_is_no_number_is_said_so_and_other_series_ignore_them(que
 def test_the_cap_of_200_counts_the_runs_of_the_series_only(queue):
     assert queue.series_runs([sweep()], "temperature", 100) == 100
     assert queue.series_runs([sweep(), sweep()], "temperature", 100) == 200
-    assert len(queue.add_series(sweep(), "temperature", "1:200:1")) == 200
+    assert (
+        len(
+            queue.add_series(
+                sweep(), "temperature", "1:200:1", controller="cryo:sample"
+            )
+        )
+        == 200
+    )
     queue.clear()
     with pytest.raises(RunRefused) as refused:
-        queue.add_series(sweep(), "temperature", "1:201:1")
+        queue.add_series(sweep(), "temperature", "1:201:1", controller="cryo:sample")
     assert refused.value.problems["temperature"] == Problem(
         "series-too-many", {"count": 201}
     )
 
 
 def test_a_step_sets_the_controller_waits_and_starts_its_run(heat, queue):
-    queue.add_series(sweep(), "temperature", "100; 200", settle=FAST)
+    queue.add_series(
+        sweep(), "temperature", "100; 200", settle=FAST, controller="cryo:sample"
+    )
     heat.reading = 99.8
     queue.run()
     until(lambda: heat.started, "the first run")
@@ -224,7 +297,9 @@ def test_a_step_sets_the_controller_waits_and_starts_its_run(heat, queue):
 def test_nothing_starts_while_the_temperature_is_away_and_the_queue_says_so(
     heat, queue
 ):
-    queue.add_series(sweep(), "temperature", "80", settle=FAST)
+    queue.add_series(
+        sweep(), "temperature", "80", settle=FAST, controller="cryo:sample"
+    )
     heat.reading = 79.2
     queue.run()
     until(lambda: queue.view().settling is not None, "the wait to show")
@@ -243,6 +318,7 @@ def test_a_reading_that_leaves_the_band_starts_the_dwell_again(heat, queue):
         "temperature",
         "80",
         settle={**FAST, "dwell": "0.3", "tolerance": "0.5"},
+        controller="cryo:sample",
     )
     heat.reading = 80.0
     queue.run()
@@ -257,7 +333,9 @@ def test_a_reading_that_leaves_the_band_starts_the_dwell_again(heat, queue):
 
 
 def test_a_reading_that_is_gone_and_comes_back_by_itself_holds_nothing(heat, queue):
-    queue.add_series(sweep(), "temperature", "80", settle=FAST)
+    queue.add_series(
+        sweep(), "temperature", "80", settle=FAST, controller="cryo:sample"
+    )
     heat.reading = None  # the link is up: there is just no value for now
     queue.run()
     until(lambda: queue.view().settling is not None, "the wait")
@@ -268,7 +346,13 @@ def test_a_reading_that_is_gone_and_comes_back_by_itself_holds_nothing(heat, que
 
 
 def test_a_timeout_holds_the_queue_with_the_sentence_and_the_run_waits(heat, queue):
-    queue.add_series(sweep(), "temperature", "80", settle={**FAST, "timeout": "1"})
+    queue.add_series(
+        sweep(),
+        "temperature",
+        "80",
+        settle={**FAST, "timeout": "1"},
+        controller="cryo:sample",
+    )
     heat.reading = 79.2
     queue.run()
     until(lambda: queue.view().held is not None, "the hold")
@@ -295,7 +379,9 @@ def test_the_sentence_reads_in_minutes_from_a_minute_on():
 
 
 def test_a_stop_during_the_wait_holds_the_queue_and_the_run_waits(heat, queue):
-    queue.add_series(sweep(), "temperature", "80", settle=FAST)
+    queue.add_series(
+        sweep(), "temperature", "80", settle=FAST, controller="cryo:sample"
+    )
     heat.reading = 70.0
     queue.run()
     until(lambda: queue.view().settling is not None, "the wait")
@@ -307,7 +393,9 @@ def test_a_stop_during_the_wait_holds_the_queue_and_the_run_waits(heat, queue):
 
 
 def test_clearing_the_queue_ends_the_wait_and_starts_nothing(heat, queue):
-    queue.add_series(sweep(), "temperature", "80", settle=FAST)
+    queue.add_series(
+        sweep(), "temperature", "80", settle=FAST, controller="cryo:sample"
+    )
     heat.reading = 70.0
     queue.run()
     until(lambda: queue.view().settling is not None, "the wait")
@@ -317,7 +405,9 @@ def test_clearing_the_queue_ends_the_wait_and_starts_nothing(heat, queue):
 
 
 def test_hold_after_the_run_works_during_the_wait(heat, queue):
-    queue.add_series(sweep(), "temperature", "80; 90", settle=FAST)
+    queue.add_series(
+        sweep(), "temperature", "80; 90", settle=FAST, controller="cryo:sample"
+    )
     heat.reading = 70.0
     queue.run()
     until(lambda: queue.view().settling is not None, "the wait")
@@ -331,7 +421,9 @@ def test_hold_after_the_run_works_during_the_wait(heat, queue):
 
 def test_a_controller_that_refuses_holds_the_queue_with_its_reason(heat, queue):
     heat.refuses = Refused(Problem("beyond-limit", {"value": 400.0}))
-    queue.add_series(sweep(), "temperature", "500", settle=FAST)
+    queue.add_series(
+        sweep(), "temperature", "500", settle=FAST, controller="cryo:sample"
+    )
     queue.run()
     held = queue.view().held
     assert held.code == "held-refused"
@@ -340,7 +432,9 @@ def test_a_controller_that_refuses_holds_the_queue_with_its_reason(heat, queue):
 
 
 def test_a_series_over_another_parameter_does_not_take_a_steps_temperature(queue):
-    steps = queue.add_series(sweep(), "temperature", "100; 200")
+    steps = queue.add_series(
+        sweep(), "temperature", "100; 200", controller="cryo:sample"
+    )
     with pytest.raises(RunRefused) as refused:
         queue.repeat_series([e.id for e in steps], "stop", "1; 2")
     assert refused.value.problems["stop"].code == "series-temperature-step"
@@ -352,7 +446,9 @@ def test_a_later_run_of_a_step_dwells_only_if_the_temperature_was_left(
     heat, queue, monkeypatch, away
 ):
     a, b = queue.add(sweep()), queue.add(sweep())
-    queue.repeat_series([a.id, b.id], "temperature", "80", settle=FAST)
+    queue.repeat_series(
+        [a.id, b.id], "temperature", "80", settle=FAST, controller="cryo:sample"
+    )
     waits = []
     real = queue._hold_temperature
 
@@ -389,7 +485,13 @@ def test_a_later_run_of_a_step_dwells_only_if_the_temperature_was_left(
 
 
 def test_a_clear_as_the_time_runs_out_gives_the_temperature_up(heat, queue):
-    queue.add_series(sweep(), "temperature", "80", settle={**FAST, "timeout": "1"})
+    queue.add_series(
+        sweep(),
+        "temperature",
+        "80",
+        settle={**FAST, "timeout": "1"},
+        controller="cryo:sample",
+    )
     heat.reading = 70.0
     heat.leave_temperature = queue.clear  # the wait has its answer: a time-out
     queue.run()
@@ -408,7 +510,9 @@ def test_continue_after_a_dwell_that_was_not_finished_dwells_again(
         lambda series, held: (there.append(held), real(series, held))[1],
     )
     settle = {**FAST, "dwell": "0.99", "timeout": "1"}
-    queue.add_series(sweep(), "temperature", "80", settle=settle)
+    queue.add_series(
+        sweep(), "temperature", "80", settle=settle, controller="cryo:sample"
+    )
     seen = itertools.cycle([80.0, 80.0, 300.0])  # it arrives and does not stay
     monkeypatch.setattr(
         heat, "temperature", lambda channel: (next(seen), time.monotonic())
@@ -425,7 +529,9 @@ def test_a_reading_that_comes_no_more_does_not_finish_the_dwell(heat, queue):
     heat.reading = 80.0
     heat.temperature = lambda channel: (heat.reading, 1.0)  # always the same one
     settle = {**FAST, "timeout": "1"}
-    queue.add_series(sweep(), "temperature", "80", settle=settle)
+    queue.add_series(
+        sweep(), "temperature", "80", settle=settle, controller="cryo:sample"
+    )
     queue.run()
     until(lambda: queue.view().held is not None, "the hold")
     assert queue.view().held.code == "held-failed" and heat.started == []
@@ -441,7 +547,9 @@ def test_a_set_point_typed_as_the_wait_ends_holds_the_queue(heat, queue, monkeyp
 
     monkeypatch.setattr(queue, "_hold_temperature", then_by_hand)
     heat.reading = 80.0
-    queue.add_series(sweep(), "temperature", "80", settle=FAST)
+    queue.add_series(
+        sweep(), "temperature", "80", settle=FAST, controller="cryo:sample"
+    )
     queue.run()
     until(lambda: queue.view().held is not None, "the hold")
     found = queue.view().held.facts["problems"][""]
@@ -451,7 +559,9 @@ def test_a_set_point_typed_as_the_wait_ends_holds_the_queue(heat, queue, monkeyp
 def test_continue_is_refused_while_another_channel_walks(heat, queue):
     """Only the step's own walk is waited for again."""
     settle = {**FAST, "timeout": "1"}
-    queue.add_series(sweep(), "temperature", "80", settle=settle)
+    queue.add_series(
+        sweep(), "temperature", "80", settle=settle, controller="cryo:sample"
+    )
     queue.run()
     until(lambda: queue.view().held is not None, "the time-out")
     heat.blockers = [Problem("instruments-busy")]
@@ -483,7 +593,9 @@ def test_time_with_no_new_reading_does_not_count_toward_the_dwell(
 
     monkeypatch.setattr(heat, "temperature", temperature)
     settle = {"tolerance": "0.5", "dwell": "600", "timeout": "100000"}
-    queue.add_series(sweep(), "temperature", "80", settle=settle)
+    queue.add_series(
+        sweep(), "temperature", "80", settle=settle, controller="cryo:sample"
+    )
     queue.run()
     until(lambda: heat.started, "the start")
     assert 600 / every <= seen[0] <= 600 / every + 5

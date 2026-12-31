@@ -32,7 +32,7 @@ taken, the folder gets ` (2)` after it.
 ![A run going](../assets/pictures/run-running.png)
 
 While it runs, **Connections** and **Set up the run** fold into thin rows under the title (**Locked while measuring**{.ui}; only the notes stay editable), and so do the
-instruments (**In a run**{.ui}); the status line shows the state and the time on every section ("Running 00:38"). Opened with **Show**{.ui}, **Connections** and **Set up the run** show what the run going was started with, its channels too, not what you have chosen for the next run.
+instruments (**In a run**{.ui}); the status line shows the state and the time on every section ("Running 00:38"). It names a channel the run holds by its role there ("Drain at 0.100 V"), not by what it is wired to. Opened with **Show**{.ui}, **Connections** and **Set up the run** show what the run going was started with, its channels too, not what you have chosen for the next run.
 
 However the run ends (the experiment reaches its end, **Stop**{.ui} or an error), NanoApp then brings every output to zero.
 The one exception is a channel the experiment is written to **Keep on**{.ui}: it stays on, where it is, after **Done**{.ui}
@@ -55,7 +55,7 @@ flowchart LR
   F --> H["Failed"]
 ```
 
-- **Pause**{.ui} (or <kbd>Space</kbd>, when the cursor is not in the **Notes**{.ui} field) works only while the
+- **Pause**{.ui} (or <kbd>Space</kbd>, whatever has the focus, unless it is a text field or a dialog or menu is open; also with the run bar's **Stop**{.ui} in focus. <kbd>Space</kbd> never presses **Start**{.ui} or **Stop**{.ui}: click them, or use <kbd>↵</kbd>, except in **Before this run**{.ui}, where it is <kbd>Ctrl ↵</kbd>) works only while the
   run is running. It stops the run at the next checkpoint, a point the experiment chose as safe to wait. The instruments stay where they
   are. **Resume**{.ui} goes on.
 - **Stop**{.ui} (or <kbd>Ctrl .</kbd>) works while the run starts, runs or is paused. It ends the run at its next checkpoint,
@@ -69,7 +69,8 @@ points · 00:38"; while the queue runs, "Run 2 of 5 · Running S12 · Transfer c
 (<kbd>Ctrl F</kbd>) also lists the pause, stop, queue and export commands.
 
 Leaving the project during a run asks **Stop and leave**{.ui} or **Stay**{.ui}; if the run would not end,
-**Leave anyway**{.ui} closes the project and may leave the instruments as they are.
+**Leave anyway**{.ui} ends the run, brings its outputs to zero and closes the project. An output that cannot be read
+back may be left as it is: you are told it is not safe.
 
 ## Read the plot {#plot}
 
@@ -100,7 +101,7 @@ An experiment can draw more curves on the same axes, for example drain and gate 
 
 ![Two curves on a logarithmic axis, legend on the right](../assets/pictures/run-curves.png)
 
-Click a name (or <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Space</kbd>) to hide its curve; again to show it. Every curve is
+Click a name (or <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>↵</kbd>; <kbd>Space</kbd> too, when no run goes) to hide its curve; again to show it. Every curve is
 still measured and saved. <kbd>↑</kbd> <kbd>↓</kbd> on the plot move the reading from curve to curve.
 
 ### A family of curves {#families}
@@ -253,8 +254,9 @@ flowchart LR
 2. Type the **Values**{.ui}: a list, `0.1, 0.2, 0.5` (separated by `;` where a decimal comma is used), or a range
    `0.1:0.5:0.1` (from, to, step). The last value is included only if the steps reach it exactly: `0.1:0.5:0.15` gives 0.1, 0.25
    and 0.4. A line under the field says how many runs it makes (at most 200), or what is wrong.
-3. Press **Add**{.ui}, on only while the line shows no problem. The dialog closes. If the experiment or the instruments
-   still refuse a value, the page shows "Could not add the series: …" and nothing is added: a series goes in whole or not at all.
+3. Press **Add**{.ui}, on only while the line shows no problem. The dialog closes once the series is in the queue. If the
+   experiment or the instruments still refuse a value, it stays open and says why, and nothing is added: a series goes in
+   whole or not at all.
 
 **Wait for me between runs**{.ui} (off at first) puts a hold point between every two runs: run, hold, run, hold, run.
 
@@ -280,8 +282,6 @@ opens.
 
 **Wait for me between steps**{.ui} puts a hold point between blocks (it reads **Wait for me between runs**{.ui} when each
 block is one run).
-When the instruments have several temperature controllers, an amber line says the series uses the first; it does not stop
-**Add**{.ui}.
 
 In the list the rows stay ordinary rows (move, edit, remove, hold points). Each series has a band beside its rows and a
 heading above them, "Series 1 · step 3 of 30, 80 K". **Remove**{.ui} in the **⋯** menu of the heading removes the rows of that
@@ -291,6 +291,13 @@ series that are still waiting; a run that is going is not touched.
 
 With the **Temperature** parameter, the dialog also asks what each step waits for: the **Tolerance (K)**{.ui} (in K, 0.1 at
 first), the **Dwell (s)**{.ui} (in s, 60) and the **Time limit (s)**{.ui} (in s, 1800, that is 30 minutes), which must be longer than the dwell. They belong to the series.
+
+The dialog also has a row **Controller**: the temperature controller the series drives. It is chosen and confirmed like
+any [connection](experiments.md) of a run: pick its channel and press **Confirm connections**{.ui}; **Add**{.ui} stays off until then, also when
+there is only one controller. The choice is saved with the project, for each experiment. A controller that is replaced by another
+instrument must be confirmed again, and a step already waiting in the queue does not drive the new one. A channel without its
+limits is said on the row, as in a run: **Add**{.ui} stays off until they are set on the Instruments page, or you accept working
+without them.
 Each step first sets the controller to the step's value, at the **Maximum rate**{.ui} of its channel and never above its
 **Maximum temperature**{.ui}, and reads the temperature about once a second. The step's runs start once the set point has arrived and the temperature has
 stayed within the tolerance of the value for the dwell; if it leaves, the count starts again. While it waits, the queue says so

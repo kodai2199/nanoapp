@@ -45,6 +45,11 @@ class InstrumentsError(ValueError):
     """The instruments file is wrong. The message starts with the source and names the key."""
 
 
+def same_address(address: str) -> str:
+    """`address` as two are compared: case and the space around it aside."""
+    return address.strip().casefold()
+
+
 def known_limits(kind, limits: Mapping, driver=None) -> dict:
     """The `limits` a `kind` (a driver's `KindSpec`; None: not known, all) declares: a channel
     may carry another kind's too, and one of those would refuse a run or the instruments'.
@@ -84,6 +89,14 @@ class Instrument:
         if channel is not None:
             merged.update(self.channel_limits.get(channel, {}))
         return merged
+
+
+def renamed(item: Instrument, text: str) -> Instrument:
+    """``item`` under the name ``text``: its old name stays an alias."""
+    aliases = tuple(a for a in item.aliases if a.casefold() != text.casefold())
+    if text.casefold() != item.name.casefold():
+        aliases += (item.name,)
+    return replace(item, name=text, aliases=aliases)
 
 
 def channel_label(item: Instrument, channel: str | None) -> str:

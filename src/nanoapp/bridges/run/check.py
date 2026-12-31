@@ -43,6 +43,7 @@ class RunCheck:
         request: Callable[[], Request | None],
         unoffered: Callable[[], list[Problem]],
         off_instruments: Callable[[_Form], dict[str, list[str]]],
+        in_rows: Callable[[_Form, str], str],
         refresh_roles: Callable[[], None],
         face: Face,
         launch: Callable[..., None],
@@ -63,6 +64,7 @@ class RunCheck:
         self._request = request
         self._unoffered = unoffered
         self._off_instruments = off_instruments
+        self._in_rows = in_rows
         self._refresh_roles = refresh_roles
         self._set = face.publish
         self._launch = launch
@@ -206,7 +208,8 @@ class RunCheck:
                 problem = Problem("plugin-said", {"message": item.get("message")})
             else:
                 problem = Problem(code, dict(item.get("facts") or {}))
-            mine.setdefault(str(item.get("field", "")), said(problem))
+            field = self._in_rows(form, str(item.get("field", "")))
+            mine.setdefault(field, said(problem))
         # what the request picked, and is gone from the instruments
         for role, channels in self._off_instruments(form).items():
             mine[role] = said(

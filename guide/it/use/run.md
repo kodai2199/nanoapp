@@ -33,7 +33,7 @@ misura fatta si vede il nome vero, ad esempio `2026-05-21_140213_transfer-curve_
 ![Una misura in corso](../assets/pictures/run-running.png)
 
 Mentre la misura va, **Collegamenti** e **Imposta la misura** si ripiegano in righe sottili sotto il titolo (**Bloccato durante la misura**{.ui}; solo le note restano modificabili), e lo stesso vale per gli
-strumenti (**In una misura**{.ui}); la barra di stato mostra stato e tempo in ogni sezione ("In corso 00:38"). Aperte con **Mostra**{.ui}, **Collegamenti** e **Imposta la misura** mostrano ciò con cui è stata avviata la misura in corso, canali compresi, non quello che hai scelto per la prossima.
+strumenti (**In una misura**{.ui}); la barra di stato mostra stato e tempo in ogni sezione ("In corso 00:38"). Un canale che la misura tiene è chiamato con il suo ruolo lì ("Drain a 0.100 V"), non con ciò a cui è collegato. Aperte con **Mostra**{.ui}, **Collegamenti** e **Imposta la misura** mostrano ciò con cui è stata avviata la misura in corso, canali compresi, non quello che hai scelto per la prossima.
 
 In qualunque modo finisca la misura (l’esperimento arriva in fondo, **Ferma**{.ui} o un errore), NanoApp porta poi a zero ogni uscita.
 Fa eccezione un canale che l’esperimento è scritto per lasciare acceso (**Lascia acceso**{.ui}): resta acceso, dov’è, dopo **Completata**{.ui}
@@ -56,7 +56,7 @@ flowchart LR
   F --> H["Fallita"]
 ```
 
-- **Pausa**{.ui} (o <kbd>Spazio</kbd>, quando il cursore non è nel campo **Note**{.ui}) funziona solo mentre la
+- **Pausa**{.ui} (o <kbd>Spazio</kbd>, qualunque cosa sia selezionata, tranne un campo di testo o con una finestra o un menu aperti; anche con **Ferma**{.ui} della barra della misura selezionato. <kbd>Spazio</kbd> non preme mai **Avvia**{.ui} né **Ferma**{.ui}: un clic, oppure <kbd>↵</kbd>, tranne in **Prima di questa misura**{.ui}, dove serve <kbd>Ctrl ↵</kbd>) funziona solo mentre la
   misura è in corso. Ferma la misura al prossimo punto di controllo, cioè un punto in cui l’esperimento ha stabilito che si può
   aspettare in sicurezza. Gli strumenti restano dove sono. **Riprendi**{.ui} fa continuare.
 - **Ferma**{.ui} (o <kbd>Ctrl .</kbd>) funziona mentre la misura parte, è in corso o è in pausa. Termina la misura al
@@ -71,7 +71,8 @@ punti · 00:38"; mentre la coda va, "Misura 2 di 5 · In corso: S12 · Curva di 
 (<kbd>Ctrl F</kbd>) elenca i comandi di pausa, arresto, coda ed esportazione.
 
 Uscire dal progetto durante una misura chiede **Ferma ed esci**{.ui} o **Resta**{.ui}; se la misura non si ferma,
-**Esci comunque**{.ui} chiude il progetto e può lasciare gli strumenti come sono.
+**Esci comunque**{.ui} termina la misura, porta a zero le sue uscite e chiude il progetto. Un’uscita che non si riesce a
+rileggere può restare com’è: viene segnalata come non sicura.
 
 ## Leggere il grafico {#plot}
 
@@ -101,7 +102,7 @@ con il proprio nome nella **legenda** a destra.
 
 ![Due curve su un asse logaritmico, con la legenda a destra](../assets/pictures/run-curves.png)
 
-Un clic su un nome (oppure <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>Spazio</kbd>) nasconde la sua curva; un altro clic la mostra di nuovo. Ogni curva viene
+Un clic su un nome (oppure <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>↵</kbd>; anche <kbd>Spazio</kbd>, se nessuna misura è in corso) nasconde la sua curva; un altro clic la mostra di nuovo. Ogni curva viene
 comunque misurata e salvata. <kbd>↑</kbd> <kbd>↓</kbd> sul grafico spostano la lettura da una curva all’altra.
 
 ### Una famiglia di curve {#families}
@@ -254,8 +255,9 @@ flowchart LR
 2. Scrivere i **Valori**{.ui}: un elenco, `0.1, 0.2, 0.5` (separato da `;` dove si usa la virgola decimale), oppure un intervallo
    `0.1:0.5:0.1` (da, a, passo). L’ultimo valore è incluso solo se i passi lo raggiungono esattamente: `0.1:0.5:0.15` dà 0.1, 0.25
    e 0.4. Una riga sotto il campo dice quante misure ne escono (al massimo 200), oppure che cosa non va.
-3. Premere **Aggiungi**{.ui}, attivo solo finché la riga non mostra problemi. La finestra si chiude. Se l’esperimento o gli strumenti
-   rifiutano comunque un valore, la pagina mostra «Non è stato possibile aggiungere la serie: …» e non viene aggiunto nulla: una serie entra tutta o niente.
+3. Premere **Aggiungi**{.ui}, attivo solo finché la riga non mostra problemi. La finestra si chiude quando la serie è in
+   coda. Se l’esperimento o gli strumenti rifiutano comunque un valore, resta aperta e dice perché, e non viene aggiunto
+   nulla: una serie entra tutta o niente.
 
 **Attesa tra una misura e l’altra**{.ui} (spenta all’inizio) mette un punto di attesa tra ogni coppia di misure: misura, attesa, misura, attesa, misura.
 
@@ -281,8 +283,6 @@ impostazione.
 
 **Attesa tra un passo e l’altro**{.ui} mette un punto di attesa tra i blocchi (si chiama **Attesa tra una misura e l’altra**{.ui} quando ogni
 blocco è una sola misura).
-Quando gli strumenti hanno più controllori di temperatura, una riga ambra dice che la serie usa il primo; questo non impedisce
-**Aggiungi**{.ui}.
 
 Nella lista le righe restano righe normali (spostare, modificare, rimuovere, punti di attesa). Ogni serie ha una fascia accanto alle sue righe e
 un’intestazione sopra, «Serie 1 · passo 3 di 30, 80 K». **Rimuovi**{.ui} nel menu **⋯** dell’intestazione toglie le righe di quella
@@ -292,6 +292,13 @@ serie ancora in attesa; una misura in corso non viene toccata.
 
 Con il parametro **Temperatura**, la finestra chiede anche che cosa aspetta ogni passo: la **Tolleranza (K)**{.ui} (in K, 0,1 di base),
 la **Permanenza (s)**{.ui} (in s, 60) e il **Tempo massimo (s)**{.ui} (in s, 1800, cioè 30 minuti), che deve superare la permanenza. Appartengono alla serie.
+
+La finestra ha anche una riga **Controllore**: il controllore di temperatura che la serie comanda. Si sceglie e si conferma come
+ogni [collegamento](experiments.md) di una misura: scegliere il canale e premere **Conferma i collegamenti**{.ui}; fino ad allora
+**Aggiungi**{.ui} resta spento, anche quando c’è un solo controllore. La scelta è salvata nel progetto, per ogni esperimento. Un controllore
+sostituito da un altro strumento va confermato di nuovo, e un passo già in coda non comanda quello nuovo. Un canale senza i suoi
+limiti è segnalato sulla riga, come in una misura: **Aggiungi**{.ui} resta spento finché non si impostano nella pagina Strumenti,
+o si accetta di lavorare senza.
 Ogni passo porta prima il controllore al valore del passo, alla **Velocità massima**{.ui} del suo canale e mai oltre la sua
 **Temperatura massima**{.ui}, e legge la temperatura circa una volta al secondo. Le misure del passo partono quando la temperatura impostata è arrivata al valore e quella letta
 è rimasta entro la tolleranza dal valore per tutta la permanenza; se ne esce, il conteggio ricomincia. Mentre aspetta, la coda lo dice

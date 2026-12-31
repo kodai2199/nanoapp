@@ -219,7 +219,8 @@ ScreenPage {
         else if (root.focused && !Tree.holds(root.focused, instruments))
             root.heldFocus = null
         root.lastItem = root.findLast()
-        root.reveal(root.focused)
+        if (!Tree.byMouse(root.focused))
+            root.reveal(root.focused)
     }
     Component.onCompleted: {
         root.lastItem = root.findLast()

@@ -111,6 +111,19 @@ def test_rename_keeps_the_connection_writes_an_alias_and_the_project_follows(
     assert support.filemeter.connects(tmp_path / "m1") == 1
 
 
+def test_a_name_still_being_removed_cannot_be_renamed_onto(make_rig, tmp_path):
+    rig = two_meters(make_rig, tmp_path)
+    with rig.live.walks.agents["m1"].lock:  # the removal cannot finish
+        rig.live.connections.remove_instrument("m1")
+        before = files(rig)
+        rename = rig.live.connections.rename_instrument
+        assert refused(rename, "m2", "M1").code == "still-removing"
+        assert files(rig) == before
+    rig.wait_until(lambda v: not rig.live.connections.removing, what="the removal")
+    rename("m2", "m1")
+    rig.wait_until(lambda v: rig.live.instruments.names() == ["m1"], what="renamed")
+
+
 @pytest.mark.parametrize(
     "name, new, code",
     [
@@ -380,7 +393,8 @@ def test_the_command_line_run_on_the_saved_instruments_are_refused_beyond_the_li
         rig.live.channels.set_limit(role, "step_delay", "0.01")
     assert rig.close() == ()
     chosen = {"gate": "m:a", "drain": "m:b"}  # the project's choices
-    save(data / "connections.toml", "scenarios:scenarios:sweep", chosen)
+    on = instrument_files.load_instruments(cfg / "instruments.toml")
+    save(data / "connections.toml", "scenarios:scenarios:sweep", chosen, on)
     env = {**os.environ, "UV_OFFLINE": "1"}
 
     def run(*more):
@@ -555,10 +569,9 @@ def test_nothing_blocks_while_a_driver_never_answers_its_connect(make_rig, tmp_p
         lambda v: rig.instrument_view("m1").state == "connecting", what="the connect"
     )
     rig.connected("m2")
-    timed(everything(rig, "m2"))
-    rig.wait_until(lambda v: v.zero.state == "idle", what="the zero to end")
+    timed(everything(rig, "m2", with_zero=False))  # a zero would wait for m1
     start = time.monotonic()
-    rig.live.connections.disconnect("m1")  # not refused: nothing is zeroing now
+    rig.live.connections.disconnect("m1")  # not refused: nothing is zeroing
     assert time.monotonic() - start < QUICK
     rig.wait_until(
         lambda v: rig.instrument_view("m1").state == "not connected",

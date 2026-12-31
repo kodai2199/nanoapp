@@ -61,30 +61,21 @@ class RunPicks:
         return _Pick(channel["channel"], _defaults_of(decl.settings), None)
 
     def _initial(self, decl: RoleSpec, taken: Collection[str] = ()) -> list[_Pick]:
-        """The picks a form starts with: the instruments' channel of a role of one (or an optional
-        one); a list starts empty, or with the list the project saved: a channel is driven only
-        once someone added it (Giulio, 17 December). A role with no choice of its own is not
-        given the channel chosen for another, declared later too."""
+        """The picks a form starts with: what the connections chose for the role, never a free
+        channel: a channel is driven only once someone picked it (Giulio, 30 December). A list
+        takes the one the project saved. A channel another pick holds (`taken`) is left out."""
+        rows = [r for r in self._instruments_roles() if r.get("role") == decl.name]
         if decl.shape == "list":
             # as saved: a channel the instruments lack stays, for the person to see
-            rows = [r for r in self._instruments_roles() if r.get("role") == decl.name]
             offered = [r for r in rows if r.get("saved")]
             offered = offered[: decl.max] if decl.max is not None else offered
         else:
-            offered = self.offered(decl)
-            chosen = [r for r in self._instruments_roles() if r.get("chosen")]
-            mine = {r["channel"] for r in chosen if r.get("role") == decl.name}
-            free = [o for o in offered if o["channel"] not in taken]
-            spare = {o["channel"] for o in free} - {r["channel"] for r in chosen}
-            offered = [o for o in free if o["channel"] in mine] or [
-                o for o in free if o["channel"] in spare
-            ]
-            none = any(
-                r.get("none")
-                for r in self._instruments_roles()
-                if r["role"] == decl.name
-            )
-            offered = [] if none else offered[:1]
+            chosen = {r["channel"] for r in rows if r.get("chosen")}
+            offered = [
+                o
+                for o in self.offered(decl)
+                if o["channel"] in chosen and o["channel"] not in taken
+            ][:1]
         return [self._new_pick(decl, channel) for channel in offered]
 
     def _initials(self, decls: Sequence[RoleSpec]) -> dict[str, list[_Pick]]:
@@ -130,7 +121,7 @@ class RunPicks:
             gone = [
                 p.channel
                 for p in (form.picks or {}).get(decl.name, ())
-                if p.channel not in offered
+                if p.channel and p.channel not in offered
             ]
             if gone:
                 found[decl.name] = gone
@@ -167,18 +158,30 @@ class RunPicks:
         channels from this alone."""
         roles: dict[str, Any] = {}
         for decl in self.specs():
-            offered = {o["channel"] for o in self.offered(decl)}
-            # a pick off the instruments stays in the form, unsent: the gate refuses
-            picks = [
-                _native(decl, p)
-                for p in (form.picks or {}).get(decl.name, ())
-                if p.channel in offered
-            ]
+            picks = [_native(decl, p) for _, p in self._sent(form, decl)]
             if decl.shape == "list":
                 roles[decl.name] = tuple(picks)
             else:
                 roles[decl.name] = picks[0] if picks else None
         return roles
+
+    def _sent(self, form: _Form, decl: RoleSpec) -> list[tuple[int, _Pick]]:
+        """The picks of `decl` a request names, each with its row: an empty one, or one off the
+        instruments, stays in the form, unsent (the gate refuses)."""
+        offered = {o["channel"] for o in self.offered(decl)}
+        picks = enumerate((form.picks or {}).get(decl.name, ()))
+        return [(row, p) for row, p in picks if p.channel in offered]
+
+    def in_rows(self, form: _Form, field: str) -> str:
+        """A field of the request ("sources[1].start", a list's places as it sends them) as the
+        form's rows number it."""
+        role, _, rest = field.partition("[")
+        at, closed, tail = rest.partition("]")
+        decl = next((d for d in self.specs() if d.name == role), None)
+        if decl is None or decl.shape != "list" or not closed or not at.isdigit():
+            return field
+        sent = self._sent(form, decl)
+        return f"{role}[{sent[int(at)][0]}]{tail}" if int(at) < len(sent) else field
 
     def _on_role(self, role: str) -> tuple[_Form, RoleSpec]:
         """The form and declaration of `role` for a pick slot; refuses when there are none."""
@@ -195,15 +198,17 @@ class RunPicks:
 
     def add(self, role: str, channel: str) -> None:
         """Pick one more instruments channel for `role`: at the end of a list, or the only place of an
-        optional role left empty. The check says when it is too many, or one channel twice."""
+        optional role left empty. "" adds a row of a list for the person to choose in. The check
+        says when it is too many, or one channel twice."""
         form, decl = self._on_role(role)
         offered = {o["channel"]: o for o in self.offered(decl)}
-        if channel not in offered:
+        empty = decl.shape == "list" and not channel
+        if not empty and channel not in offered:
             raise Refused(Problem("not-on-instruments", {"channels": [channel]}))
         picks = form.picks[role]  # type: ignore[index]
         if decl.shape != "list" and picks:
             raise Refused(Problem("full", {"role": role}))
-        picks.append(self._new_pick(decl, offered[channel]))
+        picks.append(self._new_pick(decl, offered.get(channel, {"channel": ""})))
         self._changed(form, role)
 
     def remove(self, role: str, index: int) -> None:

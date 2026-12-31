@@ -142,7 +142,12 @@ class Viewing(Part):
                 tuple(self._connections.searched),
             ),
             drivers=self._connections.drivers,
-            zero=ZeroView(zero_state, tuple(not_safe), self._zeroing.zero_left()),
+            zero=ZeroView(
+                zero_state,
+                tuple(not_safe),
+                self._zeroing.zero_left(),
+                tuple(self._zeroing.waiting()),
+            ),
             problems=tuple(self._connections.problems) + tuple(self._live_problems()),
             suggestions=tuple(
                 instrument_files.label_suggestions(
@@ -404,6 +409,7 @@ class Viewing(Part):
             uses=info.uses,
             kept=None if kept is None else (kept.value, kept.unit),
             keep_only=self._channels.keep_only(info.name),
+            floored=self._channels.floored(info.name),
             zero=kind.zero,
             kind_label=kind.label,
             at_ends=tuple(kind.at_end or ()),

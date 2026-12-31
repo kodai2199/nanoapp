@@ -122,6 +122,7 @@ AppDialog {
             variant: "accent"
             busy: root.waiting
             enterClicks: false
+            spaceClicks: false
             keys: [KeyLabels.ctrlEnter]
             onClicked: root.accept()
         }

@@ -11,7 +11,7 @@ from dataclasses import replace
 import pytest
 from nanoapp_core.live.views import ReadingView
 from nanoapp_core.runcontrol import Request
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QMetaObject, Qt
 
 from tools.fakes import instruments as instruments_fake
 from tools.fakes import run as run_fake
@@ -448,6 +448,8 @@ def test_the_notes_typed_as_the_queue_starts_a_run_stay_in_sight(
     screen.shown.bridges.queue.assign(on=True)
     plan = run.runPlan
     run._set(runPlan={})  # the run before's went, this one's is asked
+    screen.wait(lambda: not page.present("form.previewBox"), "the plan gone")
+    screen.shown.window.grabWindow()  # a frame lays the page out without the plan
     screen.settle()
     short = body.property("contentHeight")
     screen.focus_on(page.visible(NOTES))
@@ -479,3 +481,82 @@ def test_a_run_folds_the_set_up_sections_and_their_open_form_is_read_only(
     # opened, they only show: nothing in them takes an edit
     assert not any(h.property("enabled") for h in page.inputs())
     assert page.run.locked
+
+
+@pytest.mark.parametrize(
+    "button", ["header.stopButton", "header.pauseButton", "plotCard.runPlot"]
+)
+def test_space_pauses_whatever_button_has_the_focus_and_never_stops(
+    experiments_screen: Make, button: str
+) -> None:
+    page = open_run(experiments_screen, "running")
+    page.screen.focus_on(page.visible(button))
+    page.screen.shown.key(Qt.Key.Key_Space)
+    until(lambda: calls(page, "pause") == 1, what="pause")
+    page.screen.shown.settle()
+    assert calls(page, "stop") == 0 and calls(page, "resume") == 0
+
+
+def test_enter_on_the_focused_stop_stops(experiments_screen: Make) -> None:
+    page = open_run(experiments_screen, "running")
+    page.screen.focus_on(page.visible("header.stopButton"))
+    page.screen.shown.key(Qt.Key.Key_Return)
+    until(lambda: calls(page, "stop") == 1, what="stop")
+
+
+@pytest.mark.parametrize("popup", ["seriesDialog", "exportMenu"])
+def test_space_under_an_open_dialog_or_menu_does_not_pause(
+    experiments_screen: Make, popup: str
+) -> None:
+    page = open_run(experiments_screen, "running")
+    dialog = page.handle(f"dialogs.{popup}")
+    QMetaObject.invokeMethod(dialog.item(), "open")
+    until(lambda: dialog.property("opened"), what="the dialog")
+    page.screen.shown.settle()
+    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.shown.settle()
+    assert calls(page, "pause") == 0
+
+
+def test_space_on_a_focused_switch_pauses_and_enter_flips_it(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running")
+    switch = page.visible("plotCard.logSwitch")
+    page.screen.focus_on(switch)
+    before = switch.property("checked")
+    page.screen.shown.key(Qt.Key.Key_Space)
+    until(lambda: calls(page, "pause") == 1, what="pause")
+    page.screen.shown.settle()
+    assert switch.property("checked") is before
+    page.screen.shown.key(Qt.Key.Key_Return)
+    page.screen.shown.settle()
+    assert switch.property("checked") is not before
+
+
+def test_space_resumes_a_paused_run_with_stop_in_focus(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "paused")
+    page.screen.focus_on(page.visible("header.stopButton"))
+    page.screen.shown.key(Qt.Key.Key_Space)
+    until(lambda: calls(page, "resume") == 1, what="resume")
+    page.screen.shown.settle()
+    assert calls(page, "stop") == 0
+
+
+def test_space_as_the_run_ends_starts_nothing(experiments_screen: Make) -> None:
+    """The person reaches for "Space: pause" as the run ends by itself: the focus moved to Start."""
+    page = open_run(experiments_screen, "running")
+    page.screen.focus_on(page.visible("header.stopButton"))
+    go(page, "done")
+    page.screen.wait(lambda: page.run.view["state"] == "done", "ended", timeout=30_000)
+    page.screen.shown.settle()
+    start = page.visible("header.startButton")
+    until(lambda: start.property("activeFocus"), what="the focus on Start")
+    before = calls(page, "start")
+    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.shown.settle()
+    assert calls(page, "start") == before
+    page.screen.shown.key(Qt.Key.Key_Return)
+    until(lambda: calls(page, "start") == before + 1, what="Enter starts")

@@ -3,13 +3,16 @@ a set that fails leaves the level unknown, a walk starts from the kind's own `le
 kind that only keeps is never walked to zero, a kind's own zero decides the blocker.
 Real workers: file meters (`plugins/file-source-meter`) and `plugins/kindprobe`."""
 
+from core_support.lend import until
 from core_support.rolespec import Role, Roles
 from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import instrument_files, experiments
 from nanoapp_core.problems import sentence
+from nanoapp_core.instruments import Instruments
 from nanoapp_sdk.spec import RoleSpec
+from nanoapp_sdk.wire import Safe
 
 from tests.harness.entries import experiment_entry
 
@@ -50,6 +53,8 @@ def probe_rig(make_rig, tmp_path, roles, **kwargs):
         **kwargs,
     ).open()
     built.connected("probe")
+    # the state says connected before the connect has ended: nothing is lent until then
+    until(lambda: not built.live.walks.agents["probe"].ops, "the connect to end")
     return built
 
 
@@ -466,3 +471,55 @@ def test_a_sine_output_whose_set_failed_is_still_brought_to_its_lowest(
     channels.release_settled()
     assert rig.live.close(timeout=10.0) == ()
     assert [v for c, _, v in sent(tmp_path) if c == "floor"][-1] == 0.004
+
+
+def test_a_reclaimed_keep_only_channel_does_not_stay_not_safe(make_rig, tmp_path):
+    """No zero acts on it: kept at a level not known, as after a reconnect."""
+    rig = probe_rig(
+        make_rig,
+        tmp_path,
+        {
+            "osc": support.Role("probe:ref", {}),
+            "dc": support.Role("probe:aux", {"max_step": 1.0, "step_delay": 0.0}),
+        },
+    )
+    rig.wait_until(lambda v: rig.role("dc").readings[0].value is not None)
+    rig.live.loans.lend(["osc", "dc"]).expect("r1")
+    rig.live.loans.reclaim("abandoned")
+    assert [n.role for n in rig.view().zero.not_safe] == ["probe:aux"]
+    assert rig.role("osc").kept == (None, "Hz")
+    rig.live.zeroing.zero()
+    assert rig.wait_until(zero_ended, what="zero").zero.not_safe == ()
+
+
+def test_a_run_ended_not_safe_leaves_no_keep_only_channel_not_safe(make_rig, tmp_path):
+    rig = probe_rig(make_rig, tmp_path, {"osc": support.Role("probe:ref", {})})
+    loan = rig.live.loans.lend(["osc"])
+    loan.give_back(None, not_safe_unknown=["probe"])
+    assert rig.view().zero.not_safe == ()
+    assert rig.role("osc").kept == (None, "Hz")
+
+
+def test_a_safe_that_fails_names_no_channel_no_zero_acts_on(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = probe_rig(
+        make_rig,
+        tmp_path,
+        {
+            "osc": support.Role("probe:ref", {}),
+            "dc": support.Role("probe:aux", {"max_step": 1.0, "step_delay": 0.0}),
+        },
+    )
+    rig.wait_until(lambda v: rig.role("dc").readings[0].value is not None)
+    real = Instruments.ask
+
+    def ask(instruments, name, message, **more):
+        if isinstance(message, Safe):
+            raise RuntimeError("no answer")
+        return real(instruments, name, message, **more)
+
+    monkeypatch.setattr(Instruments, "ask", ask)
+    rig.live.zeroing.zero()
+    view = rig.wait_until(zero_ended, what="zero")
+    assert [n.role for n in view.zero.not_safe] == ["probe:aux"]

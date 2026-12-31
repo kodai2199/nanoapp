@@ -32,6 +32,10 @@ ExperimentSection {
     }
 
     title: qsTr("Connections")
+    // the picked channels without limits not yet accepted: "Work without limits…" is in their row
+    wanting: root.going ? [] : root.roles.filter(role => !Run.hidden.includes(role.name))
+        .reduce((found, role) => found.concat(Array.from(root.picks[role.name] ?? []).map(pick => pick.channel)), [])
+        .filter(channel => Instruments.noLimits[channel]?.accepted === false)
     // "gate → smu1 a (back gate) · drain → smu1 b (drain)": what plays each role
     summary: ExperimentWords.wiresSummary(root.roles.map(role => {
         return { role: role.label, channels: (root.picks[role.name] ?? []).map(pick => ({ channel: pick.channel, label: InstrumentsWords.wiredLabel(pick.channel) })) }
@@ -63,7 +67,7 @@ ExperimentSection {
         noLimits: Instruments.noLimits
         instrumentsRoles: Instruments.kept.map(item => ({ channel: item.instrument + ":" + item.channel, kept: { value: item.value, unit: item.unit } }))
         locked: root.locked
-        onAddRequested: (role, channel) => Run.addPick(role, channel)
+        onAddRequested: role => Run.addPick(role, "")
         onRemoveRequested: (role, index) => Run.removePick(role, index)
         onMoveRequested: (role, from, to) => Run.movePick(role, from, to)
         onChannelChosen: (role, index, channel) => Run.setPickChannel(role, index, channel)

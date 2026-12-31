@@ -36,6 +36,72 @@ from nanoapp.bridges.shell import Shell
 log = logging.getLogger(__name__)
 
 
+def read_scope(
+    context: AppContext, shell: Shell, scope: str
+) -> tuple[Mapping[str, Any], wiring.MadeOn]:
+    """What the project saved for `scope` (an experiment, or a series' controller) and the
+    instruments it was confirmed on. An unreadable file confirms nothing."""
+    data, user, project = context.data_folder, shell.current_user(), shell.project
+    if user is None or not project:
+        return {}, {}
+    try:
+        path = data.connections_path(user, project)
+        made_on = wiring.load_made_on(path).get(scope, {})
+    except ValueError, OSError:
+        made_on = {}
+    return _saved_in(data, user, project).get(scope, {}), made_on
+
+
+def project_gone(shell: Shell) -> Problem | None:
+    """The problem of a project whose folder is no longer there (renamed elsewhere):
+    nothing saved in it can be read."""
+    user, project = shell.current_user(), shell.project
+    if user is None or not project or (user.folder / project).is_dir():
+        return None
+    why = os.strerror(errno.ENOENT)
+    return Problem("save-folder", {"project": project, "why": why})
+
+
+def write_scope(
+    context: AppContext,
+    shell: Shell,
+    scope: str,
+    table: Mapping[str, wiring.Chosen],
+    instruments: Any,
+) -> None:
+    """Confirm's one write: the whole table of `scope`. Nothing is written for a project
+    that is gone, nor over a file that cannot be read."""
+    user, project = shell.current_user(), shell.project
+    if user is None or not project:
+        raise Refused(Problem("closed"))
+    if gone := project_gone(shell):
+        raise Refused(gone)
+    path = context.data_folder.connections_path(user, project)
+    try:
+        wiring.save(path, scope, table, instruments.defined())
+    except InstrumentsError as error:
+        facts = {"detail": str(error)}
+        raise Refused(Problem("unreadable-connections", facts)) from None
+
+
+def remember_last(
+    context: AppContext, shell: Shell, chosen: Mapping[str, Mapping[str, str]]
+) -> None:
+    """Keep the channels confirmed, by scope, as the user's last choice."""
+    user = shell.current_user()
+    if user is None or not any(chosen.values()):
+        return
+    after = user.settings
+    for scope, channels in chosen.items():
+        after = wiring.remember(after, scope, channels)
+    try:
+        saved = context.data_folder.save_settings(user, after)
+    except OSError as error:  # the connections are confirmed all the same
+        log.warning("Last used channels not kept: %s", error)
+        return
+    shell.adopt_user(saved)
+
+
 class ExperimentConnections(Bridge):
     """Which channel plays each role of the open experiment, for the page that shows them."""
 
@@ -57,14 +123,15 @@ class ExperimentConnections(Bridge):
         self._choices: dict[str, wiring.Choice] = {}
         self._lists: dict[str, list[str]] = {}
         self._kept: set[str] = set()  # list roles whose channels the project saved
-        self._none: set[str] = set()  # roles the project confirmed as empty
         self._decls: tuple[Any, ...] = ()
         self._labels: Mapping[str, Any] = {}
         self._scope = ""
         self._chosen: dict[str, list[str]] | None = None  # `chosen`, read once
+        self._made_on: wiring.MadeOn | None = None  # `made_on`, likewise
         shell.projectChanged.connect(self.close)
         shell.userChanged.connect(self.close)
         instruments.instrumentsChanged.connect(self._show)
+        instruments.activeChanged.connect(self._bind_again)
         experiments.offersChanged.connect(self._follow)
 
     # Python side, for the Run bridge.
@@ -94,8 +161,6 @@ class ExperimentConnections(Bridge):
                 }
                 if channel not in ends:  # saved, and gone: never offered, never sent
                     row["missingCode"] = "not-on-instruments"
-                if role["name"] in self._none:  # the form suggests nothing
-                    row["none"] = True
                 if kept:  # a saved list: only its channels start picked
                     row["saved"] = channel in chosen
                 found.append(row)
@@ -112,18 +177,26 @@ class ExperimentConnections(Bridge):
             }
         return self._chosen
 
+    def made_on(self) -> wiring.MadeOn:
+        """The instruments the project confirmed the open experiment's channels on."""
+        if self._made_on is None:
+            self._made_on = read_scope(self._context, self._shell, self._scope)[1]
+        return self._made_on
+
+    def replaced(self, channels: Sequence[str]) -> dict[str, bool]:
+        """The instruments of `channels` that were not confirmed (`wiring.replaced`)."""
+        return wiring.replaced(channels, self.made_on(), self._instruments.defined())
+
+    def approved(self, channels: Sequence[str]) -> wiring.MadeOn:
+        """The record a request for `channels` carries (`wiring.vouched`)."""
+        return wiring.vouched(channels, self.made_on(), self._instruments.defined())
+
     def project_gone(self) -> Problem | None:
-        """The problem of a project whose folder is no longer there (renamed elsewhere):
-        nothing saved in it can be read."""
-        user, project = self._shell.current_user(), self._shell.project
-        if user is None or not project or (user.folder / project).is_dir():
-            return None
-        why = os.strerror(errno.ENOENT)
-        return Problem("save-folder", {"project": project, "why": why})
+        return project_gone(self._shell)
 
     def forget_chosen(self) -> None:
         """Read the file again the next time."""
-        self._chosen = None
+        self._chosen = self._made_on = None
 
     def hold(self, picks: Mapping[str, Sequence[str]]) -> None:
         """The form's picks of these roles, in memory: bound and shown, not saved."""
@@ -145,31 +218,17 @@ class ExperimentConnections(Bridge):
                 self._choices[decl.name] = wiring.Choice(next(iter(channels), None))
         if not changed:
             return
-        try:
-            self._bind()
-        except Refused as error:
-            self.refusedProblem.emit("hold", said(error.problem))
+        self._bind_said()
         self._show()
 
     def save(self, picks: Mapping[str, Sequence[str]]) -> None:
-        """Confirm's one write: the open experiment's whole table, a role left empty too. Nothing
-        is written for a project that is gone, nor over a file that cannot be read."""
-        user, project = self._shell.current_user(), self._shell.project
-        if user is None or not project:
-            raise Refused(Problem("closed"))
-        if gone := self.project_gone():
-            raise Refused(gone)
+        """`write_scope` of the open experiment, a role left empty too."""
         table: dict[str, wiring.Chosen] = {}
         for decl in self._decls:
             channels = list(picks.get(decl.name, ()))
             one = next(iter(channels), "")
             table[decl.name] = channels if decl.shape == "list" else one
-        path = self._context.data_folder.connections_path(user, project)
-        try:
-            wiring.save(path, self._scope, table)
-        except InstrumentsError as error:
-            facts = {"detail": str(error)}
-            raise Refused(Problem("unreadable-connections", facts)) from None
+        write_scope(self._context, self._shell, self._scope, table, self._instruments)
         self.forget_chosen()
 
     def keep(self, picks: Mapping[str, Sequence[str]]) -> None:
@@ -178,23 +237,14 @@ class ExperimentConnections(Bridge):
         singles = [d.name for d in self._decls if d.shape != "list"]
         self._lists = {n: list(picks.get(n, ())) for n in lists}
         self._kept = set(lists)
-        self._none = {n for n in singles if not picks.get(n)}
         for name in singles:
             self._choices[name] = wiring.Choice(
                 next(iter(picks.get(name, ())), None), "saved"
             )
         self._bind()
         self._show()
-        user = self._shell.current_user()
         chosen = {n: picks[n][0] for n in singles if picks.get(n)}
-        if user is not None and chosen:
-            after = wiring.remember(user.settings, self._scope, chosen)
-            try:
-                saved = self._context.data_folder.save_settings(user, after)
-            except OSError as error:  # the connections are confirmed all the same
-                log.warning("Last used channels not kept: %s", error)
-                return
-            self._shell.adopt_user(saved)
+        remember_last(self._context, self._shell, {self._scope: chosen})
 
     # QML.
 
@@ -214,11 +264,6 @@ class ExperimentConnections(Bridge):
             d.name: kept.get(d.name, []) for d in self._decls if d.shape == "list"
         }
         self._kept = set(kept)
-        self._none = {
-            d.name
-            for d in self._decls
-            if d.name in saved and not wiring.channels_of(saved[d.name])
-        }
         self._choices = wiring.resolve_picks(
             self._decls, self._instruments.fitting, current, saved, self._last()
         )
@@ -231,7 +276,7 @@ class ExperimentConnections(Bridge):
     def close(self) -> None:
         """The page is shut: what it chose is no longer bound, and nothing is shown."""
         scope, self._scope, self._decls = self._scope, "", ()
-        self._choices, self._lists, self._kept, self._none = {}, {}, set(), set()
+        self._choices, self._lists, self._kept = {}, {}, set()
         self.forget_chosen()
         if scope:
             self._instruments.attempt("channels.unbind_scope", scope)
@@ -257,6 +302,19 @@ class ExperimentConnections(Bridge):
         user = self._shell.current_user()
         return user.settings.last_channels.get(self._scope, {}) if user else {}
 
+    def _bind_said(self) -> None:
+        """`_bind`; a refusal is said, and the page stays."""
+        try:
+            self._bind()
+        except Refused as error:
+            self.refusedProblem.emit("hold", said(error.problem))
+
+    def _bind_again(self) -> None:
+        """Instruments newly opened hold nothing of the open page: bind it once."""
+        if self._scope and self._instruments.active:
+            self._bind_said()
+            self._show()
+
     def _bind(self) -> None:
         """What the page chose is what the live instruments hold for it."""
         roles: dict[str, Any] = {n: c.channel for n, c in self._choices.items()}
@@ -273,6 +331,7 @@ class ExperimentConnections(Bridge):
             return
         self.forget_chosen()
         language, current = self._context.language, self._instruments.channel_key
+        saved = {c for channels in self.chosen().values() for c in channels}
         shown = []
         for decl in self._decls:
             candidates = self.candidates(decl.kind)
@@ -284,6 +343,9 @@ class ExperimentConnections(Bridge):
                 picked = self._choices.get(decl.name, wiring.Choice())
                 choice = current(picked.channel) if picked.channel else ""
                 how = picked.how
+            stale = self.replaced([c for c in choice.split(", ") if c in saved])
+            if stale:
+                how = ""
             shown.append(
                 {
                     "name": decl.name,
@@ -293,6 +355,8 @@ class ExperimentConnections(Bridge):
                     "shape": decl.shape,
                     "choice": choice,
                     "how": how if choice else "",
+                    # its saved channel is on another instrument than the confirmed one
+                    "replaced": next((n for n, other in stale.items() if other), ""),
                     "candidates": candidates,
                 }
             )

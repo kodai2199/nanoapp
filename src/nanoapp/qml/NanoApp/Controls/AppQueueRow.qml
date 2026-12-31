@@ -29,6 +29,28 @@ AppRow {
     readonly property alias keysLine: keysLine
     readonly property alias editLink: editLink
     readonly property alias rowMenu: menu
+    // the keys line: a click elsewhere folds it only once no second press of a double click can come, or the
+    // rows under it would move from under the pointer
+    property bool keysShown: false
+    onFocusShownChanged: {
+        keysFold.stop()
+        if (root.focusShown)
+            root.keysShown = true
+        else
+            Qt.callLater(() => {
+                if (root.focusShown)
+                    return  // back already
+                if (Tree.byMouse(root))
+                    keysFold.start()
+                else
+                    root.keysShown = false
+            })
+    }
+    Timer {
+        id: keysFold
+        interval: Math.min(Application.styleHints.mouseDoubleClickInterval, 500)
+        onTriggered: root.keysShown = false
+    }
 
     signal moveRequested(int by)
     signal removeRequested
@@ -189,7 +211,7 @@ AppRow {
         Flow {
             id: keysLine
             objectName: "keysLine"
-            visible: root.focusShown
+            visible: root.keysShown
             spacing: Theme.space1 * 2
             Layout.fillWidth: true
             Layout.preferredWidth: 0 // wraps at the row's width, never widens it

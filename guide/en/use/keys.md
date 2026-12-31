@@ -96,7 +96,7 @@ In the list of channels of a role it is the same.
 |---|---|
 | <kbd>Ctrl ↵</kbd> | Start. |
 | <kbd>Ctrl Shift ↵</kbd> | Add the form to the queue. |
-| <kbd>Space</kbd> | Pause, or resume. Only when no text field has the focus. |
+| <kbd>Space</kbd> | While a run goes: pause, or resume, also with a button in focus (<kbd>↵</kbd> presses it). It never presses **Start**{.ui} or **Stop**{.ui}, run going or not. Pause is not offered in a text field, a dialog or a menu. A switch or a check box then takes <kbd>↵</kbd>. |
 | <kbd>Ctrl .</kbd> | Stop. |
 | <kbd>Ctrl E</kbd> | After a run, export it. |
 | <kbd>Esc</kbd> | Back to the list of experiments. |
@@ -106,7 +106,7 @@ In the list of channels of a role it is the same.
 | <kbd>Shift L</kbd> | On a plot that offers it, logarithmic horizontal axis. |
 | <kbd>↑</kbd> <kbd>↓</kbd> | On a plot with several curves, move the reading to the previous or next curve. |
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | On a map, move the reading from cell to cell. <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last column, <kbd>Esc</kbd> lets go. |
-| <kbd>Space</kbd> <kbd>↵</kbd> | On the legend, hide or show the curve (<kbd>↑</kbd> <kbd>↓</kbd> choose it). |
+| <kbd>Space</kbd> <kbd>↵</kbd> | On the legend, hide or show the curve (<kbd>↑</kbd> <kbd>↓</kbd> choose it). While a run goes, only <kbd>↵</kbd>: <kbd>Space</kbd> pauses. |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | In the queue, move the entry. <kbd>Del</kbd> removes it, <kbd>↵</kbd> takes it back into the form. |
 | <kbd>Shift</kbd> click, <kbd>Ctrl</kbd> click | In the queue, choose several runs. <kbd>Shift ↑</kbd> <kbd>Shift ↓</kbd> extend the choice, <kbd>Ctrl A</kbd> takes every waiting run. |
 | <kbd>S</kbd> | On an entry of the queue, **Repeat as a series…**{.ui} (the chosen runs, or this one). See [Repeat queued runs as a series](run.md#series-repeat). |

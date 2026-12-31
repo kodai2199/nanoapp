@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import NanoApp.Theme
 
-// A box with its label: Space ticks it, a click too. `checked` and `toggled` are the CheckBox's.
+// A box with its label: Space or Enter ticks it, a click too. `checked` and `toggled` are the CheckBox's.
 CheckBox {
     id: root
     property string label
@@ -14,6 +14,17 @@ CheckBox {
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     Accessible.name: label
+
+    // Enter too: while a run goes, Space is the page's and pauses it. Ctrl+Enter goes on up.
+    Keys.onReturnPressed: event => flipOn(event)
+    Keys.onEnterPressed: event => flipOn(event)
+    function flipOn(event: var): void {
+        if (event.modifiers & Qt.ControlModifier)
+            event.accepted = false
+        else if (!event.isAutoRepeat)
+            click()
+    }
+
     indicator: Rectangle {
         id: box
         y: (root.height - height) / 2

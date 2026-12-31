@@ -102,7 +102,7 @@ chiude. Lo stesso vale nell’elenco dei canali di un ruolo.
 |---|---|
 | <kbd>Ctrl ↵</kbd> | Avvia la misura. |
 | <kbd>Ctrl Shift ↵</kbd> | Aggiunge alla coda la misura descritta dal modulo. |
-| <kbd>Spazio</kbd> | Mette in pausa o riprende, purché il cursore non sia in un campo di testo. |
+| <kbd>Spazio</kbd> | Mentre una misura è in corso: mette in pausa o riprende, anche con un pulsante selezionato (<kbd>↵</kbd> lo preme). Non preme mai **Avvia**{.ui} né **Ferma**{.ui}, con o senza una misura in corso. Non mette in pausa in un campo di testo, una finestra o un menu. Un interruttore o una casella si cambiano allora con <kbd>↵</kbd>. |
 | <kbd>Ctrl .</kbd> | Ferma la misura. |
 | <kbd>Ctrl E</kbd> | A misura conclusa, la esporta. |
 | <kbd>Esc</kbd> | Torna all’elenco degli esperimenti. |
@@ -112,7 +112,7 @@ chiude. Lo stesso vale nell’elenco dei canali di un ruolo.
 | <kbd>Shift L</kbd> | Sui grafici che lo prevedono, rende logaritmico l’asse orizzontale. |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Su un grafico con più curve, spostano la lettura sulla curva precedente o successiva. |
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Su una mappa, spostano la lettura da una cella all’altra; <kbd>Home</kbd> e <kbd>End</kbd> portano alla prima e all’ultima colonna, <kbd>Esc</kbd> interrompe la lettura. |
-| <kbd>Spazio</kbd> <kbd>↵</kbd> | Sulla legenda, nascondono o mostrano la curva, che si sceglie con <kbd>↑</kbd> <kbd>↓</kbd>. |
+| <kbd>Spazio</kbd> <kbd>↵</kbd> | Sulla legenda, nascondono o mostrano la curva, che si sceglie con <kbd>↑</kbd> <kbd>↓</kbd>. Mentre una misura è in corso, solo <kbd>↵</kbd>: <kbd>Spazio</kbd> mette in pausa. |
 | <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> | Nella coda, spostano la voce; <kbd>Canc</kbd> la toglie e <kbd>↵</kbd> la riporta nel modulo. |
 | <kbd>Shift</kbd> clic, <kbd>Ctrl</kbd> clic | In coda, scegliere più voci. <kbd>Shift ↑</kbd> <kbd>Shift ↓</kbd> allargano la scelta, <kbd>Ctrl A</kbd> prende tutte le misure in attesa. |
 | <kbd>S</kbd> | Su una voce della coda, **Ripeti come serie…**{.ui} (le voci scelte, o questa). Si veda [Ripetere voci in coda come serie](run.md#series-repeat). |

@@ -90,7 +90,8 @@ AppCard {
         root.focusedId = id
         root.focusedIndex = index
         root.tabIndex = index
-        scroller.reveal(item, 0)
+        if (!Tree.byMouse(item))
+            scroller.reveal(item, 0)
     }
 
     // A row of entry `id` was made: it takes the focus if it is the one that waited for it.
@@ -286,6 +287,7 @@ AppCard {
             AppButton {
                 id: continueButton
                 objectName: "continueButton"
+                spaceClicks: false
                 text: qsTr("Continue")
                 variant: root.held ? ExperimentWords.heldContinueVariant(Queue.held.code) : "plain"
                 onClicked: Queue.proceed()
@@ -420,6 +422,7 @@ AppCard {
     AppButton {
         id: runQueueButton
         objectName: "runQueueButton"
+        spaceClicks: false
         visible: !Queue.on && !Run.view.busy && Queue.waiting > 0
         text: qsTr("Run the queue")
         variant: "accent"

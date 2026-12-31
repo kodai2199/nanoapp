@@ -284,3 +284,49 @@ def test_a_reconnect_that_could_not_close_cleanly_says_so_in_the_project_until_r
     screen.shown.click(screen.handle("shell.leftBanner.actionButton"))
     screen.shown.settle()
     assert not banner.shown()
+
+
+def test_a_zero_waiting_to_connect_says_so_and_can_be_left_at_once(
+    instruments_screen: Make,
+) -> None:
+    screen, gate = gated(instruments_screen)
+    screen.live.zero_waiting = ("smu2",)
+    screen.to_overview()
+    screen.key(Qt.Key.Key_Escape)
+    until(lambda: screen.instruments.closing, what="closing")
+    screen.open_at("popups.zeroing")
+    until(lambda: screen.live.called("zero"), what="the zero")
+    screen.live.fire("zero")
+    label = screen.handle("popups.zeroing.awaitedLabel")
+    until(lambda: label.shown(), what="what is waited for")
+    assert "Waiting for smu2 to connect" in label.property("text")
+    screen.shown.click(screen.handle("popups.zeroing.leaveButton"))  # at once
+    until(lambda: at_the_projects(screen), what="the projects")
+    assert screen.live.waited is False
+    gate.set()
+
+
+def test_once_the_instruments_are_let_go_no_button_is_left_to_press(
+    instruments_screen: Make,
+) -> None:
+    screen, gate = gated(instruments_screen)
+    screen.live.close_gate = hold = threading.Event()
+    screen.to_overview()
+    screen.key(Qt.Key.Key_Escape)
+    screen.open_at("popups.zeroing")
+    until(lambda: screen.live.called("zero"), what="the zero")
+    screen.live.fire("zero")
+    until(lambda: screen.instruments.zeroing, what="zeroing")
+    sheet(screen).setProperty("late", True)
+    leave = screen.handle("popups.zeroing.leaveButton")
+    screen.shown.click(leave)
+    until(lambda: screen.live.closing.is_set(), what="closing")
+    assert screen.instruments.closing and screen.instruments.zeroing  # still on its way
+    until(lambda: not leave.shown(), what="no dead Leave anyway")
+    assert not screen.handle("popups.zeroing.stayButton").shown()
+    # with nothing to press, the sheet still says what is going on
+    says = screen.handle("popups.zeroing.introLabel").property("text")
+    assert says == "NanoApp is letting go of the instruments."
+    hold.set()
+    gate.set()
+    until(lambda: at_the_projects(screen), what="the projects")

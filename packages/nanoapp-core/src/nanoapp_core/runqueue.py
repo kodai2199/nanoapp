@@ -28,7 +28,7 @@ from nanoapp_core import awake
 from nanoapp_core.actor import Actor, Effectors, LaneEffectors
 from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.formcheck import Pick
-from nanoapp_core.runcontrol import Described, Request, RunControl
+from nanoapp_core.runcontrol import CONTROLLER, Described, Request, RunControl
 from nanoapp_core.queuestate import (
     EntryOutcome,
     Item,
@@ -56,15 +56,15 @@ from nanoapp_core.queuestate import (
     transition,
 )
 from nanoapp_core.runstate import Reply
+from nanoapp_core.wiring import MadeOn, holder_of, same_instrument
 from nanoapp_sdk.problem import Problem
 
 __all__ = ["QueueEntry", "QueueView", "RunQueue"]
 
 MAX_SERIES = 200
-# a series over the instruments' temperature: each step starts by setting the first instruments
-# channel of this kind and waiting until the temperature holds
+# a series over the instruments' temperature: each step starts by setting the controller the person
+# confirmed and waiting until the temperature holds
 TEMPERATURE = "temperature"
-_CONTROLLER = "TemperatureController"
 _SETTLE_EVERY = 1.0  # seconds between two readings of the temperature
 _SEEN = 2.0  # what two readings vouch for between them, at least (s)
 # what a step waits for, by name: default, lowest, unit, and the name in each language
@@ -311,15 +311,26 @@ class RunQueue:
         wait_between: bool = False,
         settle: Mapping[str, object] | None = None,
         follow: int | None = None,
+        controller: str = "",
+        made_on: MadeOn | None = None,
     ) -> tuple[QueueEntry, ...]:
         """One entry per value, in order, each a copy of `request` with it, checked and
         confirmed on its own: all or none; the case of `repeat_series` with one run. With
         `wait_between`, a hold point sits between each two runs. `follow` as for `add`.
-        Returns the run entries only.
+        Returns the run entries only. Over the temperature, `controller` is the channel that
+        sets it (`controller_problem`), `made_on` the instrument it was confirmed on.
         RunRefused (`problems` names the parameter) for what `series_values` reports, or for
         the other values of the request."""
         return self._series(
-            [request], (), parameter, text, wait_between, settle, follow
+            [request],
+            (),
+            parameter,
+            text,
+            wait_between,
+            settle,
+            follow,
+            controller,
+            made_on,
         )
 
     def repeat_series(
@@ -330,12 +341,15 @@ class RunQueue:
         *,
         wait_between: bool = False,
         settle: Mapping[str, object] | None = None,
+        controller: str = "",
+        made_on: MadeOn | None = None,
     ) -> tuple[QueueEntry, ...]:
         """The waiting runs `ids` replaced by one block per value, in their queue order, each
         run with `parameter` set to the value (the blocks where the first run was); with
         `wait_between`, a hold point sits between two blocks. All or none, at most `MAX_SERIES`
         runs in all. Returns the run entries only. KeyError when an id is not a waiting run;
-        RunRefused as for `add_series` (`series-too-many` counts the runs in all)."""
+        RunRefused as for `add_series` (`series-too-many` counts the runs in all).
+        `controller` and `made_on` as there."""
         chosen = self._selected(ids)
         return self._series(
             [item.request for item in chosen],
@@ -344,6 +358,8 @@ class RunQueue:
             text,
             wait_between,
             settle,
+            controller=controller,
+            made_on=made_on,
         )
 
     def shared_targets(self, ids: Sequence[int]) -> tuple[str, ...]:
@@ -366,18 +382,42 @@ class RunQueue:
         return tuple(shared or ())
 
     def controllers(self) -> tuple[str, ...]:
-        """The instruments' temperature-controller channels, in instruments order: a series over the
-        temperature uses the first."""
+        """The instruments' temperature-controller channels: none, and temperature is not
+        offered as a series target."""
         look = getattr(self._control, "channels_of", None)
-        return tuple(look(_CONTROLLER)) if look is not None else ()
+        return tuple(look(CONTROLLER.kind)) if look is not None else ()
 
-    def series_note(self, parameter: str) -> Problem | None:
-        """What a series over `parameter` tells the user besides its values: over the
-        temperature with several controllers, which one it uses (the first)."""
-        channels = self.controllers()
-        if parameter != TEMPERATURE or len(channels) < 2:
-            return None
-        return Problem("temperature-first-controller", {"channel": channels[0]})
+    def controller_problem(
+        self, requests: Sequence[Request], channel: str, limits: bool = True
+    ) -> Problem | None:
+        """Why a series over temperature of `requests` cannot be driven by `channel`: none
+        chosen (never picked here), no controller, taken by a role of one of them, or without
+        its limits (`limits` false: the dialog says that on the controller's row)."""
+        if not channel:
+            facts = {"role": dict(CONTROLLER.label), "kind": CONTROLLER.kind}
+            return Problem("missing-role", facts)
+        if not self._is_controller(channel):
+            return Problem("not-on-instruments", {"channels": [channel]})
+        current = getattr(self._control, "channel_key", str)
+        for request in requests:
+            found = self._spec_of(request)
+            kinds = {r.name: r.kind for r in found.roles} if found else {}
+            for role, picks in (request.roles or {}).items():
+                for pick in picks if isinstance(picks, (tuple, list)) else (picks,):
+                    if pick is None:
+                        continue
+                    taken = current(pick.channel)
+                    # the run's own controller role on this channel is this controller
+                    if kinds.get(role) == CONTROLLER.kind and taken == current(channel):
+                        continue
+                    if holder_of({taken: role}, current(channel)) is not None:
+                        return Problem("used-twice", {"channel": channel})
+        look = getattr(self._control, "unlimited", None)
+        return look(channel) if limits and look is not None else None
+
+    def _is_controller(self, channel: str) -> bool:
+        current = getattr(self._control, "channel_key", str)
+        return current(channel) in self.controllers()
 
     def series_runs(
         self, requests: Sequence[Request], parameter: str, steps: int
@@ -427,10 +467,12 @@ class RunQueue:
         wait_between: bool,
         settle: Mapping[str, object] | None,
         follow: int | None = None,
+        controller: str = "",
+        made_on: MadeOn | None = None,
     ) -> tuple[QueueEntry, ...]:
         """Add `requests` once per value of `parameter` (a block each), where the waiting
         runs `replaced` were. Over the temperature, every run of a step carries what its wait
-        needs: `settle`, the first controller (one may be removed, or moved, without the rest)."""
+        needs: `settle` and the `controller` (one may be removed, or moved, without the rest)."""
         requests = [self._stamped(request) for request in requests]
         fitted = []
         for request in requests:
@@ -457,6 +499,8 @@ class RunQueue:
         if not heat and any("settle" in (r.series or {}) for r in requests):
             # one series a run: the new one would take the temperature away
             raise _series_refused(parameter, Problem("series-temperature-step"))
+        if heat and (problem := self.controller_problem(requests, controller)):
+            raise _series_refused(parameter, problem)
         series = self._new_series_id()
         built = []
         for step, value in enumerate(fitted[0], 1):
@@ -467,7 +511,7 @@ class RunQueue:
                 "value": {"name": parameter, "unit": spec.unit or "", "set": value},
             }
             if heat:
-                wait = {"channel": self.controllers()[0], **_read_settle(settle)[0]}
+                wait = {"channel": controller, **_read_settle(settle)[0]}
                 block["settle"] = wait
             for request, values in zip(requests, fitted):
                 each = (
@@ -475,6 +519,9 @@ class RunQueue:
                     if heat
                     else _series_request(request, parameter, values[step - 1])
                 )
+                if heat:
+                    own = self._own_record(each)
+                    each = replace(each, made_on=_both(parameter, own, made_on))
                 built.append(replace(each, series=block))
         for each in built:
             try:  # all checked before any is confirmed
@@ -935,6 +982,10 @@ class RunQueue:
                 return _refusal((), {"": Problem("entry-changed")})
             if problems or blockers:
                 return _refusal(blockers, problems)
+            settle = (request.series or {}).get("settle")
+            if settle and not self._is_controller(channel := settle["channel"]):
+                gone = Problem("not-on-instruments", {"channels": [channel]})
+                return _refusal((), {"": gone})
             if request.confirmation:  # the summary the user saw must still hold
                 lines = self._confirm(request)
                 if lines != request.confirmation:
@@ -959,7 +1010,9 @@ class RunQueue:
             if heats:  # sent even if it is there: its panel may have changed it
                 series, there = request.series, ours and self._dwelt
                 asked = self._control.set_temperature(
-                    series["settle"]["channel"], series["value"]["set"]
+                    series["settle"]["channel"],
+                    series["value"]["set"],
+                    request.made_on,
                 )
                 self._heating, self._dwelt = (series, asked), False
                 threading.Thread(
@@ -1048,6 +1101,19 @@ class RunQueue:
         if request.described is not None:
             return request
         return replace(request, described=self._read(request))
+
+    def _own_record(self, request: Request) -> MadeOn | None:
+        """The record of `request` for the instruments its roles use: a series repeated on
+        another controller no longer depends on the old one."""
+        if request.made_on is None or request.roles is None:  # which it uses: not said
+            return request.made_on
+        current = getattr(self._control, "channel_key", str)
+        used = {current(c).partition(":")[0] for c in request.picked()}
+        return {
+            written: held
+            for written, held in request.made_on.items()
+            if current(written + ":").partition(":")[0] in used
+        }
 
     def _read(self, request: Request) -> Described | None:
         """The experiment of `request` as its plugin declares it now."""
@@ -1237,6 +1303,22 @@ def _pick_of(request: Request, role: str, index: str | None) -> Pick | None:
     if isinstance(given, (tuple, list)) and int(index) < len(given):
         return given[int(index)]
     return None
+
+
+def _both(
+    parameter: str, own: MadeOn | None, controller: MadeOn | None
+) -> MadeOn | None:
+    """The run's record with the controller's. One name in both must say one instrument: the
+    series is refused, neither record wins. None, the caller's own, when neither has one."""
+    if own is None and controller is None:
+        return None
+    on = dict(own or {})
+    for name, held in (controller or {}).items():
+        if name in on and not same_instrument(on[name], held):
+            problem = Problem("instrument-replaced", {"instrument": name})
+            raise _series_refused(parameter, problem)
+        on[name] = held
+    return on
 
 
 def _series_request(request: Request, target: str, value: float | int) -> Request:

@@ -96,8 +96,18 @@ Rectangle {
             variant: "danger"
             small: true
             keys: [KeyLabels.ctrlPeriod]
+            spaceClicks: false
             Layout.minimumWidth: implicitWidth
             Keys.onTabPressed: root.after.forceActiveFocus(Qt.TabFocusReason)
+            // as on the run's page: Space pauses or resumes, never stops
+            Keys.onSpacePressed: event => {
+                if (event.isAutoRepeat)
+                    return
+                if (Run.view.state === "paused")
+                    Run.resume()
+                else if (Run.view.state === "running")
+                    Run.pause()
+            }
             onClicked: Run.stop()
         }
     }

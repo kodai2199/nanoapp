@@ -10,7 +10,7 @@ import NanoApp.Bridge
 // channel has a box of the channels the instruments offer, named by what each is wired to, and that channel's limits
 // under it; an optional one offers "None" first; a list has its heading ("Sources (0 to 6)"), a row for each
 // pick with its settings, how it ends and a remove button, and "Add a <kind>" under it while there is room and
-// a channel is free. One channel never fills two roles: a box offers only what no other pick has. Draws what
+// a channel is free: it adds a row with an empty box. One channel never fills two roles: a box offers only what no other pick has. Draws what
 // `Run` gives (`roles`, `picks`, `hidden`, `problems`) and says what the person did through signals.
 ColumnLayout {
     id: root
@@ -39,7 +39,7 @@ ColumnLayout {
         return found
     }
 
-    signal addRequested(string role, string channel)
+    signal addRequested(string role)
     signal removeRequested(string role, int index)
     signal moveRequested(string role, int from, int to)
     signal channelChosen(string role, int index, string channel)
@@ -55,11 +55,6 @@ ColumnLayout {
     // the channels `role` offers that no other pick takes, and the one `pick` has (so its box keeps it)
     function choicesFor(role, pick) {
         return role.offered.filter(item => (pick && item.channel === pick.channel) || !root.taken.includes(item.channel))
-    }
-
-    // the first channel of a list `role` offers that nothing has, or ""
-    function freeChannel(role) {
-        return root.choicesFor(role, null)[0]?.channel ?? ""
     }
 
     // the plan of the picks' settings (`Run.picksLayout`) at this width; the bridge reads `hidden`, `picks` and `roles` for it
@@ -118,8 +113,9 @@ ColumnLayout {
                 }
                 return found
             }
-            // ... and "Add" works while a channel is free; with none free, it stays and says why
-            readonly property bool room: block.below && root.freeChannel(block.role) !== ""
+            // ... and "Add" works while a channel is free of every row, the empty ones counted; with none,
+            // it stays and says why
+            readonly property bool room: block.below && root.choicesFor(block.role, null).length > block.mine.filter(pick => !pick.channel).length
 
             spacing: Theme.space2
             Layout.fillWidth: true
@@ -226,7 +222,7 @@ ColumnLayout {
                 Layout.minimumWidth: 0
                 onClicked: {
                     const at = block.mine.length
-                    root.addRequested(block.role.name, root.freeChannel(block.role))
+                    root.addRequested(block.role.name) // its box is empty: the person chooses
                     Qt.callLater(block.focusRow, at)
                 }
             }

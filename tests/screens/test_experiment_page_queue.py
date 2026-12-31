@@ -13,6 +13,7 @@ import pytest
 from PySide6.QtCore import QObject, Qt
 
 from tools.fakes import run as run_fake
+from nanoapp_core.wiring import Candidate
 from nanoapp_sdk.problem import Problem
 from nanoapp.bridges.base import said
 from tests.bridges_support import until
@@ -1049,8 +1050,13 @@ def test_the_settings_typed_for_the_temperature_go_to_the_queue_with_the_series(
     page = form_page(experiments_screen)
     series_says(page, ((80.0, 120.0), None))
     page.screen.seams.queues[-1].sets_temperature = lambda request, parameter: True
+    page.screen.fake.live.fits["TemperatureController"] = [Candidate("cryo:sample")]
     open_series(page)
     type_series(page, "80, 120")
+    dialog = page.handle("dialogs.seriesDialog")
+    dialog.item().setProperty("controllerPick", "cryo:sample")
+    page.screen.shown.bridges.queue.confirmController()
+    until(lambda: dialog.property("good"), what="the controller confirmed")
     dwell = page.handle("dialogs.seriesDialog.dwellField.field")
     page.screen.click(dwell)
     type_series(page, "30")
@@ -1097,3 +1103,22 @@ def test_a_queue_held_after_a_run_that_was_not_safe_says_so(
     assert held.startswith("NOT safe: ")
     assert "smu1 did not answer" in held
     assert "may still be live" in held
+
+
+@pytest.mark.parametrize(
+    "state, button, asked",
+    [
+        ("queue-idle", "queueCard.runQueueButton", "run"),
+        ("queue-held-stopped", "queueCard.continueButton", "proceed"),
+    ],
+)
+def test_space_never_starts_the_queue(
+    experiments_screen: Make, state: str, button: str, asked: str
+) -> None:
+    page = form_page(experiments_screen, state)
+    page.screen.focus_on(visible_one(page, button))
+    page.screen.shown.key(Qt.Key.Key_Space)
+    page.screen.shown.settle()
+    assert queue_calls(page, asked) == []
+    page.screen.shown.key(Qt.Key.Key_Return)
+    until(lambda: queue_calls(page, asked), what="Enter asks")

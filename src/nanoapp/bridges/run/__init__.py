@@ -139,6 +139,7 @@ class Run(Bridge):
     confirmed = state(bool, False)
     confirmable = state(bool, False)  # Confirm may be pressed
     unready = state("QVariantMap", {})  # why the picks cannot run, confirmed or not
+    replaced = state("QVariantMap", {})  # an instrument to be confirmed again
     confirming = state(bool, False)
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
@@ -240,6 +241,7 @@ class Run(Bridge):
             unlisted=lambda: self._edit.unlisted,
             request=self._edit.request,
             off_instruments=self._edit.picks.off_instruments,
+            in_rows=self._edit.picks.in_rows,
             unoffered=self._gate.unoffered,
             refresh_roles=self._edit.refresh_roles,
             launch=self.launch,
@@ -255,6 +257,7 @@ class Run(Bridge):
             face=face,
             declares=self._declares_plan,
             request=self._edit.request,
+            in_rows=lambda key: self._edit.picks.in_rows(self._edit.form, key),
             launch=self.launch,
             launching=self.launching,
             drop_launches=self.drop_launches,
@@ -423,6 +426,8 @@ class Run(Bridge):
         ):
             self._going = asked
             self._run_plan.moved()  # before the new run is told: never another's plan
+        if active := self._hub.starting or going:
+            shown = {**shown, "holds": self._edit.holds(active)}
         self._set(runForm=shown)
 
     def _declares_plan(self) -> bool:
@@ -494,6 +499,7 @@ class Run(Bridge):
             confirmed=self._gate.confirmed(),
             confirmable=self._form is not None and not self._gate.short(),
             unready=said(unready) if unready else {},
+            replaced=said(replaced) if (replaced := self._gate.replaced()) else {},
         )
 
     def drop_forms(self, path: str) -> None:
@@ -516,6 +522,11 @@ class Run(Bridge):
         return self._edit.offer
 
     # The roles and their picks.
+
+    @property
+    def connections(self) -> Any:
+        """The connections bridge (`use_connections`)."""
+        return self._connections
 
     def use_connections(self, connections: Any) -> None:
         """Take the channels each role is offered from `connections` (the bridge of the open
@@ -546,7 +557,9 @@ class Run(Bridge):
             return
         if connections.experiment == offer.ref:
             picks = (form.picks or {}).items()
-            connections.hold({n: [p.channel for p in found] for n, found in picks})
+            connections.hold(
+                {n: [p.channel for p in found if p.channel] for n, found in picks}
+            )
 
     def _instruments_roles(self) -> list[Mapping[str, Any]]:
         """The channels that fit each role of the open experiment (one per role and channel,
@@ -628,7 +641,9 @@ class Run(Bridge):
         if request is not None and (problem := self._gate.refusal()):
             self._sync_can_start()
             raise Refused(problem)
-        return request
+        if request is None or self._connections is None:
+            return request
+        return replace(request, made_on=self._connections.approved(request.picked()))
 
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:

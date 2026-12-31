@@ -138,8 +138,8 @@ def _topmost(item: QQuickItem, point: QPointF) -> QQuickItem | None:
     for child in reversed(sorted(item.childItems(), key=lambda c: c.z())):
         if not child.isVisible() or not child.isEnabled():
             continue
-        if child.objectName() == "AppToolTip":
-            continue  # a tooltip never takes the click
+        if child.objectName() in ("AppToolTip", "pressWatcher"):
+            continue  # a tooltip never takes the click, nor does what only watches presses
         if _kind(child) == "QQuickOverlay" and not _popups_of(child):
             continue  # nothing open in the overlay: the click goes through
         local = child.mapFromItem(item, point)
@@ -604,7 +604,19 @@ def opened_addresses(qapp: Any) -> Any:
         QDesktopServices.unsetUrlHandler(scheme)
 
 
+@pytest.fixture
+def single_clicks(qapp: Any) -> Any:
+    """What the app puts off until no double click can come is done at once: a queue row folds its
+    keys line then, and the rows would move between the aim and the click."""
+    hints = QGuiApplication.styleHints()
+    usual = hints.mouseDoubleClickInterval()
+    hints.setMouseDoubleClickInterval(1)
+    yield
+    hints.setMouseDoubleClickInterval(usual)
+
+
 @pytest.mark.parametrize("name", VIEWS)
+@pytest.mark.usefixtures("single_clicks")
 def test_every_button_of_the_view_does_something(
     name: str,
     qapp: Any,

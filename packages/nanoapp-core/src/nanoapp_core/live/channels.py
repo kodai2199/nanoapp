@@ -3,12 +3,12 @@
 import contextlib
 import dataclasses
 import threading
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 from nanoapp_sdk.spec import KindSpec, RoleSpec
 
 from nanoapp_core import instrument_files
-from nanoapp_core.instrument_files import known_limits
+from nanoapp_core.instrument_files import Instrument, known_limits
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.parts import Part
@@ -153,6 +153,7 @@ class Channels(Part):
             (target is not None and self._zeroing.holds(target.instrument))
             or key in self._lost
             or self.off(key, self._out.get(key))
+            or self.floored(key)
             or any(h.role == key and h.blocking for h in self._kept.values())
             or self._walks.walking(key)
         )
@@ -399,6 +400,11 @@ class Channels(Part):
         """The roles bound to the instrument `name`."""
         return [r for r, t in self.bound().items() if t.instrument == name]
 
+    def zeroed_on(self, name: str) -> list[str]:
+        """The roles of instrument `name` that Zero and a close act on."""
+        with self._lock:
+            return [r for r in self.roles_on(name) if self.kind_for(r).zeroable]
+
     def used_instruments(self) -> list[str]:
         with self._lock:
             used = {target.instrument for target in self.bound().values()}
@@ -415,11 +421,15 @@ class Channels(Part):
                 limits = {}
                 if target.channel is not None:
                     limits = known_limits(kind, self.entry(role).limits)
-                # a delay no driver takes: the last good one, or the longest. A channel left out
-                # would be out of reach of Stop, Zero and the close
+                # a delay no driver takes: the last good one, else the driver's default, else the
+                # longest. A channel left out would be out of reach of Stop, Zero and the close
                 if _limit_error("step_delay", limits.get("step_delay")):
-                    limits["step_delay"] = self._delays.get(role, _MAX_STEP_DELAY)
-                self._delays[role] = limits.get("step_delay", 0.0)
+                    usual = kind.default_limits.get("step_delay", _MAX_STEP_DELAY)
+                    limits["step_delay"] = self._delays.get(role, usual)
+                elif "step_delay" in limits:
+                    self._delays[role] = limits["step_delay"]
+                else:
+                    self._delays.pop(role, None)
                 found[role] = {
                     "name": role,
                     "channel": target.channel,
@@ -427,6 +437,13 @@ class Channels(Part):
                     "limits": limits,
                 }
             return found
+
+    def stood_in(self, role: str) -> bool:
+        """The delay the file holds for the role's channel is one no driver takes: `bindings`
+        gives another in its place."""
+        entry = self.entry(role)
+        delay = None if entry is None else entry.limits.get("step_delay")
+        return _limit_error("step_delay", delay) is not None
 
     @staticmethod
     def signature(bindings: Mapping[str, dict]) -> tuple:
@@ -505,6 +522,22 @@ class Channels(Part):
             return False
         return bool(ends) and "zero" not in ends
 
+    def floored(self, role: str) -> bool:
+        """A kind that only keeps but has a floor (the SINE OUT), left above it by hand, or at a
+        level not known: Zero and a close bring it there, and its instrument does not leave
+        before (disconnect, remove, address, plugin update). A run is not held back by it.
+        Caller holds the lock."""
+        if not (self.keep_only(role) and self.kind_for(role).zeroable):
+            return False
+        if role in self._lost:
+            return True
+        value = self._out.get(role)
+        return (
+            self.kept_for(role) is None
+            and value is not None
+            and value != self.zero_of(role)
+        )
+
     def holds(self, name: str) -> bool:
         """Some channel of the instrument is lost, away from zero or left on. Caller holds
         the lock."""
@@ -516,19 +549,20 @@ class Channels(Part):
             if (target := self.target(role)) is not None and target.instrument == name
         }
         return any(
-            self.away(role) or self.is_lost(role)
+            self.away(role) or self.is_lost(role) or self.floored(role)
             for role in lost.union(self.roles_on(name))
         )
 
     def check_detach(self, names: Sequence[str]) -> None:
         """Nothing is taken from the channels of these instruments while one is not
-        at zero: "busy" while it walks, "output-not-zero" while it is away from zero."""
+        at zero: "busy" while it walks, "output-not-zero" while it is away from zero or above
+        its floor."""
         roles = [role for name in names for role in self.roles_on(name)]
         for role in roles:
             if self._walks.walking(role):
                 raise Refused(Problem("busy", {"name": role}))
         for role in roles:
-            if self.away(role):
+            if self.away(role) or self.floored(role):
                 raise Refused(
                     Problem(
                         "output-not-zero",
@@ -558,7 +592,7 @@ class Channels(Part):
                     value = _parse_limit(limit, text, units[limit])
                 except _Invalid as error:
                     raise Refused(error.problem) from None
-            self._walks.check_still(role)
+            self._check_still_for(role, limit, value)
             if value is None and self.away(role):
                 raise Refused(
                     Problem(
@@ -579,6 +613,18 @@ class Channels(Part):
         if agent is not None:
             agent.wake.set()
         self._notify.mark("roles", "ready")
+
+    def _check_still_for(self, role: str, limit: str, value: float | None) -> None:
+        """`check_still`, except for a delay typed while a walk goes at one stood in: the
+        walk takes it from its next step, and it may be corrected until the walk ends."""
+        typed = limit == "step_delay" and value is not None
+        if not (typed and (self.stood_in(role) or self._walks.on_stand_in(role))):
+            self._walks.check_still(role)
+
+    def defined(self) -> dict[str, Instrument]:
+        """This PC's instruments by name, as the file holds them now."""
+        with self._lock:
+            return dict(self._connections.file)
 
     def fitting(self, kind: str) -> list[Candidate]:
         """The channels on this PC that can play a role of `kind`, with the label each is
@@ -642,9 +688,11 @@ class Channels(Part):
                     own = item.channel_limits.get(target.channel, {})
                     if target.instrument == instrument and limit not in own:
                         self._loans.check_lent_role(role)
-                        self._walks.check_still(role)
+                        self._check_still_for(role, limit, value)
                         self._refuse_below(role, limit, value, channel=target.channel)
             self._connections.set_limit(instrument, channel, limit, value)
+            if agent := self._walks.agents.get(instrument):
+                agent.wake.set()  # a walk may go at this delay from its next step
             self._notify.mark("instruments", "roles", "ready")
 
     @property
@@ -713,7 +761,7 @@ class Channels(Part):
         if not self._drives(role):
             return
         if self.keep_only(role) and not self.kind_for(role).zeroable:
-            # no zero would ever clear it
+            # no zero would ever clear it (one with a floor is walked there)
             self.keep_unknown(role, self.kind_for(role).setting[1], "")
             return
         self._note_kind(role)
@@ -737,10 +785,18 @@ class Channels(Part):
         self._out.pop(role, None)
 
     def reconnected(self, name: str) -> None:
-        """Instrument `name` is back. No zero walks a kind that only keeps, so what was
+        """Instrument `name` is back: all that was lost on it is `back`."""
+        self.back(self.roles_on(name))
+
+    def back(self, roles: Iterable[str]) -> None:
+        """These channels answer again. No zero walks a kind that only keeps, so what was
         lost on one is from now on kept, at a level not known."""
-        for role in self.roles_on(name):
-            if role in self._lost and self.keep_only(role):
+        for role in roles:
+            if (
+                role in self._lost
+                and self.keep_only(role)
+                and not self.kind_for(role).zeroable
+            ):
                 del self._lost[role]
                 self._lost_why.pop(role, None)
                 self._zeroing.drop_not_safe(role)
@@ -810,9 +866,10 @@ class Channels(Part):
         return role in self._lost or self.off(role, self._out.get(role))
 
     def away_value(self, role: str) -> float | None:
-        """The value to name for a role `_away` says is not at zero; None when unknown."""
+        """The value to name for a role `away` or `floored` says is not at zero; None when
+        unknown."""
         for value in (self._out.get(role), self._lost.get(role)):
-            if self.off(role, value):
+            if value is not None and value != self.zero_of(role):
                 return value
         return None
 
